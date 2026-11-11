@@ -1,0 +1,69 @@
+# Environment secrets — never commit to GitHub
+.env
+.env*
+*.env
+**/.env*
+!.env.example
+!**/.env.example
+
+# Binaries and executables
+*.exe
+*.dll
+*.pyd
+cloudflared.exe
+**/cloudflared.exe
+
+# Video & large media files
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# Large ML weights & model artifacts
+*.pt
+*.pth
+*.onnx
+!public/models/*.onnx
+*.weights
+*.pkl
+*.joblib
+
+# Datasets and training runs
+datasets/
+**/datasets/
+runs/
+**/runs/
+**/.test-tmp/
+ALPASFARM-Goat-Pose/images/
+ALPASFARM-Goat-Pose/labels/
+ALPASFARM-Goat-Pose/runs/
+ALPASFARM-Goat-Pose/*.png
+alpasfarm_yolo_goat_health_1000_scaffold/images/
+alpasfarm_yolo_goat_health_1000_scaffold/runs/
+alpasfarm_yolo_goat_health_1000_scaffold/weights/
+
+# Python virtual environments & caches
+.venv/
+**/.venv/
+**/__pycache__/
+*.py[cod]
+
+# Dependencies & build outputs
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.vercel/
+**/.vercel/
+*.tsbuildinfo
+*.cache
+
+# Gateway state & temporary files
+**/state/recordings/
+**/state/*.lock
+*.lock
+tunnel.log
+*.log
+
+# Supabase CLI temp
+supabase/.temp/

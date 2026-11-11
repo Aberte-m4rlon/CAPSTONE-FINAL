@@ -1,0 +1,10 @@
+INFO:     Started server process [17424]
+INFO:     Waiting for application startup.
+INFO:ml-server:FastAPI server starting — launching background model loader...
+INFO:ml-server:ML server startup completed (model loading in background).
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:ml-server.species:Goat/sheep YOLO model loaded from configured private storage.
+INFO:ml-server:Strict goat/sheep detector loaded in background.
+INFO:ml-server.species:COCO person guard model loaded.
+INFO:ml-server:COCO person guard loaded in background.

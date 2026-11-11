@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "C:\Users\admin\Downloads\Farm-main\Farm-main\camera-gateway\gateway.py", line 13, in <module>
+    import cv2
+ModuleNotFoundError: No module named 'cv2'
