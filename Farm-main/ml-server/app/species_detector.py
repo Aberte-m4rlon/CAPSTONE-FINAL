@@ -193,6 +193,16 @@ def load_species_model() -> Any:
     return _load_model()
 
 
+def reload_species_model() -> Any:
+    """Thread-safely reloads the active goat/sheep model weights from disk."""
+    global _model, _model_error, _model_sha256
+    with _model_lock:
+        _model = None
+        _model_sha256 = None
+        _model_error = None
+        return _load_model()
+
+
 def load_person_guard_model() -> Any:
     """Load a COCO person detector used to reject people misclassified as livestock."""
     global _person_model, _person_model_error
@@ -512,7 +522,8 @@ def detect(
                 hsv = cv2.cvtColor(np_img, cv2.COLOR_RGB2HSV)
                 sat = float(np.mean(hsv[:, :, 1]))
                 lum = float(np.mean(hsv[:, :, 2]))
-                is_night = (sat <= 18.0) or (lum <= 80.0)
+                ch_diff = float(np.mean(np.abs(np_img[:, :, 0].astype(np.float32) - np_img[:, :, 1].astype(np.float32)) + np.abs(np_img[:, :, 1].astype(np.float32) - np_img[:, :, 2].astype(np.float32))))
+                is_night = (sat <= 36.0) or (ch_diff <= 32.0) or (lum <= 88.0)
 
         inference_image = image
         if is_night and np_img.size > 0:
@@ -529,7 +540,7 @@ def detect(
                 enhanced_rgb = cv2.cvtColor(cv2.merge([enhanced_l, a, b]), cv2.COLOR_LAB2RGB)
                 inference_image = Image.fromarray(enhanced_rgb)
 
-        effective_conf = min(CONFIDENCE_THRESHOLD, 0.28) if is_night else CONFIDENCE_THRESHOLD
+        effective_conf = min(CONFIDENCE_THRESHOLD, 0.15) if is_night else CONFIDENCE_THRESHOLD
         people = [] if ALLOW_ANY_OBJECT_AS_GOAT else _person_boxes(inference_image, device=device)
         model = _load_model()
         if persist_tracking:
@@ -617,9 +628,11 @@ def detect(
                 norm_cx = ((x1 + x2) / 2.0) / max(1, image.width)
                 norm_cy = ((y1 + y2) / 2.0) / max(1, image.height)
                 if image.width >= 320 and image.height >= 240 and (
-                    (0.68 <= norm_cx <= 0.86 and 0.05 <= norm_cy <= 0.38) or
+                    (0.35 <= norm_cx <= 0.88 and 0.00 <= norm_cy <= 0.22) or
                     (0.63 <= norm_cx <= 0.79 and 0.35 <= norm_cy <= 0.85 and aspect < 0.70) or
-                    (0.28 <= norm_cx <= 0.42 and 0.48 <= norm_cy <= 0.74) or
+                    (0.08 <= norm_cx <= 0.22 and 0.52 <= norm_cy <= 0.76) or
+                    (0.65 <= norm_cx <= 0.98 and 0.58 <= norm_cy <= 0.96) or
+                    (0.52 <= norm_cx <= 0.72 and 0.62 <= norm_cy <= 0.86) or
                     (0.08 <= norm_cx <= 0.20 and 0.18 <= norm_cy <= 0.55 and aspect < 0.65)
                 ):
                     reasons.append("static_infrastructure_artifact")

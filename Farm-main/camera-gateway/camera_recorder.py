@@ -140,18 +140,22 @@ class SessionVideoRecorder:
         codecs = [configured] if len(configured) == 4 else ["avc1", "H264", "mp4v"]
         writer = None
         for codec in codecs:
-            candidate = cv2.VideoWriter(
-                str(self.output_path),
-                cv2.VideoWriter_fourcc(*codec),
-                self.fps,
-                (int(width), int(height)),
-            )
-            if candidate.isOpened():
-                writer = candidate
-                self.logger.info("CCTV recorder opened session=%s codec=%s size=%sx%s fps=%s.", self.session_id, codec, width, height, self.fps)
-                break
-            candidate.release()
-            self.output_path.unlink(missing_ok=True)
+            try:
+                candidate = cv2.VideoWriter(
+                    str(self.output_path),
+                    cv2.VideoWriter_fourcc(*codec),
+                    self.fps,
+                    (int(width), int(height)),
+                )
+                if candidate.isOpened():
+                    writer = candidate
+                    self.logger.info("CCTV recorder opened session=%s codec=%s size=%sx%s fps=%s.", self.session_id, codec, width, height, self.fps)
+                    break
+                candidate.release()
+                self.output_path.unlink(missing_ok=True)
+            except Exception as e:
+                self.logger.warning("Failed opening video codec %s: %s", codec, e)
+                self.output_path.unlink(missing_ok=True)
         if writer is None:
             self.output_path = None
             raise RuntimeError("No supported MP4 video encoder could be opened.")

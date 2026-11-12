@@ -28,7 +28,7 @@ if exist "%ROOT_DIR%\camera-gateway\state\gateway-worker.lock" (
 )
 
 echo [1/4] Starting FastAPI ML Server (Port 8000)...
-start "ALPASFARM - ML Server" cmd /k "title ALPASFARM - ML Server && set ALLOW_ANY_OBJECT_AS_GOAT=false&& set SPECIES_API_KEY=alpasfarm-local-dev-secret&& set ML_API_SECRET=alpasfarm-local-dev-secret&& set ML_DIAGNOSTICS_ENABLED=1&& set YOLO_CONFIDENCE_THRESHOLD=0.50&& cd /d "%ROOT_DIR%\ml-server" && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
+start "ALPASFARM - ML Server" cmd /k "title ALPASFARM - ML Server && set ALLOW_ANY_OBJECT_AS_GOAT=false&& set SPECIES_API_KEY=alpasfarm-local-dev-secret&& set ML_API_SECRET=alpasfarm-local-dev-secret&& set ML_DIAGNOSTICS_ENABLED=1&& set YOLO_CONFIDENCE_THRESHOLD=0.20&& cd /d "%ROOT_DIR%\ml-server" && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
 
 timeout /t 3 /nobreak >nul
 
@@ -40,7 +40,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%\scripts\wait-for
 if errorlevel 1 goto WebAppNotReady
 
 echo [3/4] Starting Tapo CCTV Camera Gateway (Super Smooth 20 FPS Preview / Hybrid ML YOLO)...
-start "ALPASFARM - Camera Gateway" cmd /k "title ALPASFARM - Camera Gateway && set ALLOW_ANY_OBJECT_AS_GOAT=false&& set ALPASFARM_API_URL=http://127.0.0.1:5173&& set CAMERA_HYBRID_DETECTOR_URL=http://127.0.0.1:8000/api/v1/detect&& set CAMERA_HYBRID_API_KEY=alpasfarm-local-dev-secret&& set CAMERA_HYBRID_MODEL_SHA256=4b7896863754dfb56ae138e6847e56cc9f1cfaa0be2869c605a5b89247a0ab9e&& set CAMERA_HYBRID_SINGLE_HIT_CONFIDENCE=0.45&& set CAMERA_PREVIEW_UPLOAD_FPS=20&& set CAMERA_INFERENCE_FPS=12&& set CAMERA_GATEWAY_MAX_WIDTH=640&& set CAMERA_GATEWAY_JPEG_QUALITY=72&& set CAMERA_RECORDING_MAX_LOCAL_BYTES=10737418240&& set CAMERA_RECORDING_SEGMENT_SECONDS=300&& set CAMERA_ML_INTERVAL_SECONDS=0.4&& set CAMERA_CROSSING_HYSTERESIS=0.06&& set CAMERA_CROSSING_MIN_DISPLACEMENT_PX=36.0&& set CAMERA_CROSSING_COOLDOWN_SECONDS=2.5&& set CAMERA_HYBRID_EXCLUDED_REGIONS=0.68,0.05,0.86,0.38;0.63,0.35,0.79,0.85;0.00,0.20,0.28,0.85&& cd /d "%ROOT_DIR%\camera-gateway" && python gateway.py"
+start "ALPASFARM - Camera Gateway" cmd /k "title ALPASFARM - Camera Gateway && set ALLOW_ANY_OBJECT_AS_GOAT=false&& set ALPASFARM_API_URL=http://127.0.0.1:5173&& set CAMERA_HYBRID_DETECTOR_URL=http://127.0.0.1:8000/api/v1/detect&& set CAMERA_HYBRID_API_KEY=alpasfarm-local-dev-secret&& set CAMERA_HYBRID_MODEL_SHA256=f75d308b552cef9ec756f55b25dc5cf561b7840daa79b7c8f83c8cb9b91d930e&& set CAMERA_HYBRID_SINGLE_HIT_CONFIDENCE=0.22&& set CAMERA_HYBRID_MAX_DETECTOR_GAP_SECONDS=45.0&& set CAMERA_TRACK_TIMEOUT_SECONDS=60.0&& set CAMERA_PREVIEW_UPLOAD_FPS=20&& set CAMERA_INFERENCE_FPS=12&& set CAMERA_GATEWAY_MAX_WIDTH=640&& set CAMERA_GATEWAY_JPEG_QUALITY=72&& set CAMERA_RECORDING_MAX_LOCAL_BYTES=10737418240&& set CAMERA_RECORDING_SEGMENT_SECONDS=300&& set CAMERA_ML_INTERVAL_SECONDS=0.4&& set CAMERA_CROSSING_HYSTERESIS=0.04&& set CAMERA_CROSSING_MIN_DISPLACEMENT_PX=18.0&& set CAMERA_CROSSING_COOLDOWN_SECONDS=1.8&& set CAMERA_HYBRID_EXCLUDED_REGIONS=0.35,0.00,0.88,0.22;0.63,0.35,0.79,0.85;0.08,0.52,0.22,0.76;0.52,0.62,0.72,0.86;0.08,0.18,0.20,0.55&& set CAMERA_NIGHT_ENHANCE_ENABLED=true&& set CAMERA_NIGHT_CLAHE_CLIP=2.2&& set CAMERA_NIGHT_FLOW_QUALITY=0.02&& set CAMERA_NIGHT_CONFIDENCE_THRESHOLD=0.18&& cd /d "%ROOT_DIR%\camera-gateway" && python gateway.py"
 
 echo [4/4] Starting Cloudflare Remote Access Tunnel...
 if exist "%ROOT_DIR%\cloudflared.exe" goto StartCloudflaredFromRoot
@@ -49,11 +49,11 @@ echo [WARNING] cloudflared.exe was not found. Remote access tunnel skipped.
 goto LaunchComplete
 
 :StartCloudflaredFromRoot
-start "ALPASFARM - Cloudflare Remote Access" cmd /k "title ALPASFARM - Cloudflare Remote Access && cd /d "%ROOT_DIR%" && cloudflared.exe tunnel --url http://127.0.0.1:5173 --protocol http2 --edge-ip-version 4 --no-autoupdate --retries 10"
+start "ALPASFARM - Cloudflare Remote Access" cmd /k "title ALPASFARM - Cloudflare Remote Access && cd /d "%ROOT_DIR%" && cloudflared.exe tunnel --url http://127.0.0.1:5173 --no-autoupdate"
 goto LaunchComplete
 
 :StartCloudflaredFromLauncher
-start "ALPASFARM - Cloudflare Remote Access" cmd /k "title ALPASFARM - Cloudflare Remote Access && cd /d "%~dp0" && cloudflared.exe tunnel --url http://127.0.0.1:5173 --protocol http2 --edge-ip-version 4 --no-autoupdate --retries 10"
+start "ALPASFARM - Cloudflare Remote Access" cmd /k "title ALPASFARM - Cloudflare Remote Access && cd /d "%~dp0" && cloudflared.exe tunnel --url http://127.0.0.1:5173 --no-autoupdate"
 goto LaunchComplete
 
 :WebAppNotReady

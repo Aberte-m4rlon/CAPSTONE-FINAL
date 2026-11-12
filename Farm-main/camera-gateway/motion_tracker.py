@@ -739,7 +739,7 @@ class SignificantMotionTracker:
                         current_species = track.species
                         current_score = goat_score if current_species == "goat" else sheep_score
                         alt_score = sheep_score if current_species == "goat" else goat_score
-                        if alt_score > current_score * 1.35 and alt_score >= 1.0:
+                        if alt_score > current_score * 1.15 and alt_score >= 0.40:
                             track.species = "sheep" if current_species == "goat" else "goat"
                     track.confidence = conf_val
                     if detector_at is not None and (

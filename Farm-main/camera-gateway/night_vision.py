@@ -16,10 +16,11 @@ import numpy as np
 logger = logging.getLogger("camera-gateway.night_vision")
 
 # Default thresholds for Tapo C320WS night conditions:
-# - IR mode has saturation ≈ 0-15 across the frame.
-# - Low-light night has mean value (V in HSV) < 80/255.
-DEFAULT_NIGHT_SATURATION_THRESHOLD = 18.0
-DEFAULT_NIGHT_LUMINANCE_THRESHOLD = 80.0
+# - IR mode has low saturation and nearly identical RGB channels.
+# - Low-light night has mean value (V in HSV) < 88/255.
+DEFAULT_NIGHT_SATURATION_THRESHOLD = 36.0
+DEFAULT_NIGHT_CHROMA_DIFF_THRESHOLD = 32.0
+DEFAULT_NIGHT_LUMINANCE_THRESHOLD = 88.0
 DEFAULT_CLAHE_CLIP_LIMIT = 2.2
 DEFAULT_CLAHE_TILE_GRID = (8, 8)
 
@@ -28,6 +29,7 @@ def detect_night_mode(
     frame: np.ndarray,
     saturation_threshold: float = DEFAULT_NIGHT_SATURATION_THRESHOLD,
     luminance_threshold: float = DEFAULT_NIGHT_LUMINANCE_THRESHOLD,
+    chroma_diff_threshold: float = DEFAULT_NIGHT_CHROMA_DIFF_THRESHOLD,
 ) -> Tuple[bool, float, float]:
     """Determine whether the frame is in night/IR mode.
 
@@ -50,10 +52,20 @@ def detect_night_mode(
     mean_sat = float(np.mean(hsv[:, :, 1]))
     mean_lum = float(np.mean(hsv[:, :, 2]))
 
+    # Channel chroma variance: IR monochrome frames have near-zero difference between B, G, and R
+    b_ch = frame[:, :, 0].astype(np.float32)
+    g_ch = frame[:, :, 1].astype(np.float32)
+    r_ch = frame[:, :, 2].astype(np.float32)
+    chroma_diff = float(np.mean(np.abs(b_ch - g_ch) + np.abs(g_ch - r_ch)))
+
     # Night condition:
-    # 1. Infrared mode: saturation is very low (monochrome image from IR illuminator)
-    # 2. Or very low luminance (dimly lit or dark barn walkway)
-    is_night = (mean_sat <= saturation_threshold) or (mean_lum <= luminance_threshold)
+    # 1. Infrared mode: saturation is low or channels are nearly identical (monochrome IR)
+    # 2. Or low luminance (dimly lit or dark barn walkway)
+    is_night = (
+        (mean_sat <= saturation_threshold)
+        or (chroma_diff <= chroma_diff_threshold)
+        or (mean_lum <= luminance_threshold)
+    )
     return is_night, mean_lum, mean_sat
 
 
@@ -112,3 +124,4 @@ def enhance_night_grayscale(
     if denoise:
         enhanced = cv2.medianBlur(enhanced, 3)
     return enhanced
+

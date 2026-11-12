@@ -29,13 +29,18 @@ except ImportError:
         enhance_night_frame = None
 
 
-# Fixed Tapo gate-camera background infrastructure: the upper-right crossbeam,
-# the right vertical bamboo post (box 81 artifact), the blue bucket on the walkway,
-# and the left pen upright fence railing.
+# Fixed Tapo gate-camera background infrastructure:
+# 1. Top ceiling rafters and upper wooden beams
+# 2. Right vertical bamboo post/slats
+# 3. Blue plastic water/feed bucket on the left slatted walkway
+# 4. Floor round feed basin/tray on the lower right
+# 5. Left pen upright fence railing
 DEFAULT_STATIC_BACKGROUND_REGIONS = (
-    (0.68, 0.05, 0.86, 0.38),  # Upper-right crossbeam
-    (0.63, 0.35, 0.79, 0.85),  # Right vertical bamboo post/slats (box 81 artifact)
-    (0.28, 0.48, 0.42, 0.74),  # Blue plastic water/feed bucket on slatted walkway
+    (0.35, 0.00, 0.88, 0.22),  # Top roof rafters and crossbeams
+    (0.63, 0.35, 0.79, 0.85),  # Right vertical bamboo post/slats
+    (0.08, 0.52, 0.22, 0.76),  # Blue plastic water/feed bucket on left walkway
+    (0.65, 0.58, 0.98, 0.96),  # Round floor feed basin on lower-right walkway floor
+    (0.52, 0.62, 0.72, 0.86),  # Floor feed pan zone
     (0.08, 0.18, 0.20, 0.55),  # Left fence upright railing post
 )
 DEFAULT_ROBOFLOW_API_URL = "https://serverless.roboflow.com"

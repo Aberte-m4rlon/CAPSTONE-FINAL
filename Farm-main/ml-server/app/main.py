@@ -37,6 +37,11 @@ from app.species_detector import (
     model_status as goat_sheep_model_status,
     verify_species_api_key,
 )
+from app.self_learning import (
+    get_self_learning_status,
+    ingest_sample as ingest_self_learning_sample,
+    trigger_training_background,
+)
 from app.activity_classifier import InvalidActivityClip, model_status as sheep_activity_model_status, predict_activity
 from app import config
 
@@ -214,3 +219,75 @@ async def predict_sheep_activity(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Sheep activity model is not configured.")
     except RuntimeError:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Sheep activity inference failed.")
+
+
+# ── Self-Learning Endpoints ───────────────────────────────────────────────────
+
+@app.get("/api/v1/self-learning/status")
+async def self_learning_status(x_api_key: str | None = Header(default=None)):
+    """Return telemetry on continuous self-learning dataset pools and training status."""
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+    return get_self_learning_status()
+
+
+@app.post("/api/v1/self-learning/ingest")
+async def self_learning_ingest(
+    image: UploadFile = File(...),
+    annotations: str = Query(default="[]"),
+    source: str = Query(default="camera_gateway"),
+    x_api_key: str | None = Header(default=None),
+):
+    """Ingest a verified live camera detection frame into the continuous learning pool."""
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+
+    contents = await image.read(MAX_IMAGE_BYTES + 1)
+    await image.close()
+    if len(contents) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image exceeds the upload limit.")
+
+    try:
+        decoded = decode_image(contents, image.content_type)
+    except InvalidImage as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error))
+
+    import json
+    try:
+        parsed_annotations = json.loads(annotations)
+        if not isinstance(parsed_annotations, list):
+            parsed_annotations = [parsed_annotations]
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid annotations JSON.")
+
+    result = await run_in_threadpool(
+        ingest_self_learning_sample,
+        decoded,
+        parsed_annotations,
+        source=source,
+    )
+    return result
+
+
+@app.post("/api/v1/self-learning/train")
+async def self_learning_train_trigger(
+    force: bool = Query(default=False),
+    x_api_key: str | None = Header(default=None),
+):
+    """Trigger an autonomous background training and evaluation cycle."""
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+
+    return trigger_training_background(force=force)

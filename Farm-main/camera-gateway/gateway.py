@@ -512,6 +512,12 @@ def run_inference_worker(
     last_detector_log_at = time.monotonic()
     last_species_sequence = 0
     processed_since_log = 0
+    harvester = None
+    try:
+        from self_learning_harvester import SelfLearningHarvester
+        harvester = SelfLearningHarvester()
+    except Exception as err:
+        log.warning("Could not initialize SelfLearningHarvester (%s); live sample harvesting disabled.", err)
     try:
         while not stopping:
             try:
@@ -555,6 +561,23 @@ def run_inference_worker(
                             event_key = crossing.get("event_key") if isinstance(crossing, dict) else None
                             if isinstance(event_key, str):
                                 crossing_detected_at.setdefault(event_key, time.monotonic())
+                            if harvester is not None and isinstance(crossing, dict):
+                                harvester.on_verified_crossing(
+                                    track_id=crossing.get("tracking_id", ""),
+                                    species=crossing.get("animal_type", "goat"),
+                                    direction=crossing.get("direction", "entry"),
+                                )
+                if harvester is not None and count_result.get("success"):
+                    for pred in count_result.get("predictions", []) or []:
+                        tid = pred.get("tracking_id") or pred.get("track_id")
+                        if tid:
+                            harvester.record_track_frame(
+                                track_id=tid,
+                                frame=frame,
+                                bbox=pred.get("bbox", {}),
+                                species=pred.get("species") or pred.get("class") or "goat",
+                                confidence=float(pred.get("confidence", 0.5)),
+                            )
                 if not test_only and count_result.get("crossings"):
                     crossing_available.set()
                 now = time.monotonic()
@@ -615,6 +638,8 @@ def run_inference_worker(
                 detector_status.get("p95_latency_ms"),
                 detector_status.get("last_error"),
             )
+        if harvester is not None:
+            harvester.close()
         settings_worker.join(timeout=9)
         uploader_worker.join(timeout=16)
         if crossing_uploader_worker is not None:
