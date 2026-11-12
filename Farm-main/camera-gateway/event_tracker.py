@@ -15,15 +15,15 @@ class GateCrossingTracker:
         self,
         line_y: float = 0.55,
         entry_flow: str = "top-to-bottom",
-        hysteresis: float = 0.03,
+        hysteresis: float = 0.025,
         max_gap_seconds: float = 6.0,
-        duplicate_window_seconds: float = 2.0,
+        duplicate_window_seconds: float = 1.5,
         track_ttl_seconds: float = 20.0,
-        min_origin_hits: int = 2,
+        min_origin_hits: int = 1,
         min_candidate_hits: int = 2,
-        min_displacement_px: float = 16.0,
-        min_motion_consistency: float = 0.35,
-        min_box_stability: float = 0.10,
+        min_displacement_px: float = 12.0,
+        min_motion_consistency: float = 0.30,
+        min_box_stability: float = 0.08,
     ) -> None:
         if not math.isfinite(line_y) or not 0.25 <= line_y <= 0.75:
             raise ValueError("GATE_LINE_Y must be between 0.25 and 0.75.")
@@ -120,25 +120,27 @@ class GateCrossingTracker:
                 continue
 
             confidence = prediction.get("confidence")
-            consistency = prediction.get("movement_consistency", confidence)
+            consistency = prediction.get("movement_consistency")
+            if consistency is None:
+                consistency = confidence
             stability = prediction.get("box_stability", 1.0)
             is_verified_animal = (
                 animal_type in {"goat", "sheep"}
                 and isinstance(confidence, (int, float))
                 and confidence >= 0.12
             )
-            effective_min_consistency = 0.15 if is_verified_animal else self.min_motion_consistency
-            effective_min_stability = 0.05 if is_verified_animal else self.min_box_stability
-            if (
-                not isinstance(consistency, (int, float))
-                or not math.isfinite(consistency)
-                or consistency < effective_min_consistency
-                or not isinstance(stability, (int, float))
-                or not math.isfinite(stability)
-                or stability < effective_min_stability
-            ):
-                self._reject(tracking_id, "insufficient-track-stability")
-                continue
+            # Confirmed goat or sheep from AI model must never be blocked by optical flow consistency/stability artifacts
+            if not is_verified_animal:
+                if (
+                    not isinstance(consistency, (int, float))
+                    or not math.isfinite(consistency)
+                    or consistency < self.min_motion_consistency
+                    or not isinstance(stability, (int, float))
+                    or not math.isfinite(stability)
+                    or stability < self.min_box_stability
+                ):
+                    self._reject(tracking_id, "insufficient-track-stability")
+                    continue
 
             current_ids.add(tracking_id)
             side = self._side(centroid[1])

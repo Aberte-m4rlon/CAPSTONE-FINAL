@@ -297,6 +297,10 @@ class CameraService:
         if not self.is_online(1.0):
             self.discover_camera()
         url = self.stream_url(stream_path)
+        os.environ.setdefault(
+            "OPENCV_FFMPEG_CAPTURE_OPTIONS",
+            "rtsp_transport;tcp|buffer_size;2048000|max_delay;500000|flags;low_delay",
+        )
         parameters: list[int] = []
         if hasattr(cv2, "CAP_PROP_OPEN_TIMEOUT_MSEC"):
             parameters.extend([cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 8_000])
@@ -304,7 +308,8 @@ class CameraService:
             parameters.extend([cv2.CAP_PROP_READ_TIMEOUT_MSEC, 8_000])
         capture = cv2.VideoCapture(url, cv2.CAP_FFMPEG, parameters) if parameters else cv2.VideoCapture(url, cv2.CAP_FFMPEG)
         try:
-            capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            buffer_size = int(os.getenv("CAMERA_CAPTURE_BUFFER_SIZE", "2"))
+            capture.set(cv2.CAP_PROP_BUFFERSIZE, buffer_size)
         except Exception:
             pass
         with self._lock:

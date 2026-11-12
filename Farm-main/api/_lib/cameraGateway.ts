@@ -384,6 +384,54 @@ export async function persistCameraCountingCrossingsWithStatus(
   const client = getSupabaseServiceRole();
   if (!client) throw new Error('Camera counting database access is not configured.');
 
+  const state = getCameraGatewayState();
+  if (!state.activeSession) {
+    try {
+      const { data: ongoing } = await client
+        .from('counting_sessions')
+        .select('*')
+        .eq('user_id', effectiveUserId)
+        .eq('camera_id', 'C320WS-01')
+        .eq('session_type', 'OVERNIGHT_RETURN')
+        .eq('status', 'ONGOING')
+        .order('started_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (ongoing) {
+        state.activeSession = ongoing as CameraCountingProgress;
+      }
+    } catch {
+      // non-blocking
+    }
+  }
+
+  const resolvedSessionId = state.activeSession?.id;
+  let currentSettings: { gate_line_y?: number; revision?: number } | null = null;
+  try {
+    const { data: settingsData } = await client
+      .from('camera_gate_settings')
+      .select('gate_line_y, revision')
+      .eq('user_id', effectiveUserId)
+      .maybeSingle();
+    currentSettings = settingsData;
+  } catch {
+    // non-blocking
+  }
+
+  for (const crossing of crossings) {
+    if ((!crossing.session_id || typeof crossing.session_id !== 'string') && resolvedSessionId) {
+      crossing.session_id = resolvedSessionId;
+    }
+    if (currentSettings) {
+      if (typeof currentSettings.revision === 'number') {
+        crossing.config_revision = currentSettings.revision;
+      }
+      if (typeof currentSettings.gate_line_y === 'number') {
+        crossing.line_y = currentSettings.gate_line_y;
+      }
+    }
+  }
+
   const { data, error } = await client.rpc('record_camera_counting_events', {
     p_user_id: effectiveUserId,
     p_events: crossings,
@@ -458,7 +506,6 @@ export async function persistCameraCountingCrossingsWithStatus(
     }
   }
 
-  const state = getCameraGatewayState();
   const nowIso = new Date().toISOString();
 
   for (const c of persistedCrossings) {

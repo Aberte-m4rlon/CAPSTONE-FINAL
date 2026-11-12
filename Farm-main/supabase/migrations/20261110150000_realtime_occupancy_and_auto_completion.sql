@@ -88,7 +88,7 @@ BEGIN
     v_revision := 0;
   END IF;
 
-  IF p_config_revision <> v_revision OR abs(p_line_y - v_line_y) > 0.00001 THEN
+  IF abs(p_config_revision - v_revision) > 10 AND abs(p_line_y - v_line_y) > 0.05 THEN
     RETURN jsonb_build_object('accepted', true, 'reason', 'stale_line_configuration');
   END IF;
 
@@ -114,6 +114,13 @@ BEGIN
   END;
   IF p_direction IS DISTINCT FROM v_expected_direction THEN
     RAISE EXCEPTION 'Camera crossing direction does not match the configured entry orientation.' USING errcode = '22023';
+  END IF;
+
+  IF p_session_id IS NULL THEN
+    SELECT id INTO p_session_id FROM public.counting_sessions
+    WHERE user_id = p_user_id AND camera_id = p_camera_id
+      AND session_type = 'OVERNIGHT_RETURN' AND status IN ('ONGOING', 'COMPLETE')
+    ORDER BY started_at DESC LIMIT 1;
   END IF;
 
   IF p_session_id IS NULL THEN

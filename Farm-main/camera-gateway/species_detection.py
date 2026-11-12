@@ -37,10 +37,7 @@ except ImportError:
 # and the left pen upright fence railing. Note: Walkways and gate corridors are strictly
 # preserved so walking animals are never discarded.
 DEFAULT_STATIC_BACKGROUND_REGIONS = (
-    (0.00, 0.00, 0.98, 0.18),  # Top roof rafters and crossbeams across ceiling
-    (0.08, 0.52, 0.22, 0.76),  # Blue plastic water/feed bucket on left walkway
-    (0.52, 0.52, 0.74, 0.76),  # Round floor feed basin
-    (0.08, 0.18, 0.20, 0.55),  # Left fence upright railing post
+    (0.00, 0.00, 0.98, 0.12),  # Top roof rafters / ceiling edge only; all ground floor and gate paths are open
 )
 DEFAULT_ROBOFLOW_API_URL = "https://serverless.roboflow.com"
 DEFAULT_ROBOFLOW_MODEL_ID = "animal-detect-8sepq/2"
@@ -577,7 +574,7 @@ class SpeciesDetectionWorker:
                 raise ValueError("OpenCV could not encode the detector frame.")
             files = {"image": ("camera.jpg", encoded.tobytes(), "image/jpeg")}
             headers = {"X-API-Key": self.api_key}
-            timeout = (2.0, max(5.0, self.interval * 3.0))
+            timeout = (3.0, max(12.0, self.interval * 4.0))
             response = session.post(
                 self.detector_url + ("?diagnostics=1" if self._debug_enabled else ""),
                 files=files,

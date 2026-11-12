@@ -307,18 +307,18 @@ class LocalCameraCounter:
         return GateCrossingTracker(
             line_y=self.line_y,
             entry_flow=self.entry_flow,
-            hysteresis=_env_float("CAMERA_CROSSING_HYSTERESIS", 0.03, 0.01, 0.15),
+            hysteresis=_env_float("CAMERA_CROSSING_HYSTERESIS", 0.025, 0.01, 0.15),
             max_gap_seconds=min(
-                _env_float("CAMERA_CROSSING_MAX_GAP_SECONDS", 6.0, 0.5, 30.0),
+                _env_float("CAMERA_CROSSING_MAX_GAP_SECONDS", 8.0, 0.5, 30.0),
                 track_timeout * 0.75,
             ),
-            duplicate_window_seconds=_env_float("CAMERA_CROSSING_COOLDOWN_SECONDS", 2.0, 0.0, 30.0),
+            duplicate_window_seconds=_env_float("CAMERA_CROSSING_COOLDOWN_SECONDS", 1.5, 0.0, 30.0),
             track_ttl_seconds=track_timeout,
-            min_origin_hits=_env_int("CAMERA_CROSSING_ORIGIN_FRAMES", 2, 1, 20),
+            min_origin_hits=_env_int("CAMERA_CROSSING_ORIGIN_FRAMES", 1, 1, 20),
             min_candidate_hits=_env_int("CAMERA_CROSSING_CONFIRM_FRAMES", 2, 2, 20),
-            min_displacement_px=_env_float("CAMERA_CROSSING_MIN_DISPLACEMENT_PX", 16.0, 1.0, 250.0),
-            min_motion_consistency=_env_float("CAMERA_MOTION_MIN_CONSISTENCY", 0.35, 0.1, 1.0),
-            min_box_stability=_env_float("CAMERA_MOTION_MIN_BOX_STABILITY", 0.08, 0.02, 0.9),
+            min_displacement_px=_env_float("CAMERA_CROSSING_MIN_DISPLACEMENT_PX", 12.0, 1.0, 250.0),
+            min_motion_consistency=_env_float("CAMERA_MOTION_MIN_CONSISTENCY", 0.20, 0.05, 1.0),
+            min_box_stability=_env_float("CAMERA_MOTION_MIN_BOX_STABILITY", 0.05, 0.01, 0.9),
         )
 
     def set_gate_settings(
