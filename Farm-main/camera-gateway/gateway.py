@@ -546,7 +546,8 @@ def run_inference_worker(
                     if snapshot is not None:
                         last_species_sequence = snapshot.sequence
                         snapshot_age = time.monotonic() - snapshot.captured_at
-                        if 0.0 <= snapshot_age <= 2.5:
+                        max_snapshot_age = float(os.getenv("CAMERA_MAX_SNAPSHOT_AGE_SECONDS", "10.0"))
+                        if 0.0 <= snapshot_age <= max_snapshot_age:
                             detector_kwargs = {
                                 "species_detections": [dict(item) for item in snapshot.detections],
                                 "detector_timestamp": snapshot.captured_at,

@@ -228,7 +228,7 @@ class LocalCameraCounter:
         self._global_light_delta = self.motion_config.global_light_delta
         self._global_changed_pixel_ratio = self.motion_config.global_changed_pixel_ratio
         self._motion_tracker = SignificantMotionTracker(MotionTrackerConfig.from_env())
-        self._track_reset_gap_seconds = _env_float("CAMERA_TRACK_RESET_GAP_SECONDS", 2.0, 0.5, 30.0)
+        self._track_reset_gap_seconds = _env_float("CAMERA_TRACK_RESET_GAP_SECONDS", 15.0, 1.0, 60.0)
         self._background_lost_grace_seconds = _env_float(
             "CAMERA_BACKGROUND_LOST_GRACE_SECONDS", 0.75, 0.2, 5.0,
         )
@@ -242,7 +242,7 @@ class LocalCameraCounter:
             "CAMERA_HYBRID_SINGLE_HIT_CONFIDENCE", 0.50, 0.30, 0.95,
         )
         self._hybrid_night_confidence = _env_float(
-            "CAMERA_NIGHT_CONFIDENCE_THRESHOLD", 0.28, 0.20, 0.90,
+            "CAMERA_NIGHT_CONFIDENCE_THRESHOLD", 0.15, 0.10, 0.90,
         )
         self._night_enhance_enabled = os.getenv("CAMERA_NIGHT_ENHANCE_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
         self._is_night_mode = False
@@ -954,10 +954,11 @@ class LocalCameraCounter:
             self._night_luminance = lum
             self._night_saturation = sat
 
+        max_detector_age = _env_float("CAMERA_MAX_SNAPSHOT_AGE_SECONDS", 10.0, 1.0, 30.0)
         fresh = (
             species_detections is not None
             and detector_timestamp is not None
-            and 0 <= now - detector_timestamp <= 2.5
+            and 0 <= now - detector_timestamp <= max_detector_age
         )
         if fresh:
             for detection in species_detections or []:

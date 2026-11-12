@@ -324,7 +324,7 @@ class CameraInferenceTests(unittest.TestCase):
                 "movement_consistency": 0.9, "box_stability": 0.9,
             }], 240, now=1.0, frame_width=320)
 
-            result = counter.process(frame, frame_timestamp=13.0)
+            result = counter.process(frame, frame_timestamp=10.0 + counter._track_reset_gap_seconds + 1.0)
 
             self.assertEqual(result["predictions"], [])
             self.assertEqual(counter._frames_seen, 1)

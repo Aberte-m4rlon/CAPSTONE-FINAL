@@ -32,12 +32,12 @@ except ImportError:
 # Fixed Tapo gate-camera background infrastructure:
 # 1. Top ceiling rafters and upper wooden beams
 # 2. Right vertical bamboo post/slats
-# 3. Blue plastic water/feed bucket on the left slatted walkway
-# 4. Floor round feed basin/tray on the lower right
-# 5. Left pen upright fence railing
+# Fixed Tapo gate-camera background infrastructure: the upper ceiling crossbeams/rafters,
+# the blue feed/water bucket on the far left walkway, the round floor basin,
+# and the left pen upright fence railing. Note: Walkways and gate corridors are strictly
+# preserved so walking animals are never discarded.
 DEFAULT_STATIC_BACKGROUND_REGIONS = (
     (0.00, 0.00, 0.98, 0.18),  # Top roof rafters and crossbeams across ceiling
-    (0.63, 0.35, 0.79, 0.85),  # Right vertical bamboo post/slats
     (0.08, 0.52, 0.22, 0.76),  # Blue plastic water/feed bucket on left walkway
     (0.52, 0.52, 0.74, 0.76),  # Round floor feed basin
     (0.08, 0.18, 0.20, 0.55),  # Left fence upright railing post
