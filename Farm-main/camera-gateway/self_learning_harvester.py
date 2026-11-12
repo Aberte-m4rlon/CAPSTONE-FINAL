@@ -228,3 +228,4 @@ class SelfLearningHarvester:
 
     def close(self) -> None:
         self._running = False
+

@@ -122,8 +122,12 @@ class GateCrossingTracker:
             confidence = prediction.get("confidence")
             consistency = prediction.get("movement_consistency", confidence)
             stability = prediction.get("box_stability", 1.0)
-            is_verified_animal = animal_type in {"goat", "sheep"} and isinstance(confidence, (int, float)) and confidence >= 0.20
-            effective_min_consistency = 0.20 if is_verified_animal else self.min_motion_consistency
+            is_verified_animal = (
+                animal_type in {"goat", "sheep"}
+                and isinstance(confidence, (int, float))
+                and confidence >= 0.12
+            )
+            effective_min_consistency = 0.15 if is_verified_animal else self.min_motion_consistency
             effective_min_stability = 0.05 if is_verified_animal else self.min_box_stability
             if (
                 not isinstance(consistency, (int, float))

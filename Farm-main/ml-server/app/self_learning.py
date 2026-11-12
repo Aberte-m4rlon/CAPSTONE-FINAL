@@ -438,3 +438,4 @@ def get_self_learning_status() -> dict[str, Any]:
         "last_training_summary": _last_training_summary,
         "model_status": model_status(),
     }
+

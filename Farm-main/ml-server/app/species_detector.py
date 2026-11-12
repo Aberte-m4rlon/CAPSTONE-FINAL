@@ -628,11 +628,10 @@ def detect(
                 norm_cx = ((x1 + x2) / 2.0) / max(1, image.width)
                 norm_cy = ((y1 + y2) / 2.0) / max(1, image.height)
                 if image.width >= 320 and image.height >= 240 and (
-                    (0.35 <= norm_cx <= 0.88 and 0.00 <= norm_cy <= 0.22) or
+                    (0.00 <= norm_cx <= 0.98 and 0.00 <= norm_cy <= 0.18) or
                     (0.63 <= norm_cx <= 0.79 and 0.35 <= norm_cy <= 0.85 and aspect < 0.70) or
                     (0.08 <= norm_cx <= 0.22 and 0.52 <= norm_cy <= 0.76) or
-                    (0.65 <= norm_cx <= 0.98 and 0.58 <= norm_cy <= 0.96) or
-                    (0.52 <= norm_cx <= 0.72 and 0.62 <= norm_cy <= 0.86) or
+                    (0.52 <= norm_cx <= 0.74 and 0.52 <= norm_cy <= 0.76) or
                     (0.08 <= norm_cx <= 0.20 and 0.18 <= norm_cy <= 0.55 and aspect < 0.65)
                 ):
                     reasons.append("static_infrastructure_artifact")

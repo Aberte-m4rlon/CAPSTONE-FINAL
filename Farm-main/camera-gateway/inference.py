@@ -1052,6 +1052,9 @@ class LocalCameraCounter:
         for _tracking_id, flow_box in flow_boxes:
             boxes.append(flow_box)
 
+        active_single_hit_conf = (
+            self._hybrid_night_confidence if is_night else self._hybrid_single_hit_confidence
+        )
         update = self._motion_tracker.update(
             boxes,
             now,
@@ -1060,7 +1063,7 @@ class LocalCameraCounter:
             detector_observations=detector_observations,
             detector_at=detector_timestamp if fresh else None,
             require_detector_confirmation=True,
-            single_hit_confidence=self._hybrid_single_hit_confidence,
+            single_hit_confidence=active_single_hit_conf,
         )
         # Optical flow can keep finding stationary wood texture forever. In
         # hybrid mode it may bridge detector updates, but it cannot renew the

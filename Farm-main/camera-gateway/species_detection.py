@@ -36,11 +36,10 @@ except ImportError:
 # 4. Floor round feed basin/tray on the lower right
 # 5. Left pen upright fence railing
 DEFAULT_STATIC_BACKGROUND_REGIONS = (
-    (0.35, 0.00, 0.88, 0.22),  # Top roof rafters and crossbeams
+    (0.00, 0.00, 0.98, 0.18),  # Top roof rafters and crossbeams across ceiling
     (0.63, 0.35, 0.79, 0.85),  # Right vertical bamboo post/slats
     (0.08, 0.52, 0.22, 0.76),  # Blue plastic water/feed bucket on left walkway
-    (0.65, 0.58, 0.98, 0.96),  # Round floor feed basin on lower-right walkway floor
-    (0.52, 0.62, 0.72, 0.86),  # Floor feed pan zone
+    (0.52, 0.52, 0.74, 0.76),  # Round floor feed basin
     (0.08, 0.18, 0.20, 0.55),  # Left fence upright railing post
 )
 DEFAULT_ROBOFLOW_API_URL = "https://serverless.roboflow.com"
