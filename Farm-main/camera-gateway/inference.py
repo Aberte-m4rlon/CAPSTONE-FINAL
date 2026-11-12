@@ -17,6 +17,15 @@ from crossing_outbox import CrossingOutbox
 from event_tracker import GateCrossingTracker
 from motion_tracker import Box, MotionObservation, MotionTrackerConfig, MotionUpdate, SignificantMotionTracker
 
+try:
+    from night_vision import detect_night_mode, enhance_night_grayscale
+except ImportError:
+    try:
+        from .night_vision import detect_night_mode, enhance_night_grayscale
+    except ImportError:
+        detect_night_mode = None
+        enhance_night_grayscale = None
+
 
 RejectedRegion = tuple[int, int, int, int, str]
 ROOT = Path(__file__).resolve().parent
@@ -232,6 +241,13 @@ class LocalCameraCounter:
         self._hybrid_single_hit_confidence = _env_float(
             "CAMERA_HYBRID_SINGLE_HIT_CONFIDENCE", 0.50, 0.30, 0.95,
         )
+        self._hybrid_night_confidence = _env_float(
+            "CAMERA_NIGHT_CONFIDENCE_THRESHOLD", 0.28, 0.20, 0.90,
+        )
+        self._night_enhance_enabled = os.getenv("CAMERA_NIGHT_ENHANCE_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+        self._is_night_mode = False
+        self._night_luminance = 0.0
+        self._night_saturation = 0.0
         self._frames_seen = 0
         self._previous_gray: np.ndarray | None = None
         self._previous_hsv: np.ndarray | None = None
@@ -709,11 +725,17 @@ class LocalCameraCounter:
         previous_gray: np.ndarray | None,
         current_gray: np.ndarray,
         at: float,
+        is_night: bool = False,
     ) -> list[tuple[str, Box]]:
         if previous_gray is None or previous_gray.shape != current_gray.shape:
             return []
+        p_gray = previous_gray
+        c_gray = current_gray
+        if is_night and self._night_enhance_enabled and enhance_night_grayscale is not None:
+            p_gray = enhance_night_grayscale(previous_gray, clip_limit=2.0)
+            c_gray = enhance_night_grayscale(current_gray, clip_limit=2.0)
         flow_boxes: list[tuple[str, Box]] = []
-        height, width = current_gray.shape[:2]
+        height, width = c_gray.shape[:2]
         tracks = [track for track in self._motion_tracker.tracking_state().get("tracks", [])
                   if track.get("confirmed")
                   and at - float(track.get("last_seen_at", at))
@@ -739,10 +761,11 @@ class LocalCameraCounter:
                 if right > left and bottom > top:
                     roi_mask[top - y1:bottom - y1, left - x1:right - x1] = 0
             corners = self.motion_config.flow_priority_max_corners if track.get("priority") else self.motion_config.flow_max_corners
+            flow_qual = min(self.motion_config.flow_quality_level, 0.02) if is_night else self.motion_config.flow_quality_level
             points = cv2.goodFeaturesToTrack(
-                previous_gray[y1:y2, x1:x2],
+                p_gray[y1:y2, x1:x2],
                 maxCorners=corners,
-                qualityLevel=self.motion_config.flow_quality_level,
+                qualityLevel=flow_qual,
                 minDistance=max(1.0, self.motion_config.flow_min_distance - (1.0 if track.get("priority") else 0.0)),
                 mask=roi_mask,
                 blockSize=self.motion_config.flow_block_size,
@@ -752,8 +775,8 @@ class LocalCameraCounter:
             points[:, 0, 0] += x1
             points[:, 0, 1] += y1
             moved, status, errors = cv2.calcOpticalFlowPyrLK(
-                previous_gray,
-                current_gray,
+                p_gray,
+                c_gray,
                 points,
                 None,
                 winSize=(21, 21),
@@ -766,8 +789,8 @@ class LocalCameraCounter:
             if errors is not None:
                 valid &= errors.reshape(-1) < self.motion_config.flow_max_lk_error
             returned, returned_status, returned_errors = cv2.calcOpticalFlowPyrLK(
-                current_gray,
-                previous_gray,
+                c_gray,
+                p_gray,
                 moved,
                 None,
                 winSize=(21, 21),
@@ -924,6 +947,13 @@ class LocalCameraCounter:
         scale_y = height / max(1, original_height)
         detections: list[tuple[Box, dict[str, Any]]] = []
         static_detection_rejections = 0
+        is_night = False
+        if self._night_enhance_enabled and detect_night_mode is not None:
+            is_night, lum, sat = detect_night_mode(frame)
+            self._is_night_mode = is_night
+            self._night_luminance = lum
+            self._night_saturation = sat
+
         fresh = (
             species_detections is not None
             and detector_timestamp is not None
@@ -935,7 +965,8 @@ class LocalCameraCounter:
                     continue
                 confidence = detection.get("confidence")
                 raw_box = detection.get("bbox")
-                min_conf = min(0.45, self._hybrid_single_hit_confidence)
+                target_min_conf = self._hybrid_night_confidence if is_night else self._hybrid_single_hit_confidence
+                min_conf = min(0.45, target_min_conf)
                 if not isinstance(confidence, (int, float)) or confidence < min_conf or not isinstance(raw_box, dict):
                     continue
                 try:
@@ -997,7 +1028,16 @@ class LocalCameraCounter:
                     str(track.get("tracking_id")),
                     reason="static_background_region",
                 )
-        raw_flow_boxes = [] if detections else self._optical_flow_boxes(self._previous_gray, blurred, now)
+        # Check for sudden IR-cut filter transition (day/night click)
+        is_ir_transition = False
+        if self._previous_gray is not None and self._previous_gray.shape == blurred.shape:
+            raw_diff = float(np.mean(cv2.absdiff(blurred, self._previous_gray)))
+            if raw_diff >= 45.0:
+                is_ir_transition = True
+
+        raw_flow_boxes = [] if (detections or is_ir_transition) else self._optical_flow_boxes(
+            self._previous_gray, blurred, now, is_night=is_night
+        )
         flow_boxes = []
         for tracking_id, flow_box in raw_flow_boxes:
             if self._in_hybrid_static_background(flow_box, width, height):
@@ -1056,6 +1096,10 @@ class LocalCameraCounter:
             "optical_flow_tracks": len(flow_boxes),
             "static_background_rejections": static_detection_rejections,
             "detector_timeout_expirations": len(detector_timeout_ids),
+            "night_mode": self._is_night_mode,
+            "mean_luminance": round(self._night_luminance, 1),
+            "mean_saturation": round(self._night_saturation, 1),
+            "ir_transition": is_ir_transition,
             "detector_timestamp_age_ms": round(max(0.0, now - detector_timestamp) * 1000, 1)
             if fresh and detector_timestamp is not None else None,
         }

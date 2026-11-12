@@ -19,6 +19,15 @@ import cv2
 import numpy as np
 import requests
 
+try:
+    from night_vision import detect_night_mode, enhance_night_frame
+except ImportError:
+    try:
+        from .night_vision import detect_night_mode, enhance_night_frame
+    except ImportError:
+        detect_night_mode = None
+        enhance_night_frame = None
+
 
 # Fixed Tapo gate-camera background infrastructure: the upper-right crossbeam,
 # the right vertical bamboo post (box 81 artifact), the blue bucket on the walkway,
@@ -131,6 +140,11 @@ class SpeciesDetectionWorker:
         self._last_success_at: float | None = None
         self._api_calls = 0
         self._observed_classes: tuple[str, ...] = ()
+        self.night_enhance_enabled = os.getenv("CAMERA_NIGHT_ENHANCE_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+        self.night_clahe_clip = float(os.getenv("CAMERA_NIGHT_CLAHE_CLIP", "2.2"))
+        self._is_night = False
+        self._last_lum = 0.0
+        self._last_sat = 0.0
 
     @classmethod
     def from_env(cls, *, logger: logging.Logger | None = None) -> SpeciesDetectionWorker | None:
@@ -308,6 +322,9 @@ class SpeciesDetectionWorker:
                 "effective_interval_seconds": round(self.interval, 2),
                 "request_timeout_seconds": self.request_timeout_seconds,
                 "observed_classes": list(self._observed_classes),
+                "night_mode": self._is_night,
+                "mean_luminance": round(self._last_lum, 1),
+                "mean_saturation": round(self._last_sat, 1),
                 "last_error": self._last_error,
             }
 
@@ -533,6 +550,13 @@ class SpeciesDetectionWorker:
     def _detect(self, session: requests.Session, frame: np.ndarray, captured_at: float) -> None:
         height, width = frame.shape[:2]
         started = time.perf_counter()
+        is_night = False
+        lum = 0.0
+        sat = 0.0
+        if self.night_enhance_enabled and detect_night_mode is not None:
+            is_night, lum, sat = detect_night_mode(frame)
+            if is_night and enhance_night_frame is not None:
+                frame = enhance_night_frame(frame, clip_limit=self.night_clahe_clip)
         if self.backend == "roboflow":
             input_frame = frame
             if frame.ndim == 2:
@@ -575,6 +599,9 @@ class SpeciesDetectionWorker:
             self._sequence += 1
             self._inferences += 1
             self._ready = True
+            self._is_night = is_night
+            self._last_lum = lum
+            self._last_sat = sat
             self._excluded_detections += len(all_rejected)
             self._failure_streak = 0
             self._last_success_at = now

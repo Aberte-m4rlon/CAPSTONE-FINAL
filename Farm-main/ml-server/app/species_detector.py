@@ -500,12 +500,42 @@ def detect(
 ) -> dict[str, Any]:
     started = time.perf_counter()
     try:
-        people = [] if ALLOW_ANY_OBJECT_AS_GOAT else _person_boxes(image, device=device)
+        np_img = np.asarray(image)
+        is_night = False
+        lum = 0.0
+        sat = 0.0
+        if np_img.size > 0 and np_img.ndim >= 2:
+            if np_img.ndim == 2:
+                is_night = True
+                lum = float(np.mean(np_img))
+            else:
+                hsv = cv2.cvtColor(np_img, cv2.COLOR_RGB2HSV)
+                sat = float(np.mean(hsv[:, :, 1]))
+                lum = float(np.mean(hsv[:, :, 2]))
+                is_night = (sat <= 18.0) or (lum <= 80.0)
+
+        inference_image = image
+        if is_night and np_img.size > 0:
+            if np_img.ndim == 2:
+                clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
+                enhanced_gray = clahe.apply(np_img)
+                enhanced_rgb = cv2.cvtColor(enhanced_gray, cv2.COLOR_GRAY2RGB)
+                inference_image = Image.fromarray(enhanced_rgb)
+            else:
+                lab = cv2.cvtColor(np_img, cv2.COLOR_RGB2LAB)
+                l, a, b = cv2.split(lab)
+                clahe = cv2.createCLAHE(clipLimit=2.2, tileGridSize=(8, 8))
+                enhanced_l = clahe.apply(l)
+                enhanced_rgb = cv2.cvtColor(cv2.merge([enhanced_l, a, b]), cv2.COLOR_LAB2RGB)
+                inference_image = Image.fromarray(enhanced_rgb)
+
+        effective_conf = min(CONFIDENCE_THRESHOLD, 0.28) if is_night else CONFIDENCE_THRESHOLD
+        people = [] if ALLOW_ANY_OBJECT_AS_GOAT else _person_boxes(inference_image, device=device)
         model = _load_model()
         if persist_tracking:
             result = model.track(
-                image,
-                conf=CONFIDENCE_THRESHOLD,
+                inference_image,
+                conf=effective_conf,
                 imgsz=IMAGE_SIZE,
                 max_det=MAX_DETECTIONS,
                 tracker="bytetrack.yaml",
@@ -515,15 +545,15 @@ def detect(
             )[0]
         else:
             predict_kwargs: dict[str, Any] = {
-                "conf": CONFIDENCE_THRESHOLD,
+                "conf": effective_conf,
                 "imgsz": IMAGE_SIZE,
                 "max_det": MAX_DETECTIONS,
                 "verbose": False,
             }
             try:
-                result = model.predict(image, iou=0.40, **predict_kwargs)[0]
+                result = model.predict(inference_image, iou=0.40, **predict_kwargs)[0]
             except TypeError:
-                result = model.predict(image, **predict_kwargs)[0]
+                result = model.predict(inference_image, **predict_kwargs)[0]
         names = model.names
         predictions: list[dict[str, Any]] = []
         raw_detections: list[dict[str, Any]] = []
@@ -690,6 +720,9 @@ def detect(
             "model_version": MODEL_VERSION,
             "inference_ms": round(latency_ms, 2),
             "image": {"width": image.width, "height": image.height},
+            "night_mode": is_night,
+            "mean_luminance": round(lum, 1),
+            "mean_saturation": round(sat, 1),
         }
         if include_debug:
             response["developer_diagnostics"] = {

@@ -264,6 +264,29 @@ class SpeciesDetectionResponseTests(unittest.TestCase):
             {"sheep": "14", "goat": "27"},
         )
 
+    def test_night_vision_ir_monochrome_triggers_night_mode(self):
+        # Infrared monochrome image (B=G=R, saturation=0)
+        ir_image = Image.new("RGB", (320, 240), color=(100, 100, 100))
+        boxes = [_FakeBox(0, 0.85, [50, 50, 120, 140])]
+        model = _FakeSpeciesModel(boxes)
+        with patch.object(species_detector, "_model", model), patch.object(species_detector, "_person_boxes", return_value=[]):
+            result = species_detector.detect(ir_image)
+        self.assertTrue(result["night_mode"])
+        self.assertAlmostEqual(result["mean_saturation"], 0.0, places=1)
+        self.assertEqual(len(result["predictions"]), 1)
+        self.assertEqual(result["predictions"][0]["class"], "goat")
+
+    def test_daylight_color_does_not_trigger_night_mode(self):
+        # Vivid green image
+        daylight_image = Image.new("RGB", (320, 240), color=(40, 180, 50))
+        boxes = [_FakeBox(1, 0.89, [50, 50, 120, 140])]
+        model = _FakeSpeciesModel(boxes)
+        with patch.object(species_detector, "_model", model), patch.object(species_detector, "_person_boxes", return_value=[]):
+            result = species_detector.detect(daylight_image)
+        self.assertFalse(result["night_mode"])
+        self.assertGreater(result["mean_saturation"], 18.0)
+        self.assertEqual(len(result["predictions"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
