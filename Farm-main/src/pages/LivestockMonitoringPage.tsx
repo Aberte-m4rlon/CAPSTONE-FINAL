@@ -2916,7 +2916,7 @@ export function LivestockMonitoringPage() {
     ? selectedFarmCountingSession.period_ends_at
     : selectedFarmCountingSession?.ended_at ?? selectedFarmCountingSession?.period_ends_at ?? null;
   const farmReturnedTotal = selectedFarmCountingSession?.inside_total
-    ?? (liveEntryCount > 0 || liveExitCount > 0 ? Math.max(0, liveEntryCount - liveExitCount) : null);
+    ?? (liveEntryCount > 0 ? liveEntryCount : null);
   const farmExpectedTotal = selectedFarmCountingSession?.required_total ?? (pageLoading ? null : activeFarmAnimalTotal);
   const farmRemainingTotal = farmReturnedTotal === null || farmExpectedTotal === null
     ? null
@@ -3131,19 +3131,6 @@ export function LivestockMonitoringPage() {
                     >
                       Pumasok: {selectedFarmCountingSession?.status === 'ONGOING' ? selectedFarmCountingSession.entry_event_count : liveEntryCount}
                     </div>
-                    <div
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 800,
-                        background: 'rgba(15, 23, 42, 0.85)',
-                        color: '#f87171',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      Lumabas: {selectedFarmCountingSession?.status === 'ONGOING' ? selectedFarmCountingSession.exit_event_count : liveExitCount}
-                    </div>
                     {selectedFarmCountingSession?.status === 'ONGOING' && (
                       <div
                         style={{
@@ -3279,15 +3266,9 @@ export function LivestockMonitoringPage() {
                     <span>GATE</span>
                     <div className="gate-flow-badges">
                       {farmGateEntryFlow === 'top-to-bottom' ? (
-                        <>
-                          <span className="gate-flow-indicator is-pumasok">↓ Pababa = Pumasok</span>
-                          <span className="gate-flow-indicator is-lumabas">↑ Pataas = Lumabas</span>
-                        </>
+                        <span className="gate-flow-indicator is-pumasok">↓ Pababa = Pumasok (Auto-Count)</span>
                       ) : (
-                        <>
-                          <span className="gate-flow-indicator is-pumasok">↑ Pataas = Pumasok</span>
-                          <span className="gate-flow-indicator is-lumabas">↓ Pababa = Lumabas</span>
-                        </>
+                        <span className="gate-flow-indicator is-pumasok">↑ Pataas = Pumasok (Auto-Count)</span>
                       )}
                     </div>
                   </div>
@@ -3298,7 +3279,7 @@ export function LivestockMonitoringPage() {
               <span>RETURNED / EXPECTED</span>
               <strong>{farmReturnedTotal ?? (selectedFarmCountingSession ? 0 : '—')} / {farmExpectedTotal ?? activeFarmAnimalTotal}</strong>
               <small>{farmRemainingTotal === null ? `${activeFarmAnimalTotal} REMAINING` : `${farmRemainingTotal} REMAINING`}</small>
-              <small>Kasalukuyang bilang mula sa kumpirmadong pasok at labas; {activeFarmAnimalTotal} aktibong hayop sa Mga Hayop ({activeGoats.length} kambing, {activeSheep.length} tupa).</small>
+              <small>Kasalukuyang bilang mula sa kumpirmadong pagpasok sa kulungan; {activeFarmAnimalTotal} aktibong hayop sa Mga Hayop ({activeGoats.length} kambing, {activeSheep.length} tupa).</small>
               <span className="gate-cctv-monitoring-state">
                 {selectedFarmCountingSession?.status === 'ONGOING'
                   ? 'MONITORING'
@@ -3338,7 +3319,7 @@ export function LivestockMonitoringPage() {
                   opacity: isTogglingGateDirection ? 0.6 : 1,
                   boxShadow: '0 2px 8px rgba(27, 77, 62, 0.25)',
                 }}
-                title="Pindutin para baligtarin ang direksyon ng pumasok at lumabas"
+                title="Pindutin para baligtarin ang direksyon ng pagpasok"
               >
                 ⇄ {farmGateEntryFlow === 'top-to-bottom' ? 'Baligtarin: Gawing Pataas = Pumasok' : 'Baligtarin: Gawing Pababa = Pumasok'}
               </button>
@@ -3368,17 +3349,17 @@ export function LivestockMonitoringPage() {
                   </small>
                 </div>
                 <div className="gate-counting-note" aria-label="Historical crossings">
-                  Entries: {selectedFarmCountingSession.entry_event_count} · Exits: {selectedFarmCountingSession.exit_event_count}
+                  Kumpirmadong Pumasok: {selectedFarmCountingSession.entry_event_count} hayop
                 </div>
                 {selectedFarmCountingSession.status !== 'ONGOING' && (selectedFarmCountingSession.occupancy_anomaly_count ?? 0) > 0 && (
                   <div className="gate-counting-note is-warning" role="alert">
                     Occupancy anomaly recorded {selectedFarmCountingSession.occupancy_anomaly_count} time(s). Review the crossing history before relying on this count.
                   </div>
                 )}
-                {recentActiveFarmCrossing && (
+                {recentActiveFarmCrossing && recentActiveFarmCrossing.direction === 'entry' && (
                   <div className="gate-counting-note is-success" role="status" aria-live="polite">
-                    {recentActiveFarmCrossing.direction === 'entry' ? '↓ Pumasok' : '↑ Lumabas'} ·
-                    {' '}kumpirmadong pagtawid, tracking {recentActiveFarmCrossing.tracking_id}
+                    {farmGateEntryFlow === 'top-to-bottom' ? '↓ Pumasok' : '↑ Pumasok'} ·
+                    {' '}kumpirmadong pagpasok, tracking {recentActiveFarmCrossing.tracking_id}
                     {recentActiveFarmCrossing.animal_type === 'unknown' ? ' · hindi nakilala ang species' : ''}
                   </div>
                 )}

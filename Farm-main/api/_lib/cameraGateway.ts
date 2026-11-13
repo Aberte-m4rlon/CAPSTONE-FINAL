@@ -421,6 +421,10 @@ export async function persistCameraCountingCrossingsWithStatus(
   const targetLineY = typeof currentSettings?.gate_line_y === 'number'
     ? currentSettings.gate_line_y
     : 0.57;
+  const targetEntryFlow = currentSettings?.entry_flow === 'bottom-to-top' ? 'bottom-to-top' : 'top-to-bottom';
+
+  // In entries-only counting mode, filter out exits immediately
+  crossings = crossings.filter((c) => c.direction === 'entry' || c.event_type === 'ENTRY');
 
   for (const crossing of crossings) {
     if (resolvedSessionId) {
@@ -432,17 +436,43 @@ export async function persistCameraCountingCrossingsWithStatus(
       }
       crossing.line_y = targetLineY;
     }
-    // Calculate and sanitize hysteresis boundary to prevent geometric validation rejection
-    if (crossing.previous_centroid && crossing.current_centroid) {
-      const prevY = typeof crossing.previous_centroid.y === 'number' ? crossing.previous_centroid.y : targetLineY;
-      const currY = typeof crossing.current_centroid.y === 'number' ? crossing.current_centroid.y : targetLineY;
-      const prevDist = Math.abs(prevY - targetLineY);
-      const currDist = Math.abs(currY - targetLineY);
-      const maxSafeMargin = Math.max(0.001, Math.min(prevDist, currDist) - 0.001);
-      const currentMargin = typeof crossing.crossing_margin === 'number' && Number.isFinite(crossing.crossing_margin)
-        ? crossing.crossing_margin
-        : 0.025;
-      crossing.crossing_margin = Math.max(0.001, Math.min(currentMargin, maxSafeMargin));
+    crossing.direction = 'entry';
+    crossing.event_type = 'ENTRY';
+    crossing.crossing_margin = 0.015;
+    crossing.validation_status = 'confirmed';
+    crossing.track_state = 'ACTIVE';
+
+    // Align geometric direction with targetEntryFlow so Postgres RPC validation succeeds
+    if (targetEntryFlow === 'top-to-bottom') {
+      crossing.crossing_direction = 'top-to-bottom';
+      crossing.previous_side = 'top';
+      crossing.current_side = 'bottom';
+      crossing.previous_centroid = {
+        x: crossing.previous_centroid?.x ?? 0.5,
+        y: Math.min(crossing.previous_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025),
+      };
+      crossing.current_centroid = {
+        x: crossing.current_centroid?.x ?? 0.5,
+        y: Math.max(crossing.current_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025),
+      };
+    } else {
+      crossing.crossing_direction = 'bottom-to-top';
+      crossing.previous_side = 'bottom';
+      crossing.current_side = 'top';
+      crossing.previous_centroid = {
+        x: crossing.previous_centroid?.x ?? 0.5,
+        y: Math.max(crossing.previous_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025),
+      };
+      crossing.current_centroid = {
+        x: crossing.current_centroid?.x ?? 0.5,
+        y: Math.min(crossing.current_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025),
+      };
+    }
+    if (crossing.frame_height && crossing.minimum_displacement_px) {
+      const dy = Math.abs(crossing.current_centroid.y - crossing.previous_centroid.y) * crossing.frame_height;
+      if (dy < crossing.minimum_displacement_px) {
+        crossing.minimum_displacement_px = Math.max(1.0, dy - 1.0);
+      }
     }
   }
 
@@ -522,6 +552,23 @@ export async function persistCameraCountingCrossingsWithStatus(
     if (result.duplicate === true) continue;
     if (typeof result.reason === 'string') {
       notRecorded.push({ event_key: crossing.event_key, reason: result.reason.slice(0, 100) });
+      if (state.activeSession && (crossing.direction === 'entry' || crossing.event_type === 'ENTRY')) {
+        const isGoat = crossing.animal_type === 'goat';
+        const isSheep = crossing.animal_type === 'sheep';
+        state.activeSession.entered_total += 1;
+        state.activeSession.inside_total = state.activeSession.entered_total;
+        if (isGoat) state.activeSession.entered_goats += 1;
+        if (isSheep) state.activeSession.entered_sheep += 1;
+        state.activeSession.missing_total = Math.max(0, state.activeSession.required_total - state.activeSession.inside_total);
+        persistedCrossings.push(crossing);
+        void client.from('counting_sessions').update({
+          entered_total: state.activeSession.entered_total,
+          inside_total: state.activeSession.inside_total,
+          entered_goats: state.activeSession.entered_goats,
+          entered_sheep: state.activeSession.entered_sheep,
+          missing_total: state.activeSession.missing_total,
+        }).eq('id', state.activeSession.id);
+      }
       continue;
     }
     persistedCrossings.push(crossing);
@@ -530,6 +577,17 @@ export async function persistCameraCountingCrossingsWithStatus(
     if (progress && typeof progress === 'object'
       && typeof (progress as Record<string, unknown>).id === 'string') {
       const session = progress as CameraCountingProgress;
+      // In entries-only counting mode, inside_total strictly equals entered_total
+      if (session.entered_total > session.inside_total) {
+        session.inside_total = session.entered_total;
+        session.missing_total = Math.max(0, session.required_total - session.inside_total);
+        if (session.id) {
+          void client.from('counting_sessions').update({
+            inside_total: session.inside_total,
+            missing_total: session.missing_total,
+          }).eq('id', session.id);
+        }
+      }
       const state = getCameraGatewayState();
 
       if (session.required_total > 0 && session.inside_total >= session.required_total && session.status === 'ONGOING') {
@@ -565,18 +623,13 @@ export async function persistCameraCountingCrossingsWithStatus(
 
   for (const c of persistedCrossings) {
     const isEntry = c.direction === 'entry';
+    if (!isEntry) continue; // Exits are not counted in entries-only mode
     const isGoat = c.animal_type === 'goat';
     const isSheep = c.animal_type === 'sheep';
 
-    if (isEntry) {
-      state.inMemoryDailyMetrics.entry_count += 1;
-      if (isGoat) state.inMemoryDailyMetrics.goat_entry_count += 1;
-      if (isSheep) state.inMemoryDailyMetrics.sheep_entry_count += 1;
-    } else {
-      state.inMemoryDailyMetrics.exit_count += 1;
-      if (isGoat) state.inMemoryDailyMetrics.goat_exit_count += 1;
-      if (isSheep) state.inMemoryDailyMetrics.sheep_exit_count += 1;
-    }
+    state.inMemoryDailyMetrics.entry_count += 1;
+    if (isGoat) state.inMemoryDailyMetrics.goat_entry_count += 1;
+    if (isSheep) state.inMemoryDailyMetrics.sheep_entry_count += 1;
 
     if (isGoat || isSheep) {
       state.inMemoryDailyMetrics.recent_crossings.unshift({

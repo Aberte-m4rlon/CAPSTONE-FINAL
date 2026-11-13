@@ -55,6 +55,13 @@ def _env_int(name: str, default: int, minimum: int, maximum: int) -> int:
     return max(minimum, min(maximum, value))
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    val = os.getenv(name)
+    if val is None:
+        return default
+    return val.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class OpenCVMotionConfig:
     """Single set of tunable settings for the pure OpenCV detector stage."""
@@ -307,18 +314,19 @@ class LocalCameraCounter:
         return GateCrossingTracker(
             line_y=self.line_y,
             entry_flow=self.entry_flow,
-            hysteresis=_env_float("CAMERA_CROSSING_HYSTERESIS", 0.025, 0.01, 0.15),
+            hysteresis=_env_float("CAMERA_CROSSING_HYSTERESIS", 0.005, 0.001, 0.15),
             max_gap_seconds=min(
                 _env_float("CAMERA_CROSSING_MAX_GAP_SECONDS", 8.0, 0.5, 30.0),
                 track_timeout * 0.75,
             ),
-            duplicate_window_seconds=_env_float("CAMERA_CROSSING_COOLDOWN_SECONDS", 1.5, 0.0, 30.0),
+            duplicate_window_seconds=_env_float("CAMERA_CROSSING_COOLDOWN_SECONDS", 1.0, 0.0, 30.0),
             track_ttl_seconds=track_timeout,
             min_origin_hits=_env_int("CAMERA_CROSSING_ORIGIN_FRAMES", 1, 1, 20),
-            min_candidate_hits=_env_int("CAMERA_CROSSING_CONFIRM_FRAMES", 2, 2, 20),
-            min_displacement_px=_env_float("CAMERA_CROSSING_MIN_DISPLACEMENT_PX", 12.0, 1.0, 250.0),
+            min_candidate_hits=_env_int("CAMERA_CROSSING_CONFIRM_FRAMES", 1, 1, 20),
+            min_displacement_px=_env_float("CAMERA_CROSSING_MIN_DISPLACEMENT_PX", 4.0, 1.0, 250.0),
             min_motion_consistency=_env_float("CAMERA_MOTION_MIN_CONSISTENCY", 0.20, 0.05, 1.0),
             min_box_stability=_env_float("CAMERA_MOTION_MIN_BOX_STABILITY", 0.05, 0.01, 0.9),
+            count_exits=_env_bool("CAMERA_COUNT_EXITS", False),
         )
 
     def set_gate_settings(

@@ -97,7 +97,7 @@ class GateCrossingTrackerTests(unittest.TestCase):
         self.assertTrue(uuid.UUID(event["event_id"]))
 
     def test_below_to_above_is_exit_not_entry(self) -> None:
-        tracker = GateCrossingTracker(line_y=0.5)
+        tracker = GateCrossingTracker(line_y=0.5, count_exits=True)
         tracker.observe([prediction(65)], 100, now=1.0, frame_width=200)
         tracker.observe([prediction(63)], 100, now=1.5, frame_width=200)
         tracker.observe([prediction(40)], 100, now=2.0, frame_width=200)
@@ -107,6 +107,24 @@ class GateCrossingTrackerTests(unittest.TestCase):
         self.assertEqual([event["direction"] for event in events], ["OUT"])
         self.assertEqual(events[0]["event_type"], "EXIT")
         self.assertEqual(events[0]["crossing_direction"], "bottom-to-top")
+
+    def test_exits_are_completely_suppressed_when_count_exits_false(self) -> None:
+        tracker = GateCrossingTracker(line_y=0.5, count_exits=False)
+        tracker.observe([prediction(65)], 100, now=1.0, frame_width=200)
+        tracker.observe([prediction(63)], 100, now=1.5, frame_width=200)
+        events = tracker.observe([prediction(40)], 100, now=2.0, frame_width=200)
+        self.assertEqual(events, [])
+        more_events = tracker.observe([prediction(37)], 100, now=2.5, frame_width=200)
+        self.assertEqual(more_events, [])
+
+    def test_immediate_single_frame_entry_trigger(self) -> None:
+        tracker = GateCrossingTracker(line_y=0.5, hysteresis=0.005, min_candidate_hits=1, min_displacement_px=4.0)
+        tracker.observe([prediction(45)], 100, now=1.0, frame_width=200)
+        # On the very first frame across the line (45 -> 53), instant trigger!
+        events = tracker.observe([prediction(53)], 100, now=1.2, frame_width=200)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_type"], "ENTRY")
+        self.assertEqual(events[0]["direction"], "IN")
 
     def test_near_line_jitter_without_crossing_does_not_count(self) -> None:
         tracker = GateCrossingTracker(line_y=0.5)

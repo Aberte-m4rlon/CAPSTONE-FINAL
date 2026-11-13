@@ -24,19 +24,20 @@ class GateCrossingTracker:
         min_displacement_px: float = 12.0,
         min_motion_consistency: float = 0.30,
         min_box_stability: float = 0.08,
+        count_exits: bool = True,
     ) -> None:
         if not math.isfinite(line_y) or not 0.25 <= line_y <= 0.75:
             raise ValueError("GATE_LINE_Y must be between 0.25 and 0.75.")
         if entry_flow not in {"top-to-bottom", "bottom-to-top"}:
             raise ValueError("GATE_ENTRY_FLOW must be top-to-bottom or bottom-to-top.")
-        if not math.isfinite(hysteresis) or not 0.01 <= hysteresis <= 0.15:
-            raise ValueError("Gate crossing hysteresis must be between 0.01 and 0.15.")
+        if not math.isfinite(hysteresis) or not 0.001 <= hysteresis <= 0.15:
+            raise ValueError("Gate crossing hysteresis must be between 0.001 and 0.15.")
         if max_gap_seconds <= 0 or track_ttl_seconds <= max_gap_seconds:
             raise ValueError("Track recovery timeout must exceed the maximum crossing gap.")
         if duplicate_window_seconds < 0 or min_displacement_px <= 0:
             raise ValueError("Crossing cooldown and minimum displacement must be non-negative.")
-        if min_origin_hits < 1 or min_candidate_hits < 2:
-            raise ValueError("Crossing confirmation requires stable observations on both sides.")
+        if min_origin_hits < 1 or min_candidate_hits < 1:
+            raise ValueError("Crossing confirmation requires at least 1 observation on both sides.")
         if not 0 <= min_motion_consistency <= 1 or not 0 <= min_box_stability <= 1:
             raise ValueError("Track stability thresholds must be between 0 and 1.")
 
@@ -51,6 +52,7 @@ class GateCrossingTracker:
         self.min_displacement_px = min_displacement_px
         self.min_motion_consistency = min_motion_consistency
         self.min_box_stability = min_box_stability
+        self.count_exits = count_exits
         self._tracks: dict[str, dict[str, Any]] = {}
         self.last_diagnostics: list[dict[str, Any]] = []
 
@@ -273,6 +275,23 @@ class GateCrossingTracker:
             enters = top_to_bottom == (self.entry_flow == "top-to-bottom")
             direction = "IN" if enters else "OUT"
             crossing_direction = "top-to-bottom" if top_to_bottom else "bottom-to-top"
+
+            if not enters and not self.count_exits:
+                previous["last_event_at"] = observed_at
+                previous["side"] = side
+                previous["origin_centroid"] = centroid
+                previous["origin_hits"] = previous["candidate_hits"]
+                previous["candidate_side"] = None
+                previous["candidate_hits"] = 0
+                previous["candidate_origin"] = None
+                diagnostic.update({
+                    "crossing_direction": crossing_direction,
+                    "event_type": "EXIT",
+                    "rejection_reason": "exit-counting-disabled",
+                })
+                self.last_diagnostics.append(diagnostic)
+                continue
+
             previous_point = previous["candidate_origin"]
             event: dict[str, Any] = {
                 "event_id": str(uuid.uuid4()),
