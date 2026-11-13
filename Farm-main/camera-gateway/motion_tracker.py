@@ -749,10 +749,14 @@ class SignificantMotionTracker:
                         track.last_detector_at = detector_at
             if require_detector_confirmation:
                 candidate_confirmed = track.detector_hits >= 2 or (
-                    track.detector_hits == 1 and track.confidence >= single_hit_confidence
+                    track.detector_hits >= 1 and track.confidence >= single_hit_confidence
                 )
             else:
-                candidate_confirmed = self._is_confirmed(track, now) or track.detector_hits >= 2
+                candidate_confirmed = (
+                    self._is_confirmed(track, now)
+                    or track.detector_hits >= 2
+                    or (track.detector_hits >= 1 and track.confidence >= single_hit_confidence)
+                )
             if not track.confirmed and candidate_confirmed:
                 track.confirmed = True
                 track.state = self._observed_state(track, frame_height, gate_line_y)
@@ -798,8 +802,13 @@ class SignificantMotionTracker:
                 continue
             if visibility_age <= self.config.occlusion_grace_seconds:
                 track.state = "TEMPORARILY_OCCLUDED"
+                predicted_bbox = (
+                    self._predicted_bbox(track, visibility_age)
+                    if math.hypot(track.velocity_x, track.velocity_y) > 10.0
+                    else track.bbox
+                )
                 displayed.append(self._observation(
-                    track, now, observed=False, bbox=self._predicted_bbox(track, visibility_age),
+                    track, now, observed=False, bbox=predicted_bbox,
                 ))
             else:
                 track.state = "LOST"

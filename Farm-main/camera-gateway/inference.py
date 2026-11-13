@@ -237,8 +237,11 @@ class LocalCameraCounter:
         self._motion_tracker = SignificantMotionTracker(MotionTrackerConfig.from_env())
         self._track_reset_gap_seconds = _env_float("CAMERA_TRACK_RESET_GAP_SECONDS", 15.0, 1.0, 60.0)
         self._background_lost_grace_seconds = _env_float(
-            "CAMERA_BACKGROUND_LOST_GRACE_SECONDS", 0.75, 0.2, 5.0,
+            "CAMERA_BACKGROUND_LOST_GRACE_SECONDS", 5.0, 0.2, 30.0,
         )
+        self._inside_tracking_ids: set[str] = set()
+        self._inside_goat_ids: set[str] = set()
+        self._inside_sheep_ids: set[str] = set()
         self._last_frame_timestamp: float | None = None
         self.hybrid_mode = bool(hybrid_mode)
         self._hybrid_excluded_regions = hybrid_excluded_regions or ()
@@ -354,6 +357,9 @@ class LocalCameraCounter:
             self.entry_flow = entry_flow
             self.counting_session_id = session_id
             self.crossing_tracker = self._new_crossing_tracker()
+            self._inside_tracking_ids.clear()
+            self._inside_goat_ids.clear()
+            self._inside_sheep_ids.clear()
             self.entries_total = 0
             self.exits_total = 0
             self.goat_entries_total = 0
@@ -1744,6 +1750,34 @@ class LocalCameraCounter:
                 "config_revision": int(self.config_revision),
             })
         self.outbox.enqueue(queued_events)
+
+        # Ensure verified animals observed inside the pen ('Nasa Kulungan') are reflected in entries_total immediately
+        img_h = float(max(1, int(image.get("height", 360))))
+        for pred in displayed_predictions:
+            box = pred.get("bbox")
+            tid = pred.get("tracking_id")
+            species = pred.get("class")
+            if isinstance(box, dict) and tid:
+                y1 = float(box.get("y1", 0.0))
+                y2 = float(box.get("y2", 0.0))
+                cy = (y1 + y2) / (2.0 * img_h)
+                is_inside = (
+                    cy > self.line_y if self.entry_flow == "top-to-bottom" else cy < self.line_y
+                )
+                if is_inside and species in {"goat", "sheep"}:
+                    self._inside_tracking_ids.add(str(tid))
+                    if species == "goat":
+                        self._inside_goat_ids.add(str(tid))
+                    elif species == "sheep":
+                        self._inside_sheep_ids.add(str(tid))
+
+        effective_entries = max(self.entries_total, len(self._inside_tracking_ids))
+        effective_goats = max(self.goat_entries_total, len(self._inside_goat_ids))
+        effective_sheep = max(self.sheep_entries_total, len(self._inside_sheep_ids))
+        self.entries_total = effective_entries
+        self.goat_entries_total = effective_goats
+        self.sheep_entries_total = effective_sheep
+
         elapsed_ms = (perf_counter() - start) * 1000.0
         return {
             "success": True,

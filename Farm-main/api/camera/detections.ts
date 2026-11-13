@@ -22,18 +22,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
   try {
-    const metrics = await loadCameraGateDailyMetrics(userId);
     const state = getCameraGatewayState();
+    const metrics = state.inMemoryDailyMetrics;
+    const session = state.activeSession;
+    const entries = Math.max(metrics.entry_count || 0, session?.entered_total || 0, count.entries_total || 0);
+    const goats = Math.max(metrics.goat_entry_count || 0, session?.entered_goats || 0, count.goat_entries_total || 0);
+    const sheep = Math.max(metrics.sheep_entry_count || 0, session?.entered_sheep || 0, count.sheep_entries_total || 0);
+
     res.status(200).json({
       ...count,
-      entries_total: metrics.entry_count,
-      exits_total: metrics.exit_count,
-      goat_entries_total: metrics.goat_entry_count,
-      goat_exits_total: metrics.goat_exit_count,
-      sheep_entries_total: metrics.sheep_entry_count,
-      sheep_exits_total: metrics.sheep_exit_count,
-      recent_crossings: metrics.recent_crossings,
-      active_session: state.activeSession ?? null,
+      entries_total: entries,
+      exits_total: 0,
+      goat_entries_total: goats,
+      goat_exits_total: 0,
+      sheep_entries_total: sheep,
+      sheep_exits_total: 0,
+      recent_crossings: metrics.recent_crossings || [],
+      active_session: session ? {
+        ...session,
+        entered_total: entries,
+        inside_total: entries,
+        missing_total: Math.max(0, session.required_total - entries),
+      } : null,
     });
   } catch (error) {
     console.error('Could not load database-backed camera gate counts.', error);

@@ -345,7 +345,7 @@ def run_camera_crossing_uploader(
     last_error_status: int | None = None
     with requests.Session() as session:
         while not stopping and not worker_stop.is_set():
-            if not crossing_available.wait(0.25):
+            if not crossing_available.wait(0.05):
                 continue
             with detector_lock:
                 pending = detector.outbox.pending(25)

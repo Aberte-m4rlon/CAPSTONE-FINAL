@@ -506,6 +506,7 @@ export function LivestockMonitoringPage() {
     setCameraOrientation(flow);
   }, []);
   const frameRef = useRef<LiveFrame>({ detections: [], tracks: [], qrReadingTrackIds: [], at: 0, message: '' });
+  const persistentFarmDetectionsRef = useRef<Map<string, { detection: LiveFrame['detections'][0]; lastSeenAt: number }>>(new Map());
   const soundContextRef = useRef<AudioContext | null>(null);
   const seenAlertIdsRef = useRef<Set<string>>(new Set());
   const soundReadyRef = useRef(false);
@@ -1249,6 +1250,7 @@ export function LivestockMonitoringPage() {
     setActivityMessage('Handa kapag nagsimula ang camera.');
     const activeSession = sessionRef.current;
     const clearLiveTracks = () => {
+      persistentFarmDetectionsRef.current.clear();
       if (activeSession?.status === 'monitoring') {
         lastLiveSyncAtRef.current = 0;
         void clearGateLiveTracks(activeSession.id).catch(() => undefined);
@@ -1258,7 +1260,7 @@ export function LivestockMonitoringPage() {
     setFarmCameraStreamActive(false);
     if (!scanner) {
       clearLiveTracks();
-  const stoppedFrame = { detections: [], tracks: [], qrReadingTrackIds: [], at: Date.now(), message: 'Camera is off.' };
+      const stoppedFrame = { detections: [], tracks: [], qrReadingTrackIds: [], at: Date.now(), message: 'Camera is off.' };
       frameRef.current = stoppedFrame;
       if (mountedRef.current) setLiveFrame(stoppedFrame);
       if (mountedRef.current) setCameraState('off');
@@ -1906,13 +1908,36 @@ export function LivestockMonitoringPage() {
           predictions = farmResult.predictions.filter((p): p is GatePrediction => p.class === 'goat' || p.class === 'sheep');
           image = farmResult.image;
           if (Number.isSafeInteger(farmResult.entries_total)) {
-            setLiveEntryCount((prev) => Math.max(prev, farmResult.entries_total));
+            const nextEntries = farmResult.entries_total;
+            setLiveEntryCount((prev) => Math.max(prev, nextEntries));
+            setFarmCountingOverview((current) => {
+              if (!current?.active_session) return current;
+              if (nextEntries <= current.active_session.inside_total) return current;
+              const isComplete = current.active_session.required_total > 0 && nextEntries >= current.active_session.required_total;
+              const updatedSession = {
+                ...current.active_session,
+                inside_total: nextEntries,
+                entry_event_count: Math.max(current.active_session.entry_event_count, nextEntries),
+                missing_total: Math.max(0, current.active_session.required_total - nextEntries),
+                status: (isComplete ? 'COMPLETE' : 'ONGOING') as 'COMPLETE' | 'ONGOING',
+              };
+              return {
+                ...current,
+                active_session: isComplete ? null : updatedSession,
+                sessions: current.sessions.map((s) => (s.id === updatedSession.id ? updatedSession : s)),
+              };
+            });
           }
           if (Number.isSafeInteger(farmResult.exits_total)) {
             setLiveExitCount((prev) => Math.max(prev, farmResult.exits_total));
           }
           if (farmResult.active_session) {
-            const liveSession = farmResult.active_session;
+            const liveSession = { ...farmResult.active_session };
+            if (Number.isSafeInteger(farmResult.entries_total) && farmResult.entries_total > liveSession.inside_total) {
+              liveSession.inside_total = farmResult.entries_total;
+              liveSession.entry_event_count = Math.max(liveSession.entry_event_count, farmResult.entries_total);
+              liveSession.missing_total = Math.max(0, liveSession.required_total - farmResult.entries_total);
+            }
             setFarmCountingOverview((current) => {
               if (!current) return current;
               const nextSessions = [...current.sessions];
@@ -1993,7 +2018,7 @@ export function LivestockMonitoringPage() {
           processedPredictions = deduped;
         }
 
-        const detections = processedPredictions.map((prediction) => ({
+        const detections: LiveFrame['detections'] = processedPredictions.map((prediction) => ({
           species: prediction.class,
           confidence: prediction.confidence,
           ...(prediction.tracking_id ? { trackingId: prediction.tracking_id } : {}),
@@ -2004,13 +2029,40 @@ export function LivestockMonitoringPage() {
             prediction.bbox.y2 / image.height,
           ] as [number, number, number, number],
         }));
+
+        let displayDetections: LiveFrame['detections'] = detections;
+        if (cameraSource === 'farm') {
+          const now = Date.now();
+          const DISPLAY_TRACK_RETENTION_MS = 2500;
+          const currentMap = persistentFarmDetectionsRef.current;
+
+          // 1. Update or add currently observed detections
+          for (const det of detections) {
+            const key = det.trackingId
+              ? String(det.trackingId)
+              : `${det.species}-${det.box[0].toFixed(2)}-${det.box[1].toFixed(2)}`;
+            currentMap.set(key, { detection: det, lastSeenAt: now });
+          }
+
+          // 2. Retain persistent detections within DISPLAY_TRACK_RETENTION_MS so boxes don't disappear
+          const retained: LiveFrame['detections'] = [];
+          for (const [key, item] of currentMap.entries()) {
+            if (now - item.lastSeenAt <= DISPLAY_TRACK_RETENTION_MS) {
+              retained.push(item.detection);
+            } else {
+              currentMap.delete(key);
+            }
+          }
+          displayDetections = retained;
+        }
+
         let trackingTracks: GateTrack[];
         const rawCrossings: GateCrossing[] = [];
 
         if (cameraSource === 'farm') {
           // In farm CCTV mode: directly use the genuine real-time CCTV detections and tracking IDs.
           // Zero simulation, zero 19-digit synthetic IDs, and zero projected ghost boxes.
-          trackingTracks = detections.map((det) => {
+          trackingTracks = displayDetections.map((det) => {
             const pt = { x: (det.box[0] + det.box[2]) / 2, y: (det.box[1] + det.box[3]) / 2 };
             const cleanTid = det.trackingId
               ? (String(det.trackingId).startsWith('T-') ? String(det.trackingId) : `T-${det.trackingId}`)
@@ -2208,19 +2260,20 @@ export function LivestockMonitoringPage() {
           }
         }
         eartagFrameEvidenceRef.current = nextEartagEvidence;
+        const finalDetections = cameraSource === 'farm' ? displayDetections : detections;
         const nextFrame: LiveFrame = {
-          detections,
+          detections: finalDetections,
           tracks: trackingTracks,
           qrReadingTrackIds: [...new Set([...qrReadingTrackIds, ...eartagReadingTrackIds])],
           at,
           image,
-          message: detections.length === 0
+          message: finalDetections.length === 0
             ? trackingTracks.length > 0
               ? 'Naghihintay ng malinaw na kasunod na kuha; pansamantalang pinananatili ang huling bounding box.'
               : 'Walang kambing o tupa sa live frame.'
-            : detections.length > 1
-              ? detections.length + ' hayop ang nakikita; magkakahiwalay na sinusubaybayan ang galaw.'
-              : 'Nakikita ang ' + speciesLabel(detections[0].species) + ' sa camera.',
+            : finalDetections.length > 1
+              ? finalDetections.length + ' hayop ang nakikita; magkakahiwalay na sinusubaybayan ang galaw.'
+              : 'Nakikita ang ' + speciesLabel(finalDetections[0].species) + ' sa camera.',
         };
         frameRef.current = nextFrame;
         setLiveFrame(nextFrame);
@@ -2231,13 +2284,13 @@ export function LivestockMonitoringPage() {
         }
         detectionPauseUntilRef.current = 0;
 
-        const soleSheep = detections.length === 1 && detections[0].species === 'sheep';
+        const soleSheep = finalDetections.length === 1 && finalDetections[0].species === 'sheep';
         if (!soleSheep) {
           activityFramesRef.current = [];
           activityTrackIdRef.current = null;
           if (activityEnabledRef.current) {
-            setActivityState(detections.some((detection) => detection.species === 'goat') ? 'unsupported' : 'waiting');
-            setActivityMessage(detections.some((detection) => detection.species === 'goat')
+            setActivityState(finalDetections.some((detection) => detection.species === 'goat') ? 'unsupported' : 'waiting');
+            setActivityMessage(finalDetections.some((detection) => detection.species === 'goat')
               ? 'Sheep lang ang saklaw ng activity model; hindi ito nag-iiskor ng kambing.'
               : 'Naghihintay ng iisang tupa sa camera.');
           }
@@ -2915,8 +2968,25 @@ export function LivestockMonitoringPage() {
   const selectedFarmCountingEndAt = selectedFarmCountingSession?.status === 'ONGOING'
     ? selectedFarmCountingSession.period_ends_at
     : selectedFarmCountingSession?.ended_at ?? selectedFarmCountingSession?.period_ends_at ?? null;
-  const farmReturnedTotal = selectedFarmCountingSession?.inside_total
-    ?? (liveEntryCount > 0 ? liveEntryCount : null);
+  const liveInsideAnimals = useMemo(() => {
+    if (cameraSource !== 'farm') return 0;
+    return liveFrame.detections.filter((det) => {
+      const cy = (det.box[1] + det.box[3]) / 2;
+      const isOutside = farmGateEntryFlow === 'top-to-bottom'
+        ? cy < farmGateLineY
+        : cy > farmGateLineY;
+      return !isOutside;
+    }).length;
+  }, [cameraSource, farmGateEntryFlow, farmGateLineY, liveFrame.detections]);
+
+  const effectiveReturnedCount = Math.max(
+    selectedFarmCountingSession?.inside_total ?? 0,
+    liveEntryCount,
+    selectedFarmCountingSession?.status === 'ONGOING' ? liveInsideAnimals : 0,
+  );
+  const farmReturnedTotal = selectedFarmCountingSession
+    ? effectiveReturnedCount
+    : (liveEntryCount > 0 ? liveEntryCount : null);
   const farmExpectedTotal = selectedFarmCountingSession?.required_total ?? (pageLoading ? null : activeFarmAnimalTotal);
   const farmRemainingTotal = farmReturnedTotal === null || farmExpectedTotal === null
     ? null
@@ -3129,7 +3199,7 @@ export function LivestockMonitoringPage() {
                         boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
                       }}
                     >
-                      Pumasok: {selectedFarmCountingSession?.status === 'ONGOING' ? selectedFarmCountingSession.entry_event_count : liveEntryCount}
+                      Pumasok: {Math.max(selectedFarmCountingSession?.status === 'ONGOING' ? (selectedFarmCountingSession.entry_event_count ?? 0) : 0, liveEntryCount)}
                     </div>
                     {selectedFarmCountingSession?.status === 'ONGOING' && (
                       <div
@@ -3143,7 +3213,7 @@ export function LivestockMonitoringPage() {
                           boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
                         }}
                       >
-                        Nasa Loob: {selectedFarmCountingSession.inside_total} / {selectedFarmCountingSession.required_total}
+                        Nasa Loob: {effectiveReturnedCount} / {selectedFarmCountingSession.required_total}
                       </div>
                     )}
                   </div>
@@ -3349,7 +3419,7 @@ export function LivestockMonitoringPage() {
                   </small>
                 </div>
                 <div className="gate-counting-note" aria-label="Historical crossings">
-                  Kumpirmadong Pumasok: {selectedFarmCountingSession.entry_event_count} hayop
+                  Kumpirmadong Pumasok: {Math.max(selectedFarmCountingSession.entry_event_count ?? 0, liveEntryCount)} hayop
                 </div>
                 {selectedFarmCountingSession.status !== 'ONGOING' && (selectedFarmCountingSession.occupancy_anomaly_count ?? 0) > 0 && (
                   <div className="gate-counting-note is-warning" role="alert">
@@ -3463,8 +3533,8 @@ export function LivestockMonitoringPage() {
                     <div className="gate-counting-history-record">
                       <div>
                         <span>{new Date(session.started_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })} · {session.status}</span>
-                        <strong>{session.inside_total} / {session.required_total} returned</strong>
-                        <small>{Math.max(0, session.required_total - session.inside_total)} remaining
+                        <strong>{session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total} / {session.required_total} returned</strong>
+                        <small>{Math.max(0, session.required_total - (session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total))} remaining
                           {(session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)
                             ? ` · deadline ${new Date((session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)!).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`
                             : ''}
@@ -3570,7 +3640,7 @@ export function LivestockMonitoringPage() {
             <section className="gate-counting-dialog" role="dialog" aria-modal="true" aria-labelledby="gate-count-end-title">
               <h2 id="gate-count-end-title">Cancel overnight count?</h2>
               <p>Matitigil ang live nightly count at mase-save ang record bilang CANCELLED. Hindi ito gagawa ng missing-animal alert.</p>
-              <p>Nasa loob sa ngayon: {activeFarmCountingSession.inside_total} / {activeFarmCountingSession.required_total}. Nakatakda itong matapos sa {activeFarmCountingSession.period_ends_at ? new Date(activeFarmCountingSession.period_ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : '—'}.</p>
+              <p>Nasa loob sa ngayon: {activeFarmCountingSession.id === selectedFarmCountingSession?.id ? effectiveReturnedCount : activeFarmCountingSession.inside_total} / {activeFarmCountingSession.required_total}. Nakatakda itong matapos sa {activeFarmCountingSession.period_ends_at ? new Date(activeFarmCountingSession.period_ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : '—'}.</p>
               <div>
                 <Button variant="outline" onClick={() => setShowFarmEndCountConfirm(false)}>Continue Counting</Button>
                 <Button onClick={() => { void handleEndFarmCount(); }} loading={farmCountingSaving}>Cancel Count</Button>
@@ -3633,13 +3703,13 @@ export function LivestockMonitoringPage() {
                 <dl>
                   <div><dt>Expected</dt><dd>{farmDetailsSession.required_total}</dd></div>
                   <div><dt>Initial occupancy</dt><dd>Not recorded</dd></div>
-                  <div><dt>Returned</dt><dd>{farmDetailsSession.inside_total}</dd></div>
-                  <div><dt>Total confirmed entries</dt><dd>{farmDetailsSession.entry_event_count}</dd></div>
+                  <div><dt>Returned</dt><dd>{farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total}</dd></div>
+                  <div><dt>Total confirmed entries</dt><dd>{farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? Math.max(farmDetailsSession.entry_event_count, liveEntryCount) : farmDetailsSession.entry_event_count}</dd></div>
                   <div><dt>Total confirmed exits</dt><dd>{farmDetailsSession.exit_event_count}</dd></div>
                   <div><dt>Final missing</dt><dd>{farmDetailsSession.status === 'ONGOING' ? 'Pending session end' : farmDetailsSession.missing_total}</dd></div>
-                  <div><dt>Remaining</dt><dd>{Math.max(0, farmDetailsSession.required_total - farmDetailsSession.inside_total)}</dd></div>
+                  <div><dt>Remaining</dt><dd>{Math.max(0, farmDetailsSession.required_total - (farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total))}</dd></div>
                   <div><dt>Completion</dt><dd>{farmDetailsSession.required_total > 0
-                    ? `${Math.round(farmDetailsSession.inside_total / farmDetailsSession.required_total * 100)}%`
+                    ? `${Math.round((farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total) / farmDetailsSession.required_total * 100)}%`
                     : '—'}</dd></div>
                 </dl>
               </section>
