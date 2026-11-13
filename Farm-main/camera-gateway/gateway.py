@@ -208,7 +208,7 @@ def run_camera_settings_sync(
                 response = session.get(
                     settings_url,
                     headers=headers,
-                    timeout=(3, 5),
+                    timeout=(3, 10),
                 )
                 response.raise_for_status()
                 settings = response.json()
@@ -348,7 +348,7 @@ def run_camera_crossing_uploader(
             if not crossing_available.wait(0.25):
                 continue
             with detector_lock:
-                pending = detector.outbox.pending(100)
+                pending = detector.outbox.pending(25)
                 if not pending:
                     crossing_available.clear()
                     continue
@@ -360,7 +360,7 @@ def run_camera_crossing_uploader(
                     crossings_url,
                     json={"crossings": pending},
                     headers=headers,
-                    timeout=(1, 5),
+                    timeout=(3, 20),
                 )
                 if response.status_code != 200:
                     raise requests.HTTPError(
