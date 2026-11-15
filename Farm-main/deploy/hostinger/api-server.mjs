@@ -23,6 +23,11 @@ const routeFiles = new Map([
   ['/api/notifications/dispatch', 'notifications/dispatch.mjs'],
   ['/api/notifications/test', 'notifications/test.mjs'],
   ['/api/public-animal', 'public-animal.mjs'],
+  ['/api/db/query', 'db/query.mjs'],
+  ['/api/db/rpc', 'db/rpc.mjs'],
+  ['/api/auth', 'auth/index.mjs'],
+  ['/api/health/vet-assistant', 'health/vet-assistant.mjs'],
+  ['/api/health/training', 'health/training.mjs'],
 ]);
 const MAX_JSON_BODY_BYTES = 20 * 1024 * 1024;
 

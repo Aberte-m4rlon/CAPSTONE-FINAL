@@ -4,8 +4,9 @@ services:
       context: .
       dockerfile: deploy/hostinger/Dockerfile.web
       args:
-        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL in .env.hostinger}
-        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?Set VITE_SUPABASE_ANON_KEY in .env.hostinger}
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+        VITE_DB_BACKEND: ${VITE_DB_BACKEND:-mysql}
     restart: unless-stopped
     depends_on:
       - api
@@ -19,10 +20,16 @@ services:
     restart: unless-stopped
     environment:
       PORT: "3000"
-      SUPABASE_URL: ${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL in .env.hostinger}
-      SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?Set VITE_SUPABASE_ANON_KEY in .env.hostinger}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY in .env.hostinger}
-      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?Set SUPABASE_SERVICE_ROLE_KEY in .env.hostinger}
+      MYSQL_HOST: ${MYSQL_HOST:-mysql}
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-alpas}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-alpasfarm_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-alpasfarm}
+      JWT_SECRET: ${JWT_SECRET:-alpasfarm_jwt_secret_2026}
+      SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+      SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       CAMERA_OWNER_USER_ID: ${CAMERA_OWNER_USER_ID:-}
       CAMERA_GATEWAY_TOKEN: ${CAMERA_GATEWAY_TOKEN:-}
       ML_BACKEND_URL: http://ml-server:8000
@@ -88,6 +95,26 @@ services:
     networks:
       - app
 
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-alpasfarm_root_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-alpasfarm}
+      MYSQL_USER: ${MYSQL_USER:-alpas}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-alpasfarm_secret}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./mysql/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-alpasfarm_root_secret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -113,3 +140,4 @@ networks:
 volumes:
   caddy_data:
   caddy_config:
+  mysql_data:
