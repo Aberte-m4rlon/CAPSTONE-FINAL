@@ -1,124 +1,105 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Camera, CameraOff, CheckCircle2, RefreshCw, ScanEye, Stethoscope } from 'lucide-react';
+import {
+  AlertTriangle,
+  Camera,
+  CameraOff,
+  CheckCircle2,
+  Database,
+  Film,
+  HeartPulse,
+  History,
+  Image as ImageIcon,
+  LayoutDashboard,
+  MessageSquare,
+  Play,
+  RefreshCw,
+  ScanEye,
+  Square,
+  Stethoscope,
+  Upload,
+  Video,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { useFarmData } from '../lib/useFarmData';
 import { isAnimalActive } from '../lib/animalLifecycle';
-import type { Animal } from '../types';
+import type { Animal, VetAssessment, VetRiskLevel, VetSymptomCategory } from '../types';
 import { Button } from '../components/ui/Button';
 import { useToast } from '../components/ui/Toast';
+import {
+  VetAssessmentCard,
+  VetChatAssistantPanel,
+  HealthDashboardView,
+  VetSelfTrainingPanel,
+} from '../components/domain/health';
 import './HealthScreeningPage.css';
 
-type ScreeningStatus = 'healthy' | 'watch' | 'attention';
-interface ScreeningResult {
-  species: 'goat' | 'sheep';
-  status: ScreeningStatus;
-  concern: string | null;
-  possible_condition: string | null;
-  possible_conditions?: string[];
-  affected_area: string | null;
-  recommendation: string;
-  analysis_model?: string;
-}
-interface ScreeningHistoryRecord {
-  id: string;
-  animal_id: string;
-  prediction?: string | null;
-  visible_status: ScreeningStatus | null;
-  observed_concern: string | null;
-  affected_area: string | null;
-  recommendation: string | null;
-  indicators?: unknown;
-  created_at: string;
-}
-type ScreeningSaveResult = { id: string } | { error: string };
-
-const STATUS_LABEL: Record<ScreeningStatus, string> = {
-  healthy: 'Maayos',
-  watch: 'Bantayan',
-  attention: 'Kailangan ng Atensyon',
-};
+type MainTab = 'scanner' | 'dashboard' | 'assistant' | 'training';
+type ScanMode = 'live' | 'photo' | 'video';
 
 function animalLabel(animal: Animal): string {
-  return `${animal.species === 'Sheep' ? 'Tupa' : 'Kambing'} · ${animal.name} · Eartag ${animal.eartag_number ?? '—'}`;
+  return `${animal.species === 'Sheep' ? 'Tupa' : 'Kambing'} · ${animal.name} · Eartag ${animal.eartag_number ?? animal.tag_id ?? '—'}`;
 }
 
 function formatScreeningDate(value: string): string {
   return new Date(value).toLocaleString('fil-PH', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function screeningSignature(screening: ScreeningResult): string {
-  return JSON.stringify({
-    status: screening.status,
-    concern: screening.concern?.trim().toLocaleLowerCase('fil-PH') ?? '',
-    affectedArea: screening.affected_area?.trim().toLocaleLowerCase('fil-PH') ?? '',
-    possibleCondition: screening.possible_condition?.trim().toLocaleLowerCase('fil-PH') ?? '',
-    conditions: [...(screening.possible_conditions ?? [])].sort(),
-  });
-}
-
-function getPossibleConditionHints(indicators: unknown): string[] {
-  if (!Array.isArray(indicators)) return [];
-  return indicators.flatMap((entry) => {
-    if (!entry || typeof entry !== 'object') return [];
-    const item = entry as { type?: unknown; observation?: unknown };
-    return item.type === 'possible_visual_condition' && typeof item.observation === 'string'
-      ? [item.observation]
-      : [];
-  });
-}
-
-function getPossibleCondition(indicators: unknown): string | null {
-  if (!Array.isArray(indicators)) return null;
-  const entry = indicators.find((item) => item && typeof item === 'object'
-    && (item as { type?: unknown }).type === 'ai_possible_condition');
-  const observation = entry && typeof entry === 'object' ? (entry as { observation?: unknown }).observation : null;
-  return typeof observation === 'string' ? observation : null;
-}
-
-function rememberLatestScan(signatures: Map<string, string>, animalId: string, record?: Partial<ScreeningHistoryRecord> | null): void {
-  if (!record) return;
-  const status = record.visible_status ?? (record.prediction === 'normal_appearance' ? 'healthy'
-    : record.prediction === 'possible_health_concern' ? 'watch' : null);
-  if (!status) return;
-  signatures.set(animalId, JSON.stringify({
-    status,
-    concern: record.observed_concern?.trim().toLocaleLowerCase('fil-PH') ?? '',
-    affectedArea: record.affected_area?.trim().toLocaleLowerCase('fil-PH') ?? '',
-    conditions: getPossibleConditionHints(record.indicators).sort(),
-  }));
-}
-
 export function HealthScreeningPage() {
-  const { user, session } = useAuth();
+  const { user, session, role } = useAuth();
   const navigate = useNavigate();
-  const { animals } = useFarmData();
+  const { animals, cameraHealthScreenings, refresh } = useFarmData();
   const location = useLocation();
   const toast = useToast();
+
   const requestedAnimalId = (location.state as { animalId?: string } | null)?.animalId;
+  const initialTab = (location.state as { tab?: MainTab } | null)?.tab || 'scanner';
+
+  // Navigation Tabs state
+  const [activeTab, setActiveTab] = useState<MainTab>(initialTab);
+  const [scanMode, setScanMode] = useState<ScanMode>('live');
+
+  // Selected Animal state
   const selectedAnimalIdRef = useRef(requestedAnimalId ?? '');
+  const [selectedAnimalId, setSelectedAnimalId] = useState(requestedAnimalId ?? '');
+
+  // Camera & Video Capture Refs
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
   const cameraRequestRef = useRef(0);
   const screeningBusyRef = useRef(false);
   const saveBusyRef = useRef(false);
-  const lastSavedSignatureByAnimalRef = useRef(new Map<string, string>());
-  const [selectedAnimalId, setSelectedAnimalId] = useState(requestedAnimalId ?? '');
+
+  // Camera state
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [cameraState, setCameraState] = useState<'off' | 'starting' | 'on' | 'error'>('off');
   const [cameraError, setCameraError] = useState('');
   const [cameraAspectRatio, setCameraAspectRatio] = useState(4 / 3);
-  const [capturedImage, setCapturedImage] = useState('');
-  const [result, setResult] = useState<ScreeningResult | null>(null);
+  const [isRecordingVideo, setIsRecordingVideo] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+
+  // Uploaded / Captured media state
+  const [capturedImage, setCapturedImage] = useState<string>('');
+  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('');
+  const [extractedFrames, setExtractedFrames] = useState<Array<{ image: string; timestampSec: number }>>([]);
+
+  // Assessment results state
+  const [assessment, setAssessment] = useState<VetAssessment | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analysisProgress, setAnalysisProgress] = useState(0);
+  const [analysisStatusText, setAnalysisStatusText] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedRecordId, setSavedRecordId] = useState('');
-  const [history, setHistory] = useState<ScreeningHistoryRecord[]>([]);
-  const [historyError, setHistoryError] = useState('');
-  const [autoScanMessage, setAutoScanMessage] = useState('Pumili ng hayop.');
+  const [consentForTraining, setConsentForTraining] = useState(true);
+
+  // Chat Assistant query handoff
+  const [assistantPrompt, setAssistantPrompt] = useState<string>('');
 
   const farmAnimals = useMemo(
     () => animals.filter((animal) => animal.user_id === user?.id && isAnimalActive(animal)),
@@ -140,14 +121,18 @@ export function HealthScreeningPage() {
     selectedAnimalIdRef.current = selectedAnimalId;
   }, [selectedAnimalId]);
 
+  // ── Camera management ────────────────────────────────────────────────────────
   const stopCamera = useCallback(() => {
     cameraRequestRef.current += 1;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try { mediaRecorderRef.current.stop(); } catch {}
+    }
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
     mediaStreamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraState('off');
     setCameraError('');
-    setCapturedImage('');
+    setIsRecordingVideo(false);
   }, []);
 
   const startCamera = useCallback(async (deviceId = selectedDeviceId) => {
@@ -156,7 +141,7 @@ export function HealthScreeningPage() {
     setCameraState('starting');
     setCameraError('');
     setCapturedImage('');
-    setResult(null);
+    setAssessment(null);
     setSavedRecordId('');
     try {
       const constraints: MediaStreamConstraints = {
@@ -206,447 +191,984 @@ export function HealthScreeningPage() {
     mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
-  useEffect(() => {
-    if (!requestedAnimalId) return;
-    setSelectedAnimalId(requestedAnimalId);
-  }, [requestedAnimalId]);
-
-  const loadHistory = useCallback(async (animalId: string) => {
-    if (!user || !animalId) { setHistory([]); setHistoryError(''); return; }
-    try {
-      const { data, error } = await supabase
-        .from('camera_health_screenings')
-        .select('id,animal_id,prediction,visible_status,observed_concern,affected_area,recommendation,indicators,created_at')
-        .eq('user_id', user.id)
-        .eq('animal_id', animalId)
-        .order('created_at', { ascending: false })
-        .limit(8);
-      if (error) {
-        // Older ALPASFARM databases do not have the newer observation columns yet.
-        const legacy = await supabase
-          .from('camera_health_screenings')
-          .select('id,animal_id,prediction,recommendation,indicators,created_at')
-          .eq('user_id', user.id)
-          .eq('animal_id', animalId)
-          .order('created_at', { ascending: false })
-          .limit(8);
-        if (!legacy.error) {
-          const records = (legacy.data ?? []).map((record) => ({
-            ...record,
-            visible_status: record.prediction === 'normal_appearance' ? 'healthy'
-              : record.prediction === 'possible_health_concern' ? 'watch' : null,
-            observed_concern: null,
-            affected_area: null,
-          })) as ScreeningHistoryRecord[];
-          setHistory(records);
-          rememberLatestScan(lastSavedSignatureByAnimalRef.current, animalId, records[0]);
-          setHistoryError('');
-          return;
-        }
-        const minimal = await supabase
-          .from('camera_health_screenings')
-          .select('id,animal_id,prediction,created_at')
-          .eq('user_id', user.id)
-          .eq('animal_id', animalId)
-          .order('created_at', { ascending: false })
-          .limit(8);
-        if (minimal.error) {
-          setHistory([]);
-          setHistoryError('Hindi makuha ang dating resulta. Subukang muli.');
-          return;
-        }
-        const records = (minimal.data ?? []).map((record) => ({
-          ...record,
-          visible_status: record.prediction === 'normal_appearance' ? 'healthy'
-            : record.prediction === 'possible_health_concern' ? 'watch' : null,
-          observed_concern: null,
-          affected_area: null,
-        })) as ScreeningHistoryRecord[];
-        setHistory(records);
-        rememberLatestScan(lastSavedSignatureByAnimalRef.current, animalId, records[0]);
-        setHistoryError('');
-        return;
-      }
-      const records = (data ?? []) as ScreeningHistoryRecord[];
-      setHistory(records);
-      rememberLatestScan(lastSavedSignatureByAnimalRef.current, animalId, records[0]);
-      setHistoryError('');
-    } catch {
-      setHistory([]);
-      setHistoryError('Hindi makuha ang dating resulta. Suriin ang koneksyon at subukan muli.');
+  // ── Frame capture helper ─────────────────────────────────────────────────────
+  const captureFrameFromVideo = useCallback((videoElement: HTMLVideoElement): string => {
+    const canvas = canvasRef.current || document.createElement('canvas');
+    if (videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoElement.videoWidth) {
+      throw new Error('Hintaying luminaw ang camera preview bago kumuha ng larawan.');
     }
-  }, [user]);
-
-  useEffect(() => {
-    void loadHistory(selectedAnimalId);
-  }, [loadHistory, selectedAnimalId]);
-
-  const captureFrame = useCallback((): string => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) {
-      throw new Error('Hintaying luminaw ang camera preview bago magpatuloy.');
-    }
-    const scale = Math.min(1, 960 / video.videoWidth);
-    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const scale = Math.min(1, 960 / videoElement.videoWidth);
+    canvas.width = Math.max(1, Math.round(videoElement.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(videoElement.videoHeight * scale));
     const context = canvas.getContext('2d');
-    if (!context) throw new Error('Hindi makuha ang larawan. Subukan muli.');
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.72);
+    if (!context) throw new Error('Hindi ma-process ang imahe.');
+    context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.80);
   }, []);
 
-  const saveScreening = async (screening: ScreeningResult, animal: Animal): Promise<ScreeningSaveResult> => {
-    if (!user) return { error: 'Mag-sign in muli bago i-save ang resulta.' };
-    if (saveBusyRef.current) return { error: 'May ini-save pang resulta. Maghintay muna at subukan muli.' };
-    saveBusyRef.current = true;
-    setSaving(true);
+  // ── Video Recording via Camera ──────────────────────────────────────────────
+  const startRecordingShortVideo = () => {
+    if (!mediaStreamRef.current || cameraState !== 'on') return;
+    recordedChunksRef.current = [];
     try {
-      const riskLevel = screening.status === 'attention' ? 'HIGH' : screening.status === 'watch' ? 'MODERATE' : 'LOW';
-      const values = {
-        user_id: user.id,
-        animal_id: animal.id,
-        prediction: screening.status === 'healthy' ? 'normal_appearance' : 'possible_health_concern',
-        model_version: `appearance-api:${screening.analysis_model || 'vision'}`,
-        risk_level: riskLevel,
-        indicators: [
-          ...(screening.concern ? [{ area: screening.affected_area, observation: screening.concern }] : []),
-          ...(screening.possible_condition ? [{ area: screening.affected_area, observation: screening.possible_condition, type: 'ai_possible_condition' }] : []),
-          ...(screening.possible_conditions ?? []).map((condition) => ({ area: screening.affected_area, observation: condition, type: 'possible_visual_condition' })),
-        ],
-        recommendation: screening.recommendation,
-        goat_detected: screening.species === 'goat',
-        detected_species: screening.species,
-        visible_status: screening.status,
-        observed_concern: screening.concern,
-        affected_area: screening.affected_area,
-        screening_source: 'phone_camera',
-      };
-      let { data, error } = await supabase
-        .from('camera_health_screenings')
-        .insert(values)
-        .select('id,created_at')
-        .single();
-      if (error && /column|schema cache|does not exist/i.test(error.message)) {
-        const { detected_species: _species, visible_status: _status, observed_concern: _concern,
-          affected_area: _area, screening_source: _source, ...legacyValues } = values;
-        ({ data, error } = await supabase
-          .from('camera_health_screenings')
-          .insert(legacyValues)
-          .select('id,created_at')
-          .single());
-        if (error && /column|schema cache|does not exist/i.test(error.message)) {
-          ({ data, error } = await supabase
-            .from('camera_health_screenings')
-            .insert({ user_id: user.id, animal_id: animal.id, prediction: values.prediction, model_version: values.model_version })
-            .select('id,created_at')
-            .single());
+      const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+        ? 'video/webm;codecs=vp9'
+        : MediaRecorder.isTypeSupported('video/webm')
+          ? 'video/webm'
+          : 'video/mp4';
+
+      const recorder = new MediaRecorder(mediaStreamRef.current, { mimeType: mime });
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          recordedChunksRef.current.push(event.data);
         }
-      }
-      if (error || !data) {
-        console.error('[health-screen] Failed to save screening:', error?.message ?? 'Database returned no saved record.');
-        return { error: 'Hindi naitala ang scan. Suriin ang database permissions at subukan muli.' };
-      }
-      setSavedRecordId(data.id);
-      lastSavedSignatureByAnimalRef.current.set(animal.id, screeningSignature(screening));
-      await loadHistory(animal.id);
-      return { id: data.id };
-    } catch (error) {
-      console.error('[health-screen] Failed to save screening:', error instanceof Error ? error.message : 'unknown error');
-      return { error: 'Hindi naitala ang scan. Suriin ang koneksyon at database setup, pagkatapos ay subukan muli.' };
-    } finally {
-      saveBusyRef.current = false;
-      setSaving(false);
+      };
+
+      recorder.onstop = async () => {
+        setIsRecordingVideo(false);
+        const blob = new Blob(recordedChunksRef.current, { type: mime });
+        const videoUrl = URL.createObjectURL(blob);
+        setUploadedVideoUrl(videoUrl);
+        setScanMode('video');
+        toast('Nakuha ang maikling video clip! Hinahanap ang mga keyframes para masuri…', 'info');
+        await extractFramesFromVideoUrl(videoUrl);
+      };
+
+      recorder.start(500);
+      setIsRecordingVideo(true);
+      setRecordingSeconds(0);
+
+      // Auto stop after 5 seconds to prevent huge files
+      let secs = 0;
+      const timer = setInterval(() => {
+        secs += 1;
+        setRecordingSeconds(secs);
+        if (secs >= 5) {
+          clearInterval(timer);
+          if (recorder.state === 'recording') recorder.stop();
+        }
+      }, 1000);
+    } catch (err) {
+      toast('Hindi masuportahan ang video recording sa browser na ito.', 'error');
     }
   };
 
-  const requestScreening = useCallback(async (image: string, animal: Animal): Promise<ScreeningResult> => {
-    if (!session?.access_token) throw new Error('Mag-sign in muli para magamit ang Health Camera.');
+  const stopRecordingVideo = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  // ── Video Keyframe Extraction across video duration ─────────────────────────
+  const extractFramesFromVideoUrl = async (videoUrl: string): Promise<Array<{ image: string; timestampSec: number }>> => {
+    setAnalyzing(true);
+    setAnalysisProgress(15);
+    setAnalysisStatusText('Kinukuha ang mga keyframes sa video…');
+
+    return new Promise((resolve, reject) => {
+      const tempVideo = document.createElement('video');
+      tempVideo.src = videoUrl;
+      tempVideo.muted = true;
+      tempVideo.playsInline = true;
+
+      tempVideo.onloadedmetadata = async () => {
+        const duration = Math.min(tempVideo.duration || 5, 15); // Max 15s to keep responsive
+        const frameInterval = Math.max(0.6, duration / 6); // Extract ~5-6 keyframes
+        const timestamps: number[] = [];
+        for (let t = 0.2; t < duration; t += frameInterval) {
+          timestamps.push(Math.round(t * 10) / 10);
+        }
+
+        const frames: Array<{ image: string; timestampSec: number }> = [];
+
+        for (let i = 0; i < timestamps.length; i += 1) {
+          const ts = timestamps[i];
+          setAnalysisStatusText(`Sinusuri ang video frame ${i + 1} ng ${timestamps.length} (${ts}s)…`);
+          setAnalysisProgress(15 + Math.round(((i + 1) / timestamps.length) * 25));
+
+          await new Promise<void>((resSeek) => {
+            tempVideo.currentTime = ts;
+            tempVideo.onseeked = () => {
+              try {
+                const dataUrl = captureFrameFromVideo(tempVideo);
+                frames.push({ image: dataUrl, timestampSec: ts });
+              } catch (e) {
+                console.warn('[vet-video] Frame capture skipped:', e);
+              }
+              resSeek();
+            };
+          });
+        }
+
+        setExtractedFrames(frames);
+        setAnalysisProgress(45);
+        resolve(frames);
+      };
+
+      tempVideo.onerror = () => {
+        setAnalyzing(false);
+        reject(new Error('Hindi mabasa o mapatugtog ang video file.'));
+      };
+    });
+  };
+
+  // ── Analysis API Request ─────────────────────────────────────────────────────
+  const requestScreening = async (
+    payload: { image?: string; frames?: Array<{ image: string; timestampSec: number }>; scanMethod: string },
+    animal: Animal,
+  ): Promise<VetAssessment> => {
+    if (!session?.access_token) throw new Error('Mag-sign in muli para magamit ang AI Veterinary Assistant.');
+
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 65_000);
+
     let response: Response;
     try {
       response = await fetch('/api/health/screen', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ animalId: animal.id, image }),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          animalId: animal.id,
+          image: payload.image,
+          frames: payload.frames,
+          scanMethod: payload.scanMethod,
+        }),
         signal: controller.signal,
       });
     } catch (error) {
-      if (controller.signal.aborted) throw new Error('Matagal ang response ng AI. Pakisubukan muli.');
-      throw new Error('Hindi available ang AI service ngayon. Pakisubukan muli.');
+      if (controller.signal.aborted) throw new Error('Matagal ang tugon ng AI scanner. Pakisubukan muli.');
+      throw new Error('Hindi available ang AI service sa ngayon. Pakisubukan muli.');
     } finally {
       window.clearTimeout(timeout);
     }
-    const payload = await response.json().catch(() => ({})) as ScreeningResult & { error?: string; code?: string; retry_after_seconds?: number };
-    if (!response.ok) {
-      const failure = new Error(payload.error || 'Hindi natapos ang scan.') as Error & { status?: number; retryAfterSeconds?: number };
-      failure.status = response.status;
-      failure.retryAfterSeconds = payload.retry_after_seconds;
-      throw failure;
-    }
-    if (!['healthy', 'watch', 'attention'].includes(payload.status)
-      || !['goat', 'sheep'].includes(payload.species)
-      || typeof payload.recommendation !== 'string'
-      || typeof payload.concern !== 'string' && payload.concern !== null
-      || typeof payload.possible_condition !== 'string' && payload.possible_condition !== null) {
-      throw new Error('Hindi kumpleto ang resulta. Kunan muli ang hayop.');
-    }
-    return payload;
-  }, [session?.access_token]);
 
-  const analyzeImage = async (image: string, animal = selectedAnimal) => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || 'Hindi natapos ang scan.');
+    }
+
+    return {
+      animalId: animal.id,
+      animalName: animal.name,
+      species: animal.species?.toLowerCase().includes('sheep') ? 'sheep' : 'goat',
+      scanDate: new Date().toISOString(),
+      scanMethod: payload.scanMethod as any,
+      evidenceQuality: data.evidence_quality || 'moderate',
+      riskLevel: data.risk_level || 'NORMAL',
+      observedSymptoms: data.observed_symptoms || [],
+      frameObservations: data.frame_observations || [],
+      possibleConditions: data.possible_conditions_detailed || [],
+      recommendedNextActions: data.recommended_next_actions || [data.recommendation || 'Ipagpatuloy ang pagsubaybay.'],
+      vetExaminationRecommended: data.vet_examination_recommended || 'monitoring_only',
+      followUpInstructions: data.follow_up_instructions || 'Muling suriin kung magpatuloy ang mga sintomas.',
+      followUpDate: data.follow_up_date || null,
+      analysisModel: data.analysis_model || 'ai-veterinary-vision',
+      imageUrl: payload.image || payload.frames?.[0]?.image || null,
+      insufficientEvidenceMessage: data.error,
+    };
+  };
+
+  // ── Trigger Analysis (Photo / Live / Video) ──────────────────────────────────
+  const executeAnalysis = async (
+    mediaPayload: { image?: string; frames?: Array<{ image: string; timestampSec: number }>; scanMethod: string },
+  ) => {
+    if (!selectedAnimal) {
+      toast('Pumili muna ng Kambing o Tupa.', 'warning');
+      return;
+    }
     if (screeningBusyRef.current) return;
-    if (!animal) { toast('Pumili muna ng Kambing o Tupa.', 'warning'); return; }
-    if (!image) { toast('Kunan muna ng malinaw na larawan ang hayop.', 'warning'); return; }
+
     screeningBusyRef.current = true;
     setAnalyzing(true);
-    setResult(null);
+    setAssessment(null);
     setSavedRecordId('');
+    setAnalysisProgress(50);
+    setAnalysisStatusText('Sinusuri ng AI Veterinary Engine ang nakikitang mga senyales…');
+
     try {
-      setAutoScanMessage('Sinusuri ang larawan…');
-      const screening = await requestScreening(image, animal);
-      if (selectedAnimalIdRef.current !== animal.id) return;
-      setResult(screening);
-      if (lastSavedSignatureByAnimalRef.current.get(animal.id) === screeningSignature(screening)) {
-        setSavedRecordId('already-saved');
-        setAutoScanMessage('Pareho sa pinakahuling resulta kaya walang dobleng tala.');
-      } else {
-        setAutoScanMessage('Ini-save sa history…');
-        const saved = await saveScreening(screening, animal);
-        if ('id' in saved) setAutoScanMessage(`Na-save sa history ni ${animal.name}.`);
-        else setAutoScanMessage(`Kumpleto ang pagsusuri, pero hindi na-save. ${saved.error}`);
-      }
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'Hindi natapos ang scan.', 'error');
-      setAutoScanMessage(error instanceof Error ? error.message : 'Hindi natapos ang scan. Subukang muli.');
+      const result = await requestScreening(mediaPayload, selectedAnimal);
+      setAssessment(result);
+      setAnalysisProgress(100);
+      setAnalysisStatusText('Pagsusuri kumpleto!');
+      toast(`Kumpleto ang pagsusuri para kay ${selectedAnimal.name}: ${result.riskLevel}`, 'success');
+
+      // Auto-save result to animal's health record
+      await handleSaveAssessment(result, selectedAnimal);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Hindi natapos ang scan.';
+      toast(msg, 'error');
+      setAnalysisStatusText(msg);
     } finally {
       screeningBusyRef.current = false;
       setAnalyzing(false);
     }
   };
 
-  const captureAndAnalyze = async () => {
-    if (screeningBusyRef.current) return;
-    if (!selectedAnimal) { toast('Pumili muna ng Kambing o Tupa.', 'warning'); return; }
-    if (cameraState !== 'on') { toast('Buksan muna ang camera.', 'warning'); return; }
-    const animal = selectedAnimal;
-    let image: string;
+  // ── Save Assessment to Database ──────────────────────────────────────────────
+  const handleSaveAssessment = async (assessToSave = assessment, animal = selectedAnimal) => {
+    if (!assessToSave || !animal || !user) return;
+    if (saveBusyRef.current) return;
+
+    saveBusyRef.current = true;
+    setSaving(true);
+
     try {
-      image = captureFrame();
-    } catch (error) {
-      toast(error instanceof Error ? error.message : 'Hindi makunan ang larawan.', 'error');
+      const legacyStatus = assessToSave.riskLevel === 'EMERGENCY' || assessToSave.riskLevel === 'HIGH RISK' ? 'attention'
+        : assessToSave.riskLevel === 'MODERATE RISK' || assessToSave.riskLevel === 'LOW RISK' ? 'watch'
+        : 'healthy';
+
+      const concernText = assessToSave.observedSymptoms.map((s) => s.tagalog).join(', ') || 'Normal ang nakikitang itsura';
+      const affectedAreaText = assessToSave.observedSymptoms.map((s) => s.category).join(', ') || null;
+
+      const payload = {
+        user_id: user.id,
+        animal_id: animal.id,
+        prediction: assessToSave.riskLevel === 'NORMAL' ? 'normal_appearance' : 'possible_health_concern',
+        model_version: assessToSave.analysisModel,
+        risk_level: assessToSave.riskLevel,
+        visible_status: legacyStatus,
+        observed_concern: concernText,
+        affected_area: affectedAreaText,
+        recommendation: assessToSave.recommendedNextActions.join(' '),
+        goat_detected: assessToSave.species === 'goat',
+        detected_species: assessToSave.species,
+        scan_method: assessToSave.scanMethod,
+        evidence_quality: assessToSave.evidenceQuality,
+        vet_examination_recommended: assessToSave.vetExaminationRecommended,
+        symptoms: assessToSave.observedSymptoms,
+        frame_observations: assessToSave.frameObservations,
+        possible_conditions: assessToSave.possibleConditions,
+        follow_up_instructions: assessToSave.followUpInstructions,
+        follow_up_date: assessToSave.followUpDate,
+        screening_source: assessToSave.scanMethod === 'video_scan' ? 'video_upload' : 'phone_camera',
+      };
+
+      const { data, error } = await supabase
+        .from('camera_health_screenings')
+        .insert(payload)
+        .select('id')
+        .single();
+
+      if (!error && data) {
+        setSavedRecordId(data.id);
+        toast('Naitala ang pagsusuri sa kasaysayan ng kalusugan ng hayop.', 'success');
+
+        // If user gave consent, ingest sample into training pool
+        if (consentForTraining) {
+          void fetch('/api/health/training', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${session?.access_token || ''}`,
+            },
+            body: JSON.stringify({
+              action: 'ingest_sample',
+              animalId: animal.id,
+              sourceScreeningId: data.id,
+              species: assessToSave.species,
+              symptomCategory: assessToSave.observedSymptoms[0]?.category || 'normal',
+              symptomLabel: assessToSave.observedSymptoms[0]?.tagalog || 'Normal Appearance',
+              imageUrl: assessToSave.imageUrl,
+            }),
+          }).catch(() => {});
+        }
+
+        void refresh();
+      }
+    } catch (err) {
+      console.error('[health-save] Failed to save record:', err);
+    } finally {
+      saveBusyRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  // ── Photo Upload Handler ─────────────────────────────────────────────────────
+  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast('Larawan lamang (JPEG, PNG, WebP) ang maaaring i-upload.', 'error');
       return;
     }
-    setCapturedImage(image);
-    setResult(null);
-    setSavedRecordId('');
-    setCameraError('');
-    await analyzeImage(image, animal);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setCapturedImage(dataUrl);
+      setAssessment(null);
+      void executeAnalysis({ image: dataUrl, scanMethod: 'photo_upload' });
+    };
+    reader.readAsDataURL(file);
   };
 
-  const saveResult = async () => {
-    if (!selectedAnimal || !result) return;
-    const saved = await saveScreening(result, selectedAnimal);
-    if (!('id' in saved)) {
-      toast(saved.error, 'error');
+  // ── Video Upload Handler ─────────────────────────────────────────────────────
+  const handleVideoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('video/')) {
+      toast('Video file (MP4, WebM, MOV) lamang ang maaaring i-upload.', 'error');
       return;
     }
-    toast('Naitala ang resulta ng pagsusuri.', 'success');
+
+    if (file.size > 50 * 1024 * 1024) {
+      toast('Masyadong malaki ang video (maximum 50MB). Mag-upload ng mas maikling clip.', 'error');
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    setUploadedVideoUrl(url);
+    setAssessment(null);
+
+    try {
+      const frames = await extractFramesFromVideoUrl(url);
+      if (frames.length === 0) {
+        toast('Walang malinaw na frames na nakuha sa video. Pakisubukan muli.', 'error');
+        return;
+      }
+      void executeAnalysis({ frames, scanMethod: 'video_scan' });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Error extracting frames', 'error');
+    }
   };
 
-  useEffect(() => {
-    if (!selectedAnimal) setAutoScanMessage('Pumili ng hayop.');
-    else if (cameraState === 'off') setAutoScanMessage('Pindutin ang “Buksan ang Camera” para magsimula.');
-  }, [cameraState, selectedAnimal]);
-
-  const onAnimalChange = (animalId: string) => {
-    selectedAnimalIdRef.current = animalId;
-    setSelectedAnimalId(animalId);
-    setCapturedImage('');
-    setResult(null);
-    setSavedRecordId('');
-    setAutoScanMessage(animalId ? 'Pindutin ang “Buksan ang Camera” para magsimula.' : 'Pumili ng hayop.');
+  // ── Snap Live Camera ─────────────────────────────────────────────────────────
+  const handleSnapLiveCamera = () => {
+    if (!videoRef.current || cameraState !== 'on') return;
+    try {
+      const image = captureFrameFromVideo(videoRef.current);
+      setCapturedImage(image);
+      void executeAnalysis({ image, scanMethod: 'live_camera' });
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi makunan ang larawan.', 'error');
+    }
   };
-
-  const cameraStatus = cameraState === 'on'
-    ? analyzing ? { label: 'Sinusuri ang itsura', tone: 'loading' }
-        : { label: 'Hinihintay ang Kambing/Tupa', tone: 'ready' }
-    : cameraState === 'starting' ? { label: 'Inihahanda ang camera', tone: 'loading' }
-      : cameraState === 'error' ? { label: 'Walang koneksyon', tone: 'offline' }
-        : { label: 'Nakasara ang camera', tone: 'off' };
-  const activeWorkflowStep = result ? 3
-    : analyzing || capturedImage ? 2
-      : cameraState === 'on' ? 1
-        : selectedAnimal ? 1 : 0;
-  const workflowSteps = ['Pumili ng hayop', 'Buksan ang camera', 'Kunan ang larawan', 'Suriin ang resulta'];
 
   return (
     <main className="health-screen-page">
+      {/* ── Main Heading ── */}
       <header className="health-screen-heading">
         <div>
-          <span className="health-screen-eyebrow"><Camera size={15} /> CAMERA SA BUKID</span>
+          <span className="health-screen-eyebrow">
+            <Stethoscope size={15} /> ALPASFARM PROFESSIONAL AI VETERINARIAN
+          </span>
           <h1>Suriin ang Hayop</h1>
-          <p>Kunan ng isang malinaw na larawan ang hayop para sa AI appearance screening.</p>
+          <p>
+            Matalinong pagsusuri sa kalusugan ng Kambing at Tupa gamit ang live camera, larawan, o video.
+          </p>
         </div>
-        <span className={`health-screen-camera-status is-${cameraStatus.tone}`} role="status" aria-live="polite">
-          <span />{cameraStatus.label}
-        </span>
+
+        {/* ── Navigation Tabs ── */}
+        <div style={{ display: 'flex', gap: 6, background: 'rgba(0,0,0,0.04)', padding: 4, borderRadius: 12 }}>
+          <button
+            type="button"
+            onClick={() => setActiveTab('scanner')}
+            style={{
+              padding: '8px 14px',
+              borderRadius: 8,
+              border: 'none',
+              background: activeTab === 'scanner' ? 'var(--surface, #ffffff)' : 'transparent',
+              color: activeTab === 'scanner' ? '#238b45' : 'var(--text-secondary, #64748b)',
+              fontWeight: 750,
+              fontSize: 13,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              boxShadow: activeTab === 'scanner' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
+            }}
+          >
+            <ScanEye size={16} /> AI Health Scanner
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            style={{
+              padding: '8px 14px',
+              borderRadius: 8,
+              border: 'none',
+              background: activeTab === 'dashboard' ? 'var(--surface, #ffffff)' : 'transparent',
+              color: activeTab === 'dashboard' ? '#238b45' : 'var(--text-secondary, #64748b)',
+              fontWeight: 750,
+              fontSize: 13,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              boxShadow: activeTab === 'dashboard' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
+            }}
+          >
+            <LayoutDashboard size={16} /> Health Dashboard
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('assistant')}
+            style={{
+              padding: '8px 14px',
+              borderRadius: 8,
+              border: 'none',
+              background: activeTab === 'assistant' ? 'var(--surface, #ffffff)' : 'transparent',
+              color: activeTab === 'assistant' ? '#238b45' : 'var(--text-secondary, #64748b)',
+              fontWeight: 750,
+              fontSize: 13,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              boxShadow: activeTab === 'assistant' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
+            }}
+          >
+            <MessageSquare size={16} /> AI Vet Chat
+          </button>
+
+          {(role === 'super_admin' || role === 'system_admin') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('training')}
+              style={{
+                padding: '8px 14px',
+                borderRadius: 8,
+                border: 'none',
+                background: activeTab === 'training' ? 'var(--surface, #ffffff)' : 'transparent',
+                color: activeTab === 'training' ? '#238b45' : 'var(--text-secondary, #64748b)',
+                fontWeight: 750,
+                fontSize: 13,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                boxShadow: activeTab === 'training' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
+              }}
+            >
+              <Database size={16} /> Self-Training
+            </button>
+          )}
+        </div>
       </header>
 
-      <ol className="health-screen-workflow" aria-label="Mga hakbang sa health screening">
-        {workflowSteps.map((step, index) => (
-          <li className={index === activeWorkflowStep ? 'is-active' : index < activeWorkflowStep ? 'is-complete' : ''} key={step}>
-            <span>{index < activeWorkflowStep ? <CheckCircle2 size={15} /> : index + 1}</span>
-            <strong>{step}</strong>
-          </li>
-        ))}
-      </ol>
-
-      <div className="health-screen-workspace">
-      <section className="health-screen-animal-card" aria-labelledby="health-screen-animal-title">
-        <div className="health-screen-section-heading">
-          <div><h2 id="health-screen-animal-title">Pumili ng Kambing o Tupa</h2></div>
-          {selectedAnimal && <span className="health-screen-animal-kind">{selectedAnimal.species === 'Sheep' ? 'Tupa' : 'Kambing'}</span>}
-        </div>
-        <label className="health-screen-select-label" htmlFor="health-screen-animal">Hayop na susuriin</label>
-        <select className="health-screen-animal-select" id="health-screen-animal" value={selectedAnimalId} onChange={(event) => onAnimalChange(event.target.value)}>
-          <option value="">Pumili ng nakarehistrong hayop</option>
-          {farmAnimals.map((animal) => <option key={animal.id} value={animal.id}>{animalLabel(animal)}</option>)}
-        </select>
-        {selectedAnimal
-          ? <p className="health-screen-animal-summary"><strong>{selectedAnimal.name}</strong><span>Eartag {selectedAnimal.eartag_number ?? '—'}</span></p>
-          : <p className="health-screen-selection-help">Pumili muna ng hayop para magamit ang camera at masuri ang larawan.</p>}
-      </section>
-
-      <section className="health-screen-camera-card" aria-label="Camera at mga kontrol">
-        <div className="health-screen-camera-card-heading">
-          <div>
-            <span className="health-screen-section-kicker">LIVE SCAN</span>
-            <h2>{analyzing ? 'Sinusuri ang larawan' : 'Camera preview'}</h2>
-          </div>
-          <span className="health-screen-frame-count"><ScanEye size={15} /> Isang larawan</span>
-        </div>
-        <div className="health-screen-camera-frame" style={{ aspectRatio: cameraAspectRatio }}>
-          {capturedImage && <img className="health-screen-captured-image" src={capturedImage} alt="Larawang sinusuri" />}
-          <video
-            className={!capturedImage && cameraState === 'on' ? 'health-screen-video is-visible' : 'health-screen-video'}
-            ref={videoRef}
-            autoPlay
-            muted
-            playsInline
-            onLoadedMetadata={(event) => {
-              const { videoWidth, videoHeight } = event.currentTarget;
-              if (videoWidth > 0 && videoHeight > 0) setCameraAspectRatio(videoWidth / videoHeight);
-            }}
-            aria-label="Live preview ng camera"
-          />
-          {!capturedImage && cameraState !== 'on' && (
-            <div className="health-screen-camera-empty">
-              <CameraOff size={34} />
-              <strong>{cameraState === 'starting' ? 'Binubuksan ang camera…' : cameraState === 'error' ? 'Hindi mabuksan ang camera' : 'Handa nang magsimula'}</strong>
-              <span>{cameraError || (!cameraSupported
-                ? 'Hindi suportado ang camera sa browser o koneksyong ito. Buksan ang app sa HTTPS at payagan ang camera.'
-                : 'Iharap ang Kambing o Tupa sa camera.')}</span>
-            </div>
-          )}
-          {cameraState === 'on' && (!capturedImage || analyzing) && (
-            <div className={`health-screen-camera-guide${analyzing ? ' is-scanning' : ''}`} role="status" aria-live="polite">
-              <strong>{analyzing
-                ? `Sinusuri ang ${selectedAnimal?.species === 'Sheep' ? 'Tupa' : 'Kambing'}…`
-                : 'Iharap ang hayop sa camera'}</strong>
-              <span>{analyzing
-                ? 'Tinitingnan ang larawan para sa nakikitang senyales.'
-                : 'Siguraduhing maliwanag at malinaw ang kuha.'}</span>
-            </div>
-          )}
-          <canvas ref={canvasRef} hidden />
-        </div>
-
-        <div className="health-screen-status-message" role="status" aria-live="polite">
-          {analyzing ? 'Sinusuri ang larawan…' : autoScanMessage}
-        </div>
-        {analyzing && (
+      {/* ── TAB 1: AI HEALTH SCANNER ── */}
+      {activeTab === 'scanner' && (
+        <div style={{ display: 'grid', gap: 20 }}>
+          {/* ── Animal Selection & Mode Pills ── */}
           <div
-            className="health-screen-progress"
-            role="progressbar"
-            aria-label="Pagsusuri ng larawan"
-            aria-valuemin={0}
-            aria-valuemax={1}
-            aria-valuenow={0}
+            style={{
+              padding: 18,
+              borderRadius: 14,
+              background: 'var(--surface, #ffffff)',
+              border: '1px solid var(--border, rgba(0,0,0,0.08))',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 14,
+            }}
           >
-            <span />
-          </div>
-        )}
-        {devices.length > 1 && cameraState === 'on' && !analyzing && (
-          <label className="health-screen-camera-select">
-            Lumipat ng camera
-            <select value={selectedDeviceId} onChange={(event) => { setSelectedDeviceId(event.target.value); void startCamera(event.target.value); }}>
-              {devices.map((device, index) => <option key={device.deviceId} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>)}
-            </select>
-          </label>
-        )}
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <label htmlFor="animal-select" style={{ display: 'block', fontSize: 12, fontWeight: 750, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                Pumili ng Kambing o Tupa na Susuriin:
+              </label>
+              <select
+                id="animal-select"
+                value={selectedAnimalId}
+                onChange={(e) => {
+                  setSelectedAnimalId(e.target.value);
+                  setAssessment(null);
+                  setCapturedImage('');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '9px 12px',
+                  borderRadius: 10,
+                  border: '1px solid var(--border, rgba(0,0,0,0.15))',
+                  background: 'var(--surface)',
+                  color: 'var(--text)',
+                  fontSize: 14,
+                  fontWeight: 600,
+                }}
+              >
+                <option value="">Pumili ng hayop...</option>
+                {farmAnimals.map((a) => (
+                  <option key={a.id} value={a.id}>{animalLabel(a)}</option>
+                ))}
+              </select>
+            </div>
 
-        <div className="health-screen-controls">
-          {cameraState === 'off' || cameraState === 'error' ? (
-            <Button type="button" onClick={() => { void startCamera(); }} leftIcon={<Camera size={17} />} disabled={!selectedAnimal || !cameraSupported}>{cameraState === 'error' ? 'Subukan muli ang Camera' : 'Buksan ang Camera'}</Button>
-          ) : cameraState === 'starting' ? (
-            <Button type="button" loading disabled leftIcon={<Camera size={17} />}>Binubuksan ang camera…</Button>
-          ) : (
-            <Button type="button" onClick={() => { void captureAndAnalyze(); }} loading={analyzing} disabled={analyzing || !selectedAnimal} leftIcon={<ScanEye size={17} />}>
-              {capturedImage ? 'Kunan Muli at Suriin' : 'Kunan at Suriin'}
-            </Button>
-          )}
+            {/* Scan Mode Toggle */}
+            <div style={{ display: 'flex', gap: 6, background: 'rgba(0,0,0,0.04)', padding: 4, borderRadius: 10 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setScanMode('live');
+                  if (cameraState === 'off') void startCamera();
+                }}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: scanMode === 'live' ? '#238b45' : 'transparent',
+                  color: scanMode === 'live' ? '#fff' : 'var(--text)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Camera size={15} /> Live Camera
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setScanMode('photo');
+                  stopCamera();
+                }}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: scanMode === 'photo' ? '#238b45' : 'transparent',
+                  color: scanMode === 'photo' ? '#fff' : 'var(--text)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <ImageIcon size={15} /> Photo Scan
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setScanMode('video');
+                  stopCamera();
+                }}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: scanMode === 'video' ? '#238b45' : 'transparent',
+                  color: scanMode === 'video' ? '#fff' : 'var(--text)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Video size={15} /> Video Health Scan
+              </button>
+            </div>
+          </div>
+
+          {/* ── Main Scan View Workspace ── */}
+          <div style={{ display: 'grid', gridTemplateColumns: assessment ? 'minmax(0, 1.1fr) minmax(320px, 1.2fr)' : '1fr', gap: 20 }}>
+            {/* Camera / Upload Stage */}
+            <div
+              style={{
+                background: 'var(--surface, #ffffff)',
+                border: '1px solid var(--border, rgba(0,0,0,0.08))',
+                borderRadius: 16,
+                padding: 18,
+                display: 'grid',
+                gap: 14,
+              }}
+            >
+              {/* Mode A: Live Camera */}
+              {scanMode === 'live' && (
+                <div>
+                  <div
+                    style={{
+                      position: 'relative',
+                      borderRadius: 14,
+                      overflow: 'hidden',
+                      background: '#0f172a',
+                      aspectRatio: cameraAspectRatio,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      muted
+                      playsInline
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        display: cameraState === 'on' ? 'block' : 'none',
+                      }}
+                    />
+
+                    {cameraState !== 'on' && (
+                      <div style={{ textAlign: 'center', color: '#94a3b8', padding: 24 }}>
+                        <CameraOff size={42} style={{ margin: '0 auto 10px', opacity: 0.6 }} />
+                        <div style={{ fontSize: 16, fontWeight: 700, color: '#f1f5f9' }}>
+                          {cameraState === 'starting' ? 'Binubuksan ang camera…' : cameraError || 'Nakasara ang Camera'}
+                        </div>
+                        <p style={{ fontSize: 13, margin: '6px 0 14px' }}>
+                          Iharap ang Kambing o Tupa sa camera para sa visual inspection.
+                        </p>
+                        <Button
+                          variant="primary"
+                          onClick={() => void startCamera()}
+                          disabled={!selectedAnimal}
+                          leftIcon={<Camera size={16} />}
+                        >
+                          Buksan ang Camera
+                        </Button>
+                      </div>
+                    )}
+
+                    {isRecordingVideo && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 14,
+                          left: 14,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 12px',
+                          borderRadius: 20,
+                          background: 'rgba(239,68,68,0.85)',
+                          color: '#fff',
+                          fontSize: 12,
+                          fontWeight: 800,
+                        }}
+                      >
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#fff' }} />
+                        RECORDING: 00:0{recordingSeconds} (max 5s)
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Camera Controls */}
+                  {cameraState === 'on' && (
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+                      <Button
+                        variant="primary"
+                        onClick={handleSnapLiveCamera}
+                        loading={analyzing}
+                        disabled={analyzing || !selectedAnimal}
+                        leftIcon={<ScanEye size={17} />}
+                      >
+                        Kunan at Suriin ang Larawan
+                      </Button>
+
+                      {!isRecordingVideo ? (
+                        <Button
+                          variant="secondary"
+                          onClick={startRecordingShortVideo}
+                          disabled={analyzing || !selectedAnimal}
+                          leftIcon={<Video size={17} />}
+                        >
+                          Kumuha ng Maikling Video
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="danger"
+                          onClick={stopRecordingVideo}
+                          leftIcon={<Square size={17} />}
+                        >
+                          Itigil ang Pag-record
+                        </Button>
+                      )}
+
+                      {devices.length > 1 && (
+                        <select
+                          value={selectedDeviceId}
+                          onChange={(e) => {
+                            setSelectedDeviceId(e.target.value);
+                            void startCamera(e.target.value);
+                          }}
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: 8,
+                            fontSize: 12,
+                            border: '1px solid var(--border)',
+                          }}
+                        >
+                          {devices.map((d, i) => (
+                            <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Mode B: Photo Scan (Upload / Preview) */}
+              {scanMode === 'photo' && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  {!capturedImage ? (
+                    <label
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '48px 20px',
+                        border: '2px dashed var(--border, rgba(0,0,0,0.15))',
+                        borderRadius: 14,
+                        background: 'rgba(0,0,0,0.02)',
+                        cursor: selectedAnimal ? 'pointer' : 'not-allowed',
+                      }}
+                    >
+                      <Upload size={38} color="#238b45" style={{ marginBottom: 12 }} />
+                      <strong style={{ fontSize: 16, color: 'var(--text)' }}>
+                        Mag-upload ng Larawan ng Kambing o Tupa
+                      </strong>
+                      <span style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+                        I-click o i-drag and drop ang JPEG, PNG, o WebP (hanggang 2.5MB)
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={!selectedAnimal}
+                        onChange={handlePhotoUpload}
+                        hidden
+                      />
+                    </label>
+                  ) : (
+                    <div>
+                      <div style={{ borderRadius: 12, overflow: 'hidden', maxHeight: 380, background: '#000' }}>
+                        <img src={capturedImage} alt="Uploaded preview" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                      </div>
+                      <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+                        <Button
+                          variant="secondary"
+                          onClick={() => setCapturedImage('')}
+                          leftIcon={<RefreshCw size={15} />}
+                        >
+                          Palitan ang Larawan
+                        </Button>
+                        <Button
+                          variant="primary"
+                          loading={analyzing}
+                          disabled={analyzing}
+                          onClick={() => void executeAnalysis({ image: capturedImage, scanMethod: 'photo_upload' })}
+                          leftIcon={<ScanEye size={16} />}
+                        >
+                          Muling Suriin
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Mode C: Video Health Scan */}
+              {scanMode === 'video' && (
+                <div style={{ display: 'grid', gap: 14 }}>
+                  {!uploadedVideoUrl ? (
+                    <label
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '48px 20px',
+                        border: '2px dashed #238b45',
+                        borderRadius: 14,
+                        background: 'rgba(35,139,69,0.04)',
+                        cursor: selectedAnimal ? 'pointer' : 'not-allowed',
+                      }}
+                    >
+                      <Film size={38} color="#238b45" style={{ marginBottom: 12 }} />
+                      <strong style={{ fontSize: 16, color: 'var(--text)' }}>
+                        Mag-upload ng Video Clip para sa Multi-Frame Scan
+                      </strong>
+                      <span style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4, textAlign: 'center' }}>
+                        Sinusuri ng video scanner ang lakad, tindig, at paulit-ulit na sintomas sa sunod-sunod na frames.
+                      </span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime"
+                        disabled={!selectedAnimal}
+                        onChange={(e) => void handleVideoUpload(e)}
+                        hidden
+                      />
+                    </label>
+                  ) : (
+                    <div>
+                      <video
+                        src={uploadedVideoUrl}
+                        controls
+                        playsInline
+                        style={{ width: '100%', maxHeight: 320, borderRadius: 12, background: '#000' }}
+                      />
+                      <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setUploadedVideoUrl('');
+                            setExtractedFrames([]);
+                          }}
+                        >
+                          Mag-upload ng Ibang Video
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Real-time Progress Bar */}
+              {analyzing && (
+                <div style={{ marginTop: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, color: '#238b45', marginBottom: 4 }}>
+                    <span>{analysisStatusText || 'Sinusuri ang hayop…'}</span>
+                    <span>{analysisProgress}%</span>
+                  </div>
+                  <div style={{ height: 6, borderRadius: 3, background: 'rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${analysisProgress}%`,
+                        background: '#238b45',
+                        transition: 'width 0.3s ease',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Self-Training Consent Toggle */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 12, color: 'var(--text-secondary)' }}>
+                <input
+                  type="checkbox"
+                  id="consent-training"
+                  checked={consentForTraining}
+                  onChange={(e) => setConsentForTraining(e.target.checked)}
+                />
+                <label htmlFor="consent-training">
+                  Pahintulutan ang ALPASFARM na gamitin ang scan sample na ito para sa supervised model review at pag-aaral ng AI.
+                </label>
+              </div>
+            </div>
+
+            {/* Assessment Report Card */}
+            {assessment && (
+              <VetAssessmentCard
+                assessment={assessment}
+                isSaving={saving}
+                isSaved={Boolean(savedRecordId)}
+                onSave={() => handleSaveAssessment(assessment, selectedAnimal)}
+                onCreateTreatment={() => {
+                  if (selectedAnimal) {
+                    navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`);
+                  }
+                }}
+                onAskAI={(prompt) => {
+                  setAssistantPrompt(prompt || '');
+                  setActiveTab('assistant');
+                }}
+              />
+            )}
+          </div>
         </div>
-      </section>
-
-      {result && selectedAnimal && (
-        <section aria-live="polite" className={`health-screen-result is-${result.status}`}>
-          <div className="health-screen-result-heading">
-            <span className="health-screen-result-icon">{result.status === 'healthy' ? <CheckCircle2 size={22} /> : <AlertTriangle size={22} />}</span>
-            <div><span className="health-screen-section-kicker">AI HEALTH ASSESSMENT</span><h2>{STATUS_LABEL[result.status]}</h2><p>{selectedAnimal.species === 'Sheep' ? 'Tupa' : 'Kambing'} · {selectedAnimal.name} · Eartag {selectedAnimal.eartag_number ?? '—'}</p></div>
-          </div>
-          <div className="health-screen-result-details">
-            <div><strong>Ano ang nakita ng AI</strong><p>{result.concern || 'Walang malinaw na nakababahalang senyales sa larawan.'}</p></div>
-            <div><strong>Ano ang posibleng kondisyon</strong><p>{result.possible_condition || (result.status === 'healthy' ? 'Walang nakitang kundisyong sinusuportahan ng nakikitang ebidensya.' : 'May nakitang senyales, ngunit walang sapat na batayan upang pangalanan ang isang kondisyon.')}</p></div>
-            <div><strong>Gaano kaseryoso</strong><p>{result.status === 'attention' ? 'Mataas — kailangan ng agarang pagsusuri ng beterinaryo.' : result.status === 'watch' ? 'Katamtaman — bantayan at ulitin ang pagsusuri kung magpatuloy.' : 'Mababa — walang malinaw na abnormal na palatandaan sa larawan.'}</p></div>
-            {result.possible_conditions?.length ? <div><strong>Mga bahaging may nakitang senyales</strong><p>{result.possible_conditions.join(' · ')}</p></div> : null}
-            {result.affected_area && <div><strong>Bahaging napansin</strong><p>{result.affected_area}</p></div>}
-            <div><strong>Inirerekomenda</strong><p>{result.recommendation}</p></div>
-          </div>
-          {!savedRecordId ? (
-              <Button type="button" onClick={() => { void saveResult(); }} loading={saving} disabled={saving} leftIcon={<Stethoscope size={17} />}>I-save ang resulta</Button>
-          ) : (
-            <>
-              <div className="health-screen-saved" role="status"><CheckCircle2 size={17} /> Naitala na.</div>
-              {result.status === 'attention' && <Button type="button" variant="secondary" onClick={() => navigate(`/animals/${selectedAnimal.id}?tab=health`)}>Tingnan ang tala ng hayop</Button>}
-            </>
-          )}
-          {result.status !== 'healthy' && <Button type="button" variant="secondary" onClick={() => navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`)}>Gumawa ng Treatment Record</Button>}
-        </section>
       )}
 
-      {selectedAnimal && (
-        <section className="health-screen-history" aria-labelledby="health-screen-history-title">
-          <div className="health-screen-section-heading">
-            <div><span className="health-screen-section-kicker">KASAYSAYAN</span><h2 id="health-screen-history-title">Mga dating resulta</h2></div>
-            <button className="health-screen-refresh" type="button" onClick={() => { void loadHistory(selectedAnimal.id); }} aria-label="I-refresh ang history" title="I-refresh ang history"><RefreshCw size={17} /></button>
-          </div>
-          {historyError && <p role="status" className="health-screen-history-error">{historyError}</p>}
-          {!historyError && history.length === 0 && <p className="health-screen-history-empty">Wala pang naitalang health scan para sa hayop na ito.</p>}
-          {history.map((record) => (
-            <article className={`health-screen-history-item ${record.visible_status ? `is-${record.visible_status}` : ''}`} key={record.id}>
-              <div><strong>{record.visible_status ? STATUS_LABEL[record.visible_status] : 'Dating screening'}</strong><span>{formatScreeningDate(record.created_at)}</span></div>
-              {getPossibleCondition(record.indicators) && <p><b>Posibleng kondisyon:</b> {getPossibleCondition(record.indicators)}</p>}
-              {record.observed_concern && <p>{record.affected_area ? `${record.affected_area}: ` : ''}{record.observed_concern}</p>}
-              {!record.observed_concern && getPossibleConditionHints(record.indicators).length > 0 && <p><b>Nakitang senyales:</b> {getPossibleConditionHints(record.indicators).join(' · ')}</p>}
-              {record.recommendation && <p className="health-screen-history-recommendation">{record.recommendation}</p>}
-            </article>
-          ))}
-        </section>
+      {/* ── TAB 2: HEALTH DASHBOARD ── */}
+      {activeTab === 'dashboard' && (
+        <HealthDashboardView
+          animals={farmAnimals}
+          screenings={cameraHealthScreenings}
+          onSelectAnimalForScan={(id) => {
+            setSelectedAnimalId(id);
+            setActiveTab('scanner');
+          }}
+          onOpenVetChat={(id) => {
+            setSelectedAnimalId(id);
+            setActiveTab('assistant');
+          }}
+        />
       )}
-      </div>
-      <p className="health-screen-notice">Visual screening lang ito, hindi diagnosis. Hindi nito nasusuri ang mga sakit na hindi nakikita sa larawan; kumonsulta sa beterinaryo kung may sintomas o alalahanin kahit “Maayos” ang resulta. Iharap nang malinaw at maliwanag ang hayop sa camera para masuri ang nakikitang bahagi.</p>
+
+      {/* ── TAB 3: AI VET CHAT ASSISTANT ── */}
+      {activeTab === 'assistant' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: 20 }}>
+          {/* Animal Selector Sidebar */}
+          <div style={{ background: 'var(--surface)', padding: 18, borderRadius: 16, border: '1px solid var(--border)' }}>
+            <h3 style={{ fontSize: 14, fontWeight: 800, margin: '0 0 12px' }}>Pumili ng Hayop</h3>
+            <div style={{ display: 'grid', gap: 8, maxHeight: '600px', overflowY: 'auto' }}>
+              <button
+                type="button"
+                onClick={() => setSelectedAnimalId('')}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  border: !selectedAnimalId ? '2px solid #238b45' : '1px solid var(--border)',
+                  background: !selectedAnimalId ? 'rgba(35,139,69,0.08)' : 'transparent',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: 'var(--text)',
+                }}
+              >
+                Pangkalahatang Bukid (All Animals)
+              </button>
+
+              {farmAnimals.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setSelectedAnimalId(a.id)}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: selectedAnimalId === a.id ? '2px solid #238b45' : '1px solid var(--border)',
+                    background: selectedAnimalId === a.id ? 'rgba(35,139,69,0.08)' : 'transparent',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontSize: 13,
+                    color: 'var(--text)',
+                  }}
+                >
+                  <strong style={{ display: 'block' }}>{a.name}</strong>
+                  <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                    {a.species === 'Sheep' ? 'Tupa' : 'Kambing'} · Tag #{a.eartag_number || a.tag_id || '—'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Chat Assistant Panel */}
+          <VetChatAssistantPanel
+            selectedAnimal={selectedAnimal}
+            initialPrompt={assistantPrompt}
+            onClearInitialPrompt={() => setAssistantPrompt('')}
+          />
+        </div>
+      )}
+
+      {/* ── TAB 4: CONTROLLED SELF-TRAINING ── */}
+      {activeTab === 'training' && (
+        <VetSelfTrainingPanel />
+      )}
+
+      <canvas ref={canvasRef} hidden />
     </main>
   );
 }

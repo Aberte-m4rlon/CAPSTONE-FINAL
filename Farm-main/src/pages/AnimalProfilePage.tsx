@@ -107,10 +107,16 @@ type AnimalActivity = {
 type AnimalCameraHealthScreening = {
   id: string;
   visible_status: 'healthy' | 'watch' | 'attention' | null;
+  risk_level?: string | null;
+  scan_method?: string | null;
   detected_species: string | null;
   observed_concern: string | null;
   affected_area: string | null;
   recommendation: string | null;
+  symptoms?: any[] | null;
+  frame_observations?: any[] | null;
+  possible_conditions?: any[] | null;
+  follow_up_date?: string | null;
   created_at: string;
 };
 
@@ -342,7 +348,7 @@ export function AnimalProfilePage() {
     let active = true;
     void supabase
       .from('camera_health_screenings')
-      .select('id,visible_status,detected_species,observed_concern,affected_area,recommendation,created_at')
+      .select('*')
       .eq('animal_id', animal.id)
       .eq('user_id', animal.user_id)
       .order('created_at', { ascending: false })
@@ -1220,24 +1226,80 @@ export function AnimalProfilePage() {
 
             <GlassCard>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-                <CardTitle icon={Camera} title="Suriin ang kalagayan" />
-                {!isUnavailable && <Button variant="primary" size="sm" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} leftIcon={<Camera size={14} />}>Buksan ang Health Camera</Button>}
+                <CardTitle icon={Stethoscope} title="AI Veterinary Health History" />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {!isUnavailable && (
+                    <Button variant="secondary" size="sm" onClick={() => navigate('/health-screening', { state: { animalId: animal.id, tab: 'assistant' } })} leftIcon={<Sparkles size={14} />}>
+                      AI Vet Chat
+                    </Button>
+                  )}
+                  {!isUnavailable && (
+                    <Button variant="primary" size="sm" onClick={() => navigate('/health-screening', { state: { animalId: animal.id, tab: 'scanner' } })} leftIcon={<Camera size={14} />}>
+                      Magsagawa ng Scan
+                    </Button>
+                  )}
+                </div>
               </div>
+
+              {/* Scan Comparison Banner between latest and previous scan */}
+              {cameraHealthScreenings.length >= 2 && (
+                <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(35,139,69,0.06)', border: '1px solid rgba(35,139,69,0.15)', marginBottom: 12, fontSize: 13 }}>
+                  <strong style={{ color: '#238b45', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                    <History size={14} /> Paghahambing sa Nakaraang Scan (Health Progress):
+                  </strong>
+                  <span>
+                    Pinakabagong scan ({formatCameraHistoryTime(cameraHealthScreenings[0].created_at)}): <strong>{cameraHealthScreenings[0].risk_level || cameraHealthScreenings[0].visible_status}</strong>.
+                    {' '}Nakaraang scan ({formatCameraHistoryTime(cameraHealthScreenings[1].created_at)}): <strong>{cameraHealthScreenings[1].risk_level || cameraHealthScreenings[1].visible_status}</strong>.
+                  </span>
+                </div>
+              )}
+
               {cameraHealthScreeningsUnavailable
                 ? <p role="status" style={{ color: 'var(--text-secondary)' }}>Hindi mabasa ang history ngayon. Ilapat ang pinakabagong database migration at subukan muli.</p>
                 : cameraHealthScreenings.length === 0
                   ? <p style={{ color: 'var(--text-secondary)' }}>Wala pang naitalang pagsusuri para sa hayop na ito.</p>
-                  : <div style={{ display: 'grid', gap: 9 }}>
+                  : <div style={{ display: 'grid', gap: 10 }}>
                     {cameraHealthScreenings.map((record) => {
-                      const label = record.visible_status === 'attention' ? 'Kailangan ng Atensyon' : record.visible_status === 'watch' ? 'Bantayan' : 'Maayos ang nakikitang bahagi';
-                      const color = record.visible_status === 'attention' ? '#b42318' : record.visible_status === 'watch' ? '#a15c00' : '#176b39';
+                      const risk = (record.risk_level || (record.visible_status === 'attention' ? 'HIGH RISK' : record.visible_status === 'watch' ? 'MODERATE RISK' : 'NORMAL')).toUpperCase();
+                      const isEmergency = risk === 'EMERGENCY';
+                      const isHigh = risk === 'HIGH RISK';
+                      const isWatch = risk === 'MODERATE RISK' || risk === 'LOW RISK';
+                      const badgeColor = isEmergency || isHigh ? '#b42318' : isWatch ? '#a15c00' : '#176b39';
+                      const badgeBg = isEmergency || isHigh ? 'rgba(239,68,68,0.1)' : isWatch ? 'rgba(234,179,8,0.1)' : 'rgba(34,197,94,0.1)';
+
                       return (
-                        <article key={record.id} style={{ padding: 12, border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)' }}>
-                          <strong style={{ color }}>{label}</strong>
-                          <div style={{ marginTop: 4, color: 'var(--text-secondary)', fontSize: 12 }}>{formatCameraHistoryTime(record.created_at)}</div>
-                          {record.observed_concern && <p style={{ margin: '7px 0 0', fontSize: 13 }}>{record.affected_area ? `${record.affected_area}: ` : ''}{record.observed_concern}</p>}
-                          {record.recommendation && <p style={{ margin: '5px 0 0', color: 'var(--text-secondary)', fontSize: 13 }}>{record.recommendation}</p>}
-                          <small style={{ display: 'block', marginTop: 6, color: 'var(--text-secondary)' }}>Paunang visual screening lamang; hindi diagnosis.</small>
+                        <article key={record.id} style={{ padding: 14, border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)', display: 'grid', gap: 6 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                            <span style={{ padding: '3px 8px', borderRadius: 14, fontSize: 11, fontWeight: 800, background: badgeBg, color: badgeColor }}>
+                              {risk}
+                            </span>
+                            <div style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                              {record.scan_method === 'video_scan' ? 'Video Scan · ' : record.scan_method === 'photo_upload' ? 'Photo Scan · ' : 'Live Camera · '}
+                              {formatCameraHistoryTime(record.created_at)}
+                            </div>
+                          </div>
+
+                          {record.observed_concern && (
+                            <p style={{ margin: 0, fontSize: 13, color: 'var(--text)' }}>
+                              <strong>Napansin:</strong> {record.observed_concern}
+                            </p>
+                          )}
+
+                          {record.recommendation && (
+                            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13 }}>
+                              <strong>Rekomendasyon:</strong> {record.recommendation}
+                            </p>
+                          )}
+
+                          {record.follow_up_date && (
+                            <div style={{ fontSize: 11, color: '#7c3aed', fontWeight: 600 }}>
+                              Nakatakdang follow-up: {new Date(record.follow_up_date).toLocaleDateString('fil-PH', { dateStyle: 'medium' })}
+                            </div>
+                          )}
+
+                          <small style={{ display: 'block', color: 'var(--text-secondary)', fontSize: 11 }}>
+                            Paunang visual veterinary screening lamang; hindi pamalit sa klinikal na diagnosis.
+                          </small>
                         </article>
                       );
                     })}

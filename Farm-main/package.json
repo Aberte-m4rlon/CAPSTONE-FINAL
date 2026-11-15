@@ -14,7 +14,9 @@
     "test:breeding": "node --test tests/breeding-workflow.test.mjs",
     "test:lifecycle": "node --test tests/animal-lifecycle.test.mjs",
     "test:security": "node --test tests/request-security.test.mjs",
-    "test:alerts": "node --test tests/daily-alert-matching.test.mjs"
+    "test:alerts": "node --test tests/daily-alert-matching.test.mjs",
+    "test:vet": "node --test tests/vet-health-system.test.mjs",
+    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",

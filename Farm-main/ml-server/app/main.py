@@ -291,3 +291,119 @@ async def self_learning_train_trigger(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
 
     return trigger_training_background(force=force)
+
+
+# ── AI Veterinary Assistance & Controlled Self-Learning Endpoints ─────────────
+
+from app.vet_health_engine import (
+    FrameObservation,
+    analyze_temporal_symptom_consistency,
+    calculate_veterinary_risk,
+    compute_classification_metrics,
+    create_leak_free_dataset_splits,
+    vet_model_registry,
+    VET_SYMPTOM_CATEGORIES,
+)
+
+
+@app.get("/api/v1/vet/symptom-categories")
+async def get_symptom_categories():
+    """Return standard veterinary symptom taxonomy for goats and sheep."""
+    return {"categories": VET_SYMPTOM_CATEGORIES}
+
+
+@app.post("/api/v1/vet/temporal-analysis")
+async def analyze_video_observations(request: Request):
+    """Analyze temporal consistency of detected visual symptoms across video frames."""
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid JSON payload.")
+
+    raw_frames = payload.get("frames", [])
+    observations = []
+    for item in raw_frames:
+        observations.append(
+            FrameObservation(
+                frame_index=item.get("frame_index", 0),
+                timestamp_sec=item.get("timestamp_sec", 0.0),
+                detected_signs=item.get("detected_signs", []),
+                confidence=item.get("confidence", 0.85),
+                sharpness_score=item.get("sharpness_score", 80.0),
+                is_clear=item.get("is_clear", True),
+            )
+        )
+
+    temporal_result = analyze_temporal_symptom_consistency(
+        observations,
+        min_confirm_frames=payload.get("min_confirm_frames", 2),
+        min_sharpness=payload.get("min_sharpness", 25.0),
+    )
+
+    risk_assessment = calculate_veterinary_risk(
+        species=payload.get("species", "goat"),
+        symptoms=temporal_result.confirmed_symptoms,
+        evidence_quality=temporal_result.evidence_quality,
+        has_emergency_signs=payload.get("has_emergency_signs", False),
+    )
+
+    return {
+        "temporal_consistency": temporal_result.explanation,
+        "confirmed_symptoms": temporal_result.confirmed_symptoms,
+        "transient_observations": temporal_result.transient_observations,
+        "consistency_score": temporal_result.consistency_score,
+        "evidence_quality": temporal_result.evidence_quality,
+        "timeline": temporal_result.timeline,
+        "risk_assessment": risk_assessment,
+    }
+
+
+@app.post("/api/v1/vet/evaluate-dataset")
+async def evaluate_vet_dataset(request: Request):
+    """Verify dataset train/val/test splits and compute classification metrics."""
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid JSON payload.")
+
+    y_true = payload.get("y_true", [])
+    y_pred = payload.get("y_pred", [])
+    classes = payload.get("classes", ["eye", "nose_mouth", "skin_coat", "body_posture", "normal"])
+
+    metrics = compute_classification_metrics(y_true, y_pred, classes)
+    return metrics
+
+
+@app.get("/api/v1/vet/model-registry")
+async def get_vet_model_registry():
+    """Return model version registry with active model and history."""
+    return {
+        "active_version": vet_model_registry.active_version,
+        "history": vet_model_registry.history,
+    }
+
+
+@app.post("/api/v1/vet/promote")
+async def promote_vet_candidate(request: Request):
+    """Promote candidate model version only if it meets the validation quality gate."""
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid JSON payload.")
+
+    version = payload.get("version", "")
+    macro_f1 = float(payload.get("macro_f1", 0.0))
+    success = vet_model_registry.promote_candidate(version, macro_f1)
+    if not success:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Candidate did not pass the baseline quality gate.")
+    return {"success": True, "active_version": vet_model_registry.active_version}
+
+
+@app.post("/api/v1/vet/rollback")
+async def rollback_vet_model():
+    """Roll back to the previous production model."""
+    active = vet_model_registry.rollback()
+    if not active:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No prior version available for rollback.")
+    return {"success": True, "active_version": active}
+

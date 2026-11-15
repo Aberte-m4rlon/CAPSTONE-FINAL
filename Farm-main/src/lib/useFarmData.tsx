@@ -138,8 +138,8 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
       let animalsQ = supabase.from('animals').select('*').order('created_at', { ascending: false });
       let healthQ = supabase.from('health_records').select('*').order('record_date', { ascending: false });
       let cameraHealthScreeningsQ = supabase.from('camera_health_screenings')
-        .select('animal_id,visible_status,observed_concern,affected_area,recommendation,created_at')
-        .order('created_at', { ascending: false }).limit(100);
+        .select('*')
+        .order('created_at', { ascending: false }).limit(200);
       let healthCasesQ = supabase.from('health_cases').select('*').order('date_reported', { ascending: false });
       let treatmentRecordsQ = supabase.from('treatment_records').select('*').order('start_date', { ascending: false });
       let healthAlertsQ = supabase.from('health_alerts').select('*').in('alert_type', ['pending_vet_review', 'treatment_follow_up']).order('created_at', { ascending: false });

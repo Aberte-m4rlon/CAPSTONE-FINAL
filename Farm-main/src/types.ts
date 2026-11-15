@@ -435,3 +435,116 @@ export interface HealthAlert {
   created_at: string;
 }
 
+// ─── AI Veterinary Health Monitoring Interfaces ──────────────────────────────
+
+export type VetRiskLevel = 'NORMAL' | 'LOW RISK' | 'MODERATE RISK' | 'HIGH RISK' | 'EMERGENCY';
+
+export type VetSymptomCategory =
+  | 'eye'
+  | 'nose_mouth'
+  | 'skin_coat'
+  | 'body_posture'
+  | 'behavioral';
+
+export interface VetObservedSymptom {
+  id: string;
+  category: VetSymptomCategory;
+  name: string;
+  tagalog: string;
+  severity: 'mild' | 'moderate' | 'severe';
+  confidence: number;
+  evidenceNotes: string;
+}
+
+export interface VetPossibleCondition {
+  condition: string;
+  category: string;
+  supportingSigns: string[];
+  missingEvidence: string[];
+  confidenceLevel: 'possible' | 'likely' | 'unconfirmed';
+}
+
+export interface VetFrameObservation {
+  frameIndex: number;
+  timestampSec: number;
+  timestampLabel: string;
+  symptoms: string[];
+  confidence: number;
+  sharpnessScore: number;
+  thumbnailDataUrl?: string;
+}
+
+export interface VetAssessment {
+  id?: string;
+  animalId: string;
+  animalName: string;
+  species: 'goat' | 'sheep';
+  scanDate: string;
+  scanMethod: 'live_camera' | 'photo_upload' | 'video_scan';
+  evidenceQuality: 'high' | 'moderate' | 'limited' | 'insufficient';
+  riskLevel: VetRiskLevel;
+  observedSymptoms: VetObservedSymptom[];
+  frameObservations: VetFrameObservation[];
+  possibleConditions: VetPossibleCondition[];
+  recommendedNextActions: string[];
+  vetExaminationRecommended: 'urgent' | 'yes' | 'monitoring_only' | 'no';
+  followUpInstructions: string;
+  followUpDate?: string | null;
+  analysisModel: string;
+  imageUrl?: string | null;
+  insufficientEvidenceMessage?: string | null;
+}
+
+export interface VetTrainingSample {
+  id: string;
+  user_id: string;
+  animal_id?: string | null;
+  source_screening_id?: string | null;
+  species: 'goat' | 'sheep';
+  symptom_category: VetSymptomCategory | 'normal';
+  symptom_label: string;
+  image_path?: string | null;
+  image_url?: string | null;
+  frame_timestamp_sec?: number | null;
+  annotation_status: 'pending_review' | 'farmer_corrected' | 'vet_confirmed' | 'approved' | 'rejected';
+  farmer_feedback?: 'correct' | 'incorrect_symptom' | 'not_a_goat' | 'not_a_sheep' | 'unclear_image' | 'normal_animal' | 'other' | null;
+  feedback_notes?: string | null;
+  is_vet_confirmed: boolean;
+  dataset_version: string;
+  quality_score: number;
+  created_at: string;
+}
+
+export interface VetDatasetVersion {
+  id: string;
+  version_tag: string;
+  description: string;
+  sample_count: number;
+  train_count: number;
+  val_count: number;
+  test_count: number;
+  class_distribution: Record<string, number>;
+  evaluation_metrics: Record<string, number>;
+  status: 'draft' | 'ready_for_training' | 'training' | 'evaluated' | 'deployed' | 'archived';
+  deployed_at?: string | null;
+  created_at: string;
+}
+
+export interface VetModelEvaluation {
+  id: string;
+  model_name: string;
+  model_version: string;
+  dataset_version: string;
+  previous_version?: string | null;
+  overall_accuracy: number;
+  macro_precision: number;
+  macro_recall: number;
+  macro_f1: number;
+  per_class_metrics: Record<string, { precision: number; recall: number; f1: number; support: number }>;
+  class_imbalance_notes?: string | null;
+  status: 'candidate' | 'approved' | 'rejected' | 'deployed' | 'rolled_back';
+  approved_at?: string | null;
+  notes?: string | null;
+  created_at: string;
+}
+

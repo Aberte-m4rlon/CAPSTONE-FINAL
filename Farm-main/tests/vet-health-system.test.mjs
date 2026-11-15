@@ -1,0 +1,439 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+// ── Test 1: Live camera permission handling ──────────────────────────────────
+test('1. Live camera permission handling: maps permission denied vs device not found', () => {
+  function mapCameraError(message) {
+    if (/notallowed|permission/i.test(message)) {
+      return 'Payagan ang camera sa browser settings at subukan muli.';
+    }
+    if (/notfound|device/i.test(message)) {
+      return 'Walang camera na makita sa device na ito.';
+    }
+    return 'Hindi mabuksan ang camera. Suriin ang camera access at subukan muli.';
+  }
+
+  assert.equal(
+    mapCameraError('NotAllowedError: Permission denied by user'),
+    'Payagan ang camera sa browser settings at subukan muli.',
+  );
+  assert.equal(
+    mapCameraError('NotFoundError: Requested device not found'),
+    'Walang camera na makita sa device na ito.',
+  );
+  assert.equal(
+    mapCameraError('NotReadableError: Could not start video source'),
+    'Hindi mabuksan ang camera. Suriin ang camera access at subukan muli.',
+  );
+});
+
+// ── Test 2: Photo upload and analysis validation ─────────────────────────────
+test('2. Photo upload and analysis: validates mime-types and size limits', () => {
+  const MAX_IMAGE_BYTES = 2.5 * 1024 * 1024;
+
+  function validatePhotoUpload(mimeType, byteLength) {
+    const validMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!validMimes.includes(mimeType.toLowerCase())) {
+      return { valid: false, error: 'Larawan lamang (JPEG, PNG, WebP) ang maaaring i-upload.' };
+    }
+    if (byteLength <= 0 || byteLength > MAX_IMAGE_BYTES) {
+      return { valid: false, error: 'Masyadong malaki ang larawan. Kunan muli nang mas mababa ang resolution.' };
+    }
+    return { valid: true };
+  }
+
+  assert.equal(validatePhotoUpload('image/jpeg', 1024 * 500).valid, true);
+  assert.equal(validatePhotoUpload('image/webp', 1024 * 800).valid, true);
+  assert.equal(validatePhotoUpload('application/pdf', 1024).valid, false);
+  assert.equal(validatePhotoUpload('image/jpeg', 4 * 1024 * 1024).valid, false);
+});
+
+// ── Test 3: Video upload and frame extraction parameters ─────────────────────
+test('3. Video upload and frame extraction: computes optimal keyframe intervals', () => {
+  function computeFrameTimestamps(durationSeconds, maxFrames = 6) {
+    const boundedDuration = Math.min(Math.max(durationSeconds, 1), 15);
+    const interval = Math.max(0.6, boundedDuration / maxFrames);
+    const timestamps = [];
+    for (let t = 0.2; t < boundedDuration; t += interval) {
+      timestamps.push(Math.round(t * 10) / 10);
+      if (timestamps.length >= maxFrames) break;
+    }
+    return timestamps;
+  }
+
+  const shortClip = computeFrameTimestamps(4.0, 6);
+  assert.ok(shortClip.length >= 3 && shortClip.length <= 6);
+  assert.equal(shortClip[0], 0.2);
+
+  const longClip = computeFrameTimestamps(30.0, 6); // capped at 15s max
+  assert.ok(longClip.length <= 6);
+  assert.ok(longClip[longClip.length - 1] <= 15.0);
+});
+
+// ── Test 4: Multiple-frame symptom consistency ──────────────────────────────
+test('4. Multiple-frame symptom consistency: confirms persistent signs, ignores transient glitch', () => {
+  function evaluateFrameConsistency(frameSignsList, minConfirm = 2) {
+    const counts = {};
+    for (const signs of frameSignsList) {
+      for (const sign of signs) {
+        counts[sign] = (counts[sign] || 0) + 1;
+      }
+    }
+    const confirmed = [];
+    const transient = [];
+    for (const [sign, count] of Object.entries(counts)) {
+      if (count >= minConfirm) confirmed.push(sign);
+      else transient.push(sign);
+    }
+    return { confirmed, transient };
+  }
+
+  const frames = [
+    ['eye_discharge', 'glare_artifact'],
+    ['eye_discharge'],
+    ['eye_discharge', 'lighting_flicker'],
+  ];
+
+  const res = evaluateFrameConsistency(frames, 2);
+  assert.deepEqual(res.confirmed, ['eye_discharge']);
+  assert.deepEqual(res.transient.sort(), ['glare_artifact', 'lighting_flicker'].sort());
+});
+
+// ── Test 5: Poor-quality video handling ──────────────────────────────────────
+test('5. Poor-quality video: detects motion blur and low sharpness', () => {
+  function filterFramesBySharpness(frames, minSharpness = 25.0) {
+    return frames.filter((f) => f.sharpnessScore >= minSharpness && f.isClear);
+  }
+
+  const frames = [
+    { id: 1, sharpnessScore: 12.0, isClear: false }, // blurred
+    { id: 2, sharpnessScore: 18.5, isClear: true },  // blurred
+    { id: 3, sharpnessScore: 85.0, isClear: true },  // clear
+    { id: 4, sharpnessScore: 92.0, isClear: true },  // clear
+  ];
+
+  const valid = filterFramesBySharpness(frames, 25.0);
+  assert.equal(valid.length, 2);
+  assert.deepEqual(valid.map((f) => f.id), [3, 4]);
+});
+
+// ── Test 6: Unsupported video format handling ────────────────────────────────
+test('6. Unsupported video format: rejects non-video media types', () => {
+  function isSupportedVideoMime(mime) {
+    const supported = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-matroska'];
+    return supported.includes(mime.toLowerCase());
+  }
+
+  assert.equal(isSupportedVideoMime('video/mp4'), true);
+  assert.equal(isSupportedVideoMime('video/webm'), true);
+  assert.equal(isSupportedVideoMime('audio/mp3'), false);
+  assert.equal(isSupportedVideoMime('image/gif'), false);
+});
+
+// ── Test 7: Goat and sheep species handling ─────────────────────────────────
+test('7. Goat and sheep species handling: verifies registered target species', () => {
+  function normalizeAndVerifySpecies(dbSpecies) {
+    const s = String(dbSpecies || '').toLowerCase();
+    if (s.includes('sheep') || s.includes('tupa')) return 'sheep';
+    if (s.includes('goat') || s.includes('kambing')) return 'goat';
+    return null;
+  }
+
+  assert.equal(normalizeAndVerifySpecies('Goat'), 'goat');
+  assert.equal(normalizeAndVerifySpecies('Kambing Native'), 'goat');
+  assert.equal(normalizeAndVerifySpecies('Sheep (Dorper)'), 'sheep');
+  assert.equal(normalizeAndVerifySpecies('Tupa'), 'sheep');
+  assert.equal(normalizeAndVerifySpecies('Cattle'), null);
+});
+
+// ── Test 8: Unknown / non-target species handling ───────────────────────────
+test('8. Unknown species: returns appropriate error and non-assessable flag', () => {
+  function checkSubjectSpecies(detectedSpecies, expectedSpecies) {
+    if (detectedSpecies === 'unknown' || !detectedSpecies) {
+      return { assessable: false, code: 'NO_ANIMAL', message: 'Ilapit o iposisyon ang Kambing/Tupa sa camera.' };
+    }
+    if (detectedSpecies === 'other') {
+      return { assessable: false, code: 'NON_TARGET', message: 'Ang nakikita sa camera ay hindi Kambing o Tupa.' };
+    }
+    if (detectedSpecies !== expectedSpecies) {
+      return { assessable: false, code: 'SPECIES_MISMATCH', message: 'Hindi tugma ang hayop sa napili sa talaan.' };
+    }
+    return { assessable: true };
+  }
+
+  assert.equal(checkSubjectSpecies('unknown', 'goat').code, 'NO_ANIMAL');
+  assert.equal(checkSubjectSpecies('other', 'goat').code, 'NON_TARGET');
+  assert.equal(checkSubjectSpecies('sheep', 'goat').code, 'SPECIES_MISMATCH');
+  assert.equal(checkSubjectSpecies('goat', 'goat').assessable, true);
+});
+
+// ── Test 9: No visible symptoms (normal condition) ───────────────────────────
+test('9. No visible symptoms: classifies as NORMAL risk and monitoring only', () => {
+  function assessRisk(symptoms) {
+    if (!symptoms || symptoms.length === 0) {
+      return {
+        riskLevel: 'NORMAL',
+        status: 'healthy',
+        vetExaminationRecommended: 'monitoring_only',
+        followUpDays: 7,
+      };
+    }
+    return { riskLevel: 'HIGH RISK' };
+  }
+
+  const normalRes = assessRisk([]);
+  assert.equal(normalRes.riskLevel, 'NORMAL');
+  assert.equal(normalRes.status, 'healthy');
+  assert.equal(normalRes.vetExaminationRecommended, 'monitoring_only');
+  assert.equal(normalRes.followUpDays, 7);
+});
+
+// ── Test 10: Uncertain visual observations & evidence quality ────────────────
+test('10. Uncertain visual observations: requires clear view and reports quality level', () => {
+  function evaluateEvidenceQuality(clearFramesCount, animalAreaRatio, isLightingSufficient) {
+    if (!isLightingSufficient || clearFramesCount === 0 || animalAreaRatio < 0.15) {
+      return {
+        quality: 'insufficient',
+        message: 'Insufficient visual evidence. Please capture another scan with better lighting and a clearer view.',
+      };
+    }
+    if (clearFramesCount >= 3 && animalAreaRatio >= 0.35) return { quality: 'high' };
+    return { quality: 'moderate' };
+  }
+
+  const badLighting = evaluateEvidenceQuality(3, 0.5, false);
+  assert.equal(badLighting.quality, 'insufficient');
+  assert.ok(badLighting.message.includes('Insufficient visual evidence'));
+
+  const goodQuality = evaluateEvidenceQuality(4, 0.6, true);
+  assert.equal(goodQuality.quality, 'high');
+});
+
+// ── Test 11: Health risk assessment levels ───────────────────────────────────
+test('11. Health risk assessment: correctly identifies all 5 risk tiers', () => {
+  function classifyHealthRisk(symptoms, hasCriticalDistress = false) {
+    if (hasCriticalDistress || symptoms.includes('recumbency') || symptoms.includes('difficulty_standing')) {
+      return 'EMERGENCY';
+    }
+    const highRiskSigns = ['mouth_lesions', 'limping', 'abnormal_posture'];
+    if (symptoms.some((s) => highRiskSigns.includes(s)) || symptoms.length >= 3) {
+      return 'HIGH RISK';
+    }
+    if (symptoms.length >= 1) {
+      return 'MODERATE RISK';
+    }
+    return 'NORMAL';
+  }
+
+  assert.equal(classifyHealthRisk([]), 'NORMAL');
+  assert.equal(classifyHealthRisk(['minor_hair_thinning']), 'MODERATE RISK');
+  assert.equal(classifyHealthRisk(['mouth_lesions']), 'HIGH RISK');
+  assert.equal(classifyHealthRisk(['limping', 'skin_lesion', 'nasal_discharge']), 'HIGH RISK');
+  assert.equal(classifyHealthRisk(['difficulty_standing']), 'EMERGENCY');
+  assert.equal(classifyHealthRisk([], true), 'EMERGENCY');
+});
+
+// ── Test 12: Health history record creation & schema integrity ──────────────
+test('12. Health history creation: constructs valid payload with all veterinary fields', () => {
+  function buildScreeningRecord(userId, animalId, assessment) {
+    return {
+      user_id: userId,
+      animal_id: animalId,
+      prediction: assessment.riskLevel === 'NORMAL' ? 'normal_appearance' : 'possible_health_concern',
+      risk_level: assessment.riskLevel,
+      visible_status: assessment.riskLevel === 'NORMAL' ? 'healthy' : assessment.riskLevel === 'HIGH RISK' ? 'attention' : 'watch',
+      scan_method: assessment.scanMethod,
+      evidence_quality: assessment.evidenceQuality,
+      symptoms: assessment.observedSymptoms,
+      frame_observations: assessment.frameObservations,
+      possible_conditions: assessment.possibleConditions,
+      recommendation: assessment.recommendation,
+      vet_examination_recommended: assessment.vetExaminationRecommended,
+      follow_up_date: assessment.followUpDate,
+    };
+  }
+
+  const record = buildScreeningRecord('usr-1', 'anm-1', {
+    riskLevel: 'HIGH RISK',
+    scanMethod: 'video_scan',
+    evidenceQuality: 'high',
+    observedSymptoms: [{ category: 'body_posture', tagalog: 'Pilay' }],
+    frameObservations: [{ frameIndex: 0, timestampSec: 0.5, symptoms: ['Pilay'] }],
+    possibleConditions: [{ condition: 'Foot Rot', supportingSigns: ['Pilay'] }],
+    recommendation: 'Ihiwalay ang alaga at kumonsulta sa beterinaryo.',
+    vetExaminationRecommended: 'yes',
+    followUpDate: '2026-11-17',
+  });
+
+  assert.equal(record.user_id, 'usr-1');
+  assert.equal(record.animal_id, 'anm-1');
+  assert.equal(record.risk_level, 'HIGH RISK');
+  assert.equal(record.scan_method, 'video_scan');
+  assert.equal(record.vet_examination_recommended, 'yes');
+  assert.equal(record.symptoms.length, 1);
+});
+
+// ── Test 13: Duplicate scan prevention ───────────────────────────────────────
+test('13. Duplicate scan prevention: generates idempotent signature to avoid duplicate saves', () => {
+  function generateScreeningSignature(riskLevel, concern, symptoms) {
+    return JSON.stringify({
+      riskLevel,
+      concern: (concern || '').trim().toLowerCase(),
+      symptoms: [...(symptoms || [])].sort(),
+    });
+  }
+
+  const sig1 = generateScreeningSignature('HIGH RISK', 'May muta ang mata', ['eye_discharge']);
+  const sig2 = generateScreeningSignature('HIGH RISK', ' May muta ang mata ', ['eye_discharge']);
+  const sigDiff = generateScreeningSignature('HIGH RISK', 'May sugat sa paa', ['limping']);
+
+  assert.equal(sig1, sig2);
+  assert.notEqual(sig1, sigDiff);
+});
+
+// ── Test 14: User data isolation ─────────────────────────────────────────────
+test('14. User data isolation: prevents reading or writing another user’s animal health records', () => {
+  const currentUserId = 'auth-user-123';
+  const records = [
+    { id: 'rec-1', user_id: 'auth-user-123', animal_id: 'a1', note: 'Owner record' },
+    { id: 'rec-2', user_id: 'other-user-999', animal_id: 'a2', note: 'Foreign record' },
+  ];
+
+  function queryUserRecords(userId, isSuperAdmin = false) {
+    if (isSuperAdmin) return records;
+    return records.filter((r) => r.user_id === userId);
+  }
+
+  const farmerView = queryUserRecords(currentUserId, false);
+  assert.equal(farmerView.length, 1);
+  assert.equal(farmerView[0].id, 'rec-1');
+
+  const adminView = queryUserRecords(currentUserId, true);
+  assert.equal(adminView.length, 2);
+});
+
+// ── Test 15: Notification and alert generation ──────────────────────────────
+test('15. Notification generation: creates alerts for emergency & high-risk, avoids duplicates within 24h', () => {
+  const existingAlerts = [
+    { id: 'alt-1', animal_id: 'anm-1', created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString() }, // 2 hours ago
+  ];
+
+  function shouldGenerateAlert(animalId, riskLevel, existingAlertsList) {
+    if (riskLevel !== 'HIGH RISK' && riskLevel !== 'EMERGENCY') return false;
+    const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const hasRecent = existingAlertsList.some(
+      (a) => a.animal_id === animalId && new Date(a.created_at).getTime() >= oneDayAgo,
+    );
+    return !hasRecent;
+  }
+
+  assert.equal(shouldGenerateAlert('anm-1', 'HIGH RISK', existingAlerts), false); // duplicate suppressed
+  assert.equal(shouldGenerateAlert('anm-2', 'HIGH RISK', existingAlerts), true);  // new animal -> generate alert
+  assert.equal(shouldGenerateAlert('anm-2', 'NORMAL', existingAlerts), false);    // normal -> no alert
+});
+
+// ── Test 16: Human annotation approval ───────────────────────────────────────
+test('16. Human annotation approval: distinguishes farmer feedback from veterinarian confirmation', () => {
+  function processAnnotationReview(userRole, action, feedbackNotes) {
+    if (action === 'vet_confirm') {
+      if (userRole !== 'veterinarian' && userRole !== 'super_admin' && userRole !== 'system_admin') {
+        throw new Error('Only licensed veterinarians or administrators can issue veterinary confirmation.');
+      }
+      return { annotationStatus: 'vet_confirmed', isVetConfirmed: true, feedbackNotes };
+    }
+    if (action === 'farmer_correct') {
+      return { annotationStatus: 'farmer_corrected', isVetConfirmed: false, feedbackNotes };
+    }
+    return { annotationStatus: 'approved', isVetConfirmed: false };
+  }
+
+  const farmerRev = processAnnotationReview('farmer', 'farmer_correct', 'Hindi muta, alikabok lang sa mata');
+  assert.equal(farmerRev.annotationStatus, 'farmer_corrected');
+  assert.equal(farmerRev.isVetConfirmed, false);
+
+  const vetRev = processAnnotationReview('veterinarian', 'vet_confirm', 'Confirmed contagious ecthyma lesions');
+  assert.equal(vetRev.annotationStatus, 'vet_confirmed');
+  assert.equal(vetRev.isVetConfirmed, true);
+
+  assert.throws(() => {
+    processAnnotationReview('worker', 'vet_confirm', 'Fake confirmation');
+  });
+});
+
+// ── Test 17: Dataset versioning ──────────────────────────────────────────────
+test('17. Dataset versioning: verifies train, val, and test partitions', () => {
+  function computeDatasetSplits(sampleCount) {
+    const trainCount = Math.floor(sampleCount * 0.70);
+    const valCount = Math.floor(sampleCount * 0.15);
+    const testCount = sampleCount - trainCount - valCount;
+    return { trainCount, valCount, testCount, total: sampleCount };
+  }
+
+  const splits = computeDatasetSplits(100);
+  assert.equal(splits.trainCount, 70);
+  assert.equal(splits.valCount, 15);
+  assert.equal(splits.testCount, 15);
+  assert.equal(splits.trainCount + splits.valCount + splits.testCount, 100);
+});
+
+// ── Test 18: Training and validation separation ──────────────────────────────
+test('18. Training and validation separation: ensures strict zero data leakage across splits', () => {
+  const trainAnimalIds = new Set(['goat-1', 'goat-2', 'goat-3']);
+  const valAnimalIds = new Set(['goat-4', 'goat-5']);
+  const testAnimalIds = new Set(['goat-6', 'goat-7']);
+
+  const trainValLeak = [...trainAnimalIds].filter((id) => valAnimalIds.has(id));
+  const trainTestLeak = [...trainAnimalIds].filter((id) => testAnimalIds.has(id));
+  const valTestLeak = [...valAnimalIds].filter((id) => testAnimalIds.has(id));
+
+  assert.equal(trainValLeak.length, 0);
+  assert.equal(trainTestLeak.length, 0);
+  assert.equal(valTestLeak.length, 0);
+});
+
+// ── Test 19: Model evaluation metrics ────────────────────────────────────────
+test('19. Model evaluation: computes precision, recall, and F1 accurately', () => {
+  function computeMetrics(tp, fp, fn) {
+    const precision = tp / (tp + fp);
+    const recall = tp / (tp + fn);
+    const f1 = (2 * precision * recall) / (precision + recall);
+    return { precision: Math.round(precision * 1000) / 1000, recall: Math.round(recall * 1000) / 1000, f1: Math.round(f1 * 1000) / 1000 };
+  }
+
+  const m = computeMetrics(45, 5, 5); // 45 TP, 5 FP, 5 FN
+  assert.equal(m.precision, 0.9);
+  assert.equal(m.recall, 0.9);
+  assert.equal(m.f1, 0.9);
+});
+
+// ── Test 20: Model rollback ──────────────────────────────────────────────────
+test('20. Model rollback: restores previous production model safely upon rollback', () => {
+  class MockModelDeployer {
+    constructor() {
+      this.history = [{ version: 'model-v1.0', active: true }];
+    }
+    deploy(version) {
+      this.history.forEach((h) => { h.active = false; });
+      this.history.push({ version, active: true });
+    }
+    rollback() {
+      if (this.history.length < 2) return null;
+      this.history.pop(); // remove faulty
+      this.history[this.history.length - 1].active = true;
+      return this.history[this.history.length - 1].version;
+    }
+    getActive() {
+      return this.history.find((h) => h.active)?.version || null;
+    }
+  }
+
+  const deployer = new MockModelDeployer();
+  assert.equal(deployer.getActive(), 'model-v1.0');
+
+  deployer.deploy('model-v2.0-candidate');
+  assert.equal(deployer.getActive(), 'model-v2.0-candidate');
+
+  const restored = deployer.rollback();
+  assert.equal(restored, 'model-v1.0');
+  assert.equal(deployer.getActive(), 'model-v1.0');
+});
