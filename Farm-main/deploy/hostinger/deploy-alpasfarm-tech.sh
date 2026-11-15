@@ -6,8 +6,8 @@ set -euo pipefail
 
 APP_DIR="/opt/alpasfarm"
 DOMAIN="alpasfarm.tech"
-SOURCE_ZIP="${APP_DIR}/alpasfarm-source-20261115-201709.zip"
-UI_ZIP="${APP_DIR}/alpasfarm-ui-20261115-201606.zip"
+SOURCE_ZIP="$(ls -t "${APP_DIR}"/alpasfarm-source-*.zip 2>/dev/null | head -n 1 || true)"
+UI_ZIP="$(ls -t "${APP_DIR}"/alpasfarm-ui-*.zip 2>/dev/null | head -n 1 || true)"
 RELEASE_DIR="${APP_DIR}/releases/alpasfarm-tech-$(date -u +%Y%m%d-%H%M%S)"
 STAGE_DIR="$(mktemp -d /tmp/alpasfarm-deploy.XXXXXX)"
 
@@ -18,10 +18,17 @@ echo "================================================================="
 mkdir -p "${APP_DIR}/releases" "${APP_DIR}/backups" "${APP_DIR}/mysql"
 
 # Check if ZIP files exist
-if [[ ! -f "${SOURCE_ZIP}" ]]; then
-  echo "Error: ${SOURCE_ZIP} not found!"
+if [[ -z "${SOURCE_ZIP}" || ! -f "${SOURCE_ZIP}" ]]; then
+  echo "Error: Source package (alpasfarm-source-*.zip) not found in ${APP_DIR}!"
   exit 1
 fi
+if [[ -z "${UI_ZIP}" || ! -f "${UI_ZIP}" ]]; then
+  echo "Error: UI package (alpasfarm-ui-*.zip) not found in ${APP_DIR}!"
+  exit 1
+fi
+
+echo "  Source archive: ${SOURCE_ZIP}"
+echo "  UI archive:     ${UI_ZIP}"
 
 # Update / create .env.hostinger
 if [[ ! -f "${APP_DIR}/.env.hostinger" ]]; then
@@ -71,7 +78,8 @@ web_id="$(docker compose --project-name alpasfarm --env-file "${APP_DIR}/.env.ho
 if [[ -n "${web_id}" ]]; then
   echo "==> Copying UI assets to web container (${web_id})..."
   docker cp "${STAGE_DIR}/." "${web_id}:/usr/share/nginx/html/"
-  docker exec "${web_id}" nginx -t >/dev/null
+  docker exec "${web_id}" chmod -R 755 /usr/share/nginx/html
+  docker exec "${web_id}" nginx -t
   docker exec "${web_id}" nginx -s reload
 fi
 

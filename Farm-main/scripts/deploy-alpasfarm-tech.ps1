@@ -128,7 +128,8 @@ web_id="`$(docker compose --project-name alpasfarm --env-file "`$app_dir/.env.ho
 if [[ -n "`$web_id" ]]; then
   echo "==> Deploying fresh frontend bundle to web container (`$web_id)..."
   docker cp "`$stage/." "`$web_id:/usr/share/nginx/html/"
-  docker exec "`$web_id" nginx -t >/dev/null
+  docker exec "`$web_id" chmod -R 755 /usr/share/nginx/html
+  docker exec "`$web_id" nginx -t
   docker exec "`$web_id" nginx -s reload
 fi
 

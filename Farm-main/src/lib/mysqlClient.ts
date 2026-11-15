@@ -462,4 +462,27 @@ export const mysqlClient = {
 
   auth: mysqlAuth,
   storage: mysqlStorage,
+
+  channel(_channelName: string) {
+    return {
+      on(_event: string, _filter: any, _callback?: any) {
+        return this;
+      },
+      subscribe(callback?: (status: string) => void) {
+        if (typeof callback === 'function') {
+          setTimeout(() => callback('SUBSCRIBED'), 0);
+        }
+        return {
+          unsubscribe: () => {},
+        };
+      },
+      unsubscribe() {
+        return Promise.resolve();
+      },
+    };
+  },
+
+  removeChannel(_channel: any) {
+    return Promise.resolve();
+  },
 };
