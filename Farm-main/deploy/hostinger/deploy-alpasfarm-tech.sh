@@ -54,20 +54,19 @@ JWT_SECRET=alpasfarm_production_jwt_key_2026
 EOF
 fi
 
-# Ensure unzip or python3 is available to extract archives
+# Ensure archives extract cleanly with python3 or unzip (handling non-fatal warning code 1)
 extract_zip() {
   local zip_file="$1"
   local dest_dir="$2"
-  if command -v unzip >/dev/null 2>&1; then
-    unzip -q -o "${zip_file}" -d "${dest_dir}"
-  elif command -v python3 >/dev/null 2>&1; then
+  if command -v python3 >/dev/null 2>&1; then
     python3 -m zipfile -e "${zip_file}" "${dest_dir}"
+  elif command -v unzip >/dev/null 2>&1; then
+    unzip -q -o "${zip_file}" -d "${dest_dir}" || [[ $? -le 1 ]]
   elif command -v python >/dev/null 2>&1; then
     python -m zipfile -e "${zip_file}" "${dest_dir}"
   else
-    echo "Installing unzip via apt..."
     apt-get update -y >/dev/null 2>&1 && apt-get install -y unzip >/dev/null 2>&1
-    unzip -q -o "${zip_file}" -d "${dest_dir}"
+    unzip -q -o "${zip_file}" -d "${dest_dir}" || [[ $? -le 1 ]]
   fi
 }
 
