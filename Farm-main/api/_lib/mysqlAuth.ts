@@ -24,11 +24,15 @@ export function hashPassword(password: string): string {
  * Verify a plain password against the stored salt:hash string
  */
 export function verifyPassword(password: string, storedHash: string): boolean {
-  if (!storedHash || !storedHash.includes(':')) return false;
-  const [salt, key] = storedHash.split(':');
-  const keyBuffer = Buffer.from(key, 'hex');
-  const derivedKeyBuffer = scryptSync(password, salt, 64);
-  return timingSafeEqual(keyBuffer, derivedKeyBuffer);
+  try {
+    if (!storedHash || !storedHash.includes(':')) return false;
+    const [salt, key] = storedHash.split(':');
+    const keyBuffer = Buffer.from(key, 'hex');
+    const derivedKeyBuffer = scryptSync(password, salt, keyBuffer.length);
+    return timingSafeEqual(keyBuffer, derivedKeyBuffer);
+  } catch {
+    return false;
+  }
 }
 
 /**

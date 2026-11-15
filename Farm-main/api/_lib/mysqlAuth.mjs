@@ -9,11 +9,15 @@ export function hashPassword(password) {
 }
 
 export function verifyPassword(password, storedHash) {
-  if (!storedHash || !storedHash.includes(':')) return false;
-  const [salt, key] = storedHash.split(':');
-  const keyBuffer = Buffer.from(key, 'hex');
-  const derivedKeyBuffer = scryptSync(password, salt, 64);
-  return timingSafeEqual(keyBuffer, derivedKeyBuffer);
+  try {
+    if (!storedHash || !storedHash.includes(':')) return false;
+    const [salt, key] = storedHash.split(':');
+    const keyBuffer = Buffer.from(key, 'hex');
+    const derivedKeyBuffer = scryptSync(password, salt, keyBuffer.length);
+    return timingSafeEqual(keyBuffer, derivedKeyBuffer);
+  } catch {
+    return false;
+  }
 }
 
 export function generateJwtToken(user, expiresInSeconds = 7 * 24 * 60 * 60) {

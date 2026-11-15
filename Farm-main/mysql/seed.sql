@@ -11,8 +11,8 @@ INSERT INTO users (id, email, password_hash, role, full_name, phone, is_active, 
 VALUES (
   '11111111-1111-1111-1111-111111111111',
   'marlonaberte00@gmail.com',
-  -- Salt: 16 hex chars + sha256 hash format for "Password123!"
-  'c62391264c125bb7e29ad61a559e74d1:9e7f866c1b3f958f4a1bb3125e8354c405904838e55ec588e4e9f783309a657c',
+  -- Scrypt hash for "Password123!"
+  'b817895cf7d7ace38210d7d781c416d5:1c38dac1012ca0a455869b9d9ba9a94defa6af6f87ad2f68dbe9c884b13f3bb585942f9edcd02e8f4facf25b79d9d64396a4268efcf254e1949d73e213dcd5d3',
   'super_admin',
   'Marlon Aberte',
   '+639171234567',
