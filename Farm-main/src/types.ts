@@ -478,7 +478,7 @@ export interface VetAssessment {
   id?: string;
   animalId: string;
   animalName: string;
-  species: 'goat' | 'sheep';
+  species: 'goat' | 'sheep' | 'unknown';
   scanDate: string;
   scanMethod: 'live_camera' | 'photo_upload' | 'video_scan';
   evidenceQuality: 'high' | 'moderate' | 'limited' | 'insufficient';

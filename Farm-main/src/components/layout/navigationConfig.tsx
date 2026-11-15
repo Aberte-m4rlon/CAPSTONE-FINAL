@@ -44,7 +44,7 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
     { to: '/animals', label: 'Mga Hayop', icon: <GoatIcon size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/mortality', label: 'Mga Namatay na Hayop', icon: <HeartCrack size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/livestock-monitoring', label: 'Camera sa Gate', icon: <ScanLine size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
-    { to: '/health-screening', label: 'AI Veterinary Health', icon: <Stethoscope size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
+    { to: '/health-screening', label: 'AI Health Scanner', icon: <Stethoscope size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/inventory', label: 'Gamot at Gamit', icon: <Package size={20} strokeWidth={2.2} />, badgeKey: 'inventory', roles: FARM_ROLES },
     { to: '/breeding', label: 'Pagpaparami', icon: <Heart size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/vaccinations', label: 'Bakuna', icon: <Syringe size={20} strokeWidth={2.2} />, badgeKey: 'vaccinations', roles: FARM_ROLES },

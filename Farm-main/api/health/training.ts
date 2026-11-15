@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { applyApiCors } from '../_lib/cors';
+import { verifyJwtToken } from '../_lib/mysqlAuth';
+import { dbQuery, dbExecute } from '../_lib/mysqlPool';
 
 export const config = { api: { bodyParser: { sizeLimit: '8mb' } }, maxDuration: 60 };
 
@@ -22,27 +24,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
   const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
-  if (!supabaseUrl || !anonKey) {
-    respondError(res, 503, 'Database service is not configured.');
+
+  let userId: string | null = null;
+  let userRole: string = 'farm_manager';
+
+  const jwtPayload = verifyJwtToken(token);
+  if (jwtPayload?.sub) {
+    userId = jwtPayload.sub;
+    userRole = jwtPayload.role || 'farm_manager';
+  } else if (supabaseUrl && anonKey) {
+    try {
+      const supabase = createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: authData } = await supabase.auth.getUser(token);
+      if (authData?.user) {
+        userId = authData.user.id;
+        const { data: prof } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle();
+        if (prof?.role) userRole = prof.role;
+      }
+    } catch {}
+  }
+
+  if (!userId) {
+    respondError(res, 401, 'Session expired or invalid token.');
     return;
   }
 
-  const supabase = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const isAdmin = userRole === 'super_admin' || userRole === 'system_admin';
 
   try {
-    const { data: authData, error: authError } = await supabase.auth.getUser(token);
-    if (authError || !authData.user) { respondError(res, 401, 'Session expired.'); return; }
-
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('id,role,is_active')
-      .eq('id', authData.user.id)
-      .maybeSingle();
-
-    const isAdmin = profile?.role === 'super_admin' || profile?.role === 'system_admin';
 
     // ── GET: List samples, dataset versions, or evaluation benchmarks ──
     if (req.method === 'GET') {

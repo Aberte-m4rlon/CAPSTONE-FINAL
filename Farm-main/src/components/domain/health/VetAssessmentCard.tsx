@@ -139,7 +139,7 @@ export function VetAssessmentCard({
             AI Veterinary Health Assessment
           </h2>
           <p style={{ margin: '3px 0 0', fontSize: 13, color: 'var(--text-secondary, #64748b)' }}>
-            {assessment.species === 'sheep' ? 'Tupa' : 'Kambing'} · <strong>{assessment.animalName}</strong> · Petsa: {new Date(assessment.scanDate).toLocaleString('fil-PH')}
+            {assessment.species === 'sheep' ? 'Tupa' : assessment.species === 'unknown' ? 'Hindi Matukoy (Unknown Species)' : 'Kambing'} · <strong>{assessment.animalName}</strong> · Petsa: {new Date(assessment.scanDate).toLocaleString('fil-PH')}
           </p>
         </div>
       </div>

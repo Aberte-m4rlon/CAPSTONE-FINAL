@@ -1229,12 +1229,7 @@ export function AnimalProfilePage() {
                 <CardTitle icon={Stethoscope} title="AI Veterinary Health History" />
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {!isUnavailable && (
-                    <Button variant="secondary" size="sm" onClick={() => navigate('/health-screening', { state: { animalId: animal.id, tab: 'assistant' } })} leftIcon={<Sparkles size={14} />}>
-                      AI Vet Chat
-                    </Button>
-                  )}
-                  {!isUnavailable && (
-                    <Button variant="primary" size="sm" onClick={() => navigate('/health-screening', { state: { animalId: animal.id, tab: 'scanner' } })} leftIcon={<Camera size={14} />}>
+                    <Button variant="primary" size="sm" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} leftIcon={<Camera size={14} />}>
                       Magsagawa ng Scan
                     </Button>
                   )}
