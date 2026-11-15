@@ -54,10 +54,27 @@ JWT_SECRET=alpasfarm_production_jwt_key_2026
 EOF
 fi
 
+# Ensure unzip or python3 is available to extract archives
+extract_zip() {
+  local zip_file="$1"
+  local dest_dir="$2"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q -o "${zip_file}" -d "${dest_dir}"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -m zipfile -e "${zip_file}" "${dest_dir}"
+  elif command -v python >/dev/null 2>&1; then
+    python -m zipfile -e "${zip_file}" "${dest_dir}"
+  else
+    echo "Installing unzip via apt..."
+    apt-get update -y >/dev/null 2>&1 && apt-get install -y unzip >/dev/null 2>&1
+    unzip -q -o "${zip_file}" -d "${dest_dir}"
+  fi
+}
+
 # Extract source release
 echo "==> Extracting release source into ${RELEASE_DIR}..."
 mkdir -p "${RELEASE_DIR}"
-unzip -q -o "${SOURCE_ZIP}" -d "${RELEASE_DIR}"
+extract_zip "${SOURCE_ZIP}" "${RELEASE_DIR}"
 
 # Copy latest compose and mysql schemas
 cp "${RELEASE_DIR}/compose.hostinger.yml" "${APP_DIR}/compose.hostinger.yml"
@@ -66,7 +83,7 @@ cp -r "${RELEASE_DIR}/mysql/." "${APP_DIR}/mysql/" 2>/dev/null || true
 
 # Extract UI bundle
 echo "==> Extracting compiled UI assets..."
-unzip -q -o "${UI_ZIP}" -d "${STAGE_DIR}"
+extract_zip "${UI_ZIP}" "${STAGE_DIR}"
 
 # Launch Docker containers
 echo "==> Rebuilding and starting Docker services (caddy, web, api, mysql, ml-server)..."
