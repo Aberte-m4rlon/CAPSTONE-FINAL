@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  # MySQL 8.0 Database Service
+  mysql:
+    image: mysql:8.0
+    container_name: alpasfarm-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-alpasfarm_root_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-alpasfarm}
+      MYSQL_USER: ${MYSQL_USER:-alpas}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-alpasfarm_secret}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./mysql/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-alpasfarm_root_secret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - alpas-net
+
+  # ALPASFARM Node.js API Backend
+  api:
+    build:
+      context: .
+      dockerfile: deploy/hostinger/Dockerfile.api
+    container_name: alpasfarm-api
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ${MYSQL_USER:-alpas}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-alpasfarm_secret}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-alpasfarm}
+      JWT_SECRET: ${JWT_SECRET:-alpasfarm_super_secret_jwt_key_2026}
+      ML_BACKEND_URL: http://ml-server:8000
+      ML_API_SECRET: ${ML_API_SECRET:-alpas_ml_secret}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ALLOWED_FRONTEND_ORIGINS: "http://localhost:5173,http://localhost:3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ml-server:
+        condition: service_started
+    networks:
+      - alpas-net
+
+  # ML Server (FastAPI YOLO & AI Vet Engine)
+  ml-server:
+    build:
+      context: ./ml-server
+      dockerfile: Dockerfile
+    container_name: alpasfarm-ml
+    restart: unless-stopped
+    environment:
+      SPECIES_API_KEY: ${ML_API_SECRET:-alpas_ml_secret}
+      YOLO_SPECIES_MODEL_PATH: /models/active/best.pt
+      YOLO_CONFIDENCE_THRESHOLD: "0.60"
+    volumes:
+      - ./ml-server/models/active:/models/active:ro
+    ports:
+      - "8000:8000"
+    networks:
+      - alpas-net
+
+  # React Web Frontend
+  web:
+    build:
+      context: .
+      dockerfile: deploy/hostinger/Dockerfile.web
+    container_name: alpasfarm-web
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+    networks:
+      - alpas-net
+
+volumes:
+  mysql_data:
+
+networks:
+  alpas-net:
+    driver: bridge

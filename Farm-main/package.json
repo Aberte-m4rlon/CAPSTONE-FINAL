@@ -16,7 +16,8 @@
     "test:security": "node --test tests/request-security.test.mjs",
     "test:alerts": "node --test tests/daily-alert-matching.test.mjs",
     "test:vet": "node --test tests/vet-health-system.test.mjs",
-    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet"
+    "test:mysql": "node --test tests/mysql-system.test.mjs",
+    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
@@ -28,6 +29,7 @@
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.45.0",
+    "mysql2": "^3.24.6",
     "qrcode": "^1.5.4",
     "qrcode.react": "^4.2.0",
     "react": "^18.3.1",

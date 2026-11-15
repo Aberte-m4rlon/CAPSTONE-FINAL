@@ -1,0 +1,148 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { randomUUID } from 'node:crypto';
+import { dbQuery, dbExecute } from '../_lib/mysqlPool';
+import { hashPassword, verifyPassword, generateJwtToken, verifyJwtToken } from '../_lib/mysqlAuth';
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, apikey');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  const action = (req.query.action as string || req.body?.action || '').toLowerCase();
+
+  try {
+    switch (action) {
+      case 'login': {
+        const { email, password } = req.body || {};
+        if (!email || !password) {
+          return res.status(400).json({ error: 'Email and password are required.' });
+        }
+
+        const users = await dbQuery(
+          `SELECT id, email, password_hash, role, full_name, is_active FROM users WHERE email = ?`,
+          [email.trim().toLowerCase()],
+        );
+
+        if (!users.length) {
+          return res.status(401).json({ error: 'Maling email o password.' });
+        }
+
+        const user = users[0];
+        if (!user.is_active) {
+          return res.status(403).json({ error: 'Ang account na ito ay hindi aktibo.' });
+        }
+
+        const valid = verifyPassword(password, user.password_hash);
+        if (!valid) {
+          return res.status(401).json({ error: 'Maling email o password.' });
+        }
+
+        const token = generateJwtToken(user);
+        return res.status(200).json({
+          access_token: token,
+          token_type: 'bearer',
+          expires_in: 7 * 24 * 60 * 60,
+          user: {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+            user_metadata: {
+              full_name: user.full_name,
+            },
+          },
+        });
+      }
+
+      case 'signup': {
+        const { email, password, fullName, phone, role } = req.body || {};
+        if (!email || !password) {
+          return res.status(400).json({ error: 'Email at password ay kailangan.' });
+        }
+
+        const cleanEmail = email.trim().toLowerCase();
+        const existing = await dbQuery(`SELECT id FROM users WHERE email = ?`, [cleanEmail]);
+        if (existing.length) {
+          return res.status(400).json({ error: 'May account na para sa email na ito.' });
+        }
+
+        const userId = randomUUID();
+        const hashedPassword = hashPassword(password);
+        const userRole = role === 'super_admin' ? 'super_admin' : (role === 'system_admin' ? 'system_admin' : 'farm_manager');
+
+        await dbExecute(
+          `INSERT INTO users (id, email, password_hash, role, full_name, phone, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, TRUE)`,
+          [userId, cleanEmail, hashedPassword, userRole, fullName || null, phone || null],
+        );
+
+        await dbExecute(
+          `INSERT INTO profiles (id, role, full_name, email, phone, is_active)
+           VALUES (?, ?, ?, ?, ?, TRUE)
+           ON DUPLICATE KEY UPDATE full_name = VALUES(full_name)`,
+          [userId, userRole, fullName || null, cleanEmail, phone || null],
+        );
+
+        const newUser = { id: userId, email: cleanEmail, role: userRole, full_name: fullName };
+        const token = generateJwtToken(newUser as any);
+
+        return res.status(201).json({
+          access_token: token,
+          token_type: 'bearer',
+          expires_in: 7 * 24 * 60 * 60,
+          user: {
+            id: userId,
+            email: cleanEmail,
+            role: userRole,
+            user_metadata: {
+              full_name: fullName,
+            },
+          },
+        });
+      }
+
+      case 'me':
+      case 'user': {
+        const authHeader = req.headers.authorization;
+        if (!authHeader) return res.status(401).json({ error: 'No authorization header' });
+        const match = authHeader.match(/^Bearer\s+(.+)$/i);
+        if (!match) return res.status(401).json({ error: 'Invalid token format' });
+
+        const payload = verifyJwtToken(match[1]);
+        if (!payload) return res.status(401).json({ error: 'Invalid or expired token' });
+
+        const users = await dbQuery(
+          `SELECT id, email, role, full_name, phone, is_active FROM users WHERE id = ?`,
+          [payload.sub],
+        );
+
+        if (!users.length) return res.status(404).json({ error: 'User not found' });
+        const user = users[0];
+
+        return res.status(200).json({
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          user_metadata: {
+            full_name: user.full_name,
+            phone: user.phone,
+          },
+        });
+      }
+
+      case 'logout':
+      case 'signout': {
+        return res.status(200).json({ message: 'Signed out successfully.' });
+      }
+
+      default:
+        return res.status(400).json({ error: `Unknown action: ${action}` });
+    }
+  } catch (error: any) {
+    console.error('[api/auth] Error:', error);
+    return res.status(500).json({ error: error.message || 'Authentication error' });
+  }
+}
