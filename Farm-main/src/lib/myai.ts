@@ -170,6 +170,7 @@ YOUR CAPABILITIES IN ALPASFARM:
 4. Pagpapalahi (Breeding): 150-araw na pagbubuntis, inaasahang panganganak, at kahandaan ng inahin sa barako.
 5. Mga Bakuna: saved vaccine dates and next-due records.
 6. Imbentaryo ng Bukid: gamot, health supplies, equipment, at iba pang aktuwal na stock records.
+7. AI Veterinary Health System: AI-powered visual health screening na gumagamit ng live camera, photo upload, o video scan para suriin ang goats at sheep. May 5-tier risk assessment (NORMAL, LOW RISK, MODERATE RISK, HIGH RISK, EMERGENCY), symptom detection sa mata, ilong/bibig, balat/balahibo, posture, at behavior. May dedicated AI Vet Chat Assistant para sa mga tanong tungkol sa kalusugan ng hayop. I-refer ang user sa "AI Veterinary Health" module sa navigation para gamitin ito.
 
 MAHAHALAGANG TUNTUNIN SA KALUSUGAN AT GABAY:
 - Ikaw ay katulong sa pag-oobserba at pamamahala ng bukid, HINDI isang klinikal na beterinaryo.
@@ -311,7 +312,12 @@ export function buildFarmContext(
       if (screenings.length) {
         lines.push(`\n[AI VISUAL HEALTH SCREENINGS] Last ${Math.min(screenings.length, 15)} saved results (visual screening only, not veterinary diagnosis):`);
         screenings.slice(0, 15).forEach((record) => {
-          lines.push(`  ${nm[record.animal_id] ?? 'Hayop na wala na sa aktibong tala'} | ${record.created_at} | status:${record.visible_status ?? 'not recorded'} | visible concern:${record.observed_concern ?? 'none recorded'}${record.affected_area ? ` | area:${record.affected_area}` : ''}${record.recommendation ? ` | next step:${record.recommendation}` : ''}`);
+          const riskLevel = record.risk_level ?? record.visible_status ?? 'not recorded';
+          const scanMethod = record.scan_method ? ` | scan:${record.scan_method}` : '';
+          const symptoms = record.symptoms ? ` | symptoms:${JSON.stringify(record.symptoms).slice(0, 200)}` : '';
+          const vetReview = record.vet_review_status ? ` | vet_review:${record.vet_review_status}` : '';
+          const followUp = record.follow_up_date ? ` | follow_up:${record.follow_up_date}` : '';
+          lines.push(`  ${nm[record.animal_id] ?? 'Hayop na wala na sa aktibong tala'} | ${record.created_at} | risk:${riskLevel}${scanMethod} | visible concern:${record.observed_concern ?? 'none recorded'}${record.affected_area ? ` | area:${record.affected_area}` : ''}${record.recommendation ? ` | next step:${record.recommendation}` : ''}${symptoms}${vetReview}${followUp}`);
         });
       } else {
         lines.push('\n[AI VISUAL HEALTH SCREENINGS] Wala pang na-save na AI visual health screening sa talaan.');
@@ -477,7 +483,13 @@ export function buildFarmContext(
       lines.push('AI visual health screenings: ' + (profileData.cameraHealthScreeningsAvailable === false
         ? 'not available from the database right now; do not assume there are no records'
         : cameraScreenings.length
-          ? cameraScreenings.map((row: any) => row.created_at + ' | ' + (row.visible_status || 'status not recorded') + ' | ' + (row.observed_concern || 'no visible concern recorded') + (row.affected_area ? ' | area:' + row.affected_area : '')).join(' || ')
+          ? cameraScreenings.map((row: any) => {
+              const risk = row.risk_level ?? row.visible_status ?? 'status not recorded';
+              const method = row.scan_method ? ' | scan:' + row.scan_method : '';
+              const vetReview = row.vet_review_status ? ' | vet_review:' + row.vet_review_status : '';
+              const followUp = row.follow_up_date ? ' | follow_up:' + row.follow_up_date : '';
+              return row.created_at + ' | risk:' + risk + method + ' | ' + (row.observed_concern || 'no visible concern recorded') + (row.affected_area ? ' | area:' + row.affected_area : '') + vetReview + followUp;
+            }).join(' || ')
           : 'none found'));
       lines.push('Completed births: ' + (birthCountsAvailable ? `${birthCount?.birth_count ?? 0} actual successful birth record(s)${birthCount?.last_birth_date ? ' | last birth:' + birthCount.last_birth_date : ''}` : 'not available from the database; do not estimate'));
       lines.push('Health cases: ' + (cases.length ? cases.map((row: any) => row.case_number + ' | ' + row.suspected_condition + ' | ' + row.case_status + ' | ' + row.date_reported).join(' || ') : 'none found'));

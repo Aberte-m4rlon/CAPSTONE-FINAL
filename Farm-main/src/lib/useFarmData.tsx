@@ -142,7 +142,7 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
         .order('created_at', { ascending: false }).limit(200);
       let healthCasesQ = supabase.from('health_cases').select('*').order('date_reported', { ascending: false });
       let treatmentRecordsQ = supabase.from('treatment_records').select('*').order('start_date', { ascending: false });
-      let healthAlertsQ = supabase.from('health_alerts').select('*').in('alert_type', ['pending_vet_review', 'treatment_follow_up']).order('created_at', { ascending: false });
+      let healthAlertsQ = supabase.from('health_alerts').select('*').in('alert_type', ['pending_vet_review', 'treatment_follow_up', 'emergency_health_concern', 'high_risk_health_screening']).order('created_at', { ascending: false });
       let weightQ = supabase.from('weight_records').select('*').order('record_date', { ascending: false });
       let breedingQ = supabase.from('breeding_records').select('*').order('mating_date', { ascending: false });
       const breedingBirthCountsQ = supabase.rpc('get_farm_birth_counts');
