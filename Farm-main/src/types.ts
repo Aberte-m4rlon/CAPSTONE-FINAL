@@ -449,6 +449,9 @@ export type VetSymptomCategory =
 export type VetAssessmentStatus =
   | 'NORMAL OBSERVATIONS'
   | 'POSSIBLE CONDITION'
+  | 'ADDITIONAL PHOTO REQUIRED'
+  | 'ADDITIONAL VIDEO REQUIRED'
+  | 'MORE EVIDENCE NEEDED'
   | 'ADDITIONAL EVIDENCE NEEDED'
   | 'FINDINGS CONSISTENT WITH'
   | 'NOT SUPPORTED BY CURRENT EVIDENCE'
@@ -458,19 +461,23 @@ export type MovementEvidenceType =
   | 'eye'
   | 'nose'
   | 'mouth'
+  | 'skin_body'
   | 'breathing'
   | 'walking'
-  | 'skin_body';
+  | 'behavior';
 
 export interface GuidedEvidenceRequest {
   id: string;
   evidenceType: MovementEvidenceType;
+  captureFormat: 'photo' | 'video';
   title: string;
+  initialFinding: string;
+  aiInstruction: string;
   targetBodyPart: string;
   instructions: string[];
-  recommendedDurationSec: number;
+  recommendedDurationSec?: number;
   priority: 'high' | 'medium';
-  reasonFromMovement: string;
+  reasonFromMovement?: string;
 }
 
 export interface MovementScreeningResult {
@@ -550,12 +557,18 @@ export interface VetAssessment {
   aiConfidence?: number;
   explanation?: string;
   observedSymptoms: VetObservedSymptom[];
+  initialCapturedPhoto?: string | null;
+  initialObservations?: string[];
   initialMovementObservations?: string[];
+  requiredEvidence?: GuidedEvidenceRequest[];
+  isFinalAssessment?: boolean;
   evidenceCollected?: Array<{
     evidenceType: MovementEvidenceType;
+    captureFormat?: 'photo' | 'video';
     title: string;
-    durationSec: number;
-    frameCount: number;
+    previewUrl?: string;
+    durationSec?: number;
+    frameCount?: number;
   }>;
   videoAnalysisFindings?: string[];
   initialObservedSymptoms?: VetObservedSymptom[];

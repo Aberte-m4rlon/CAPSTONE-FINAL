@@ -899,3 +899,273 @@ test('35. Human / person guard: strictly classifies human in camera as unsupport
   assert.equal(goatCase.species, 'goat');
   assert.equal(goatCase.animalCount, 1);
 });
+
+// ── Test 36: Multi-frame Goat/Sheep/Unsupported species confirmation ──────────
+test('36. Multi-frame species confirmation: confirms goat & sheep on consistent frames, rejects unsupported', () => {
+  function confirmSpeciesFromFrames(framePredictions, threshold = 0.55) {
+    let goatHits = 0;
+    let sheepHits = 0;
+    let unsupportedHits = 0;
+    let bestGoat = 0;
+    let bestSheep = 0;
+
+    for (const p of framePredictions) {
+      if (p.species === 'unsupported') unsupportedHits += 1;
+      else if (p.species === 'goat' && p.confidence >= threshold) {
+        goatHits += 1;
+        bestGoat = Math.max(bestGoat, p.confidence);
+      } else if (p.species === 'sheep' && p.confidence >= threshold) {
+        sheepHits += 1;
+        bestSheep = Math.max(bestSheep, p.confidence);
+      }
+    }
+
+    if (unsupportedHits > 0 && unsupportedHits >= goatHits + sheepHits) {
+      return { confirmed: false, species: 'unsupported', label: null };
+    }
+    const minConsistent = framePredictions.length >= 2 ? 2 : 1;
+    if (goatHits >= minConsistent && goatHits > sheepHits) {
+      return { confirmed: true, species: 'goat', label: 'ANIMAL CONFIRMED: KAMBING', confidence: bestGoat };
+    }
+    if (sheepHits >= minConsistent && sheepHits > goatHits) {
+      return { confirmed: true, species: 'sheep', label: 'ANIMAL CONFIRMED: TUPA', confidence: bestSheep };
+    }
+    return { confirmed: false, species: 'unknown', label: null };
+  }
+
+  // Goat confirmation
+  const goatOk = confirmSpeciesFromFrames([
+    { species: 'goat', confidence: 0.79 },
+    { species: 'goat', confidence: 0.84 },
+  ]);
+  assert.equal(goatOk.confirmed, true);
+  assert.equal(goatOk.species, 'goat');
+  assert.equal(goatOk.label, 'ANIMAL CONFIRMED: KAMBING');
+
+  // Sheep confirmation
+  const sheepOk = confirmSpeciesFromFrames([
+    { species: 'sheep', confidence: 0.82 },
+    { species: 'sheep', confidence: 0.87 },
+  ]);
+  assert.equal(sheepOk.confirmed, true);
+  assert.equal(sheepOk.species, 'sheep');
+  assert.equal(sheepOk.label, 'ANIMAL CONFIRMED: TUPA');
+
+  // Unreliable single-frame hit fails confirmation
+  const unreliable = confirmSpeciesFromFrames([
+    { species: 'goat', confidence: 0.72 },
+    { species: 'unknown', confidence: 0.2 },
+  ]);
+  assert.equal(unreliable.confirmed, false);
+
+  // Unsupported animal/human rejected
+  const unsupported = confirmSpeciesFromFrames([
+    { species: 'unsupported', confidence: 0.91 },
+    { species: 'unsupported', confidence: 0.89 },
+  ]);
+  assert.equal(unsupported.confirmed, false);
+  assert.equal(unsupported.species, 'unsupported');
+});
+
+// ── Test 37: Automatic single photo capture, blur retry & duplicate lock ────
+test('37. Auto initial photo capture: retries on blurry initial photo, captures once, prevents duplicate captures', () => {
+  function createCaptureController() {
+    let hasAutoCaptured = false;
+    const capturedPhotos = [];
+
+    return {
+      tryAutoCapture({ speciesConfirmed, frameSharpness, brightness, dataUrl }) {
+        if (hasAutoCaptured) return { status: 'skipped_duplicate' };
+        if (!speciesConfirmed) return { status: 'waiting_species' };
+        if (brightness < 30 || brightness > 240 || frameSharpness < 10) {
+          return { status: 'retry_blurry_or_dark' };
+        }
+        hasAutoCaptured = true;
+        capturedPhotos.push(dataUrl);
+        return { status: 'captured', count: capturedPhotos.length };
+      },
+      retake() {
+        hasAutoCaptured = false;
+      },
+      getCaptureCount: () => capturedPhotos.length,
+    };
+  }
+
+  const ctrl = createCaptureController();
+  // Blurry initial frame -> retry without locking
+  assert.equal(
+    ctrl.tryAutoCapture({ speciesConfirmed: true, frameSharpness: 4, brightness: 110, dataUrl: 'blur' }).status,
+    'retry_blurry_or_dark',
+  );
+  assert.equal(ctrl.getCaptureCount(), 0);
+
+  // Clear frame -> captured once
+  assert.equal(
+    ctrl.tryAutoCapture({ speciesConfirmed: true, frameSharpness: 28, brightness: 120, dataUrl: 'frame-1' }).status,
+    'captured',
+  );
+  assert.equal(ctrl.getCaptureCount(), 1);
+
+  // Subsequent ticks must never create duplicate automatic captures
+  assert.equal(
+    ctrl.tryAutoCapture({ speciesConfirmed: true, frameSharpness: 32, brightness: 125, dataUrl: 'frame-2' }).status,
+    'skipped_duplicate',
+  );
+  assert.equal(ctrl.getCaptureCount(), 1);
+
+  // Farmer explicitly requests retake -> unlocks
+  ctrl.retake();
+  assert.equal(
+    ctrl.tryAutoCapture({ speciesConfirmed: true, frameSharpness: 30, brightness: 122, dataUrl: 'frame-3' }).status,
+    'captured',
+  );
+  assert.equal(ctrl.getCaptureCount(), 2);
+});
+
+// ── Test 38: AI-Guided Evidence Type Selection (PHOTO vs VIDEO vs Mixed) ────
+test('38. AI evidence routing: eye/nose/skin require PHOTO; breathing/limping require VIDEO; mixed returns MORE EVIDENCE NEEDED', () => {
+  const PHOTO_TYPES = new Set(['eye', 'nose', 'mouth', 'skin_body']);
+  const VIDEO_TYPES = new Set(['breathing', 'walking', 'behavior']);
+
+  function classifyEvidencePlan(symptoms, riskLevel = 'MODERATE RISK') {
+    if (riskLevel === 'EMERGENCY') {
+      return { requiredEvidence: [], assessmentStatus: 'URGENT VETERINARY ATTENTION' };
+    }
+    const items = [];
+    for (const s of symptoms) {
+      const txt = `${s.category} ${s.symptom}`.toLowerCase();
+      let type = null;
+      if (/eye|mata|discharge/.test(txt) && /eye|mata/.test(txt)) type = 'eye';
+      else if (/nose|nasal|sipon|nostril/.test(txt)) type = 'nose';
+      else if (/skin|lesion|scab|wound|sugat|balat/.test(txt)) type = 'skin_body';
+      else if (/breath|respir|hinga|chest/.test(txt)) type = 'breathing';
+      else if (/limp|walk|gait|pilay/.test(txt)) type = 'walking';
+
+      if (type && !items.some((x) => x.evidenceType === type)) {
+        const format = VIDEO_TYPES.has(type) ? 'video' : PHOTO_TYPES.has(type) ? 'photo' : 'photo';
+        items.push({ evidenceType: type, captureFormat: format });
+      }
+    }
+    const hasPhoto = items.some((i) => i.captureFormat === 'photo');
+    const hasVideo = items.some((i) => i.captureFormat === 'video');
+    const assessmentStatus = hasPhoto && hasVideo
+      ? 'MORE EVIDENCE NEEDED'
+      : hasPhoto
+        ? 'ADDITIONAL PHOTO REQUIRED'
+        : hasVideo
+          ? 'ADDITIONAL VIDEO REQUIRED'
+          : 'NORMAL OBSERVATIONS';
+    return { requiredEvidence: items, assessmentStatus };
+  }
+
+  // Eye symptom -> PHOTO
+  const eyePlan = classifyEvidencePlan([{ category: 'eye', symptom: 'Eye discharge and redness' }]);
+  assert.equal(eyePlan.requiredEvidence[0].evidenceType, 'eye');
+  assert.equal(eyePlan.requiredEvidence[0].captureFormat, 'photo');
+  assert.equal(eyePlan.assessmentStatus, 'ADDITIONAL PHOTO REQUIRED');
+
+  // Nasal discharge -> PHOTO
+  const nosePlan = classifyEvidencePlan([{ category: 'nose_mouth', symptom: 'Thick nasal discharge' }]);
+  assert.equal(nosePlan.requiredEvidence[0].evidenceType, 'nose');
+  assert.equal(nosePlan.requiredEvidence[0].captureFormat, 'photo');
+
+  // Skin lesion -> PHOTO
+  const skinPlan = classifyEvidencePlan([{ category: 'skin_coat', symptom: 'Circular skin lesion and scabs' }]);
+  assert.equal(skinPlan.requiredEvidence[0].evidenceType, 'skin_body');
+  assert.equal(skinPlan.requiredEvidence[0].captureFormat, 'photo');
+
+  // Abnormal breathing -> VIDEO
+  const breathPlan = classifyEvidencePlan([{ category: 'body_posture', symptom: 'Rapid labored breathing chest' }]);
+  assert.equal(breathPlan.requiredEvidence[0].evidenceType, 'breathing');
+  assert.equal(breathPlan.requiredEvidence[0].captureFormat, 'video');
+  assert.equal(breathPlan.assessmentStatus, 'ADDITIONAL VIDEO REQUIRED');
+
+  // Limping -> VIDEO
+  const limpPlan = classifyEvidencePlan([{ category: 'body_posture', symptom: 'Limping on right hind leg gait' }]);
+  assert.equal(limpPlan.requiredEvidence[0].evidenceType, 'walking');
+  assert.equal(limpPlan.requiredEvidence[0].captureFormat, 'video');
+
+  // Mixed PHOTO + VIDEO requirements
+  const mixedPlan = classifyEvidencePlan([
+    { category: 'eye', symptom: 'Cloudy eye discharge' },
+    { category: 'body_posture', symptom: 'Labored breathing chest movement' },
+  ]);
+  assert.equal(mixedPlan.requiredEvidence.length, 2);
+  assert.equal(mixedPlan.requiredEvidence.some((e) => e.captureFormat === 'photo'), true);
+  assert.equal(mixedPlan.requiredEvidence.some((e) => e.captureFormat === 'video'), true);
+  assert.equal(mixedPlan.assessmentStatus, 'MORE EVIDENCE NEEDED');
+
+  // Emergency immediate warning without forcing evidence collection
+  const emergencyPlan = classifyEvidencePlan(
+    [{ category: 'body_posture', symptom: 'Severe labored breathing unable to stand' }],
+    'EMERGENCY',
+  );
+  assert.equal(emergencyPlan.assessmentStatus, 'URGENT VETERINARY ATTENTION');
+  assert.equal(emergencyPlan.requiredEvidence.length, 0);
+});
+
+// ── Test 39: Failed upload & insufficient evidence never fabricate results ──
+test('39. Error & insufficient evidence handling: rejects failed uploads honestly without fabricated diagnosis', () => {
+  function evaluateUploadAndInference({ uploadOk, httpStatus, payload }) {
+    if (!uploadOk || httpStatus >= 400 || !payload) {
+      return { ok: false, runtimeState: 'Scanner error', fabricatedHealthy: false };
+    }
+    if (payload.evidence_quality === 'insufficient' || payload.animal_visible === false) {
+      return { ok: true, runtimeState: 'Insufficient evidence', assessmentStatus: 'MORE EVIDENCE NEEDED', fabricatedHealthy: false };
+    }
+    return { ok: true, runtimeState: 'Assessment completed', assessmentStatus: payload.assessment_status };
+  }
+
+  const failedUpload = evaluateUploadAndInference({ uploadOk: false, httpStatus: 503, payload: null });
+  assert.equal(failedUpload.ok, false);
+  assert.equal(failedUpload.runtimeState, 'Scanner error');
+  assert.equal(failedUpload.fabricatedHealthy, false);
+
+  const insufficient = evaluateUploadAndInference({
+    uploadOk: true,
+    httpStatus: 200,
+    payload: { animal_visible: false, evidence_quality: 'insufficient' },
+  });
+  assert.equal(insufficient.runtimeState, 'Insufficient evidence');
+  assert.equal(insufficient.assessmentStatus, 'MORE EVIDENCE NEEDED');
+});
+
+// ── Test 40: Wrong animal species & wrong user association strictly blocked ─
+test('40. Association guards: blocks mismatched species profiles and cross-user animal writes', () => {
+  function canAssociateAssessment({ sessionUserId, confirmedSpecies, targetAnimal }) {
+    if (!targetAnimal || targetAnimal.user_id !== sessionUserId) {
+      return { allowed: false, reason: 'wrong_user_or_missing_animal' };
+    }
+    if (confirmedSpecies === 'goat' || confirmedSpecies === 'sheep') {
+      const targetSp = String(targetAnimal.species || '').toLowerCase();
+      const matches = confirmedSpecies === 'sheep' ? targetSp.includes('sheep') : targetSp.includes('goat');
+      if (!matches) {
+        return { allowed: false, reason: 'species_mismatch' };
+      }
+    }
+    return { allowed: true };
+  }
+
+  const wrongUser = canAssociateAssessment({
+    sessionUserId: 'user-A',
+    confirmedSpecies: 'sheep',
+    targetAnimal: { id: 'a1', user_id: 'user-B', species: 'Sheep' },
+  });
+  assert.equal(wrongUser.allowed, false);
+  assert.equal(wrongUser.reason, 'wrong_user_or_missing_animal');
+
+  const wrongAnimalSpecies = canAssociateAssessment({
+    sessionUserId: 'user-A',
+    confirmedSpecies: 'sheep',
+    targetAnimal: { id: 'a2', user_id: 'user-A', species: 'Goat' },
+  });
+  assert.equal(wrongAnimalSpecies.allowed, false);
+  assert.equal(wrongAnimalSpecies.reason, 'species_mismatch');
+
+  const validMatch = canAssociateAssessment({
+    sessionUserId: 'user-A',
+    confirmedSpecies: 'sheep',
+    targetAnimal: { id: 'a3', user_id: 'user-A', species: 'Sheep' },
+  });
+  assert.equal(validMatch.allowed, true);
+});

@@ -62,6 +62,9 @@ export function VetAssessmentCard({
         return { bg: 'rgba(239, 68, 68, 0.16)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.4)' };
       case 'FINDINGS CONSISTENT WITH':
         return { bg: 'rgba(249, 115, 22, 0.14)', color: '#c2410c', border: 'rgba(249, 115, 22, 0.35)' };
+      case 'ADDITIONAL PHOTO REQUIRED':
+      case 'ADDITIONAL VIDEO REQUIRED':
+      case 'MORE EVIDENCE NEEDED':
       case 'ADDITIONAL EVIDENCE NEEDED':
         return { bg: 'rgba(234, 179, 8, 0.14)', color: '#a16207', border: 'rgba(234, 179, 8, 0.35)' };
       case 'NOT SUPPORTED BY CURRENT EVIDENCE':
@@ -91,9 +94,20 @@ export function VetAssessmentCard({
 
   const riskStyle = riskBadgeStyle(assessment.riskLevel);
   const overallStatusStyle = statusPillStyle(assessment.assessmentStatus);
-  const needsVideoConfirmation =
-    assessment.possibleConditions.length > 0 &&
-    (!assessment.isVideoReassessment || assessment.assessmentStatus === 'ADDITIONAL EVIDENCE NEEDED');
+  const initialPhotoSrc = assessment.initialCapturedPhoto || assessment.imageUrl || null;
+  const initialObsList = assessment.initialObservations && assessment.initialObservations.length > 0
+    ? assessment.initialObservations
+    : assessment.initialMovementObservations || [];
+  const hasAdditionalRequired = (assessment.requiredEvidence?.length ?? 0) > 0;
+  const needsEvidenceConfirmation =
+    !assessment.isFinalAssessment &&
+    (hasAdditionalRequired ||
+      (assessment.possibleConditions.length > 0 &&
+        (!assessment.isVideoReassessment ||
+          assessment.assessmentStatus === 'ADDITIONAL EVIDENCE NEEDED' ||
+          assessment.assessmentStatus === 'ADDITIONAL PHOTO REQUIRED' ||
+          assessment.assessmentStatus === 'ADDITIONAL VIDEO REQUIRED' ||
+          assessment.assessmentStatus === 'MORE EVIDENCE NEEDED')));
 
   const renderSymptomCards = (list: VetObservedSymptom[]) => (
     <div className="vet-symptoms-grid">
@@ -176,8 +190,16 @@ export function VetAssessmentCard({
               </span>
             )}
             <span className="vet-method-pill">
-              {assessment.isVideoReassessment || assessment.scanMethod === 'video_scan' ? <Video size={12} /> : <Camera size={12} />}
-              {assessment.isVideoReassessment ? 'Video Reassessment' : assessment.scanMethod === 'video_scan' ? 'Video Scan' : assessment.scanMethod === 'photo_upload' ? 'Photo' : 'Live Camera'}
+              {assessment.isFinalAssessment || assessment.isVideoReassessment || assessment.scanMethod === 'video_scan' ? <Video size={12} /> : <Camera size={12} />}
+              {assessment.isFinalAssessment
+                ? 'Final Evidence Assessment'
+                : assessment.isVideoReassessment
+                  ? 'Evidence Reassessment'
+                  : assessment.scanMethod === 'video_scan'
+                    ? 'Video Scan'
+                    : assessment.scanMethod === 'photo_upload'
+                      ? 'Photo Evidence'
+                      : 'Auto-Captured Photo'}
             </span>
             <span className="vet-quality-pill">
               Quality: <strong>{assessment.evidenceQuality.toUpperCase()}</strong>
@@ -189,16 +211,20 @@ export function VetAssessmentCard({
             )}
           </div>
           <h2 className="vet-card-title">
-            {assessment.isVideoReassessment ? 'Updated Veterinary Assessment (Video-Verified)' : 'AI Veterinary Health Assessment'}
+            {assessment.isFinalAssessment
+              ? 'Final AI Veterinary Assessment'
+              : assessment.isVideoReassessment
+                ? 'Updated Veterinary Assessment (Evidence-Verified)'
+                : 'Initial AI Veterinary Assessment'}
           </h2>
           <p className="vet-card-subtitle">
-            {assessment.species === 'sheep'
+            Confirmed Species: <strong>{assessment.species === 'sheep'
               ? 'Tupa (Sheep)'
               : assessment.species === 'unsupported'
                 ? 'Hindi Suportadong Uri (Unsupported)'
                 : assessment.species === 'unknown'
                   ? 'Hindi Matukoy (Unknown)'
-                  : 'Kambing (Goat)'} · <strong>{assessment.animalName}</strong> · {new Date(assessment.scanDate).toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  : 'Kambing (Goat)'}</strong> · <strong>{assessment.animalName}</strong> · {new Date(assessment.scanDate).toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
             {assessment.videoDurationSec ? ` · ${assessment.videoDurationSec}s Video` : ''}
           </p>
         </div>
@@ -221,16 +247,27 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* ── Initial Movement Screening Observations & Evidence Collected (Items 2, 3, 4) ── */}
-      {((assessment.initialMovementObservations && assessment.initialMovementObservations.length > 0) ||
+      {/* ── Initial Captured Photo, Initial Observations & Collected Photos/Videos ── */}
+      {(initialPhotoSrc ||
+        initialObsList.length > 0 ||
         (assessment.evidenceCollected && assessment.evidenceCollected.length > 0) ||
         (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0)) && (
         <div className="vet-movement-summary-grid">
-          {assessment.initialMovementObservations && assessment.initialMovementObservations.length > 0 && (
+          {initialPhotoSrc && (
+            <div className="vet-mini-section vet-initial-photo-card">
+              <h4>Unang Nakuhang Larawan (Initial Captured Photo)</h4>
+              <img
+                src={initialPhotoSrc}
+                alt="Initial captured animal photo"
+                className="vet-evidence-thumb-main"
+              />
+            </div>
+          )}
+          {initialObsList.length > 0 && (
             <div className="vet-mini-section">
-              <h4>Paunang Obserbasyon sa Kilos (Initial Movement Observations)</h4>
+              <h4>Mga Paunang Obserbasyon (Initial Observations)</h4>
               <ul>
-                {assessment.initialMovementObservations.map((obs, idx) => (
+                {initialObsList.map((obs, idx) => (
                   <li key={idx}>{obs}</li>
                 ))}
               </ul>
@@ -238,14 +275,28 @@ export function VetAssessmentCard({
           )}
           {assessment.evidenceCollected && assessment.evidenceCollected.length > 0 && (
             <div className="vet-mini-section">
-              <h4>Nakolektang Visual Evidence</h4>
-              <ul>
+              <h4>Nakolektang Dagdag na Larawan at Video Evidence</h4>
+              <div className="vet-collected-media-grid">
                 {assessment.evidenceCollected.map((ev, idx) => (
-                  <li key={idx}>
-                    {ev.title} ({ev.durationSec}s · {ev.frameCount} frames)
-                  </li>
+                  <div key={idx} className="vet-collected-media-item">
+                    <div className="vet-collected-media-head">
+                      <span className={`vet-media-badge ${ev.captureFormat === 'photo' ? 'photo' : 'video'}`}>
+                        {ev.captureFormat === 'photo' ? <Camera size={11} /> : <Video size={11} />}
+                        {ev.captureFormat === 'photo' ? 'PHOTO' : 'VIDEO'}
+                      </span>
+                      <strong>{ev.title}</strong>
+                    </div>
+                    {ev.previewUrl && ev.captureFormat === 'photo' && (
+                      <img src={ev.previewUrl} alt={ev.title} className="vet-collected-thumb" />
+                    )}
+                    {ev.captureFormat === 'video' && (
+                      <span className="vet-collected-meta">
+                        {ev.durationSec ? `${ev.durationSec}s` : '15–30s'} · {ev.frameCount || 6} analyzed frames
+                      </span>
+                    )}
+                  </div>
                 ))}
-              </ul>
+              </div>
             </div>
           )}
           {assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0 && (
@@ -371,20 +422,20 @@ export function VetAssessmentCard({
             })}
           </div>
 
-          {onStartVideoConfirmation && needsVideoConfirmation && (
+          {onStartVideoConfirmation && needsEvidenceConfirmation && (
             <div className="vet-video-confirm-cta">
               <div className="cta-copy">
-                <strong>Kailangan ng Karagdagang Video Evidence (15–30 segundo)</strong>
-                <span>Mag-record ng maikling video ng paghinga, tindig, at kilos ng hayop para sa ikalawang AI reassessment.</span>
+                <strong>Kailangan ng Karagdagang Visual Evidence (Photo / 15–30s Video)</strong>
+                <span>Sundin ang gabay ng AI sa pagkuha ng larawan ng mata/ilong/balat o video ng paghinga at paglakad para sa final assessment.</span>
               </div>
               <Button
                 type="button"
                 variant="primary"
                 size="sm"
                 onClick={onStartVideoConfirmation}
-                leftIcon={<Video size={16} />}
+                leftIcon={<Camera size={16} />}
               >
-                Mag-record ng 15–30s Confirmation Video
+                Simulan ang Guided Evidence Capture
               </Button>
             </div>
           )}

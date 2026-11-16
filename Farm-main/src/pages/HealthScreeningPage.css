@@ -1309,3 +1309,147 @@
 .normal-cta-copy span {
   color: var(--alpafarm-text-muted, #475569);
 }
+
+/* ── Auto-Captured Initial Photo Confirmation Card ────────────────────────── */
+.initial-photo-confirmed-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(34, 197, 94, 0.08);
+  border: 1.5px solid rgba(34, 197, 94, 0.35);
+  box-shadow: 0 4px 16px rgba(34, 197, 94, 0.08);
+  flex-wrap: wrap;
+}
+
+.initial-photo-thumb {
+  width: 112px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  flex-shrink: 0;
+}
+
+.initial-photo-info {
+  flex: 1 1 200px;
+  display: grid;
+  gap: 3px;
+}
+
+.confirmed-species-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  color: #15803d;
+  text-transform: uppercase;
+}
+
+.initial-photo-info strong {
+  font-size: 13.5px;
+  color: var(--alpafarm-text, #0f172a);
+}
+
+.initial-photo-sub {
+  font-size: 11.5px;
+  color: var(--alpafarm-text-muted, #475569);
+}
+
+.initial-photo-actions {
+  margin-top: 6px;
+}
+
+/* ── Photo / Video Format Badges & Inline Upload ──────────────────────────── */
+.format-chip {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 850;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.format-chip.photo,
+.evidence-type-pill.photo,
+.ev-badge.photo {
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
+}
+
+.format-chip.video,
+.evidence-type-pill.video,
+.ev-badge.video {
+  background: rgba(168, 85, 247, 0.14);
+  color: #7e22ce;
+}
+
+.ev-badge.done,
+.evidence-status-pill.done {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+}
+
+.evidence-status-pill.req {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.evidence-finding-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.evidence-type-pill,
+.evidence-status-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ai-instruction-line {
+  margin: 4px 0 6px;
+  font-size: 12.5px;
+  color: var(--alpafarm-text, #0f172a);
+}
+
+.upload-inline-photo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.15));
+  background: var(--surface, #ffffff);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--alpafarm-text, #1e293b);
+}
+
+.threshold-slider-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--alpafarm-text-muted, #475569);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.threshold-slider-label input {
+  width: 72px;
+}
+
+.animal-modal-item.mismatched-species {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

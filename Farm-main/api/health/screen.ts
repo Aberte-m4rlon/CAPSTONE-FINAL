@@ -13,15 +13,209 @@ type VetRiskLevel = 'NORMAL' | 'LOW RISK' | 'MODERATE RISK' | 'HIGH RISK' | 'EME
 type VetAssessmentStatus =
   | 'NORMAL OBSERVATIONS'
   | 'POSSIBLE CONDITION'
+  | 'ADDITIONAL PHOTO REQUIRED'
+  | 'ADDITIONAL VIDEO REQUIRED'
+  | 'MORE EVIDENCE NEEDED'
   | 'ADDITIONAL EVIDENCE NEEDED'
   | 'FINDINGS CONSISTENT WITH'
   | 'NOT SUPPORTED BY CURRENT EVIDENCE'
   | 'URGENT VETERINARY ATTENTION';
 type VisionProvider = 'groq' | 'gemini';
+type MovementEvidenceType = 'eye' | 'nose' | 'mouth' | 'skin_body' | 'breathing' | 'walking' | 'behavior';
+
+interface GuidedEvidenceItem {
+  id: string;
+  evidenceType: MovementEvidenceType;
+  captureFormat: 'photo' | 'video';
+  title: string;
+  initialFinding: string;
+  aiInstruction: string;
+  targetBodyPart: string;
+  instructions: string[];
+  recommendedDurationSec?: number;
+  priority: 'high' | 'medium';
+  reasonFromMovement: string;
+}
+
+const EVIDENCE_BLUEPRINTS: Record<
+  MovementEvidenceType,
+  {
+    captureFormat: 'photo' | 'video';
+    title: string;
+    targetBodyPart: string;
+    aiInstruction: string;
+    defaultFinding: string;
+    instructions: string[];
+    recommendedDurationSec?: number;
+  }
+> = {
+  eye: {
+    captureFormat: 'photo',
+    title: 'Mata (Close-Up Eye Photo)',
+    targetBodyPart: 'Mga Mata (Both Eyes & Surrounding Area)',
+    aiInstruction: 'Please capture a clear close-up photo of both eyes.',
+    defaultFinding: 'Posibleng abnormalidad sa mata (muta, pamumula, pamamaga, o pagkalabo).',
+    instructions: [
+      'Ilapit ang camera sa parehong mata sa maliwanag na ilaw.',
+      'Kunan ng malinaw na larawan upang makita kung may muta, pamumula, o pamamaga.',
+    ],
+  },
+  nose: {
+    captureFormat: 'photo',
+    title: 'Ilong at Nguso (Close-Up Nose Photo)',
+    targetBodyPart: 'Mga Butas ng Ilong at Nguso',
+    aiInstruction: 'Please capture a clear close-up photo of the nostrils and muzzle.',
+    defaultFinding: 'Posibleng sipon (nasal discharge), pamamaga, o sugat sa ilong.',
+    instructions: [
+      'I-focus ang dalawang butas ng ilong at nguso.',
+      'Kunan ng malinaw na larawan kung may sipon, sugat, o pamamaga.',
+    ],
+  },
+  mouth: {
+    captureFormat: 'photo',
+    title: 'Bibig at Labi (Close-Up Mouth Photo)',
+    targetBodyPart: 'Bibig, Labi, at Nguso',
+    aiInstruction: 'Please capture a clear close-up photo of the mouth and lips.',
+    defaultFinding: 'Posibleng sugat sa bibig, pamamaga, o labis na paglalaway.',
+    instructions: [
+      'I-focus nang malinaw ang bibig at labi ng hayop.',
+      'Kunan ng larawan kung may singaw, sugat (lesions), o labis na laway.',
+    ],
+  },
+  skin_body: {
+    captureFormat: 'photo',
+    title: 'Balat at Katawan (Close-Up Skin/Wound Photo)',
+    targetBodyPart: 'Apektadong Bahagi ng Balat, Balahibo, o Katawan',
+    aiInstruction: 'Please capture a clear close-up photo of the affected skin, coat, wound, or swelling.',
+    defaultFinding: 'Posibleng sugat, galis (lesions), paglalagas ng balahibo, o pamamaga.',
+    instructions: [
+      'Ilapit ang camera sa apektadong bahagi ng balat, sugat, o pamamaga.',
+      'Tiyaking maliwanag at malinaw ang focus sa balat o balahibo.',
+    ],
+  },
+  breathing: {
+    captureFormat: 'video',
+    title: 'Paghinga (15–30s Breathing Video)',
+    targetBodyPart: 'Dibdib at Tiyan (Chest & Abdominal Flank)',
+    aiInstruction: "Please record the animal's chest and abdominal movement for 15–30 seconds.",
+    defaultFinding: 'Posibleng mabilis, mabigat, o kakaibang paghinga sa dibdib at tiyan.',
+    instructions: [
+      'I-record ang galaw ng dibdib at tiyan mula sa gilid nang 15–30 segundo.',
+      'Obserbahan kung may hirap sa paghinga o pagbuka ng bibig habang humihinga.',
+    ],
+    recommendedDurationSec: 20,
+  },
+  walking: {
+    captureFormat: 'video',
+    title: 'Paglakad at Binti (15–30s Walking Video)',
+    targetBodyPart: 'Apat na Binti at Paglakad (Legs & Gait)',
+    aiInstruction: 'Please record the animal walking and standing for 15–30 seconds.',
+    defaultFinding: 'Posibleng pilay, hindi pantay na hakbang, o hirap sa paglakad/pagtayo.',
+    instructions: [
+      'I-record ang hayop habang nakatayo at naglalakad nang 15–30 segundo.',
+      'Ipakita ang apat na binti at hakbang mula sa gilid at harap.',
+    ],
+    recommendedDurationSec: 20,
+  },
+  behavior: {
+    captureFormat: 'video',
+    title: 'Kilos at Tindig (15–30s Behavior Video)',
+    targetBodyPart: 'Buong Katawan, Tindig, at Pag-uugali',
+    aiInstruction: "Please record the animal's posture and behavior for 15–30 seconds.",
+    defaultFinding: 'Posibleng panghihina, kakaibang tindig, o paulit-ulit na abnormal na kilos.',
+    instructions: [
+      'I-record ang buong katawan at pag-uugali nang 15–30 segundo.',
+      'Ipakita kung nakakatayo nang maayos o may paulit-ulit na kakaibang kilos.',
+    ],
+    recommendedDurationSec: 20,
+  },
+};
+
+function mapKeywordToEvidenceType(rawText: string, category?: string): MovementEvidenceType | null {
+  const txt = `${rawText} ${category || ''}`.toLowerCase();
+  if (/eye|mata|squint|cloud|ocular|muta/.test(txt)) return 'eye';
+  if (/nose|nostril|nasal|muzzle|ilong|sipon|snot/.test(txt)) return 'nose';
+  if (/mouth|lip|oral|jaw|saliv|drool|orf|bibig|laway|singaw/.test(txt)) return 'mouth';
+  if (/breath|respir|chest|flank|lung|hinga|dibdib|cough|ubo|open-mouth/.test(txt)) return 'breathing';
+  if (/walk|limp|gait|leg|hoof|foot|lakad|pilay|paa|binti|stiff|balance/.test(txt)) return 'walking';
+  if (/behav|letharg|weak|tremor|stagger|isolat|hina|pagod|tindig|posture|stand/.test(txt)) return 'behavior';
+  if (/skin|coat|wound|lesion|scab|hair|wool|parasite|tick|mite|lump|swell|sugat|galis|balat|bukol|pamamaga/.test(txt)) return 'skin_body';
+  if (category === 'skin_coat') return 'skin_body';
+  if (category === 'behavioral') return 'behavior';
+  if (category === 'body_posture') return 'walking';
+  if (category === 'nose_mouth') return 'nose';
+  return null;
+}
+
+function buildGuidedEvidenceRequests(
+  rawRequests: unknown,
+  observedSymptoms: Array<{ category: string; symptom: string; tagalog: string; evidenceNotes?: string }>,
+  riskLevel: VetRiskLevel,
+  isFinalStage: boolean,
+): GuidedEvidenceItem[] {
+  if (isFinalStage || riskLevel === 'EMERGENCY') return [];
+
+  const byType = new Map<MovementEvidenceType, GuidedEvidenceItem>();
+  const addType = (
+    type: MovementEvidenceType,
+    initialFinding?: string,
+    aiInstruction?: string,
+    priority: 'high' | 'medium' = 'high',
+  ) => {
+    if (byType.has(type)) return;
+    const bp = EVIDENCE_BLUEPRINTS[type];
+    const findingText = (initialFinding || '').trim() || bp.defaultFinding;
+    const instructionText = (aiInstruction || '').trim() || bp.aiInstruction;
+    byType.set(type, {
+      id: `ev-${type}`,
+      evidenceType: type,
+      captureFormat: bp.captureFormat,
+      title: bp.title,
+      initialFinding: findingText,
+      aiInstruction: instructionText,
+      targetBodyPart: bp.targetBodyPart,
+      instructions: [instructionText, ...bp.instructions.filter((line) => line !== instructionText)].slice(0, 3),
+      ...(bp.captureFormat === 'video' ? { recommendedDurationSec: bp.recommendedDurationSec || 20 } : {}),
+      priority,
+      reasonFromMovement: findingText,
+    });
+  };
+
+  if (Array.isArray(rawRequests)) {
+    for (const item of rawRequests) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as Record<string, unknown>;
+      const rawType = String(row.evidence_type || row.evidenceType || row.type || '').toLowerCase().trim();
+      let resolved: MovementEvidenceType | null = (Object.keys(EVIDENCE_BLUEPRINTS) as MovementEvidenceType[]).includes(rawType as MovementEvidenceType)
+        ? (rawType as MovementEvidenceType)
+        : mapKeywordToEvidenceType(`${rawType} ${String(row.initial_finding || row.initialFinding || row.ai_instruction || row.reason || '')}`);
+      if (!resolved) continue;
+      const pri = String(row.priority || '').toLowerCase() === 'medium' ? 'medium' : 'high';
+      addType(
+        resolved,
+        typeof row.initial_finding === 'string' ? row.initial_finding : typeof row.initialFinding === 'string' ? row.initialFinding : undefined,
+        typeof row.ai_instruction === 'string' ? row.ai_instruction : typeof row.aiInstruction === 'string' ? row.aiInstruction : undefined,
+        pri,
+      );
+    }
+  }
+
+  for (const sym of observedSymptoms) {
+    const inferred = mapKeywordToEvidenceType(`${sym.symptom} ${sym.tagalog} ${sym.evidenceNotes || ''}`, sym.category);
+    if (inferred) {
+      addType(inferred, sym.tagalog || sym.symptom, undefined, 'high');
+    }
+  }
+
+  return Array.from(byType.values()).slice(0, 4);
+}
 
 const ALLOWED_VET_STATUSES: VetAssessmentStatus[] = [
   'NORMAL OBSERVATIONS',
   'POSSIBLE CONDITION',
+  'ADDITIONAL PHOTO REQUIRED',
+  'ADDITIONAL VIDEO REQUIRED',
+  'MORE EVIDENCE NEEDED',
   'ADDITIONAL EVIDENCE NEEDED',
   'FINDINGS CONSISTENT WITH',
   'NOT SUPPORTED BY CURRENT EVIDENCE',
@@ -34,19 +228,28 @@ function normalizeAssessmentStatus(
   isReassessment: boolean,
   hasSymptoms: boolean,
   isInsufficient: boolean,
+  requiredEvidence: GuidedEvidenceItem[] = [],
 ): VetAssessmentStatus {
+  if (fallbackRisk === 'EMERGENCY') return 'URGENT VETERINARY ATTENTION';
+  if (isInsufficient) return 'MORE EVIDENCE NEEDED';
+
+  if (!isReassessment && requiredEvidence.length > 0) {
+    const hasPhoto = requiredEvidence.some((e) => e.captureFormat === 'photo');
+    const hasVideo = requiredEvidence.some((e) => e.captureFormat === 'video');
+    if (hasPhoto && hasVideo) return 'MORE EVIDENCE NEEDED';
+    if (hasPhoto) return 'ADDITIONAL PHOTO REQUIRED';
+    if (hasVideo) return 'ADDITIONAL VIDEO REQUIRED';
+  }
+
   const upper = String(raw || '').trim().toUpperCase();
   if ((ALLOWED_VET_STATUSES as string[]).includes(upper)) {
     return upper as VetAssessmentStatus;
   }
   if (upper === 'CONFIRMED') return 'FINDINGS CONSISTENT WITH';
   if (upper === 'POSSIBLE') return 'POSSIBLE CONDITION';
-  if (upper === 'MORE EVIDENCE NEEDED') return 'ADDITIONAL EVIDENCE NEEDED';
   if (upper === 'VETERINARY EXAMINATION REQUIRED') {
-    return fallbackRisk === 'EMERGENCY' ? 'URGENT VETERINARY ATTENTION' : 'POSSIBLE CONDITION';
+    return 'POSSIBLE CONDITION';
   }
-  if (isInsufficient) return 'ADDITIONAL EVIDENCE NEEDED';
-  if (fallbackRisk === 'EMERGENCY') return 'URGENT VETERINARY ATTENTION';
   if (isReassessment) {
     return hasSymptoms ? 'FINDINGS CONSISTENT WITH' : 'NOT SUPPORTED BY CURRENT EVIDENCE';
   }
@@ -91,6 +294,15 @@ function visionRetryAfter(response: Response): number | null {
     ?? parseDurationSeconds(response.headers.get('x-ratelimit-reset-tokens'));
 }
 
+function parseVisionDataUrl(raw: unknown): { mimeType: string; base64: string } | null {
+  if (typeof raw !== 'string') return null;
+  const match = raw.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return null;
+  const buf = Buffer.from(match[2], 'base64');
+  if (buf.length <= 0 || buf.length > MAX_IMAGE_BYTES) return null;
+  return { mimeType: match[1].toLowerCase(), base64: match[2] };
+}
+
 function respondError(res: VercelResponse, status: number, message: string, code?: string): void {
   res.status(status).json({ error: message, ...(code ? { code } : {}) });
 }
@@ -133,7 +345,7 @@ function extractCleanJsonString(raw: string): string {
 
 interface LocalMlBoxResult {
   animalVisible: boolean;
-  species: 'goat' | 'sheep' | 'unknown';
+  species: 'goat' | 'sheep' | 'unsupported' | 'unknown';
   confidence: number;
   bbox: {
     species: 'goat' | 'sheep';
@@ -210,6 +422,9 @@ async function detectViaLocalMlServer(
       confidence?: number;
       head_bbox?: { x?: number; y?: number; w?: number; h?: number } | null;
     };
+    if (String(data.species || '').toLowerCase() === 'unsupported') {
+      return { animalVisible: false, species: 'unsupported', confidence: Number(data.confidence ?? 0.9), bbox: null };
+    }
     const isVisible = data.animal_visible === true && Boolean(data.head_bbox);
     const sp: 'goat' | 'sheep' | 'unknown' =
       data.species === 'sheep' ? 'sheep' : data.species === 'goat' ? 'goat' : 'unknown';
@@ -384,7 +599,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as {
       animalId?: unknown;
       image?: unknown;
+      initialPhoto?: unknown;
+      additionalPhotos?: Array<{
+        id?: unknown;
+        evidenceType?: unknown;
+        title?: unknown;
+        image?: unknown;
+      }>;
       frames?: Array<{ image?: unknown; timestampSec?: unknown; sharpnessScore?: unknown }>;
+      confidenceThreshold?: unknown;
       scanMethod?: unknown;
       stage?: unknown;
       videoDurationSec?: unknown;
@@ -398,6 +621,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       } | null;
       evidenceCollected?: Array<{
         evidenceType?: string;
+        captureFormat?: string;
         title?: string;
         durationSec?: number;
         frameCount?: number;
@@ -405,17 +629,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       initialAssessment?: {
         riskLevel?: string;
         concern?: string;
+        initialObservations?: string[];
         observedSymptoms?: Array<{ category?: string; symptom?: string; tagalog?: string; severity?: string }>;
         possibleConditions?: Array<{ condition?: string; category?: string }>;
       };
     };
 
     const animalId = requiredText(body?.animalId, 64);
-    const stage = body?.stage === 'movement_screening'
-      ? 'movement_screening'
-      : body?.stage === 'video_assessment'
-        ? 'video_assessment'
-        : undefined;
+    const stage =
+      body?.stage === 'species_confirmation'
+        ? 'species_confirmation'
+        : body?.stage === 'initial_photo_assessment'
+          ? 'initial_photo_assessment'
+          : body?.stage === 'final_evidence_assessment'
+            ? 'final_evidence_assessment'
+            : body?.stage === 'movement_screening'
+              ? 'movement_screening'
+              : body?.stage === 'video_assessment'
+                ? 'video_assessment'
+                : undefined;
+    const confidenceThresholdRaw =
+      typeof body?.confidenceThreshold === 'number' && Number.isFinite(body.confidenceThreshold)
+        ? body.confidenceThreshold
+        : 0.55;
+    const confidenceThreshold = Math.max(0.35, Math.min(0.9, confidenceThresholdRaw));
     const scanMethod = body?.scanMethod === 'video_scan' ? 'video_scan'
       : body?.scanMethod === 'photo_upload' ? 'photo_upload'
       : 'live_camera';
@@ -432,14 +669,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const evidenceCollected = Array.isArray(body?.evidenceCollected)
       ? body.evidenceCollected.map((e) => ({
         evidenceType: String(e?.evidenceType || 'walking'),
-        title: String(e?.title || 'Guided Video Evidence'),
-        durationSec: typeof e?.durationSec === 'number' ? Math.max(0, Math.round(e.durationSec)) : 15,
-        frameCount: typeof e?.frameCount === 'number' ? Math.max(1, Math.round(e.frameCount)) : 6,
+        captureFormat: e?.captureFormat === 'photo' ? 'photo' : e?.captureFormat === 'video' ? 'video' : undefined,
+        title: String(e?.title || 'Guided Evidence'),
+        ...(typeof e?.durationSec === 'number' ? { durationSec: Math.max(0, Math.round(e.durationSec)) } : {}),
+        ...(typeof e?.frameCount === 'number' ? { frameCount: Math.max(1, Math.round(e.frameCount)) } : {}),
       }))
       : [];
 
-    // Prevent duplicate video submissions within 45 seconds
-    if ((scanMethod === 'video_scan' || stage === 'video_assessment') && submissionSignature) {
+    // Prevent duplicate final/video submissions within 45 seconds
+    if ((scanMethod === 'video_scan' || stage === 'video_assessment' || stage === 'final_evidence_assessment') && submissionSignature) {
       const dupKey = `${userId}:${submissionSignature}`;
       const prevSub = VIDEO_SUBMISSION_CACHE.get(dupKey);
       if (prevSub && Date.now() - prevSub.timestamp < 45_000) {
@@ -452,35 +690,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
     if (Array.isArray(body?.frames) && body.frames.length > 0) {
       for (const item of body.frames) {
-        if (typeof item?.image === 'string') {
-          const match = item.image.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
-          if (match) {
-            const buf = Buffer.from(match[2], 'base64');
-            if (buf.length > 0 && buf.length <= MAX_IMAGE_BYTES) {
-              const ts = typeof item.timestampSec === 'number' && Number.isFinite(item.timestampSec) ? item.timestampSec : 0;
-              rawFrames.push({ mimeType: match[1].toLowerCase(), base64: match[2], timestampSec: ts });
-            }
-          }
+        const parsed = parseVisionDataUrl(item?.image);
+        if (parsed) {
+          const ts = typeof item.timestampSec === 'number' && Number.isFinite(item.timestampSec) ? item.timestampSec : 0;
+          rawFrames.push({ ...parsed, timestampSec: ts });
         }
       }
-    } else if (typeof body?.image === 'string') {
-      const match = body.image.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
-      if (match) {
-        const buf = Buffer.from(match[2], 'base64');
-        if (buf.length > 0 && buf.length <= MAX_IMAGE_BYTES) {
-          rawFrames.push({ mimeType: match[1].toLowerCase(), base64: match[2], timestampSec: 0 });
-        }
+    } else if (body?.image) {
+      const parsed = parseVisionDataUrl(body.image);
+      if (parsed) {
+        rawFrames.push({ ...parsed, timestampSec: 0 });
       }
     }
 
-    if (!rawFrames.length) {
+    const initialPhotoImg = parseVisionDataUrl(body?.initialPhoto);
+    const additionalPhotoImgs: VisionImage[] = [];
+    if (Array.isArray(body?.additionalPhotos)) {
+      for (const item of body.additionalPhotos) {
+        const parsed = parseVisionDataUrl(item?.image);
+        if (parsed) additionalPhotoImgs.push(parsed);
+      }
+    }
+
+    if (!rawFrames.length && !initialPhotoImg && additionalPhotoImgs.length === 0) {
       respondError(res, 400, 'Kailangan ng isang malinaw na larawan o video frames ng hayop.');
       return;
     }
 
     const maxFrames = stage === 'movement_screening'
       ? 8
-      : stage === 'video_assessment' || scanMethod === 'video_scan'
+      : stage === 'video_assessment' || stage === 'final_evidence_assessment' || scanMethod === 'video_scan'
         ? 10
         : 3;
     const selectedFrames: Array<{ mimeType: string; base64: string; timestampSec: number; frameIndex: number }> = [];
@@ -494,11 +733,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       }
     }
 
-    const images: VisionImage[] = selectedFrames.map((f) => ({ mimeType: f.mimeType, base64: f.base64 }));
+    const images: VisionImage[] =
+      stage === 'final_evidence_assessment'
+        ? [
+          ...(initialPhotoImg ? [initialPhotoImg] : []),
+          ...additionalPhotoImgs,
+          ...selectedFrames.map((f) => ({ mimeType: f.mimeType, base64: f.base64 })),
+        ].slice(0, 10)
+        : selectedFrames.map((f) => ({ mimeType: f.mimeType, base64: f.base64 }));
 
-    // Check recent similarity cache (within 20s) to save tokens when camera is held steady on the same animal
-    const cacheKey = `${userId}:${selectedFrames.length}`;
-    const cachedEntry = FRAME_RESULT_CACHE.get(cacheKey);
+    if (images.length === 0) {
+      respondError(res, 400, 'Walang valid na larawan o video frames na nasuri.');
+      return;
+    }
+
+    // Check recent similarity cache (only for legacy single-shot polls; skip for staged workflow)
+    const cacheKey = `${userId}:${stage || scanMethod}:${images.length}:${images[0].base64.length}`;
+    const shouldCheckSimilarityCache =
+      stage !== 'species_confirmation' &&
+      stage !== 'initial_photo_assessment' &&
+      stage !== 'final_evidence_assessment' &&
+      stage !== 'video_assessment';
+    const cachedEntry = shouldCheckSimilarityCache ? FRAME_RESULT_CACHE.get(cacheKey) : undefined;
     if (
       cachedEntry &&
       Date.now() - cachedEntry.timestamp < 20_000 &&
@@ -528,8 +784,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         try {
           const { data } = await supabaseClient
             .from('animals')
-            .select('id, name, species, archived, tag_id, eartag_number')
+            .select('id, name, species, archived, tag_id, eartag_number, user_id')
             .eq('id', animalId)
+            .eq('user_id', userId)
             .maybeSingle();
           if (data) animalRows = [data];
         } catch {}
@@ -615,6 +872,173 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         apiKey: geminiApiKey,
         model: validGeminiModel,
       });
+    }
+
+    // ── STAGE 0/1: LIGHTWEIGHT MULTI-FRAME SPECIES CONFIRMATION ─────────────
+    if (stage === 'species_confirmation') {
+      const checkFrames = images.slice(0, 3);
+      const [perFrameMl, mlSeq] = await Promise.all([
+        Promise.all(checkFrames.map((img) => detectViaLocalMlServer(img, null))),
+        selectedFrames.length >= 2 ? analyzeMovementViaMlServer(selectedFrames.slice(0, 3), null) : Promise.resolve(null),
+      ]);
+
+      let goatHits = 0;
+      let sheepHits = 0;
+      let unsupportedHits = 0;
+      let bestGoatConf = 0;
+      let bestSheepConf = 0;
+      let bestUnsupportedConf = 0;
+
+      for (const boxRes of perFrameMl) {
+        if (!boxRes) continue;
+        if (boxRes.species === 'unsupported') {
+          unsupportedHits += 1;
+          bestUnsupportedConf = Math.max(bestUnsupportedConf, boxRes.confidence || 0.88);
+        } else if (boxRes.animalVisible && boxRes.species === 'goat' && boxRes.confidence >= confidenceThreshold) {
+          goatHits += 1;
+          bestGoatConf = Math.max(bestGoatConf, boxRes.confidence);
+        } else if (boxRes.animalVisible && boxRes.species === 'sheep' && boxRes.confidence >= confidenceThreshold) {
+          sheepHits += 1;
+          bestSheepConf = Math.max(bestSheepConf, boxRes.confidence);
+        }
+      }
+
+      const seqSpecies = String(mlSeq?.species || '').toLowerCase();
+      if (seqSpecies === 'unsupported') {
+        unsupportedHits += 1;
+        bestUnsupportedConf = Math.max(bestUnsupportedConf, 0.9);
+      } else if (mlSeq?.animal_detected !== false && seqSpecies === 'goat') {
+        goatHits += 1;
+        bestGoatConf = Math.max(bestGoatConf, 0.72);
+      } else if (mlSeq?.animal_detected !== false && seqSpecies === 'sheep') {
+        sheepHits += 1;
+        bestSheepConf = Math.max(bestSheepConf, 0.72);
+      }
+
+      if (unsupportedHits > 0 && unsupportedHits >= goatHits + sheepHits) {
+        res.status(200).json({
+          stage: 'species_confirmation',
+          confirmed: false,
+          species: 'unsupported',
+          confidence: Number(Math.max(0.85, bestUnsupportedConf).toFixed(3)),
+          consistentFrames: unsupportedHits,
+          totalFrames: checkFrames.length,
+          source: 'yolo_person_guard',
+          message: 'Hindi kambing o tupa ang nakikita sa camera. Kambing at Tupa lamang ang sinusuportahan.',
+        });
+        return;
+      }
+
+      const requiredConsistent = checkFrames.length >= 2 ? 2 : 1;
+      const singleFrameMinConf = checkFrames.length === 1 ? Math.max(confidenceThreshold, 0.7) : confidenceThreshold;
+      if (goatHits >= requiredConsistent && goatHits > sheepHits && bestGoatConf >= singleFrameMinConf) {
+        res.status(200).json({
+          stage: 'species_confirmation',
+          confirmed: true,
+          species: 'goat',
+          speciesLabel: 'KAMBING',
+          confidence: Number(bestGoatConf.toFixed(3)),
+          consistentFrames: goatHits,
+          totalFrames: checkFrames.length,
+          source: 'yolo',
+          message: 'ANIMAL CONFIRMED: KAMBING',
+        });
+        return;
+      }
+      if (sheepHits >= requiredConsistent && sheepHits > goatHits && bestSheepConf >= singleFrameMinConf) {
+        res.status(200).json({
+          stage: 'species_confirmation',
+          confirmed: true,
+          species: 'sheep',
+          speciesLabel: 'TUPA',
+          confidence: Number(bestSheepConf.toFixed(3)),
+          consistentFrames: sheepHits,
+          totalFrames: checkFrames.length,
+          source: 'yolo',
+          message: 'ANIMAL CONFIRMED: TUPA',
+        });
+        return;
+      }
+
+      // Lightweight Vision fallback when YOLO is inconclusive (e.g., tight close-up)
+      if (visionProviders.length > 0) {
+        for (const provider of visionProviders) {
+          try {
+            const spRes = await requestVisionJson({
+              ...provider,
+              images: checkFrames.slice(0, 2),
+              signal: AbortSignal.timeout(10_000),
+              maxTokens: 220,
+              instruction: `Identify whether a domestic GOAT ("goat") or SHEEP ("sheep") is clearly and consistently visible across all frames.
+Rules:
+- Humans/faces/hands/clothing or dogs/cats/cars/empty walls MUST return {"animal_visible":false,"human_detected":true_or_false,"species":"unsupported","confidence":0.95,"image_clear":true}.
+- Only confirm "goat" or "sheep" if the animal's visual features are genuinely clear across frames.
+Return ONLY valid JSON: {"animal_visible":bool,"human_detected":bool,"species":"goat"|"sheep"|"unsupported"|"unknown","confidence":0.0-1.0,"image_clear":bool,"reason":"Tagalog short reason"}`,
+              prompt: `Check ${checkFrames.slice(0, 2).length} frame(s) strictly for Goat vs Sheep vs Unsupported.`,
+            });
+            const vSp = String(spRes.species || '').toLowerCase();
+            const vConf = typeof spRes.confidence === 'number' && Number.isFinite(spRes.confidence)
+              ? Math.max(0, Math.min(1, spRes.confidence))
+              : 0.8;
+            if (spRes.human_detected === true || vSp === 'unsupported') {
+              res.status(200).json({
+                stage: 'species_confirmation',
+                confirmed: false,
+                species: 'unsupported',
+                confidence: Number(vConf.toFixed(3)),
+                consistentFrames: checkFrames.length,
+                totalFrames: checkFrames.length,
+                source: `vision:${provider.provider}`,
+                message: 'Hindi kambing o tupa ang nakikita sa camera. Kambing at Tupa lamang ang sinusuportahan.',
+              });
+              return;
+            }
+            if (spRes.image_clear === false) {
+              res.status(200).json({
+                stage: 'species_confirmation',
+                confirmed: false,
+                species: 'unknown',
+                blurryOrDark: true,
+                confidence: 0,
+                consistentFrames: 0,
+                totalFrames: checkFrames.length,
+                source: `vision:${provider.provider}`,
+                message: String(spRes.reason || 'Malabo o madilim ang kuha. Iharap nang mas malinaw ang hayop.'),
+              });
+              return;
+            }
+            if (spRes.animal_visible === true && (vSp === 'goat' || vSp === 'sheep') && vConf >= singleFrameMinConf) {
+              res.status(200).json({
+                stage: 'species_confirmation',
+                confirmed: true,
+                species: vSp,
+                speciesLabel: vSp === 'sheep' ? 'TUPA' : 'KAMBING',
+                confidence: Number(vConf.toFixed(3)),
+                consistentFrames: checkFrames.length,
+                totalFrames: checkFrames.length,
+                source: `vision:${provider.provider}`,
+                message: vSp === 'sheep' ? 'ANIMAL CONFIRMED: TUPA' : 'ANIMAL CONFIRMED: KAMBING',
+              });
+              return;
+            }
+            break;
+          } catch {
+            // Try next Vision provider if available
+          }
+        }
+      }
+
+      res.status(200).json({
+        stage: 'species_confirmation',
+        confirmed: false,
+        species: 'unknown',
+        confidence: Number(Math.max(bestGoatConf, bestSheepConf).toFixed(3)),
+        consistentFrames: Math.max(goatHits, sheepHits),
+        totalFrames: checkFrames.length,
+        source: 'yolo',
+        message: 'Naghihintay ng malinaw at consistent na kuha ng Kambing o Tupa bago kumuha ng larawan…',
+      });
+      return;
     }
 
     // ── STAGE 1: MOVEMENT-FIRST MULTI-FRAME SCREENING ───────────────────────
@@ -840,43 +1264,74 @@ Return ONLY valid JSON:
       return;
     }
 
-    const isVideo = stage === 'video_assessment' || scanMethod === 'video_scan' || images.length > 1;
-    const isReassessment = stage === 'video_assessment' || (scanMethod === 'video_scan' && (Boolean(initialAssessment) || Boolean(movementScreeningInput)));
+    const hasVideoEvidence =
+      stage === 'video_assessment' ||
+      scanMethod === 'video_scan' ||
+      selectedFrames.length > 1 ||
+      evidenceCollected.some((e) => e.captureFormat === 'video');
+    const isFinalStage = stage === 'final_evidence_assessment' || stage === 'video_assessment';
+    const isReassessment =
+      isFinalStage ||
+      (scanMethod === 'video_scan' && (Boolean(initialAssessment) || Boolean(movementScreeningInput)));
+    const isInitialPhotoStage = stage === 'initial_photo_assessment' || !isReassessment;
 
     // Compact, high-precision veterinary instruction
+    const stageRules = isReassessment
+      ? `Rules for FINAL EVIDENCE ASSESSMENT (comparing Initial Photo + Collected Close-Up Photos / Video Frames):
+- Inspect ALL submitted images carefully (initial photo + close-up photos + multi-frame video samples).
+- Compare initial assessment observations with the newly submitted photos/videos: verify which suspected signs are visually SUPPORTED across the evidence ("FINDINGS CONSISTENT WITH") vs which are NOT SUPPORTED ("NOT SUPPORTED BY CURRENT EVIDENCE").
+- Remove duplicate observations. Set "is_final_assessment":true and "required_evidence":[].`
+      : `Rules for INITIAL PHOTO-BASED SYMPTOM ASSESSMENT:
+- Carefully inspect eyes, nose/nostrils, mouth/muzzle, skin/coat, visible wounds, swelling, lesions, discharge, and visible posture.
+- CRITICAL CLINICAL RULE: NEVER claim that a single photo can establish internal disease, fever, pneumonia, internal parasites, or respiratory illness.
+- If ANY suspicious symptom or possible condition is detected, you MUST select ONLY the necessary evidence items in "required_evidence":
+  - Use "eye" (PHOTO) for eye discharge, redness, swelling, cloudiness.
+  - Use "nose" (PHOTO) for nasal discharge, nostril lesions, muzzle swelling.
+  - Use "mouth" (PHOTO) for oral lesions, swelling, salivation.
+  - Use "skin_body" (PHOTO) for wounds, skin lesions, hair loss, scabs, parasites, localized swelling.
+  - Use "breathing" (VIDEO 15-30s) ONLY for possible abnormal breathing, chest/abdominal movement, open-mouth breathing.
+  - Use "walking" (VIDEO 15-30s) ONLY for limping, uneven gait, difficulty standing/walking, abnormal leg movement.
+  - Use "behavior" (VIDEO 15-30s) ONLY for repeated abnormal movement, posture changes, difficulty getting up.
+- Do NOT request video when a clear close-up photo is sufficient! Do NOT request unnecessary evidence when no abnormality is observed (return "required_evidence":[] and "assessment_status":"NORMAL OBSERVATIONS").`;
+
     const instruction = `You are ALPASFARM AI Vet Specialist for Philippine goats & sheep. Inspect visible signs across 5 categories:
 1."eye": discharge,redness,swelling,cloudiness,squinting
 2."nose_mouth": nasal discharge,drooling,orf/mouth lesions,jaw swelling,open-mouth breathing,coughing
 3."skin_coat": wounds,lesions,hair/wool loss,scabs,parasites,lumps
 4."body_posture": limping,arched back,unable to stand,head tilt,emaciation,labored/rapid breathing posture
 5."behavioral": lethargy,isolation,abnormal movements,severe weakness
-Rules:
-- Carefully inspect every visible detail across ALL video frames (never judge from a single frame when multiple are given). Compare with initial movement observations and suppress duplicate observations.
+General Rules:
+${stageRules}
 - Even a single mild or moderate visible abnormality MUST be listed in "observed_symptoms" with "risk_level" set to at least "LOW RISK" or "MODERATE RISK".
-- If NO goat/sheep is visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "assessment_status":"ADDITIONAL EVIDENCE NEEDED", "observed_symptoms":[], and Tagalog "concern" asking for clearer capture.
-- Only report visible evidence. NEVER claim video confirms internal diseases (e.g. pneumonia, fever, internal worms). NEVER mark a possible disease as CONFIRMED.
-- Allowed "assessment_status" values ONLY: "NORMAL OBSERVATIONS" | "POSSIBLE CONDITION" | "ADDITIONAL EVIDENCE NEEDED" | "FINDINGS CONSISTENT WITH" | "NOT SUPPORTED BY CURRENT EVIDENCE" | "URGENT VETERINARY ATTENTION". NEVER output "CONFIRMED".
-- Emergency: if severe breathing difficulty, open-mouth breathing with distress, inability to stand, or severe weakness is seen, immediately set "risk_level":"EMERGENCY", "vet_examination_recommended":"urgent", "assessment_status":"URGENT VETERINARY ATTENTION".
+- If a human/person or non-goat/non-sheep is in frame, set "animal_visible":false, "species":"unsupported", "human_detected":true.
+- If NO goat/sheep is clear/visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "assessment_status":"MORE EVIDENCE NEEDED", "observed_symptoms":[], and Tagalog "concern" asking for clearer capture.
+- Never claim a condition is CONFIRMED solely from AI visual inspection.
+- Allowed "assessment_status" values ONLY: "NORMAL OBSERVATIONS" | "POSSIBLE CONDITION" | "ADDITIONAL PHOTO REQUIRED" | "ADDITIONAL VIDEO REQUIRED" | "MORE EVIDENCE NEEDED" | "FINDINGS CONSISTENT WITH" | "NOT SUPPORTED BY CURRENT EVIDENCE" | "URGENT VETERINARY ATTENTION".
+- Emergency: if severe breathing difficulty, open-mouth breathing with distress, inability to stand, or severe weakness is clearly seen, immediately set "risk_level":"EMERGENCY", "vet_examination_recommended":"urgent", "assessment_status":"URGENT VETERINARY ATTENTION", and "required_evidence":[].
 Return ONLY valid JSON:
-{"animal_visible":bool,"species":"goat"|"sheep"|"unknown","image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","assessment_status":"NORMAL OBSERVATIONS"|"POSSIBLE CONDITION"|"ADDITIONAL EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"URGENT VETERINARY ATTENTION","ai_confidence":0-100,"evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","explanation":"Tagalog clinical explanation comparing initial movement & collected video findings","video_analysis_findings":["Tagalog key finding from video sequence"],"possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","status":"POSSIBLE CONDITION"|"ADDITIONAL EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"URGENT VETERINARY ATTENTION","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
+{"animal_visible":bool,"human_detected":bool,"species":"goat"|"sheep"|"unsupported"|"unknown","image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","assessment_status":"NORMAL OBSERVATIONS"|"POSSIBLE CONDITION"|"ADDITIONAL PHOTO REQUIRED"|"ADDITIONAL VIDEO REQUIRED"|"MORE EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"URGENT VETERINARY ATTENTION","ai_confidence":0-100,"evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","initial_observations":["Tagalog bullet"],"explanation":"Tagalog clinical explanation","video_analysis_findings":["Tagalog key finding from video sequence if video was analyzed"],"possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","status":"POSSIBLE CONDITION"|"ADDITIONAL PHOTO REQUIRED"|"ADDITIONAL VIDEO REQUIRED"|"MORE EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"URGENT VETERINARY ATTENTION","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"additional_assessment_required":["English or Tagalog specific check"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"required_evidence":[{"evidence_type":"eye"|"nose"|"mouth"|"skin_body"|"breathing"|"walking"|"behavior","initial_finding":"Tagalog or English finding from photo","ai_instruction":"Clear actionable farmer instruction","priority":"high"|"medium"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
 
     const animalContext = animal
       ? `Animal:${animal.name || 'Alaga'}(${expectedSpecies || animal.species},Tag:${animal.tag_id || animal.eartag_number || 'N/A'}).${previousHistoryText}`
       : 'General Scan.';
 
     const movementContext = movementScreeningInput
-      ? ` MOVEMENT SCREENING INITIAL FINDINGS: Observations=${(movementScreeningInput.observations || []).join('; ') || 'none'}. Initial Assessment=${movementScreeningInput.initialAssessment || ''}. Collected Guided Evidence=${evidenceCollected.map((e) => `${e.title} (${e.durationSec}s)`).join(', ') || 'video sequence'}. Compare initial movement findings with collected video frames, avoid duplicate signs, evaluate evidence sufficiency.`
+      ? ` MOVEMENT SCREENING INITIAL FINDINGS: Observations=${(movementScreeningInput.observations || []).join('; ') || 'none'}. Initial Assessment=${movementScreeningInput.initialAssessment || ''}. Collected Guided Evidence=${evidenceCollected.map((e) => `${e.title} (${e.captureFormat || 'media'})`).join(', ') || 'media sequence'}. Compare initial findings with collected evidence and avoid duplicate signs.`
       : '';
 
-    const initialContext = !movementContext && isReassessment && initialAssessment
-      ? ` VIDEO REASSESSMENT (${videoDurationSec || 15}s clip, ${images.length} frames). Initial screening suspected: ${
-        (initialAssessment.possibleConditions || []).map((c) => c.condition).filter(Boolean).join(', ') || initialAssessment.concern || 'abnormal signs'
-      }. Initial symptoms: ${
-        (initialAssessment.observedSymptoms || []).map((s) => s.tagalog || s.symptom).filter(Boolean).join(', ') || 'none'
-      }. Compare initial findings with these multi-frame video observations, deduplicate repeated signs, and update assessment_status.`
+    const initialContext = !movementContext && isReassessment
+      ? ` FINAL EVIDENCE REASSESSMENT (${images.length} total evidence image(s): initial photo=${initialPhotoImg ? 'yes' : 'no'}, close-up photos=${additionalPhotoImgs.length}, video keyframes=${selectedFrames.length}${videoDurationSec ? `, ${videoDurationSec}s clip` : ''}). Collected items=${evidenceCollected.map((e) => `${e.title} [${e.captureFormat || 'video'}]`).join(', ') || 'additional evidence'}. Initial screening suspected: ${
+        (initialAssessment?.possibleConditions || []).map((c) => c.condition).filter(Boolean).join(', ') || initialAssessment?.concern || 'initial photo signs'
+      }. Initial observations: ${
+        (initialAssessment?.initialObservations || []).join(', ') ||
+        (initialAssessment?.observedSymptoms || []).map((s) => s.tagalog || s.symptom).filter(Boolean).join(', ') ||
+        'none'
+      }. Compare the initial photo findings against all collected photos/video frames, identify supported vs unsupported symptoms, deduplicate repeated observations, and produce the final assessment.`
       : '';
 
-    const prompt = `Inspect ${images.length} frame(s). ${animalContext}${movementContext}${initialContext} Return Tagalog veterinary JSON.`;
+    const prompt = isReassessment
+      ? `Evaluate ${images.length} evidence image(s) (initial + additional photos/video frames). ${animalContext}${movementContext}${initialContext} Return Tagalog veterinary JSON.`
+      : `Evaluate initial photo for ${animalContext} Return Tagalog veterinary JSON with required_evidence (PHOTO for static visible signs, VIDEO for time-dependent signs, empty [] if normal).`;
 
     let result: Record<string, unknown> | null = null;
     let activeVision: { provider: VisionProvider; model: string } | null = null;
@@ -888,7 +1343,7 @@ Return ONLY valid JSON:
         result = await requestVisionJson({
           ...candidate,
           images,
-          signal: AbortSignal.timeout(isVideo ? 30_000 : 22_000),
+          signal: AbortSignal.timeout(hasVideoEvidence ? 30_000 : 22_000),
           maxTokens: 1650,
           instruction,
           prompt,
@@ -903,7 +1358,9 @@ Return ONLY valid JSON:
 
     // If external vision API is temporarily rate-limited (429), combine OpenCV multi-frame analysis + local YOLO honestly
     if (!result || !activeVision) {
-      const mlMovement = isVideo ? await analyzeMovementViaMlServer(selectedFrames, expectedSpecies) : null;
+      const mlMovement = hasVideoEvidence && selectedFrames.length >= 2
+        ? await analyzeMovementViaMlServer(selectedFrames, expectedSpecies)
+        : null;
       const mlResult = await detectViaLocalMlServer(images[0], expectedSpecies);
 
       if (mlMovement && (mlMovement.species === 'goat' || mlMovement.species === 'sheep') && mlMovement.status !== 'insufficient_evidence') {
@@ -1010,7 +1467,10 @@ Return ONLY valid JSON:
           affected_area: null,
           recommendation: 'Suriin nang personal ang mata, ilong, bibig, balat, at paghinga ng alaga habang naghihintay ng susunod na AI scan.',
           observed_symptoms: [],
+          initial_observations: [],
           initial_movement_observations: movementScreeningInput?.observations || [],
+          required_evidence: [],
+          is_final_assessment: isFinalStage,
           evidence_collected: evidenceCollected,
           video_analysis_findings: [],
           frame_observations: [],
@@ -1018,9 +1478,9 @@ Return ONLY valid JSON:
           vet_examination_recommended: 'monitoring_only',
           recommended_next_actions: [
             'Tingnan kung may muta, sipon, sugat, o hirap sa paghinga.',
-            'Subukan muli ang guided video scan makalipas ang ilang sandali.',
+            'Subukan muli ang guided scan makalipas ang ilang sandali.',
           ],
-          follow_up_instructions: 'Ulitin ang video scan kung may nakikitang kakaiba.',
+          follow_up_instructions: 'Ulitin ang scan kung may nakikitang kakaiba.',
           follow_up_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
           scan_method: scanMethod,
           analysis_model: 'alpasfarm-local-yolo',
@@ -1035,11 +1495,11 @@ Return ONLY valid JSON:
         goat_detected: false,
         status: fallbackUnsupported ? 'healthy' : 'watch',
         risk_level: 'NORMAL',
-        assessment_status: fallbackUnsupported ? 'NORMAL MONITORING' : 'ADDITIONAL EVIDENCE NEEDED',
+        assessment_status: fallbackUnsupported ? 'NORMAL OBSERVATIONS' : 'MORE EVIDENCE NEEDED',
         evidence_quality: 'insufficient',
         concern: fallbackUnsupported
           ? 'Hindi kambing o tupa ang nakikita sa camera (hal. tao o ibang bagay). Kambing at Tupa lamang ang sinusuportahan.'
-          : 'Walang sapat o malinaw na ebidensya ng Kambing o Tupa sa nakolektang video.',
+          : 'Walang sapat o malinaw na ebidensya ng Kambing o Tupa sa nakolektang larawan o video.',
         insufficient_evidence_message: fallbackUnsupported
           ? 'Itutok ang camera sa aktwal na Kambing o Tupa.'
           : 'Itutok nang mas malinaw at steady ang camera sa Kambing o Tupa sa maliwanag na lugar.',
@@ -1049,9 +1509,12 @@ Return ONLY valid JSON:
         affected_area: null,
         recommendation: fallbackUnsupported
           ? 'Kambing at Tupa lamang ang sinusuportahan ng AI Health Scanner.'
-          : 'Mag-record muli ng malinaw na 15–30 segundong video habang nakaharap nang maayos ang hayop.',
+          : 'Kumuha ng malinaw na larawan o mag-record muli habang nakaharap nang maayos ang hayop.',
         observed_symptoms: [],
+        initial_observations: [],
         initial_movement_observations: movementScreeningInput?.observations || [],
+        required_evidence: [],
+        is_final_assessment: isFinalStage,
         evidence_collected: evidenceCollected,
         video_analysis_findings: [],
         frame_observations: [],
@@ -1182,12 +1645,17 @@ Return ONLY valid JSON:
       ? String(result.evidence_quality)
       : (result.image_clear === false ? 'limited' : 'high');
 
+    const requiredEvidence = isInitialPhotoStage && evidenceQuality !== 'insufficient'
+      ? buildGuidedEvidenceRequests(result.required_evidence, observedSymptoms, riskLevel, isFinalStage)
+      : [];
+
     const assessmentStatus: VetAssessmentStatus = normalizeAssessmentStatus(
       result.assessment_status,
       riskLevel,
       isReassessment,
       observedSymptoms.length > 0,
       evidenceQuality === 'insufficient',
+      requiredEvidence,
     );
 
     const possibleConditionsDetailed = Array.isArray(result.possible_conditions_detailed)
@@ -1199,13 +1667,16 @@ Return ONLY valid JSON:
           isReassessment,
           observedSymptoms.length > 0,
           evidenceQuality === 'insufficient',
+          requiredEvidence,
         );
         const additionalReqs = Array.isArray(row.additional_assessment_required) && row.additional_assessment_required.length > 0
           ? row.additional_assessment_required.map(String)
-          : [
-            'Obserbahan ang pattern ng paghinga sa loob ng 15–30 segundo.',
-            'Suriin ang tindig, lakad, at malinaw na kuha ng ilong, mata, at bibig.',
-          ];
+          : requiredEvidence.length > 0
+            ? requiredEvidence.map((ev) => ev.aiInstruction)
+            : [
+              'Suriin nang malapitan ang mata, ilong, bibig, at balat.',
+              'Kung may problema sa paghinga o paglakad, mag-record ng 15–30 segundong video.',
+            ];
         return {
           condition: String(row.condition || 'Posibleng kondisyon'),
           category: String(row.category || 'Veterinary Consideration'),
@@ -1228,18 +1699,28 @@ Return ONLY valid JSON:
 
     const explanation = requiredText(result.explanation, 600)
       || (isReassessment
-        ? `Nasuri ang ${selectedFrames.length} frames mula sa nakolektang video at inihambing sa paunang movement screening. ${concern}`
+        ? `Nasuri ang ${images.length} nakolektang larawan/frames at inihambing sa paunang pagsusuri. ${concern}`
         : concern);
 
-    const videoAnalysisFindings = Array.isArray(result.video_analysis_findings)
-      ? result.video_analysis_findings.map(String)
-      : observedSymptoms.map((s) => `${s.tagalog}${s.evidenceNotes ? ` — ${s.evidenceNotes}` : ''}`);
+    const initialObservations = Array.isArray(result.initial_observations) && result.initial_observations.length > 0
+      ? result.initial_observations.map(String)
+      : isReassessment && Array.isArray(initialAssessment?.initialObservations) && initialAssessment.initialObservations.length > 0
+        ? initialAssessment.initialObservations.map(String)
+        : observedSymptoms.length > 0
+          ? observedSymptoms.map((s) => `${s.tagalog}${s.evidenceNotes ? ` — ${s.evidenceNotes}` : ''}`)
+          : [concern];
+
+    const videoAnalysisFindings = hasVideoEvidence
+      ? (Array.isArray(result.video_analysis_findings) && result.video_analysis_findings.length > 0
+        ? result.video_analysis_findings.map(String)
+        : observedSymptoms.map((s) => `${s.tagalog}${s.evidenceNotes ? ` — ${s.evidenceNotes}` : ''}`))
+      : [];
 
     const frameObservations = selectedFrames.map((frame, index) => {
       const sec = Math.round(frame.timestampSec * 10) / 10;
       const mins = Math.floor(sec / 60);
       const remSecs = Math.floor(sec % 60);
-      const label = isVideo
+      const label = hasVideoEvidence
         ? `${String(mins).padStart(2, '0')}:${String(remSecs).padStart(2, '0')}`
         : new Date().toLocaleTimeString('fil-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       return {
@@ -1297,46 +1778,12 @@ Return ONLY valid JSON:
       } catch {}
     }
 
-    const rawBoxCandidate = result.head_bbox && typeof result.head_bbox === 'object'
-      ? result.head_bbox
-      : result.bbox && typeof result.bbox === 'object'
-        ? result.bbox
-        : null;
-    const rawBbox = rawBoxCandidate as Record<string, unknown> | null;
-    const rawX = Number(rawBbox?.x);
-    const rawY = Number(rawBbox?.y);
-    const rawW = Number(rawBbox?.w);
-    const rawH = Number(rawBbox?.h);
-    const isNormalizedUnit = Number.isFinite(rawW) && Number.isFinite(rawH) && rawW > 0 && rawW <= 1 && rawH > 0 && rawH <= 1;
-    const scaleFactor = isNormalizedUnit ? 100 : 1;
-    const normX = rawX * scaleFactor;
-    const normY = rawY * scaleFactor;
-    const normW = rawW * scaleFactor;
-    const normH = rawH * scaleFactor;
-    const parsedBbox = rawBbox &&
-      Number.isFinite(normX) &&
-      Number.isFinite(normY) &&
-      Number.isFinite(normW) &&
-      Number.isFinite(normH) &&
-      normW >= 2 && normH >= 2
-      ? [{
-        species: detectedSpecies,
-        label: detectedSpecies === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)',
-        riskLevel,
-        confidence: 0.92,
-        xPct: Math.max(0, Math.min(97, normX)),
-        yPct: Math.max(0, Math.min(97, normY)),
-        wPct: Math.max(2, Math.min(100 - Math.max(0, normX), normW)),
-        hPct: Math.max(2, Math.min(100 - Math.max(0, normY), normH)),
-      }]
-      : [];
-
     const finalPayload: Record<string, unknown> = {
       animal_visible: true,
       species: detectedSpecies,
       detected_species: detectedSpecies,
       goat_detected: detectedSpecies === 'goat',
-      bounding_boxes: parsedBbox,
+      bounding_boxes: [],
       status,
       risk_level: riskLevel,
       assessment_status: assessmentStatus,
@@ -1350,9 +1797,12 @@ Return ONLY valid JSON:
       affected_area: affectedArea,
       recommendation,
       observed_symptoms: observedSymptoms,
+      initial_observations: initialObservations,
       initial_movement_observations: Array.isArray(movementScreeningInput?.observations)
         ? movementScreeningInput.observations
         : [],
+      required_evidence: requiredEvidence,
+      is_final_assessment: isFinalStage,
       evidence_collected: evidenceCollected,
       video_analysis_findings: videoAnalysisFindings,
       video_confirmed_findings: isReassessment ? observedSymptoms : [],
@@ -1362,7 +1812,7 @@ Return ONLY valid JSON:
       is_video_reassessment: isReassessment,
       video_duration_sec: videoDurationSec,
       frame_observations: frameObservations,
-      temporal_consistency: result.temporal_consistency || (isVideo ? 'Na-obserbahan ang mga sintomas sa sunod-sunod na video frames.' : 'Malinaw na nasuri ang kasalukuyang camera frame.'),
+      temporal_consistency: result.temporal_consistency || (hasVideoEvidence ? 'Na-obserbahan ang mga sintomas sa sunod-sunod na video frames.' : 'Malinaw na nasuri ang larawan ng hayop.'),
       vet_examination_recommended: vetExaminationRecommended,
       recommended_next_actions: recommendedNextActions,
       follow_up_instructions: followUpInstructions,
@@ -1371,9 +1821,11 @@ Return ONLY valid JSON:
       analysis_model: `${activeVision.provider}:${activeVision.model}`,
     };
 
-    FRAME_RESULT_CACHE.set(cacheKey, { timestamp: Date.now(), base64Sample: images[0].base64, payload: finalPayload });
+    if (shouldCheckSimilarityCache) {
+      FRAME_RESULT_CACHE.set(cacheKey, { timestamp: Date.now(), base64Sample: images[0].base64, payload: finalPayload });
+    }
     LAST_USER_ASSESSMENT.set(userId, { timestamp: Date.now(), payload: finalPayload });
-    if (scanMethod === 'video_scan' && submissionSignature) {
+    if ((scanMethod === 'video_scan' || isFinalStage) && submissionSignature) {
       VIDEO_SUBMISSION_CACHE.set(`${userId}:${submissionSignature}`, { timestamp: Date.now(), payload: finalPayload });
     }
 
