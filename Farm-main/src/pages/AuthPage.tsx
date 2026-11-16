@@ -346,12 +346,12 @@ export function AuthPage() {
 
   // ── Crisp Modern Glass Card Style ───────────────────────────────────────────
   const cardStyle: React.CSSProperties = {
-    background: 'var(--surface, rgba(255, 255, 255, 0.95))',
-    backdropFilter: 'blur(20px)',
-    WebkitBackdropFilter: 'blur(20px)',
-    border: '1px solid var(--border, rgba(35, 139, 69, 0.16))',
+    background: 'var(--glass-surface-elevated, rgba(255, 255, 255, 0.80))',
+    backdropFilter: 'blur(22px) saturate(140%)',
+    WebkitBackdropFilter: 'blur(22px) saturate(140%)',
+    border: '1px solid var(--alpafarm-border, rgba(255, 255, 255, 0.82))',
     borderRadius: '24px',
-    boxShadow: 'var(--shadow-lg, 0 20px 60px rgba(23, 107, 53, 0.10))',
+    boxShadow: 'var(--alpafarm-shadow-raised, 0 20px 60px rgba(18, 79, 50, 0.16))',
     width: '100%',
     maxWidth: view === 'signup' ? '490px' : '450px',
     padding: 'clamp(24px, 5vw, 36px)',
@@ -371,7 +371,7 @@ export function AuthPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'var(--bg, #F7FAF6)',
+        background: 'transparent',
         padding: '20px',
         position: 'relative',
       }}>
@@ -702,7 +702,7 @@ export function AuthPage() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'var(--bg, #F7FAF6)',
+      background: 'transparent',
       padding: '20px',
       overflowX: 'hidden',
       position: 'relative',

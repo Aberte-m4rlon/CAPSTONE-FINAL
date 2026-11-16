@@ -1,5 +1,6 @@
 import { type ReactNode, useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Plus, Leaf } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { useFarmData } from '../../lib/useFarmData';
 import { isAnimalActive } from '../../lib/animalLifecycle';
@@ -7,9 +8,12 @@ import { useNotifications } from '../../context/NotificationContext';
 import { AppSidebar } from './AppSidebar';
 import { MobileSidebar } from './MobileSidebar';
 import { MobileBottomNav } from './MobileBottomNav';
+import { QuickAddSheet } from './QuickAddSheet';
 import { AppHeader } from './AppHeader';
 import { FloatingAICloud } from '../FloatingAICloud';
 import { BreedingDueAlertCenter } from '../domain/breeding/BreedingDueAlertCenter';
+import { HelpSupportModal } from '../auth/HelpSupportModal';
+import { GoatIcon } from './GoatIcon';
 
 export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   '/dashboard':        { title: 'Kalagayan ng Bukid', subtitle: 'Tingnan ang mga kailangang asikasuhin para sa mga alaga.' },
@@ -45,17 +49,18 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { user, role, signOut } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const farmData = useFarmData();
   const { notifications, unreadCount, refresh: refreshNotifications } = useNotifications();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   // Close mobile drawer on route change
   useEffect(() => {
     setMobileSidebarOpen(false);
   }, [location.pathname]);
-
-  const isFarmManager = role === 'farm_manager' || (role !== 'system_admin' && role !== 'super_admin');
 
   const pathKey = Object.keys(PAGE_TITLES).find((k) => location.pathname.startsWith(k)) ?? '/dashboard';
   const pageTitle = PAGE_TITLES[pathKey] ?? { title: 'AlpasFarm', subtitle: '' };
@@ -81,7 +86,13 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="app-layout">
       {/* Desktop Sidebar */}
-      <AppSidebar role={role} getBadge={getBadge} user={user} signOut={signOut} />
+      <AppSidebar
+        role={role}
+        getBadge={getBadge}
+        user={user}
+        signOut={signOut}
+        onOpenSupport={() => setSupportOpen(true)}
+      />
 
       {/* Mobile Drawer Sidebar */}
       <MobileSidebar
@@ -110,13 +121,49 @@ export function AppShell({ children }: AppShellProps) {
         />
 
         <main className="content">{children}</main>
+
+        {/* Desktop Footer */}
+        <footer className="alpas-desktop-footer">
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <GoatIcon size={16} color="#FFFFFF" strokeWidth={2} />
+            <strong>ALPASFARM</strong>
+            <span style={{ opacity: 0.7 }}>|</span>
+            <span>Smart Livestock Management System</span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <span>Mas Ligtas na Bukid. Mas Masaganang Bukas.</span>
+            <Leaf size={14} color="#86EFAC" />
+          </span>
+        </footer>
       </div>
+
+      {/* Desktop Floating Quick-Add Button */}
+      <button
+        type="button"
+        className="desktop-fab-add"
+        onClick={() => setQuickAddOpen(true)}
+        aria-label="Mabilis na pagdaragdag"
+        title="Mabilis na pagdaragdag"
+      >
+        <Plus size={26} strokeWidth={2.6} />
+      </button>
 
       {/* Hide the floating assistant on camera monitoring so it does not cover the live preview. */}
       {location.pathname !== '/livestock-monitoring' && <FloatingAICloud />}
 
       {/* Mobile Fixed Bottom Navigation (<= 768px) */}
       <MobileBottomNav role={role} getBadge={getBadge} />
+
+      {/* Quick-Add Sheet & Admin Support Modal */}
+      <QuickAddSheet isOpen={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
+      <HelpSupportModal
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
+        onSelectForgotPassword={() => {
+          setSupportOpen(false);
+          navigate('/settings');
+        }}
+      />
 
       {/* Database-backed birth reminders stay available across authenticated pages. */}
       <BreedingDueAlertCenter />

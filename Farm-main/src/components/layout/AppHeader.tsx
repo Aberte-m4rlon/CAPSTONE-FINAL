@@ -267,17 +267,6 @@ export function AppHeader({
           >
             <AlpasFarmLogo size="mobile-header" />
           </div>
-
-          {/* Desktop Header Branding: Official ALPASFARM Logo with Subtle Divider */}
-          <div
-            className="topbar-desktop-brand"
-            onClick={() => navigate(role === 'super_admin' ? '/super-admin' : '/dashboard')}
-            role="button"
-            tabIndex={0}
-            aria-label="AlpasFarm Home"
-          >
-            <AlpasFarmLogo size="header" />
-          </div>
         </div>
 
         {/* ── 2. Page Title Section ── */}

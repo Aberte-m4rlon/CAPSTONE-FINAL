@@ -136,8 +136,9 @@ export function AIFloatingButton({
 
   if (!mounted || modalOpen) return null;
 
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-  const bottomOffset = isMobile ? 90 : MARGIN;
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 767;
+  const bottomOffset = isMobile ? 96 : 92;
+  const rightOffset = isMobile ? MARGIN : 26;
 
   // Compute position styles
   const getPositionStyles = (): React.CSSProperties => {
@@ -164,7 +165,7 @@ export function AIFloatingButton({
       case 'tl': return { ...base, left: MARGIN, top: MARGIN };
       case 'tr': return { ...base, right: MARGIN, top: MARGIN };
       case 'bl': return { ...base, left: MARGIN, bottom: bottomOffset };
-      case 'br': return { ...base, right: MARGIN, bottom: bottomOffset };
+      case 'br': return { ...base, right: rightOffset, bottom: bottomOffset };
     }
   };
 

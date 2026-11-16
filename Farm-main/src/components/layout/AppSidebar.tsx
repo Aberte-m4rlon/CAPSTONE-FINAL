@@ -1,6 +1,6 @@
-import { useNavigate } from 'react-router-dom';
-import { X, ShieldCheck } from 'lucide-react';
+import { X, ShieldCheck, Headphones } from 'lucide-react';
 import { AlpasLogo } from './AlpasLogo';
+import { GoatIcon } from './GoatIcon';
 import { SidebarItem } from './SidebarItem';
 import { AICloudLauncher } from './AICloudLauncher';
 import { getNavItemsForRole } from './navigationConfig';
@@ -13,6 +13,7 @@ export interface AppSidebarProps {
   onClose?: () => void;
   isMobile?: boolean;
   onOpenAICloud?: () => void;
+  onOpenSupport?: () => void;
   user?: any;
   signOut?: () => Promise<void>;
 }
@@ -24,9 +25,8 @@ export function AppSidebar({
   onClose,
   isMobile = false,
   onOpenAICloud,
-  user,
+  onOpenSupport,
 }: AppSidebarProps) {
-  const navigate = useNavigate();
 
   // Dynamic Navigation Items strictly based on active user role
   const navItems = getNavItemsForRole(role);
@@ -42,17 +42,6 @@ export function AppSidebar({
       ? 'Farm Worker'
       : 'Super Admin';
 
-  const avatarUrl = user?.user_metadata?.avatar_url || null;
-  const userName =
-    user?.user_metadata?.full_name ||
-    user?.user_metadata?.name ||
-    (user?.email ? user.email.split('@')[0] : '');
-  const initials = userName
-    ? userName.charAt(0).toUpperCase()
-    : user?.email
-    ? user.email.charAt(0).toUpperCase()
-    : 'U';
-
   // Desktop and tablet sidebar stays expanded so navigation labels remain visible.
   if (!isMobile) {
     return (
@@ -61,6 +50,62 @@ export function AppSidebar({
         aria-label="Main Navigation"
       >
         <div className="alpas-sidebar-inner">
+          {/* ── Top: White ALPASFARM Brand Header ── */}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '4px 8px 14px',
+              borderBottom: '1px solid rgba(255, 255, 255, 0.16)',
+              marginBottom: '4px',
+              textAlign: 'center',
+              gap: '6px',
+            }}
+          >
+            <div
+              style={{
+                width: '52px',
+                height: '52px',
+                borderRadius: '9999px',
+                background: 'rgba(255, 255, 255, 0.96)',
+                border: '2px solid rgba(255, 255, 255, 0.85)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 6px 16px rgba(10, 46, 26, 0.24)',
+                overflow: 'hidden',
+              }}
+            >
+              <GoatIcon size={28} color="#16813F" strokeWidth={2.1} />
+            </div>
+            <div>
+              <div
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: '17px',
+                  fontWeight: 800,
+                  letterSpacing: '0.06em',
+                  lineHeight: 1.15,
+                }}
+              >
+                ALPASFARM
+              </div>
+              <div
+                style={{
+                  color: 'rgba(221, 244, 227, 0.88)',
+                  fontSize: '10.5px',
+                  fontWeight: 500,
+                  letterSpacing: '0.03em',
+                  marginTop: '2px',
+                }}
+              >
+                Track · Monitor · Manage
+              </div>
+            </div>
+          </div>
+
           {/* ── Center: Vertical navigation with always-visible labels ── */}
           <div className="alpas-nav-scroll-area">
             <nav className="alpas-nav-list" aria-label="Primary Navigation">
@@ -83,32 +128,37 @@ export function AppSidebar({
             </nav>
           </div>
 
-          {/* ── Bottom: User Profile Section ── */}
-          <div className="alpas-nav-profile-wrap">
+          {/* ── Bottom: Contact Admin Support Pill ── */}
+          <div className="alpas-sidebar-footer">
             <button
               type="button"
-              onClick={() => navigate('/settings')}
-              className="alpas-profile-avatar-btn"
-              aria-label="Aking Profile at Settings"
+              onClick={onOpenSupport}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '9px',
+                padding: '10px 12px',
+                borderRadius: '14px',
+                border: '1px solid rgba(255, 255, 255, 0.24)',
+                background: 'rgba(255, 255, 255, 0.10)',
+                color: '#FFFFFF',
+                fontSize: '12.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'background-color 0.18s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.18)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.10)';
+              }}
             >
-              <div className="alpas-profile-avatar-box">
-                {avatarUrl ? (
-                  <img
-                    src={avatarUrl}
-                    alt={userName || 'Avatar'}
-                    className="alpas-profile-avatar-img"
-                  />
-                ) : (
-                  <span className="alpas-profile-avatar-initials">{initials}</span>
-                )}
-              </div>
-              <div className="alpas-profile-info-group">
-                <span className="alpas-profile-name">{userName || 'User'}</span>
-                <span className="alpas-profile-role">{displayRoleLabel}</span>
-              </div>
-              <span className="alpas-nav-tooltip" role="tooltip">
-                {userName ? `${userName} · ${displayRoleLabel}` : displayRoleLabel}
-              </span>
+              <Headphones size={18} style={{ flexShrink: 0 }} />
+              <span style={{ lineHeight: 1.2 }}>Makipag-ugnay sa Admin</span>
             </button>
           </div>
         </div>

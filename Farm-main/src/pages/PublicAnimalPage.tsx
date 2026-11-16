@@ -85,25 +85,25 @@ export function PublicAnimalPage() {
   }, [token]);
 
   return (
-    <main style={{ minHeight: '100vh', padding: '24px 16px 40px', background: '#f4f7f5', color: '#17231c' }}>
+    <main style={{ minHeight: '100vh', padding: '24px 16px 40px', background: 'transparent', color: 'var(--alpafarm-text, #24372C)' }}>
       <div style={{ width: '100%', maxWidth: 560, margin: '0 auto' }}>
         <header style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: 20 }}>
           <AlpasFarmLogo size="sm" variant="emblem" style={{ width: 34, height: 34 }} />
-          <strong style={{ letterSpacing: '.06em', color: '#176b39' }}>ALPASFARM</strong>
+          <strong style={{ letterSpacing: '.06em', color: '#16813F' }}>ALPASFARM</strong>
         </header>
 
         {loading ? (
-          <section aria-live="polite" style={{ minHeight: 240, display: 'grid', placeItems: 'center', background: '#fff', borderRadius: 20 }}>
+          <section aria-live="polite" style={{ minHeight: 240, display: 'grid', placeItems: 'center', background: 'var(--glass-surface-elevated, rgba(255,255,255,0.82))', backdropFilter: 'blur(18px)', borderRadius: 20, border: '1px solid var(--alpafarm-border, rgba(255,255,255,0.82))' }}>
             <LoadingSpinner />
           </section>
         ) : error ? (
-          <section role="alert" style={{ padding: 28, textAlign: 'center', background: '#fff', borderRadius: 20, border: '1px solid #e4ebe6' }}>
+          <section role="alert" style={{ padding: 28, textAlign: 'center', background: 'var(--glass-surface-elevated, rgba(255,255,255,0.82))', backdropFilter: 'blur(18px)', borderRadius: 20, border: '1px solid var(--alpafarm-border, rgba(255,255,255,0.82))' }}>
             <AlertCircle size={36} color="#b42318" style={{ margin: '0 auto 12px' }} />
             <h1 style={{ margin: '0 0 8px', fontSize: 21 }}>Hindi mabuksan ang profile</h1>
             <p style={{ margin: 0, color: '#59665d', lineHeight: 1.55 }}>{error}</p>
           </section>
         ) : animal ? (
-          <article style={{ overflow: 'hidden', background: '#fff', borderRadius: 20, border: '1px solid #e4ebe6', boxShadow: '0 10px 32px rgba(20, 65, 39, .08)' }}>
+          <article style={{ overflow: 'hidden', background: 'var(--glass-surface-elevated, rgba(255,255,255,0.84))', backdropFilter: 'blur(18px)', borderRadius: 22, border: '1px solid var(--alpafarm-border, rgba(255,255,255,0.82))', boxShadow: '0 14px 36px rgba(18, 79, 50, .14)' }}>
             {animal.photo_url ? (
               <img src={animal.photo_url} alt={`${speciesLabel(animal.species)} na si ${animal.name}`} style={{ width: '100%', maxHeight: 330, objectFit: 'cover', display: 'block', background: '#edf3ef' }} />
             ) : (
