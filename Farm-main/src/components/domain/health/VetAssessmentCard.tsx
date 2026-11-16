@@ -13,6 +13,8 @@ import {
   Stethoscope,
   Video,
   Camera,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import type {
   VetAssessment,
@@ -49,6 +51,7 @@ export function VetAssessmentCard({
   isSaved = false,
 }: VetAssessmentCardProps) {
   const [selectedFrameIndex, setSelectedFrameIndex] = useState<number | null>(null);
+  const [showActions, setShowActions] = useState(false);
 
   const riskBadgeStyle = (risk: VetRiskLevel) => {
     switch (risk) {
@@ -246,30 +249,59 @@ export function VetAssessmentCard({
         </div>
       </div>
 
-      {/* ── Action Buttons ── */}
-      <div className="vet-card-actions">
-        {onSave && (
-          <Button
-            type="button"
-            variant="primary"
-            onClick={onSave}
-            loading={isSaving}
-            disabled={isSaving || isSaved}
-            leftIcon={isSaved ? <CheckCircle2 size={16} /> : <Save size={16} />}
-          >
-            {isSaved ? 'Na-save na sa History' : 'I-save sa Health History'}
-          </Button>
-        )}
+      {/* ── Auto-Status & Collapsible Action Buttons ── */}
+      <div className="vet-card-footer-wrap">
+        <div className="vet-auto-status-row">
+          <span className={`vet-autosave-badge ${isSaved ? 'saved' : isSaving ? 'saving' : 'pending'}`}>
+            <CheckCircle2 size={14} />
+            {isSaved
+              ? 'Auto-Saved sa Health History'
+              : isSaving
+                ? 'Awtomatikong sine-save sa rekord…'
+                : 'Handa nang i-save sa rekord'}
+          </span>
 
-        {onCreateTreatment && assessment.riskLevel !== 'NORMAL' && (
-          <Button
+          <button
             type="button"
-            variant="secondary"
-            onClick={onCreateTreatment}
-            leftIcon={<Pill size={16} />}
+            className="vet-toggle-actions-btn"
+            onClick={() => setShowActions((prev) => !prev)}
           >
-            Mag-record ng Gamutan
-          </Button>
+            {showActions ? (
+              <>Itago ang Opsyon <ChevronUp size={14} /></>
+            ) : (
+              <>Higit pang Opsyon <ChevronDown size={14} /></>
+            )}
+          </button>
+        </div>
+
+        {showActions && (
+          <div className="vet-card-actions">
+            {onSave && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={onSave}
+                loading={isSaving}
+                disabled={isSaving || isSaved}
+                leftIcon={isSaved ? <CheckCircle2 size={15} /> : <Save size={15} />}
+              >
+                {isSaved ? 'Na-save na sa History' : 'I-save sa Health History'}
+              </Button>
+            )}
+
+            {onCreateTreatment && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={onCreateTreatment}
+                leftIcon={<Pill size={15} />}
+              >
+                Mag-record ng Gamutan
+              </Button>
+            )}
+          </div>
         )}
       </div>
     </div>

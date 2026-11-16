@@ -5,6 +5,8 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Eye,
   Film,
@@ -18,6 +20,7 @@ import {
   Save,
   ScanEye,
   ShieldAlert,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Stethoscope,
@@ -160,11 +163,13 @@ export function HealthScreeningPage() {
   const [consecutiveNormalCount, setConsecutiveNormalCount] = useState(0);
   const temporalBufferRef = useRef<TemporalObservation[]>([]);
 
-  // ── Optional Media state (Snapshot / Clip / Upload) ────────────────────────
+  // ── Optional Media & Collapsible Controls state ────────────────────────────
+  const [showManualControls, setShowManualControls] = useState(false);
   const [capturedImage, setCapturedImage] = useState<string>('');
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('');
   const [showUploadDrawer, setShowUploadDrawer] = useState(false);
   const [uploadScanMode, setUploadScanMode] = useState<'photo' | 'video'>('photo');
+  const lastAutoSavedSigRef = useRef<string>('');
 
   // ── Assessment & Saving state ──────────────────────────────────────────────
   const [assessment, setAssessment] = useState<VetAssessment | null>(null);
@@ -189,8 +194,12 @@ export function HealthScreeningPage() {
   useEffect(() => {
     if (requestedAnimalId && farmAnimals.some((a) => a.id === requestedAnimalId)) {
       setSelectedAnimalId(requestedAnimalId);
+      return;
     }
-  }, [farmAnimals, requestedAnimalId]);
+    if (!selectedAnimalId && farmAnimals.length > 0) {
+      setSelectedAnimalId(farmAnimals[0].id);
+    }
+  }, [farmAnimals, requestedAnimalId, selectedAnimalId]);
 
   // ── Camera Control Helpers ─────────────────────────────────────────────────
   const stopCamera = useCallback(() => {
@@ -434,6 +443,15 @@ export function HealthScreeningPage() {
         };
 
         setAssessment(consolidatedAssessment);
+
+        // Automatic background save when an animal is selected and observation is confirmed (at least 2 frames)
+        if (selectedAnimal && updatedBuffer.length >= 2) {
+          const sig = `${selectedAnimal.id}:${effectiveRisk}:${confirmedSymptoms.map((s) => s.tagalog).sort().join('|')}`;
+          if (lastAutoSavedSigRef.current !== sig) {
+            lastAutoSavedSigRef.current = sig;
+            void handleSaveAssessment(consolidatedAssessment, selectedAnimal, { silent: true });
+          }
+        }
       } catch (err) {
         // Silent fail on single live frame to keep stream fluid
       } finally {
@@ -637,12 +655,18 @@ export function HealthScreeningPage() {
   };
 
   // ── Save Assessment to Database ────────────────────────────────────────────
-  const handleSaveAssessment = async (assessToSave = assessment, targetAnimal = selectedAnimal) => {
+  const handleSaveAssessment = async (
+    assessToSave = assessment,
+    targetAnimal = selectedAnimal,
+    options?: { silent?: boolean },
+  ) => {
     if (!assessToSave || !user) return;
 
-    // Prompt animal selection if not yet selected
+    // Prompt animal selection if not yet selected (only on manual trigger)
     if (!targetAnimal) {
-      setShowAnimalSelectModal(true);
+      if (!options?.silent) {
+        setShowAnimalSelectModal(true);
+      }
       return;
     }
 
@@ -697,7 +721,9 @@ export function HealthScreeningPage() {
       if (!error && data) {
         setSavedRecordId(data.id);
         setShowAnimalSelectModal(false);
-        toast(`Naitala ang pagsusuri sa rekord ni ${targetAnimal.name}.`, 'success');
+        if (!options?.silent) {
+          toast(`Naitala ang pagsusuri sa rekord ni ${targetAnimal.name}.`, 'success');
+        }
 
         // Internal background self-learning pipeline ingestion (zero farmer UI)
         void fetch('/api/health/training', {
@@ -722,7 +748,9 @@ export function HealthScreeningPage() {
         throw new Error(error?.message || 'Hindi maitala sa database.');
       }
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Error saving assessment', 'error');
+      if (!options?.silent) {
+        toast(err instanceof Error ? err.message : 'Error saving assessment', 'error');
+      }
     } finally {
       saveBusyRef.current = false;
       setSaving(false);
@@ -746,7 +774,7 @@ export function HealthScreeningPage() {
           </span>
           <h1>AI Health Scanner</h1>
           <p>
-            Matalinong live video scanner para sa maagang pagtukoy ng mga nakikitang sakit sa Kambing at Tupa.
+            Awtomatikong live video scanner para sa maagang pagtukoy ng mga nakikitang sakit sa Kambing at Tupa.
           </p>
         </div>
 
@@ -756,7 +784,7 @@ export function HealthScreeningPage() {
           <span>
             {cameraState === 'on'
               ? liveScanActive
-                ? 'LIVE CONTINUOUS SCANNING'
+                ? 'AUTO-SCAN & AUTO-SAVE ACTIVE'
                 : 'CAMERA ON (PAUSED)'
               : cameraState === 'starting'
                 ? 'BINUBUKSAN ANG CAMERA…'
@@ -769,7 +797,7 @@ export function HealthScreeningPage() {
       <section className="health-screen-animal-bar">
         <div className="animal-bar-left">
           <label htmlFor="top-animal-select" className="animal-bar-label">
-            Pumili ng Hayop na Susuriin:
+            Sinusuring Hayop:
           </label>
           <select
             id="top-animal-select"
@@ -777,10 +805,11 @@ export function HealthScreeningPage() {
             onChange={(e) => {
               setSelectedAnimalId(e.target.value);
               setSavedRecordId('');
+              lastAutoSavedSigRef.current = '';
             }}
             className="animal-bar-select"
           >
-            <option value="">Pangkalahatang Pagsusuri (General Scan - No Animal Selected)</option>
+            <option value="">Pangkalahatang Pagsusuri (General Scan)</option>
             {farmAnimals.map((a) => (
               <option key={a.id} value={a.id}>
                 {animalLabel(a)}
@@ -794,21 +823,23 @@ export function HealthScreeningPage() {
             <span className="animal-meta-chip">
               Kasaysayan: <strong>{animalHealthHistoryCount} nakaraang scan</strong>
             </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(`/animals/${selectedAnimal.id}`)}
-            >
-              Tingnan ang Profile
-            </Button>
+            {showManualControls && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate(`/animals/${selectedAnimal.id}`)}
+              >
+                Tingnan ang Profile
+              </Button>
+            )}
           </div>
         )}
       </section>
 
       {/* ── Main Two-Column Scanning Interface ── */}
       <div className="health-screen-grid">
-        {/* Left Column: Live Camera & Capture Tools */}
+        {/* Left Column: Live Camera & Collapsible Capture Tools */}
         <div className="health-scanner-stage">
           <div className="health-camera-container">
             <video
@@ -819,27 +850,43 @@ export function HealthScreeningPage() {
               className={`health-camera-video ${cameraState === 'on' ? 'visible' : 'hidden'}`}
             />
 
+            {/* Subtle Floating Camera Flip Icon on Video */}
+            {cameraState === 'on' && (
+              <button
+                type="button"
+                className="camera-flip-floating-btn"
+                onClick={toggleCameraFacing}
+                title="Iikot ang Camera (Harap/Likod)"
+                aria-label="Iikot ang Camera"
+              >
+                <RefreshCw size={15} />
+              </button>
+            )}
+
             {/* Camera Permission / Error / Offline State */}
             {cameraState !== 'on' && (
               <div className="health-camera-overlay">
                 <CameraOff size={48} className="overlay-icon" />
                 <h3>
                   {cameraState === 'starting'
-                    ? 'Humihingi ng Pahintulot sa Camera…'
+                    ? 'Awtomatikong Binubuksan ang Camera…'
                     : cameraError || 'Nakasara ang Camera'}
                 </h3>
                 <p>
                   {cameraState === 'starting'
-                    ? 'Pindutin ang "Allow" sa prompt ng browser upang simulan ang live scanner.'
-                    : 'Kailangan ang camera upang masuri ang hitsura, tindig, at mga mata ng alagang hayop.'}
+                    ? 'Pindutin ang "Allow" sa prompt ng browser upang magsimula ang auto-scanner.'
+                    : 'Kailangan ang camera upang awtomatikong masuri ang hitsura, tindig, at mga mata ng alagang hayop.'}
                 </p>
-                <Button
-                  variant="primary"
-                  onClick={() => void startCamera()}
-                  leftIcon={<Camera size={17} />}
-                >
-                  Buksan Muli ang Camera
-                </Button>
+                {cameraState === 'error' && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => void startCamera()}
+                    leftIcon={<Camera size={16} />}
+                  >
+                    Subukan Muli
+                  </Button>
+                )}
               </div>
             )}
 
@@ -856,7 +903,7 @@ export function HealthScreeningPage() {
               <div className="live-camera-hud">
                 <div className="hud-status">
                   <span className="hud-indicator" />
-                  <span>Suri: {lastObservationTime || 'Nagsisimula…'}</span>
+                  <span>Auto-Scan: {lastObservationTime || 'Aktibo…'}</span>
                 </div>
                 {liveQualityNote && (
                   <div className="hud-quality-warning">
@@ -867,72 +914,101 @@ export function HealthScreeningPage() {
             )}
           </div>
 
-          {/* Quick Scanner Actions Toolbar */}
-          <div className="health-camera-toolbar">
-            <Button
-              variant="primary"
-              onClick={handleSnapLiveCamera}
-              loading={analyzingManual}
-              disabled={cameraState !== 'on' || analyzingManual}
-              leftIcon={<ScanEye size={17} />}
-            >
-              Kunan ng Snapshot
-            </Button>
-
-            {!isRecordingVideo ? (
-              <Button
-                variant="secondary"
-                onClick={startRecordingShortVideo}
-                disabled={cameraState !== 'on' || analyzingManual}
-                leftIcon={<Video size={17} />}
-              >
-                Mag-record ng Clip (5s)
-              </Button>
-            ) : (
-              <Button
-                variant="danger"
-                onClick={stopRecordingVideo}
-                leftIcon={<Square size={17} />}
-              >
-                Itigil ang Pag-record
-              </Button>
-            )}
-
-            {/* Camera Switcher (Front/Back or Devices) */}
-            {devices.length > 1 ? (
-              <select
-                value={selectedDeviceId}
-                onChange={(e) => {
-                  setSelectedDeviceId(e.target.value);
-                  void startCamera(e.target.value);
+          {/* ── Collapsible Manual Controls Bar (Hidden by Default) ── */}
+          <div className="scanner-controls-collapsible">
+            <div className="scanner-auto-bar">
+              <span className="scanner-auto-hint">
+                <Sparkles size={14} /> Awtomatiko ang pag-scan at pag-save habang nakatutok ang camera
+              </span>
+              <button
+                type="button"
+                className="scanner-toggle-controls-btn"
+                onClick={() => {
+                  setShowManualControls((prev) => {
+                    if (prev) setShowUploadDrawer(false);
+                    return !prev;
+                  });
                 }}
-                className="camera-device-select"
               >
-                {devices.map((d, i) => (
-                  <option key={d.deviceId} value={d.deviceId}>
-                    {d.label || `Camera ${i + 1}`}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleCameraFacing}
-                leftIcon={<RefreshCw size={15} />}
-              >
-                Iikot ({cameraFacing === 'environment' ? 'Likod' : 'Harap'})
-              </Button>
-            )}
+                <SlidersHorizontal size={13} />
+                {showManualControls ? (
+                  <>Itago ang Manual Controls <ChevronUp size={14} /></>
+                ) : (
+                  <>Ipakita ang Manual Controls <ChevronDown size={14} /></>
+                )}
+              </button>
+            </div>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowUploadDrawer((prev) => !prev)}
-              leftIcon={<Upload size={15} />}
-            >
-              {showUploadDrawer ? 'Isara ang Upload' : 'Mag-upload ng File'}
-            </Button>
+            {showManualControls && (
+              <div className="health-camera-toolbar">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleSnapLiveCamera}
+                  loading={analyzingManual}
+                  disabled={cameraState !== 'on' || analyzingManual}
+                  leftIcon={<ScanEye size={16} />}
+                >
+                  Kunan ng Snapshot
+                </Button>
+
+                {!isRecordingVideo ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={startRecordingShortVideo}
+                    disabled={cameraState !== 'on' || analyzingManual}
+                    leftIcon={<Video size={16} />}
+                  >
+                    Mag-record ng Clip (5s)
+                  </Button>
+                ) : (
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={stopRecordingVideo}
+                    leftIcon={<Square size={16} />}
+                  >
+                    Itigil ang Pag-record
+                  </Button>
+                )}
+
+                {devices.length > 1 ? (
+                  <select
+                    value={selectedDeviceId}
+                    onChange={(e) => {
+                      setSelectedDeviceId(e.target.value);
+                      void startCamera(e.target.value);
+                    }}
+                    className="camera-device-select"
+                  >
+                    {devices.map((d, i) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label || `Camera ${i + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={toggleCameraFacing}
+                    leftIcon={<RefreshCw size={15} />}
+                  >
+                    Iikot ({cameraFacing === 'environment' ? 'Likod' : 'Harap'})
+                  </Button>
+                )}
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowUploadDrawer((prev) => !prev)}
+                  leftIcon={<Upload size={15} />}
+                >
+                  {showUploadDrawer ? 'Isara ang Upload' : 'Mag-upload ng File'}
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* Optional Upload Drawer */}
