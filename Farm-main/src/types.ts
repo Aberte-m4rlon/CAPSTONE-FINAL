@@ -447,11 +447,65 @@ export type VetSymptomCategory =
   | 'behavioral';
 
 export type VetAssessmentStatus =
-  | 'POSSIBLE'
-  | 'MORE EVIDENCE NEEDED'
+  | 'NORMAL OBSERVATIONS'
+  | 'POSSIBLE CONDITION'
+  | 'ADDITIONAL EVIDENCE NEEDED'
   | 'FINDINGS CONSISTENT WITH'
   | 'NOT SUPPORTED BY CURRENT EVIDENCE'
-  | 'VETERINARY EXAMINATION REQUIRED';
+  | 'URGENT VETERINARY ATTENTION';
+
+export type MovementEvidenceType =
+  | 'eye'
+  | 'nose'
+  | 'mouth'
+  | 'breathing'
+  | 'walking'
+  | 'skin_body';
+
+export interface GuidedEvidenceRequest {
+  id: string;
+  evidenceType: MovementEvidenceType;
+  title: string;
+  targetBodyPart: string;
+  instructions: string[];
+  recommendedDurationSec: number;
+  priority: 'high' | 'medium';
+  reasonFromMovement: string;
+}
+
+export interface MovementScreeningResult {
+  status: 'normal_monitoring' | 'requires_additional_assessment' | 'urgent_emergency' | 'insufficient_evidence';
+  species: 'goat' | 'sheep' | 'unsupported' | 'unknown';
+  animalCount: number;
+  observations: string[];
+  initialAssessment: string;
+  reasoning: string;
+  domains: {
+    walkingAndMovement: string;
+    bodyPosture: string;
+    activityAndBehavior: string;
+    respiratoryBehavior: string;
+  };
+  noiseFilterSummary: {
+    cameraMotionDetected: boolean;
+    lightingChangeFiltered: boolean;
+    backgroundNoiseSuppressed: boolean;
+    occlusionHandled: boolean;
+    qualityScore: number;
+  };
+  requiredEvidence: GuidedEvidenceRequest[];
+  metrics: {
+    framesAnalyzed: number;
+    spanSeconds: number;
+    animalMotionEnergy: number;
+    gaitAsymmetryScore: number;
+    postureInstabilityScore: number;
+    inactivityRatio: number;
+    respiratoryOscillationScore: number;
+  };
+  scanTimestamp: string;
+  analysisModel: string;
+}
 
 export interface VetObservedSymptom {
   id: string;
@@ -487,7 +541,7 @@ export interface VetAssessment {
   id?: string;
   animalId: string;
   animalName: string;
-  species: 'goat' | 'sheep' | 'unknown';
+  species: 'goat' | 'sheep' | 'unsupported' | 'unknown';
   scanDate: string;
   scanMethod: 'live_camera' | 'photo_upload' | 'video_scan';
   evidenceQuality: 'high' | 'moderate' | 'limited' | 'insufficient';
@@ -496,6 +550,14 @@ export interface VetAssessment {
   aiConfidence?: number;
   explanation?: string;
   observedSymptoms: VetObservedSymptom[];
+  initialMovementObservations?: string[];
+  evidenceCollected?: Array<{
+    evidenceType: MovementEvidenceType;
+    title: string;
+    durationSec: number;
+    frameCount: number;
+  }>;
+  videoAnalysisFindings?: string[];
   initialObservedSymptoms?: VetObservedSymptom[];
   videoConfirmedFindings?: VetObservedSymptom[];
   isVideoReassessment?: boolean;

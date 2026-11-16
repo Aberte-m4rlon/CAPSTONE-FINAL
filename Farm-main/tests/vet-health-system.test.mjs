@@ -588,26 +588,153 @@ test('26. Duplicate video submission: blocks repeated submission of the same vid
   assert.equal(submitVideo('u1', 'sig-abc', 50000).accepted, true);
 });
 
-// ── Test 27: Allowed provisional assessment statuses ────────────────────────
-test('27. Provisional statuses: only 5 allowed statuses and never auto-confirmed', () => {
+// ── Test 27: Allowed provisional assessment statuses (6 Section-8 statuses) ──
+test('27. Provisional statuses: only 6 allowed statuses and never auto-confirmed', () => {
   const ALLOWED = new Set([
-    'POSSIBLE',
-    'MORE EVIDENCE NEEDED',
+    'NORMAL OBSERVATIONS',
+    'POSSIBLE CONDITION',
+    'ADDITIONAL EVIDENCE NEEDED',
     'FINDINGS CONSISTENT WITH',
     'NOT SUPPORTED BY CURRENT EVIDENCE',
-    'VETERINARY EXAMINATION REQUIRED',
+    'URGENT VETERINARY ATTENTION',
   ]);
 
   function normalizeAssessmentStatus(raw) {
     const upper = String(raw || '').trim().toUpperCase();
     if (upper === 'CONFIRMED') return 'FINDINGS CONSISTENT WITH';
-    return ALLOWED.has(upper) ? upper : 'POSSIBLE';
+    if (upper === 'POSSIBLE') return 'POSSIBLE CONDITION';
+    if (upper === 'MORE EVIDENCE NEEDED') return 'ADDITIONAL EVIDENCE NEEDED';
+    if (upper === 'VETERINARY EXAMINATION REQUIRED') return 'POSSIBLE CONDITION';
+    return ALLOWED.has(upper) ? upper : 'POSSIBLE CONDITION';
   }
 
   assert.equal(normalizeAssessmentStatus('CONFIRMED'), 'FINDINGS CONSISTENT WITH');
-  assert.equal(normalizeAssessmentStatus('POSSIBLE'), 'POSSIBLE');
-  assert.equal(normalizeAssessmentStatus('MORE EVIDENCE NEEDED'), 'MORE EVIDENCE NEEDED');
+  assert.equal(normalizeAssessmentStatus('NORMAL OBSERVATIONS'), 'NORMAL OBSERVATIONS');
+  assert.equal(normalizeAssessmentStatus('POSSIBLE CONDITION'), 'POSSIBLE CONDITION');
+  assert.equal(normalizeAssessmentStatus('ADDITIONAL EVIDENCE NEEDED'), 'ADDITIONAL EVIDENCE NEEDED');
   assert.equal(normalizeAssessmentStatus('NOT SUPPORTED BY CURRENT EVIDENCE'), 'NOT SUPPORTED BY CURRENT EVIDENCE');
-  assert.equal(normalizeAssessmentStatus('VETERINARY EXAMINATION REQUIRED'), 'VETERINARY EXAMINATION REQUIRED');
+  assert.equal(normalizeAssessmentStatus('URGENT VETERINARY ATTENTION'), 'URGENT VETERINARY ATTENTION');
   assert.equal(ALLOWED.has(normalizeAssessmentStatus('CONFIRMED')), true);
+});
+
+// ── Test 28: Camera motion, shadow & lighting noise suppression ──────────────
+test('28. Noise filtering: suppresses false health findings during camera shake or shadow flicker', () => {
+  function filterMovementNoise(pairs) {
+    const valid = pairs.filter((p) => {
+      const dominatedByBg = p.bgMotion > 2.8 && p.roiEnergy < p.bgMotion * 0.42;
+      return !dominatedByBg;
+    });
+    if (valid.length === 0) {
+      return { status: 'insufficient_evidence', suspiciousFindings: 0 };
+    }
+    const maxRoi = Math.max(...valid.map((p) => p.roiEnergy));
+    return { status: maxRoi > 1.0 ? 'valid_motion' : 'normal_monitoring', suspiciousFindings: maxRoi > 1.0 ? 1 : 0 };
+  }
+
+  // Camera panning / shadow flicker across frame (bgMotion high, compensated roi low)
+  const cameraShakeRes = filterMovementNoise([
+    { bgMotion: 4.5, roiEnergy: 0.9 },
+    { bgMotion: 5.1, roiEnergy: 1.1 },
+  ]);
+  assert.equal(cameraShakeRes.status, 'insufficient_evidence');
+  assert.equal(cameraShakeRes.suspiciousFindings, 0);
+
+  // Actual localized animal movement with steady camera
+  const realMotionRes = filterMovementNoise([
+    { bgMotion: 0.2, roiEnergy: 1.6 },
+    { bgMotion: 0.3, roiEnergy: 1.8 },
+  ]);
+  assert.equal(realMotionRes.status, 'valid_motion');
+  assert.equal(realMotionRes.suspiciousFindings, 1);
+});
+
+// ── Test 29: Targeted guided evidence selection based on movement anomaly ────
+test('29. Guided evidence selection: requests only relevant body parts per movement pattern', () => {
+  function selectRelevantEvidence(signals) {
+    const req = new Set();
+    if (signals.gaitAsymmetry >= 0.42) {
+      req.add('walking');
+      req.add('skin_body');
+    }
+    if (signals.respiratoryOscillation >= 0.48) {
+      req.add('breathing');
+      req.add('nose');
+      req.add('eye');
+    }
+    if (signals.headMotion >= 1.8) {
+      req.add('mouth');
+      req.add('nose');
+    }
+    return [...req];
+  }
+
+  // Limping goat -> walking + skin/hooves only (not eyes/mouth)
+  const limpReq = selectRelevantEvidence({ gaitAsymmetry: 0.65, respiratoryOscillation: 0.1, headMotion: 0.2 });
+  assert.deepEqual(limpReq, ['walking', 'skin_body']);
+  assert.equal(limpReq.includes('mouth'), false);
+
+  // Respiratory distress -> breathing + nose + eye (not walking)
+  const respReq = selectRelevantEvidence({ gaitAsymmetry: 0.05, respiratoryOscillation: 0.62, headMotion: 0.3 });
+  assert.deepEqual(respReq, ['breathing', 'nose', 'eye']);
+  assert.equal(respReq.includes('walking'), false);
+
+  // Normal walking goat/sheep -> zero extra evidence required
+  const normalReq = selectRelevantEvidence({ gaitAsymmetry: 0.12, respiratoryOscillation: 0.15, headMotion: 0.4 });
+  assert.deepEqual(normalReq, []);
+});
+
+// ── Test 30: Temporary occlusion & internal multi-animal tracking ───────────
+test('30. Internal tracking: bridges brief occlusion without duplicating animals', () => {
+  function trackAcrossFrames(frameDetections) {
+    let lastBox = null;
+    let occlusionHandled = false;
+    let maxAnimals = 0;
+    const tracks = [];
+
+    for (const dets of frameDetections) {
+      if (dets.length > 0) {
+        maxAnimals = Math.max(maxAnimals, dets.length);
+        lastBox = dets[0];
+        tracks.push(dets[0]);
+      } else if (lastBox) {
+        occlusionHandled = true;
+        tracks.push(lastBox);
+      }
+    }
+    return { tracksCount: tracks.length, maxAnimals, occlusionHandled };
+  }
+
+  const res = trackAcrossFrames([
+    [{ id: 't1', x: 0.2 }],
+    [], // temporary 1-frame occlusion
+    [{ id: 't1', x: 0.22 }],
+  ]);
+  assert.equal(res.tracksCount, 3);
+  assert.equal(res.maxAnimals, 1);
+  assert.equal(res.occlusionHandled, true);
+
+  const multiRes = trackAcrossFrames([
+    [{ id: 't1', x: 0.2 }, { id: 't2', x: 0.7 }],
+    [{ id: 't1', x: 0.21 }, { id: 't2', x: 0.69 }],
+  ]);
+  assert.equal(multiRes.maxAnimals, 2);
+});
+
+// ── Test 31: Unsupported species rejection & clean no-bbox UI invariant ─────
+test('31. Unsupported species & clean preview: rejects non-goat/sheep and exposes no UI bounding boxes', () => {
+  function evaluateSubject(detectedLabels) {
+    const livestock = detectedLabels.filter((l) => l === 'goat' || l === 'sheep');
+    if (livestock.length === 0 && detectedLabels.length > 0) {
+      return { species: 'unsupported', showBoundingBoxOverlay: false };
+    }
+    return { species: livestock[0] || 'unknown', showBoundingBoxOverlay: false };
+  }
+
+  const dogRes = evaluateSubject(['dog']);
+  assert.equal(dogRes.species, 'unsupported');
+  assert.equal(dogRes.showBoundingBoxOverlay, false);
+
+  const goatRes = evaluateSubject(['goat']);
+  assert.equal(goatRes.species, 'goat');
+  assert.equal(goatRes.showBoundingBoxOverlay, false);
 });

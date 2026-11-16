@@ -26,6 +26,8 @@ export class LiveAnimalTracker {
   private template: Float32Array | null = null;
   private currentBox: TrackedBox | null = null;
   private lostFrames = 0;
+  private prevSampleLuma: Float32Array | null = null;
+  private prevMeanLuma = 0;
 
   constructor() {
     this.canvas = document.createElement('canvas');
@@ -38,6 +40,70 @@ export class LiveAnimalTracker {
     this.template = null;
     this.currentBox = null;
     this.lostFrames = 0;
+    this.prevSampleLuma = null;
+    this.prevMeanLuma = 0;
+  }
+
+  /**
+   * Measure global illumination delta & outer-frame background motion so movement
+   * screening distinguishes camera shake / shadows from actual animal motion.
+   */
+  public sampleMotionEnvironment(video: HTMLVideoElement): {
+    cameraShakeLikely: boolean;
+    lightingShiftLikely: boolean;
+    backgroundMotion: number;
+    lumaDelta: number;
+  } {
+    if (!this.ctx || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) {
+      return { cameraShakeLikely: false, lightingShiftLikely: false, backgroundMotion: 0, lumaDelta: 0 };
+    }
+    this.ctx.drawImage(video, 0, 0, GRID_W, GRID_H);
+    const data = this.ctx.getImageData(0, 0, GRID_W, GRID_H).data;
+    const step = 4;
+    const cols = Math.floor(GRID_W / step);
+    const rows = Math.floor(GRID_H / step);
+    const luma = new Float32Array(cols * rows);
+    let sum = 0;
+    let idx = 0;
+    for (let r = 0; r < rows; r += 1) {
+      const py = r * step;
+      for (let c = 0; c < cols; c += 1) {
+        const px = c * step;
+        const off = (py * GRID_W + px) * 4;
+        const lum = 0.2126 * data[off] + 0.7152 * data[off + 1] + 0.0722 * data[off + 2];
+        luma[idx++] = lum;
+        sum += lum;
+      }
+    }
+    const meanLuma = sum / Math.max(1, luma.length);
+    if (!this.prevSampleLuma) {
+      this.prevSampleLuma = luma;
+      this.prevMeanLuma = meanLuma;
+      return { cameraShakeLikely: false, lightingShiftLikely: false, backgroundMotion: 0, lumaDelta: 0 };
+    }
+
+    const lumaDelta = Math.abs(meanLuma - this.prevMeanLuma);
+    const shift = meanLuma - this.prevMeanLuma;
+    let borderDiff = 0;
+    let borderCount = 0;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if (r < 3 || r >= rows - 3 || c < 4 || c >= cols - 4) {
+          const i = r * cols + c;
+          borderDiff += Math.abs(luma[i] - shift - this.prevSampleLuma[i]);
+          borderCount += 1;
+        }
+      }
+    }
+    const backgroundMotion = borderDiff / Math.max(1, borderCount);
+    this.prevSampleLuma = luma;
+    this.prevMeanLuma = meanLuma;
+    return {
+      cameraShakeLikely: backgroundMotion > 14,
+      lightingShiftLikely: lumaDelta > 10,
+      backgroundMotion,
+      lumaDelta,
+    };
   }
 
   public isActive(): boolean {
@@ -159,10 +225,10 @@ export class LiveAnimalTracker {
       }
     }
 
-    // Disappear promptly when the animal leaves the frame so scanner can search for another head
+    // Handle temporary occlusion gracefully before resetting internal track
     if (bestScore < 0.71) {
       this.lostFrames += 1;
-      if (this.lostFrames >= 6) {
+      if (this.lostFrames >= 12) {
         return null;
       }
       return this.currentBox;

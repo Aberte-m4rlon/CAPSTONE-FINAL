@@ -58,15 +58,16 @@ export function VetAssessmentCard({
 
   const statusPillStyle = (status?: VetAssessmentStatus) => {
     switch (status) {
-      case 'VETERINARY EXAMINATION REQUIRED':
-        return { bg: 'rgba(239, 68, 68, 0.14)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.35)' };
+      case 'URGENT VETERINARY ATTENTION':
+        return { bg: 'rgba(239, 68, 68, 0.16)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.4)' };
       case 'FINDINGS CONSISTENT WITH':
         return { bg: 'rgba(249, 115, 22, 0.14)', color: '#c2410c', border: 'rgba(249, 115, 22, 0.35)' };
-      case 'MORE EVIDENCE NEEDED':
+      case 'ADDITIONAL EVIDENCE NEEDED':
         return { bg: 'rgba(234, 179, 8, 0.14)', color: '#a16207', border: 'rgba(234, 179, 8, 0.35)' };
       case 'NOT SUPPORTED BY CURRENT EVIDENCE':
+      case 'NORMAL OBSERVATIONS':
         return { bg: 'rgba(34, 197, 94, 0.12)', color: '#15803d', border: 'rgba(34, 197, 94, 0.3)' };
-      case 'POSSIBLE':
+      case 'POSSIBLE CONDITION':
       default:
         return { bg: 'rgba(59, 130, 246, 0.12)', color: '#1d4ed8', border: 'rgba(59, 130, 246, 0.3)' };
     }
@@ -92,7 +93,7 @@ export function VetAssessmentCard({
   const overallStatusStyle = statusPillStyle(assessment.assessmentStatus);
   const needsVideoConfirmation =
     assessment.possibleConditions.length > 0 &&
-    (!assessment.isVideoReassessment || assessment.assessmentStatus === 'MORE EVIDENCE NEEDED');
+    (!assessment.isVideoReassessment || assessment.assessmentStatus === 'ADDITIONAL EVIDENCE NEEDED');
 
   const renderSymptomCards = (list: VetObservedSymptom[]) => (
     <div className="vet-symptoms-grid">
@@ -133,7 +134,9 @@ export function VetAssessmentCard({
       }}
     >
       {/* ── Immediate Emergency Banner (Never blocked by video recording) ── */}
-      {(assessment.riskLevel === 'EMERGENCY' || assessment.vetExaminationRecommended === 'urgent') && (
+      {(assessment.riskLevel === 'EMERGENCY' ||
+        assessment.assessmentStatus === 'URGENT VETERINARY ATTENTION' ||
+        assessment.vetExaminationRecommended === 'urgent') && (
         <div className="vet-emergency-banner" role="alert">
           <ShieldAlert size={22} style={{ flexShrink: 0 }} />
           <div>
@@ -189,7 +192,13 @@ export function VetAssessmentCard({
             {assessment.isVideoReassessment ? 'Updated Veterinary Assessment (Video-Verified)' : 'AI Veterinary Health Assessment'}
           </h2>
           <p className="vet-card-subtitle">
-            {assessment.species === 'sheep' ? 'Tupa (Sheep)' : assessment.species === 'unknown' ? 'Hindi Matukoy (Unknown)' : 'Kambing (Goat)'} · <strong>{assessment.animalName}</strong> · {new Date(assessment.scanDate).toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            {assessment.species === 'sheep'
+              ? 'Tupa (Sheep)'
+              : assessment.species === 'unsupported'
+                ? 'Hindi Suportadong Uri (Unsupported)'
+                : assessment.species === 'unknown'
+                  ? 'Hindi Matukoy (Unknown)'
+                  : 'Kambing (Goat)'} · <strong>{assessment.animalName}</strong> · {new Date(assessment.scanDate).toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
             {assessment.videoDurationSec ? ` · ${assessment.videoDurationSec}s Video` : ''}
           </p>
         </div>
@@ -209,6 +218,46 @@ export function VetAssessmentCard({
       {assessment.explanation && (
         <div className="vet-explanation-box">
           <strong>Paliwanag ng Pagsusuri:</strong> {assessment.explanation}
+        </div>
+      )}
+
+      {/* ── Initial Movement Screening Observations & Evidence Collected (Items 2, 3, 4) ── */}
+      {((assessment.initialMovementObservations && assessment.initialMovementObservations.length > 0) ||
+        (assessment.evidenceCollected && assessment.evidenceCollected.length > 0) ||
+        (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0)) && (
+        <div className="vet-movement-summary-grid">
+          {assessment.initialMovementObservations && assessment.initialMovementObservations.length > 0 && (
+            <div className="vet-mini-section">
+              <h4>Paunang Obserbasyon sa Kilos (Initial Movement Observations)</h4>
+              <ul>
+                {assessment.initialMovementObservations.map((obs, idx) => (
+                  <li key={idx}>{obs}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {assessment.evidenceCollected && assessment.evidenceCollected.length > 0 && (
+            <div className="vet-mini-section">
+              <h4>Nakolektang Visual Evidence</h4>
+              <ul>
+                {assessment.evidenceCollected.map((ev, idx) => (
+                  <li key={idx}>
+                    {ev.title} ({ev.durationSec}s · {ev.frameCount} frames)
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0 && (
+            <div className="vet-mini-section">
+              <h4>Resulta ng AI Video Analysis (Video Findings)</h4>
+              <ul>
+                {assessment.videoAnalysisFindings.map((f, idx) => (
+                  <li key={idx}>{f}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 
@@ -277,7 +326,7 @@ export function VetAssessmentCard({
           </div>
           <div className="vet-conditions-list" style={{ marginTop: 10 }}>
             {assessment.possibleConditions.map((cond: VetPossibleCondition, idx: number) => {
-              const condBadge = statusPillStyle(cond.status || assessment.assessmentStatus || 'POSSIBLE');
+              const condBadge = statusPillStyle(cond.status || assessment.assessmentStatus || 'POSSIBLE CONDITION');
               return (
                 <div key={idx} className="vet-condition-card">
                   <div className="vet-condition-top">
@@ -291,7 +340,7 @@ export function VetAssessmentCard({
                         fontWeight: 800,
                       }}
                     >
-                      {cond.status || assessment.assessmentStatus || 'POSSIBLE'}
+                      {cond.status || assessment.assessmentStatus || 'POSSIBLE CONDITION'}
                     </span>
                   </div>
                   {cond.supportingSigns.length > 0 && (

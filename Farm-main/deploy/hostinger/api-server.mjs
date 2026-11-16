@@ -11,6 +11,7 @@ const routeFiles = new Map([
   ['/api/admin/users', 'admin/users.mjs'],
   ['/api/gate/detect', 'gate/detect.mjs'],
   ['/api/health/screen', 'health/screen.mjs'],
+  ['/api/health/movement-screen', 'health/movement-screen.mjs'],
   ['/api/camera/gateway/frame', 'camera/gateway/frame.mjs'],
   ['/api/camera/gateway/detections', 'camera/gateway/detections.mjs'],
   ['/api/camera/gateway/settings', 'camera/gateway/settings.mjs'],

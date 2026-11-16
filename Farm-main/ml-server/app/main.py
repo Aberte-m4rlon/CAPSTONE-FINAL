@@ -521,3 +521,28 @@ async def detect_closeup_animal_head(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Empty image.")
     return await run_in_threadpool(_run_closeup_detection, raw, expected_species)
 
+
+@app.post("/api/v1/vet/analyze-movement")
+async def analyze_animal_movement_sequence(
+    request: Request,
+    x_api_key: str | None = Header(default=None),
+):
+    """Run real OpenCV camera-compensated multi-frame movement & behavior screening."""
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid JSON payload.")
+
+    from app.movement_analyzer import analyze_movement_sequence
+
+    raw_frames = payload.get("frames") or []
+    expected_species = payload.get("expected_species")
+    return await run_in_threadpool(analyze_movement_sequence, raw_frames, expected_species)
+

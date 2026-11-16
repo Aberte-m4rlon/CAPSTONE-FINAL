@@ -11,12 +11,47 @@ interface VisionImage { mimeType: string; base64: string }
 type VisibleStatus = 'healthy' | 'watch' | 'attention';
 type VetRiskLevel = 'NORMAL' | 'LOW RISK' | 'MODERATE RISK' | 'HIGH RISK' | 'EMERGENCY';
 type VetAssessmentStatus =
-  | 'POSSIBLE'
-  | 'MORE EVIDENCE NEEDED'
+  | 'NORMAL OBSERVATIONS'
+  | 'POSSIBLE CONDITION'
+  | 'ADDITIONAL EVIDENCE NEEDED'
   | 'FINDINGS CONSISTENT WITH'
   | 'NOT SUPPORTED BY CURRENT EVIDENCE'
-  | 'VETERINARY EXAMINATION REQUIRED';
+  | 'URGENT VETERINARY ATTENTION';
 type VisionProvider = 'groq' | 'gemini';
+
+const ALLOWED_VET_STATUSES: VetAssessmentStatus[] = [
+  'NORMAL OBSERVATIONS',
+  'POSSIBLE CONDITION',
+  'ADDITIONAL EVIDENCE NEEDED',
+  'FINDINGS CONSISTENT WITH',
+  'NOT SUPPORTED BY CURRENT EVIDENCE',
+  'URGENT VETERINARY ATTENTION',
+];
+
+function normalizeAssessmentStatus(
+  raw: unknown,
+  fallbackRisk: VetRiskLevel,
+  isReassessment: boolean,
+  hasSymptoms: boolean,
+  isInsufficient: boolean,
+): VetAssessmentStatus {
+  const upper = String(raw || '').trim().toUpperCase();
+  if ((ALLOWED_VET_STATUSES as string[]).includes(upper)) {
+    return upper as VetAssessmentStatus;
+  }
+  if (upper === 'CONFIRMED') return 'FINDINGS CONSISTENT WITH';
+  if (upper === 'POSSIBLE') return 'POSSIBLE CONDITION';
+  if (upper === 'MORE EVIDENCE NEEDED') return 'ADDITIONAL EVIDENCE NEEDED';
+  if (upper === 'VETERINARY EXAMINATION REQUIRED') {
+    return fallbackRisk === 'EMERGENCY' ? 'URGENT VETERINARY ATTENTION' : 'POSSIBLE CONDITION';
+  }
+  if (isInsufficient) return 'ADDITIONAL EVIDENCE NEEDED';
+  if (fallbackRisk === 'EMERGENCY') return 'URGENT VETERINARY ATTENTION';
+  if (isReassessment) {
+    return hasSymptoms ? 'FINDINGS CONSISTENT WITH' : 'NOT SUPPORTED BY CURRENT EVIDENCE';
+  }
+  return hasSymptoms ? 'POSSIBLE CONDITION' : 'NORMAL OBSERVATIONS';
+}
 
 // In-memory cache to avoid redundant token consumption on similar frames & provide instant fallback on rate limits
 const FRAME_RESULT_CACHE = new Map<string, { timestamp: number; base64Sample: string; payload: Record<string, unknown> }>();
@@ -110,6 +145,37 @@ interface LocalMlBoxResult {
     wPct: number;
     hPct: number;
   } | null;
+}
+
+async function analyzeMovementViaMlServer(
+  frames: Array<{ mimeType: string; base64: string; timestampSec: number }>,
+  expectedSpecies?: 'goat' | 'sheep' | null,
+): Promise<Record<string, any> | null> {
+  const mlUrl = (process.env.ML_BACKEND_URL || '').trim().replace(/\/$/, '');
+  const mlSecret = (process.env.ML_API_SECRET || '').trim();
+  if (!mlUrl || !mlSecret || frames.length < 2) return null;
+  try {
+    const resp = await fetch(`${mlUrl}/api/v1/vet/analyze-movement`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': mlSecret,
+      },
+      body: JSON.stringify({
+        expected_species: expectedSpecies || null,
+        frames: frames.map((f) => ({
+          image: `data:${f.mimeType};base64,${f.base64}`,
+          timestampSec: f.timestampSec,
+        })),
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json() as Record<string, any>;
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 async function detectViaLocalMlServer(
@@ -320,8 +386,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       image?: unknown;
       frames?: Array<{ image?: unknown; timestampSec?: unknown; sharpnessScore?: unknown }>;
       scanMethod?: unknown;
+      stage?: unknown;
       videoDurationSec?: unknown;
       submissionSignature?: unknown;
+      movementScreening?: {
+        observations?: string[];
+        initialAssessment?: string;
+        reasoning?: string;
+        domains?: Record<string, string>;
+        requiredEvidence?: Array<{ evidenceType?: string; title?: string; targetBodyPart?: string }>;
+      } | null;
+      evidenceCollected?: Array<{
+        evidenceType?: string;
+        title?: string;
+        durationSec?: number;
+        frameCount?: number;
+      }>;
       initialAssessment?: {
         riskLevel?: string;
         concern?: string;
@@ -331,6 +411,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     };
 
     const animalId = requiredText(body?.animalId, 64);
+    const stage = body?.stage === 'movement_screening'
+      ? 'movement_screening'
+      : body?.stage === 'video_assessment'
+        ? 'video_assessment'
+        : undefined;
     const scanMethod = body?.scanMethod === 'video_scan' ? 'video_scan'
       : body?.scanMethod === 'photo_upload' ? 'photo_upload'
       : 'live_camera';
@@ -341,9 +426,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const initialAssessment = body?.initialAssessment && typeof body.initialAssessment === 'object'
       ? body.initialAssessment
       : null;
+    const movementScreeningInput = body?.movementScreening && typeof body.movementScreening === 'object'
+      ? body.movementScreening
+      : null;
+    const evidenceCollected = Array.isArray(body?.evidenceCollected)
+      ? body.evidenceCollected.map((e) => ({
+        evidenceType: String(e?.evidenceType || 'walking'),
+        title: String(e?.title || 'Guided Video Evidence'),
+        durationSec: typeof e?.durationSec === 'number' ? Math.max(0, Math.round(e.durationSec)) : 15,
+        frameCount: typeof e?.frameCount === 'number' ? Math.max(1, Math.round(e.frameCount)) : 6,
+      }))
+      : [];
 
     // Prevent duplicate video submissions within 45 seconds
-    if (scanMethod === 'video_scan' && submissionSignature) {
+    if ((scanMethod === 'video_scan' || stage === 'video_assessment') && submissionSignature) {
       const dupKey = `${userId}:${submissionSignature}`;
       const prevSub = VIDEO_SUBMISSION_CACHE.get(dupKey);
       if (prevSub && Date.now() - prevSub.timestamp < 45_000) {
@@ -382,7 +478,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       return;
     }
 
-    const maxFrames = scanMethod === 'video_scan' ? 6 : 3;
+    const maxFrames = stage === 'movement_screening'
+      ? 8
+      : stage === 'video_assessment' || scanMethod === 'video_scan'
+        ? 10
+        : 3;
     const selectedFrames: Array<{ mimeType: string; base64: string; timestampSec: number; frameIndex: number }> = [];
     let lastBase64 = '';
     for (let i = 0; i < rawFrames.length; i += 1) {
@@ -517,8 +617,175 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       });
     }
 
-    const isVideo = scanMethod === 'video_scan' || images.length > 1;
-    const isReassessment = scanMethod === 'video_scan' && Boolean(initialAssessment);
+    // ── STAGE 1: MOVEMENT-FIRST MULTI-FRAME SCREENING ───────────────────────
+    if (stage === 'movement_screening') {
+      const mlMovement = await analyzeMovementViaMlServer(selectedFrames, expectedSpecies);
+      let verifiedSpecies = (mlMovement?.species || expectedSpecies || 'unknown') as
+        | 'goat'
+        | 'sheep'
+        | 'unsupported'
+        | 'unknown';
+      let finalStatus: 'normal_monitoring' | 'requires_additional_assessment' | 'urgent_emergency' | 'insufficient_evidence' =
+        mlMovement?.status || 'insufficient_evidence';
+      const baseObservations: string[] = Array.isArray(mlMovement?.observations) ? mlMovement.observations.map(String) : [];
+      let initialAssessmentText = String(mlMovement?.initialAssessment || 'Patuloy ang obserbasyon sa kilos at galaw.');
+      let reasoningText = String(mlMovement?.reasoning || '');
+      let domains = mlMovement?.domains || {
+        walkingAndMovement: 'Sinusuri ang lakad.',
+        bodyPosture: 'Sinusuri ang tindig.',
+        activityAndBehavior: 'Sinusuri ang aktibidad.',
+        respiratoryBehavior: 'Sinusuri ang paghinga.',
+      };
+      const requiredEvidence = Array.isArray(mlMovement?.requiredEvidence) ? mlMovement.requiredEvidence : [];
+      let movementModel = mlMovement ? 'alpasfarm-opencv-flow' : 'movement-unavailable';
+
+      // Refine with Vision AI on sampled keyframes ONLY when ML verified goat/sheep in clear frames
+      if (mlMovement && (verifiedSpecies === 'goat' || verifiedSpecies === 'sheep') && finalStatus !== 'insufficient_evidence' && visionProviders.length > 0) {
+        try {
+          const mvFrames = selectedFrames.length <= 4
+            ? selectedFrames
+            : [selectedFrames[0], selectedFrames[Math.floor(selectedFrames.length / 2)], selectedFrames[selectedFrames.length - 1]];
+          const mvInstruction = `You are ALPASFARM Movement Screening AI Vet Specialist. Observe animal species, movement & behavior across sequential frames BEFORE diagnosing.
+OpenCV Optical-Flow Telemetry: ${JSON.stringify(mlMovement.metrics || {})}, NoiseFilter: ${JSON.stringify(mlMovement.noiseFilterSummary || {})}.
+Rules:
+- Identify species accurately: "goat" | "sheep" | "unsupported".
+- Distinguish animal movement from camera movement/shadows/lighting changes.
+- NEVER declare or confirm a disease during movement screening.
+- If ANY suspicious walking, posture, inactivity, or respiratory distress is seen, list "observations" (Tagalog bullets), "initial_assessment" (plain Tagalog explanation without naming a confirmed disease), "reasoning" (why suspicious movement was flagged), and select ONLY relevant "requested_evidence_types" from ["eye","nose","mouth","breathing","walking","skin_body"].
+- Emergency: if severe respiratory distress, open-mouth breathing with distress, inability to stand, or severe weakness is clearly seen, set "urgent_emergency":true.
+Return ONLY valid JSON:
+{"species":"goat"|"sheep"|"unsupported","urgent_emergency":bool,"suspicious_movement":bool,"observations":["Tagalog"],"initial_assessment":"Tagalog","reasoning":"Tagalog","walking_and_movement":"Tagalog","body_posture":"Tagalog","activity_and_behavior":"Tagalog","respiratory_behavior":"Tagalog","requested_evidence_types":["walking"|"breathing"|"eye"|"nose"|"mouth"|"skin_body"]}`;
+          const mvResult = await requestVisionJson({
+            ...visionProviders[0],
+            images: mvFrames,
+            signal: AbortSignal.timeout(14_000),
+            maxTokens: 700,
+            instruction: mvInstruction,
+            prompt: `Observe ${mvFrames.length} sequential frames for movement/posture/activity/breathing and verify goat vs sheep.`,
+          });
+          movementModel = `hybrid:opencv+${visionProviders[0].provider}`;
+          const mvSp = String(mvResult.species || '').toLowerCase();
+          if (mvSp === 'goat' || mvSp === 'sheep' || mvSp === 'unsupported') {
+            verifiedSpecies = mvSp;
+          }
+          if (mvResult.urgent_emergency === true) {
+            finalStatus = 'urgent_emergency';
+          } else if (mvResult.suspicious_movement === true && finalStatus === 'normal_monitoring') {
+            finalStatus = 'requires_additional_assessment';
+          }
+          if (Array.isArray(mvResult.observations) && mvResult.observations.length > 0) {
+            for (const obs of mvResult.observations) {
+              const s = String(obs).trim();
+              if (s && !baseObservations.includes(s)) baseObservations.push(s);
+            }
+          }
+          if (typeof mvResult.initial_assessment === 'string' && mvResult.initial_assessment.trim()) {
+            initialAssessmentText = mvResult.initial_assessment.trim();
+          }
+          if (typeof mvResult.reasoning === 'string' && mvResult.reasoning.trim()) {
+            reasoningText = mvResult.reasoning.trim();
+          }
+          domains = {
+            walkingAndMovement: String(mvResult.walking_and_movement || domains.walkingAndMovement),
+            bodyPosture: String(mvResult.body_posture || domains.bodyPosture),
+            activityAndBehavior: String(mvResult.activity_and_behavior || domains.activityAndBehavior),
+            respiratoryBehavior: String(mvResult.respiratory_behavior || domains.respiratoryBehavior),
+          };
+          const EVIDENCE_DEFAULTS: Record<string, { title: string; targetBodyPart: string; instructions: string[]; recommendedDurationSec: number }> = {
+            eye: {
+              title: 'A. Eye Examination (Pagsusuri sa Mata)',
+              targetBodyPart: 'Mga Mata (Both Eyes & Surrounding Area)',
+              instructions: ['I-focus nang malapit ang parehong mata.', 'Ipakita ang paligid ng mga mata para sa pamumula, muta, pamamaga, o pagkalabo.'],
+              recommendedDurationSec: 15,
+            },
+            nose: {
+              title: 'B. Nose Examination (Pagsusuri sa Ilong)',
+              targetBodyPart: 'Mga Butas ng Ilong at Nguso',
+              instructions: ['Ipakita ang dalawang butas ng ilong at nguso.', 'Tingnan kung may sipon o dumi sa paligid ng ilong.'],
+              recommendedDurationSec: 15,
+            },
+            mouth: {
+              title: 'C. Mouth Examination (Pagsusuri sa Bibig)',
+              targetBodyPart: 'Bibig at Nguso',
+              instructions: ['Kunin nang malinaw ang bibig at labi.', 'Tingnan kung may sugat, pamamaga, o labis na paglalaway.'],
+              recommendedDurationSec: 15,
+            },
+            breathing: {
+              title: 'D. Breathing Assessment (Pagsusuri sa Paghinga)',
+              targetBodyPart: 'Dibdib at Tiyan (Chest & Abdomen)',
+              instructions: ['I-record ang galaw ng dibdib at tiyan nang 15–30 segundo.', 'Obserbahan ang bilis o bigat ng paghinga.'],
+              recommendedDurationSec: 20,
+            },
+            walking: {
+              title: 'E. Leg and Walking Assessment (Paglakad at mga Binti)',
+              targetBodyPart: 'Apat na Binti at Paglakad',
+              instructions: ['I-record ang paglakad mula sa gilid at harap/likod nang 15–30 segundo.', 'Obserbahan kung may pilay o hirap sa pagtayo.'],
+              recommendedDurationSec: 20,
+            },
+            skin_body: {
+              title: 'F. Skin and Body Assessment (Balat at Katawan)',
+              targetBodyPart: 'Apektadong Bahagi ng Balat/Katawan',
+              instructions: ['Ilapit ang camera sa apektadong balat o binti.', 'Ipakita ang anumang sugat, galis, paglalagas ng balahibo, o pamamaga.'],
+              recommendedDurationSec: 15,
+            },
+          };
+          if (Array.isArray(mvResult.requested_evidence_types)) {
+            const existingTypes = new Set(requiredEvidence.map((e: any) => e.evidenceType));
+            for (const rawType of mvResult.requested_evidence_types) {
+              const t = String(rawType);
+              if (EVIDENCE_DEFAULTS[t] && !existingTypes.has(t)) {
+                existingTypes.add(t);
+                requiredEvidence.push({
+                  id: `ev-${t}`,
+                  evidenceType: t,
+                  ...EVIDENCE_DEFAULTS[t],
+                  priority: 'high',
+                  reasonFromMovement: initialAssessmentText,
+                });
+              }
+            }
+          }
+        } catch {
+          // OpenCV movement screening remains intact even when external Vision AI quota is hit (429)
+        }
+      }
+
+      res.status(200).json({
+        stage: 'movement_screening',
+        movement_screening: {
+          status: finalStatus,
+          species: verifiedSpecies,
+          animalCount: mlMovement?.animalCount ?? 0,
+          observations: baseObservations,
+          initialAssessment: initialAssessmentText,
+          reasoning: reasoningText,
+          domains,
+          noiseFilterSummary: mlMovement?.noiseFilterSummary || {
+            cameraMotionDetected: false,
+            lightingChangeFiltered: false,
+            backgroundNoiseSuppressed: true,
+            occlusionHandled: false,
+            qualityScore: 0,
+          },
+          requiredEvidence,
+          metrics: mlMovement?.metrics || {
+            framesAnalyzed: selectedFrames.length,
+            spanSeconds: 0,
+            animalMotionEnergy: 0,
+            gaitAsymmetryScore: 0,
+            postureInstabilityScore: 0,
+            inactivityRatio: 0,
+            respiratoryOscillationScore: 0,
+          },
+          scanTimestamp: new Date().toISOString(),
+          analysisModel: movementModel,
+        },
+      });
+      return;
+    }
+
+    const isVideo = stage === 'video_assessment' || scanMethod === 'video_scan' || images.length > 1;
+    const isReassessment = stage === 'video_assessment' || (scanMethod === 'video_scan' && (Boolean(initialAssessment) || Boolean(movementScreeningInput)));
 
     // Compact, high-precision veterinary instruction
     const instruction = `You are ALPASFARM AI Vet Specialist for Philippine goats & sheep. Inspect visible signs across 5 categories:
@@ -528,30 +795,32 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 4."body_posture": limping,arched back,unable to stand,head tilt,emaciation,labored/rapid breathing posture
 5."behavioral": lethargy,isolation,abnormal movements,severe weakness
 Rules:
-- Carefully inspect every visible detail. NEVER output "NORMAL" or empty "observed_symptoms" if ANY abnormality is visible (eye discharge, redness, swelling, cloudiness, nasal mucus/crusts, drooling, mouth sores, scabs, mange, hair loss, rough/matted coat, lumps, thin/emaciated ribs, hunched back, head tilt, limping, weakness, rapid/labored/open-mouth breathing).
-- Even a single mild or moderate visible abnormality MUST be listed in "observed_symptoms" with "risk_level" set to at least "LOW RISK" or "MODERATE RISK" (never "NORMAL"), and "possible_conditions_detailed" populated with "status":"POSSIBLE" so video confirmation is offered.
-- If NO goat/sheep is visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "assessment_status":"MORE EVIDENCE NEEDED", "observed_symptoms":[], and Tagalog "concern" asking to point camera at goat/sheep.
-- For "head_bbox", locate ONLY the goat/sheep's HEAD tightly (from ears/horns to chin, cheek-to-muzzle; NOT the neck/body). Match the exact size of the head.
-- Only report visible evidence. NEVER claim video confirms internal diseases (e.g. pneumonia, fever, internal worms).
-- Allowed "assessment_status" values ONLY: "POSSIBLE" | "MORE EVIDENCE NEEDED" | "FINDINGS CONSISTENT WITH" | "NOT SUPPORTED BY CURRENT EVIDENCE" | "VETERINARY EXAMINATION REQUIRED". NEVER output "CONFIRMED".
-- Emergency: if severe breathing difficulty, open-mouth breathing with distress, inability to stand, or severe weakness is seen, immediately set "risk_level":"EMERGENCY", "vet_examination_recommended":"urgent", "assessment_status":"VETERINARY EXAMINATION REQUIRED".
-- For each item in "possible_conditions_detailed", include "status" (one of the 5 allowed statuses) and "additional_assessment_required" (2-4 specific Tagalog checks to observe in a 15-30s confirmation video, e.g. breathing pattern, posture/movement, open-mouth breathing, clear nose/mouth view).
+- Carefully inspect every visible detail across ALL video frames (never judge from a single frame when multiple are given). Compare with initial movement observations and suppress duplicate observations.
+- Even a single mild or moderate visible abnormality MUST be listed in "observed_symptoms" with "risk_level" set to at least "LOW RISK" or "MODERATE RISK".
+- If NO goat/sheep is visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "assessment_status":"ADDITIONAL EVIDENCE NEEDED", "observed_symptoms":[], and Tagalog "concern" asking for clearer capture.
+- Only report visible evidence. NEVER claim video confirms internal diseases (e.g. pneumonia, fever, internal worms). NEVER mark a possible disease as CONFIRMED.
+- Allowed "assessment_status" values ONLY: "NORMAL OBSERVATIONS" | "POSSIBLE CONDITION" | "ADDITIONAL EVIDENCE NEEDED" | "FINDINGS CONSISTENT WITH" | "NOT SUPPORTED BY CURRENT EVIDENCE" | "URGENT VETERINARY ATTENTION". NEVER output "CONFIRMED".
+- Emergency: if severe breathing difficulty, open-mouth breathing with distress, inability to stand, or severe weakness is seen, immediately set "risk_level":"EMERGENCY", "vet_examination_recommended":"urgent", "assessment_status":"URGENT VETERINARY ATTENTION".
 Return ONLY valid JSON:
-{"animal_visible":bool,"species":"goat"|"sheep"|"unknown","head_bbox":{"x":0-100,"y":0-100,"w":0-100,"h":0-100},"image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","assessment_status":"POSSIBLE"|"MORE EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"VETERINARY EXAMINATION REQUIRED","ai_confidence":0-100,"evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","explanation":"Tagalog clinical explanation comparing initial & video findings","possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","status":"POSSIBLE"|"MORE EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"VETERINARY EXAMINATION REQUIRED","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"additional_assessment_required":["Tagalog check"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
+{"animal_visible":bool,"species":"goat"|"sheep"|"unknown","image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","assessment_status":"NORMAL OBSERVATIONS"|"POSSIBLE CONDITION"|"ADDITIONAL EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"URGENT VETERINARY ATTENTION","ai_confidence":0-100,"evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","explanation":"Tagalog clinical explanation comparing initial movement & collected video findings","video_analysis_findings":["Tagalog key finding from video sequence"],"possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","status":"POSSIBLE CONDITION"|"ADDITIONAL EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"URGENT VETERINARY ATTENTION","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
 
     const animalContext = animal
       ? `Animal:${animal.name || 'Alaga'}(${expectedSpecies || animal.species},Tag:${animal.tag_id || animal.eartag_number || 'N/A'}).${previousHistoryText}`
       : 'General Scan.';
 
-    const initialContext = isReassessment && initialAssessment
+    const movementContext = movementScreeningInput
+      ? ` MOVEMENT SCREENING INITIAL FINDINGS: Observations=${(movementScreeningInput.observations || []).join('; ') || 'none'}. Initial Assessment=${movementScreeningInput.initialAssessment || ''}. Collected Guided Evidence=${evidenceCollected.map((e) => `${e.title} (${e.durationSec}s)`).join(', ') || 'video sequence'}. Compare initial movement findings with collected video frames, avoid duplicate signs, evaluate evidence sufficiency.`
+      : '';
+
+    const initialContext = !movementContext && isReassessment && initialAssessment
       ? ` VIDEO REASSESSMENT (${videoDurationSec || 15}s clip, ${images.length} frames). Initial screening suspected: ${
         (initialAssessment.possibleConditions || []).map((c) => c.condition).filter(Boolean).join(', ') || initialAssessment.concern || 'abnormal signs'
       }. Initial symptoms: ${
         (initialAssessment.observedSymptoms || []).map((s) => s.tagalog || s.symptom).filter(Boolean).join(', ') || 'none'
-      }. Compare initial findings with these multi-frame video observations (respiratory pattern, eyes/mouth, posture/movement), deduplicate repeated signs, and update assessment_status.`
+      }. Compare initial findings with these multi-frame video observations, deduplicate repeated signs, and update assessment_status.`
       : '';
 
-    const prompt = `Inspect ${images.length} frame(s). ${animalContext}${initialContext} Return Tagalog veterinary JSON.`;
+    const prompt = `Inspect ${images.length} frame(s). ${animalContext}${movementContext}${initialContext} Return Tagalog veterinary JSON.`;
 
     let result: Record<string, unknown> | null = null;
     let activeVision: { provider: VisionProvider; model: string } | null = null;
@@ -576,50 +845,128 @@ Return ONLY valid JSON:
       }
     }
 
-    // If external vision API is temporarily rate-limited (429), use local YOLO detector first (with bounding box), or recent user cache
+    // If external vision API is temporarily rate-limited (429), combine OpenCV multi-frame analysis + local YOLO honestly
     if (!result || !activeVision) {
+      const mlMovement = isVideo ? await analyzeMovementViaMlServer(selectedFrames, expectedSpecies) : null;
       const mlResult = await detectViaLocalMlServer(images[0], expectedSpecies);
-      if (mlResult && mlResult.animalVisible && mlResult.bbox) {
+
+      if (mlMovement && (mlMovement.species === 'goat' || mlMovement.species === 'sheep') && mlMovement.status !== 'insufficient_evidence') {
+        const sp = mlMovement.species as 'goat' | 'sheep';
+        const mvObs: string[] = Array.isArray(mlMovement.observations) ? mlMovement.observations.map(String) : [];
+        const hasAbnormalMovement = mlMovement.status === 'requires_additional_assessment' || mlMovement.status === 'urgent_emergency';
+        const fallbackRisk: VetRiskLevel = mlMovement.status === 'urgent_emergency'
+          ? 'EMERGENCY'
+          : hasAbnormalMovement
+            ? 'MODERATE RISK'
+            : 'NORMAL';
+        const fallbackStatus: VetAssessmentStatus = mlMovement.status === 'urgent_emergency'
+          ? 'URGENT VETERINARY ATTENTION'
+          : 'ADDITIONAL EVIDENCE NEEDED';
+
+        const videoFindings = [
+          mlMovement.domains?.walkingAndMovement,
+          mlMovement.domains?.bodyPosture,
+          mlMovement.domains?.respiratoryBehavior,
+        ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+
+        res.status(200).json({
+          animal_visible: true,
+          species: sp,
+          detected_species: sp,
+          goat_detected: sp === 'goat',
+          status: fallbackRisk === 'EMERGENCY' ? 'attention' : 'watch',
+          risk_level: fallbackRisk,
+          assessment_status: fallbackStatus,
+          ai_confidence: hasAbnormalMovement ? 58 : 52,
+          evidence_quality: 'limited',
+          concern: hasAbnormalMovement
+            ? `Naobserbahan sa video motion analysis ang: ${mvObs.join('; ')}. Kailangan ng karagdagang visual inspection dahil puno ang external Vision API quota.`
+            : 'Nasuri ng OpenCV motion engine ang video sequence, ngunit limitado ang visual inspection ng mata/ilong/balat dahil puno pansamantala ang Vision API quota.',
+          explanation: `${mlMovement.reasoning || ''} Paalala: Hindi kumpleto ang detailed visual inspection ng mata, ilong, at balat habang rate-limited ang Vision LLM.`,
+          insufficient_evidence_message: 'Nasuri ang galaw ng video sa local OpenCV engine, ngunit limitado ang microscopic symptom scan dahil puno pansamantala ang Vision API quota (429).',
+          possible_condition: hasAbnormalMovement ? 'Posibleng Problema sa Kilos o Paghinga (Kailangan ng Pagsusuri)' : 'Kailangan ng Karagdagang Visual Inspection',
+          possible_conditions: hasAbnormalMovement ? mvObs : [],
+          possible_conditions_detailed: hasAbnormalMovement
+            ? [{
+              condition: 'Observable Movement / Posture / Breathing Concern',
+              category: 'Movement & Behavior',
+              status: fallbackStatus,
+              supportingSigns: mvObs,
+              missingEvidence: ['Close-up visual confirmation at klinikal na eksaminasyon ng beterinaryo'],
+              additionalAssessmentRequired: ['Ulitin ang malinaw na video capture o kumonsulta sa beterinaryo'],
+              confidenceLevel: 'unconfirmed',
+            }]
+            : [],
+          affected_area: hasAbnormalMovement ? 'Kilos, tindig, o paghinga' : null,
+          recommendation: mlMovement.status === 'urgent_emergency'
+            ? 'Tumawag o dalhin agad sa lisensyadong beterinaryo ang alaga.'
+            : 'Panatilihing nakahiwalay kung may panghihina at ipasuri sa beterinaryo kung magpatuloy ang senyales.',
+          observed_symptoms: [],
+          initial_movement_observations: Array.isArray(movementScreeningInput?.observations)
+            ? movementScreeningInput.observations
+            : mvObs,
+          evidence_collected: evidenceCollected,
+          video_analysis_findings: videoFindings,
+          video_confirmed_findings: [],
+          initial_observed_symptoms: [],
+          is_video_reassessment: isReassessment,
+          video_duration_sec: videoDurationSec,
+          frame_observations: selectedFrames.map((f, i) => ({
+            frameIndex: i,
+            timestampSec: Math.round(f.timestampSec * 10) / 10,
+            timestampLabel: `00:${String(Math.floor(f.timestampSec)).padStart(2, '0')}`,
+            symptoms: [],
+            confidence: 0.6,
+            sharpnessScore: 75,
+          })),
+          temporal_consistency: `Nasuri ang ${selectedFrames.length} frames gamit ang local OpenCV optical-flow engine.`,
+          vet_examination_recommended: mlMovement.status === 'urgent_emergency' ? 'urgent' : hasAbnormalMovement ? 'yes' : 'monitoring_only',
+          recommended_next_actions: [
+            'Suriin nang personal ang mata, ilong, bibig, at hininga ng alaga.',
+            'Subukan muli ang pag-submit o kumonsulta sa beterinaryo kung nagpapatuloy ang nakitang kilos.',
+          ],
+          follow_up_instructions: 'Subaybayan ang kilos sa susunod na 24 oras o magpasuri sa beterinaryo.',
+          follow_up_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+          scan_method: scanMethod,
+          analysis_model: 'alpasfarm-opencv-flow',
+        });
+        return;
+      }
+
+      if (mlResult && mlResult.animalVisible) {
         res.status(200).json({
           animal_visible: true,
           species: mlResult.species,
           detected_species: mlResult.species,
           goat_detected: mlResult.species === 'goat',
-          bounding_boxes: [mlResult.bbox],
           status: 'watch',
           risk_level: 'NORMAL',
-          assessment_status: 'MORE EVIDENCE NEEDED',
+          assessment_status: 'ADDITIONAL EVIDENCE NEEDED',
           ai_confidence: 35,
           evidence_quality: 'insufficient',
-          concern: 'Natukoy ang hayop sa camera, ngunit pansamantalang puno ang AI Vision quota kaya hindi pa nasuri ang mga sintomas.',
-          explanation: 'Na-detect ng local YOLO tracker ang hayop sa frame, pero kailangan ng aktibong Vision AI pass upang masuri ang mata, ilong, bibig, balat, at paghinga.',
-          insufficient_evidence_message: 'Pansamantalang puno ang AI Vision capacity (429). Panatilihing nakatutok ang camera o mag-upload ng malinaw na larawan/video makalipas ang ilang sandali.',
+          concern: 'Natukoy ang hayop sa camera, ngunit puno pansamantala ang AI Vision quota kaya hindi pa nasuri ang mga sintomas.',
+          explanation: 'Kailangan ng aktibong Vision AI pass o sapat na multi-frame video sequence upang makapagbigay ng kumpletong visual evaluation.',
+          insufficient_evidence_message: 'Puno pansamantala ang AI Vision capacity (429). Subukan muli makalipas ang ilang sandali.',
           possible_condition: 'Kailangan ng karagdagang AI clinical scan',
           possible_conditions: [],
           possible_conditions_detailed: [],
           affected_area: null,
           recommendation: 'Suriin nang personal ang mata, ilong, bibig, balat, at paghinga ng alaga habang naghihintay ng susunod na AI scan.',
           observed_symptoms: [],
+          initial_movement_observations: movementScreeningInput?.observations || [],
+          evidence_collected: evidenceCollected,
+          video_analysis_findings: [],
           frame_observations: [],
-          temporal_consistency: 'Naka-standby ang local head tracker.',
+          temporal_consistency: 'Naka-standby ang internal tracking.',
           vet_examination_recommended: 'monitoring_only',
           recommended_next_actions: [
             'Tingnan kung may muta, sipon, sugat, o hirap sa paghinga.',
-            'Subukan muli ang Snapshot o 15–30s Video Scan makalipas ang ilang sandali.',
+            'Subukan muli ang guided video scan makalipas ang ilang sandali.',
           ],
-          follow_up_instructions: 'Awtomatikong magpapatuloy ang paghahanap ng sintomas kapag available na ang AI Vision.',
+          follow_up_instructions: 'Ulitin ang video scan kung may nakikitang kakaiba.',
           follow_up_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
           scan_method: scanMethod,
           analysis_model: 'alpasfarm-local-yolo',
-        });
-        return;
-      }
-
-      const recentUser = LAST_USER_ASSESSMENT.get(userId);
-      if (recentUser && Date.now() - recentUser.timestamp < 60_000) {
-        res.status(200).json({
-          ...recentUser.payload,
-          scan_method: scanMethod,
         });
         return;
       }
@@ -629,26 +976,28 @@ Return ONLY valid JSON:
         species: 'unknown',
         detected_species: 'unknown',
         goat_detected: false,
-        bounding_boxes: [],
-        status: 'healthy',
+        status: 'watch',
         risk_level: 'NORMAL',
+        assessment_status: 'ADDITIONAL EVIDENCE NEEDED',
         evidence_quality: 'insufficient',
-        concern: 'Itutok nang malinaw ang camera sa Kambing o Tupa para sa buong pagsusuri.',
-        insufficient_evidence_message: 'Pakitutok nang diretso ang camera sa Kambing o Tupa.',
-        possible_condition: 'Naghihintay ng malinaw na kuha',
+        concern: 'Walang sapat o malinaw na ebidensya ng Kambing o Tupa sa nakolektang video.',
+        insufficient_evidence_message: 'Itutok nang mas malinaw at steady ang camera sa Kambing o Tupa sa maliwanag na lugar.',
+        possible_condition: 'Kailangan ng mas malinaw na ebidensya',
         possible_conditions: [],
         possible_conditions_detailed: [],
         affected_area: null,
-        recommendation: 'Ipagpatuloy ang regular na pagmamasid sa mata, ilong, balat, at lakad ng alaga.',
+        recommendation: 'Mag-record muli ng malinaw na 15–30 segundong video habang nakaharap nang maayos ang hayop.',
         observed_symptoms: [],
+        initial_movement_observations: movementScreeningInput?.observations || [],
+        evidence_collected: evidenceCollected,
+        video_analysis_findings: [],
         frame_observations: [],
-        temporal_consistency: 'Patuloy ang live monitoring.',
+        temporal_consistency: 'Walang sapat na frame continuity.',
         vet_examination_recommended: 'monitoring_only',
         recommended_next_actions: [
-          'Panatilihing malinis at tuyo ang kulungan.',
-          'Siguraduhing may sapat na malinis na tubig at sariwang pagkain.',
+          'Kunan muli ng 15–30 segundong video sa maliwanag na lugar.',
         ],
-        follow_up_instructions: 'Awtomatikong magpapatuloy ang live health scan habang nakatutok ang camera.',
+        follow_up_instructions: 'Ulitin ang video capture kapag handa na.',
         follow_up_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
         scan_method: scanMethod,
         analysis_model: 'alpasfarm-vision-hybrid',
@@ -761,32 +1110,28 @@ Return ONLY valid JSON:
     const recommendation = requiredText(result.recommendation, 500)
       || 'Ipagpatuloy ang regular na pagmamasid at tamang nutrisyon.';
 
-    const ALLOWED_STATUSES: VetAssessmentStatus[] = [
-      'POSSIBLE',
-      'MORE EVIDENCE NEEDED',
-      'FINDINGS CONSISTENT WITH',
-      'NOT SUPPORTED BY CURRENT EVIDENCE',
-      'VETERINARY EXAMINATION REQUIRED',
-    ];
+    const evidenceQuality = ['high', 'moderate', 'limited', 'insufficient'].includes(String(result.evidence_quality))
+      ? String(result.evidence_quality)
+      : (result.image_clear === false ? 'limited' : 'high');
 
-    const rawAssessmentStatus = String(result.assessment_status || '').toUpperCase();
-    const assessmentStatus: VetAssessmentStatus = (ALLOWED_STATUSES as string[]).includes(rawAssessmentStatus)
-      ? (rawAssessmentStatus as VetAssessmentStatus)
-      : riskLevel === 'EMERGENCY' || riskLevel === 'HIGH RISK'
-        ? 'VETERINARY EXAMINATION REQUIRED'
-        : isReassessment && observedSymptoms.length > 0
-          ? 'FINDINGS CONSISTENT WITH'
-          : isReassessment && observedSymptoms.length === 0
-            ? 'NOT SUPPORTED BY CURRENT EVIDENCE'
-            : 'POSSIBLE';
+    const assessmentStatus: VetAssessmentStatus = normalizeAssessmentStatus(
+      result.assessment_status,
+      riskLevel,
+      isReassessment,
+      observedSymptoms.length > 0,
+      evidenceQuality === 'insufficient',
+    );
 
     const possibleConditionsDetailed = Array.isArray(result.possible_conditions_detailed)
       ? result.possible_conditions_detailed.map((item) => {
         const row = item as Record<string, unknown>;
-        const rawCondStatus = String(row.status || '').toUpperCase();
-        const condStatus: VetAssessmentStatus = (ALLOWED_STATUSES as string[]).includes(rawCondStatus)
-          ? (rawCondStatus as VetAssessmentStatus)
-          : assessmentStatus;
+        const condStatus: VetAssessmentStatus = normalizeAssessmentStatus(
+          row.status,
+          riskLevel,
+          isReassessment,
+          observedSymptoms.length > 0,
+          evidenceQuality === 'insufficient',
+        );
         const additionalReqs = Array.isArray(row.additional_assessment_required) && row.additional_assessment_required.length > 0
           ? row.additional_assessment_required.map(String)
           : [
@@ -815,8 +1160,12 @@ Return ONLY valid JSON:
 
     const explanation = requiredText(result.explanation, 600)
       || (isReassessment
-        ? `Nasuri ang ${selectedFrames.length} frames mula sa confirmation video. ${concern}`
+        ? `Nasuri ang ${selectedFrames.length} frames mula sa nakolektang video at inihambing sa paunang movement screening. ${concern}`
         : concern);
+
+    const videoAnalysisFindings = Array.isArray(result.video_analysis_findings)
+      ? result.video_analysis_findings.map(String)
+      : observedSymptoms.map((s) => `${s.tagalog}${s.evidenceNotes ? ` — ${s.evidenceNotes}` : ''}`);
 
     const frameObservations = selectedFrames.map((frame, index) => {
       const sec = Math.round(frame.timestampSec * 10) / 10;
@@ -834,10 +1183,6 @@ Return ONLY valid JSON:
         sharpnessScore: 88,
       };
     });
-
-    const evidenceQuality = ['high', 'moderate', 'limited', 'insufficient'].includes(String(result.evidence_quality))
-      ? String(result.evidence_quality)
-      : (result.image_clear === false ? 'limited' : 'high');
 
     const vetExaminationRecommended = ['urgent', 'yes', 'monitoring_only', 'no'].includes(String(result.vet_examination_recommended))
       ? String(result.vet_examination_recommended)
@@ -937,6 +1282,11 @@ Return ONLY valid JSON:
       affected_area: affectedArea,
       recommendation,
       observed_symptoms: observedSymptoms,
+      initial_movement_observations: Array.isArray(movementScreeningInput?.observations)
+        ? movementScreeningInput.observations
+        : [],
+      evidence_collected: evidenceCollected,
+      video_analysis_findings: videoAnalysisFindings,
       video_confirmed_findings: isReassessment ? observedSymptoms : [],
       initial_observed_symptoms: isReassessment && Array.isArray(initialAssessment?.observedSymptoms)
         ? initialAssessment.observedSymptoms
