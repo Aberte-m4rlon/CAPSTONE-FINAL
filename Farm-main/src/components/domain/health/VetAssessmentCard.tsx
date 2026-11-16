@@ -249,33 +249,10 @@ export function VetAssessmentCard({
         </div>
       </div>
 
-      {/* ── Auto-Status & Collapsible Action Buttons ── */}
-      <div className="vet-card-footer-wrap">
-        <div className="vet-auto-status-row">
-          <span className={`vet-autosave-badge ${isSaved ? 'saved' : isSaving ? 'saving' : 'pending'}`}>
-            <CheckCircle2 size={14} />
-            {isSaved
-              ? 'Auto-Saved sa Health History'
-              : isSaving
-                ? 'Awtomatikong sine-save sa rekord…'
-                : 'Handa nang i-save sa rekord'}
-          </span>
-
-          <button
-            type="button"
-            className="vet-toggle-actions-btn"
-            onClick={() => setShowActions((prev) => !prev)}
-          >
-            {showActions ? (
-              <>Itago ang Opsyon <ChevronUp size={14} /></>
-            ) : (
-              <>Higit pang Opsyon <ChevronDown size={14} /></>
-            )}
-          </button>
-        </div>
-
-        {showActions && (
-          <div className="vet-card-actions">
+      {/* ── Manual Save Button & Collapsible Extra Options ── */}
+      {assessment.evidenceQuality !== 'insufficient' && (
+        <div className="vet-card-footer-wrap">
+          <div className="vet-auto-status-row">
             {onSave && (
               <Button
                 type="button"
@@ -286,11 +263,27 @@ export function VetAssessmentCard({
                 disabled={isSaving || isSaved}
                 leftIcon={isSaved ? <CheckCircle2 size={15} /> : <Save size={15} />}
               >
-                {isSaved ? 'Na-save na sa History' : 'I-save sa Health History'}
+                {isSaved ? 'Na-save na sa Health History' : 'I-save sa Health History'}
               </Button>
             )}
 
             {onCreateTreatment && (
+              <button
+                type="button"
+                className="vet-toggle-actions-btn"
+                onClick={() => setShowActions((prev) => !prev)}
+              >
+                {showActions ? (
+                  <>Itago ang Opsyon <ChevronUp size={14} /></>
+                ) : (
+                  <>Higit pang Opsyon <ChevronDown size={14} /></>
+                )}
+              </button>
+            )}
+          </div>
+
+          {showActions && onCreateTreatment && (
+            <div className="vet-card-actions">
               <Button
                 type="button"
                 variant="secondary"
@@ -300,10 +293,10 @@ export function VetAssessmentCard({
               >
                 Mag-record ng Gamutan
               </Button>
-            )}
-          </div>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -448,18 +448,11 @@ export function HealthScreeningPage() {
 
         setAssessment(consolidatedAssessment);
 
-        // Automatic background save when a real animal is visible and an animal profile is selected
-        if (
-          selectedAnimal &&
-          data.animal_visible !== false &&
-          normSpecies !== 'unknown' &&
-          normalizedQuality !== 'insufficient'
-        ) {
-          const sig = `${selectedAnimal.id}:${effectiveRisk}:${confirmedSymptoms.map((s) => s.tagalog).sort().join('|')}`;
-          if (lastAutoSavedSigRef.current !== sig) {
-            lastAutoSavedSigRef.current = sig;
-            void handleSaveAssessment(consolidatedAssessment, selectedAnimal, { silent: true });
-          }
+        // Reset saved state when the observed clinical picture changes so farmer can manually save
+        const sig = `${selectedAnimalId || 'general'}:${effectiveRisk}:${confirmedSymptoms.map((s) => s.tagalog).sort().join('|')}`;
+        if (lastAutoSavedSigRef.current !== sig) {
+          lastAutoSavedSigRef.current = sig;
+          setSavedRecordId('');
         }
       } catch (err) {
         // Silent fail on single live frame to keep stream fluid
@@ -659,14 +652,10 @@ export function HealthScreeningPage() {
       };
 
       setAssessment(newAssessment);
+      setSavedRecordId('');
       setManualProgress(100);
       setManualStatusText('Kumpleto ang pagsusuri!');
       toast(`Kumpleto ang pagsusuri: ${newAssessment.riskLevel}`, 'success');
-
-      // If an animal is already selected and a real animal is visible, automatically save
-      if (selectedAnimal && data.animal_visible !== false && normSpecies !== 'unknown' && normalizedQuality !== 'insufficient') {
-        await handleSaveAssessment(newAssessment, selectedAnimal);
-      }
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Error during analysis', 'error');
     } finally {
@@ -804,7 +793,7 @@ export function HealthScreeningPage() {
           <span>
             {cameraState === 'on'
               ? liveScanActive
-                ? 'AUTO-SCAN & AUTO-SAVE ACTIVE'
+                ? 'LIVE AUTO-SCAN ACTIVE'
                 : 'CAMERA ON (PAUSED)'
               : cameraState === 'starting'
                 ? 'BINUBUKSAN ANG CAMERA…'
@@ -938,7 +927,7 @@ export function HealthScreeningPage() {
           <div className="scanner-controls-collapsible">
             <div className="scanner-auto-bar">
               <span className="scanner-auto-hint">
-                <Sparkles size={14} /> Awtomatiko ang pag-scan at pag-save habang nakatutok ang camera
+                <Sparkles size={14} /> Awtomatiko ang live pag-scan habang nakatutok ang camera
               </span>
               <button
                 type="button"
