@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type {
   VetAssessment,
+  VetAssessmentStatus,
   VetRiskLevel,
   VetSymptomCategory,
   VetObservedSymptom,
@@ -31,6 +32,7 @@ export interface VetAssessmentCardProps {
   assessment: VetAssessment;
   onSave?: () => Promise<void>;
   onCreateTreatment?: () => void;
+  onStartVideoConfirmation?: () => void;
   isSaving?: boolean;
   isSaved?: boolean;
 }
@@ -47,11 +49,28 @@ export function VetAssessmentCard({
   assessment,
   onSave,
   onCreateTreatment,
+  onStartVideoConfirmation,
   isSaving = false,
   isSaved = false,
 }: VetAssessmentCardProps) {
   const [selectedFrameIndex, setSelectedFrameIndex] = useState<number | null>(null);
   const [showActions, setShowActions] = useState(false);
+
+  const statusPillStyle = (status?: VetAssessmentStatus) => {
+    switch (status) {
+      case 'VETERINARY EXAMINATION REQUIRED':
+        return { bg: 'rgba(239, 68, 68, 0.14)', color: '#dc2626', border: 'rgba(239, 68, 68, 0.35)' };
+      case 'FINDINGS CONSISTENT WITH':
+        return { bg: 'rgba(249, 115, 22, 0.14)', color: '#c2410c', border: 'rgba(249, 115, 22, 0.35)' };
+      case 'MORE EVIDENCE NEEDED':
+        return { bg: 'rgba(234, 179, 8, 0.14)', color: '#a16207', border: 'rgba(234, 179, 8, 0.35)' };
+      case 'NOT SUPPORTED BY CURRENT EVIDENCE':
+        return { bg: 'rgba(34, 197, 94, 0.12)', color: '#15803d', border: 'rgba(34, 197, 94, 0.3)' };
+      case 'POSSIBLE':
+      default:
+        return { bg: 'rgba(59, 130, 246, 0.12)', color: '#1d4ed8', border: 'rgba(59, 130, 246, 0.3)' };
+    }
+  };
 
   const riskBadgeStyle = (risk: VetRiskLevel) => {
     switch (risk) {
@@ -70,6 +89,41 @@ export function VetAssessmentCard({
   };
 
   const riskStyle = riskBadgeStyle(assessment.riskLevel);
+  const overallStatusStyle = statusPillStyle(assessment.assessmentStatus);
+  const needsVideoConfirmation =
+    assessment.possibleConditions.length > 0 &&
+    (!assessment.isVideoReassessment || assessment.assessmentStatus === 'MORE EVIDENCE NEEDED');
+
+  const renderSymptomCards = (list: VetObservedSymptom[]) => (
+    <div className="vet-symptoms-grid">
+      {list.map((sym: VetObservedSymptom) => {
+        const meta = CATEGORY_META[sym.category] || CATEGORY_META.body_posture;
+        return (
+          <div key={sym.id} className="vet-symptom-card">
+            <div className="vet-symptom-top">
+              <span className="vet-symptom-cat" style={{ color: meta.color }}>
+                {meta.icon}
+                {meta.label}
+              </span>
+              <span
+                className="vet-symptom-sev"
+                style={{
+                  background: sym.severity === 'severe' ? 'rgba(239,68,68,0.15)' : sym.severity === 'moderate' ? 'rgba(245,158,11,0.15)' : 'rgba(59,130,246,0.1)',
+                  color: sym.severity === 'severe' ? '#dc2626' : sym.severity === 'moderate' ? '#d97706' : '#2563eb',
+                }}
+              >
+                {sym.severity}
+              </span>
+            </div>
+            <strong className="vet-symptom-name">{sym.tagalog}</strong>
+            {sym.evidenceNotes && (
+              <p className="vet-symptom-notes">{sym.evidenceNotes}</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div
@@ -78,6 +132,19 @@ export function VetAssessmentCard({
         border: `1.5px solid ${riskStyle.border}`,
       }}
     >
+      {/* ── Immediate Emergency Banner (Never blocked by video recording) ── */}
+      {(assessment.riskLevel === 'EMERGENCY' || assessment.vetExaminationRecommended === 'urgent') && (
+        <div className="vet-emergency-banner" role="alert">
+          <ShieldAlert size={22} style={{ flexShrink: 0 }} />
+          <div>
+            <strong>URGENT VETERINARY CARE RECOMMENDED</strong>
+            <p>
+              May nakitang malubhang senyales (tulad ng hirap sa paghinga, pagkahilo/panghihina, o hindi makatayo). Tumawag o magpatingin agad sa lisensyadong beterinaryo — huwag nang hintaying matapos ang video recording.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ── Header ── */}
       <div className="vet-card-header">
         <div>
@@ -93,19 +160,37 @@ export function VetAssessmentCard({
               {riskStyle.icon}
               {assessment.riskLevel}
             </span>
+            {assessment.assessmentStatus && (
+              <span
+                className="vet-status-pill"
+                style={{
+                  background: overallStatusStyle.bg,
+                  color: overallStatusStyle.color,
+                  border: `1px solid ${overallStatusStyle.border}`,
+                }}
+              >
+                {assessment.assessmentStatus}
+              </span>
+            )}
             <span className="vet-method-pill">
-              {assessment.scanMethod === 'video_scan' ? <Video size={12} /> : <Camera size={12} />}
-              {assessment.scanMethod === 'video_scan' ? 'Video Scan' : assessment.scanMethod === 'photo_upload' ? 'Photo' : 'Live Camera'}
+              {assessment.isVideoReassessment || assessment.scanMethod === 'video_scan' ? <Video size={12} /> : <Camera size={12} />}
+              {assessment.isVideoReassessment ? 'Video Reassessment' : assessment.scanMethod === 'video_scan' ? 'Video Scan' : assessment.scanMethod === 'photo_upload' ? 'Photo' : 'Live Camera'}
             </span>
             <span className="vet-quality-pill">
               Quality: <strong>{assessment.evidenceQuality.toUpperCase()}</strong>
             </span>
+            {typeof assessment.aiConfidence === 'number' && (
+              <span className="vet-quality-pill">
+                AI Confidence: <strong>{assessment.aiConfidence}%</strong>
+              </span>
+            )}
           </div>
           <h2 className="vet-card-title">
-            AI Veterinary Health Assessment
+            {assessment.isVideoReassessment ? 'Updated Veterinary Assessment (Video-Verified)' : 'AI Veterinary Health Assessment'}
           </h2>
           <p className="vet-card-subtitle">
-            {assessment.species === 'sheep' ? 'Tupa' : assessment.species === 'unknown' ? 'Hindi Matukoy (Unknown)' : 'Kambing'} · <strong>{assessment.animalName}</strong> · {new Date(assessment.scanDate).toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            {assessment.species === 'sheep' ? 'Tupa (Sheep)' : assessment.species === 'unknown' ? 'Hindi Matukoy (Unknown)' : 'Kambing (Goat)'} · <strong>{assessment.animalName}</strong> · {new Date(assessment.scanDate).toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            {assessment.videoDurationSec ? ` · ${assessment.videoDurationSec}s Video` : ''}
           </p>
         </div>
       </div>
@@ -120,10 +205,28 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* ── Observable Symptoms by Category ── */}
+      {/* ── Explanation of Findings ── */}
+      {assessment.explanation && (
+        <div className="vet-explanation-box">
+          <strong>Paliwanag ng Pagsusuri:</strong> {assessment.explanation}
+        </div>
+      )}
+
+      {/* ── Initial vs Video-Confirmed Findings (Distinguishable) ── */}
+      {assessment.isVideoReassessment && assessment.initialObservedSymptoms && assessment.initialObservedSymptoms.length > 0 && (
+        <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 12 }}>
+          <h3 className="vet-section-heading">
+            <Camera size={15} /> Paunang Nakitang Sintomas (Initial Screening)
+          </h3>
+          {renderSymptomCards(assessment.initialObservedSymptoms)}
+        </div>
+      )}
+
+      {/* ── Observable Symptoms / Video-Confirmed Findings ── */}
       <div>
         <h3 className="vet-section-heading">
-          <Stethoscope size={15} /> Mga Nakikitang Sintomas (Observable Signs)
+          {assessment.isVideoReassessment ? <Video size={15} /> : <Stethoscope size={15} />}
+          {assessment.isVideoReassessment ? ' Mga Nakumpirmang Obserbasyon sa Video (Video Findings)' : ' Mga Nakikitang Sintomas (Observable Signs)'}
         </h3>
         {assessment.observedSymptoms.length === 0 ? (
           <div className="vet-clean-state">
@@ -131,34 +234,7 @@ export function VetAssessmentCard({
             <span>Walang nakitang abnormal na sintomas sa mga nakalantad na bahagi ng katawan.</span>
           </div>
         ) : (
-          <div className="vet-symptoms-grid">
-            {assessment.observedSymptoms.map((sym: VetObservedSymptom) => {
-              const meta = CATEGORY_META[sym.category] || CATEGORY_META.body_posture;
-              return (
-                <div key={sym.id} className="vet-symptom-card">
-                  <div className="vet-symptom-top">
-                    <span className="vet-symptom-cat" style={{ color: meta.color }}>
-                      {meta.icon}
-                      {meta.label}
-                    </span>
-                    <span
-                      className="vet-symptom-sev"
-                      style={{
-                        background: sym.severity === 'severe' ? 'rgba(239,68,68,0.15)' : sym.severity === 'moderate' ? 'rgba(245,158,11,0.15)' : 'rgba(59,130,246,0.1)',
-                        color: sym.severity === 'severe' ? '#dc2626' : sym.severity === 'moderate' ? '#d97706' : '#2563eb',
-                      }}
-                    >
-                      {sym.severity}
-                    </span>
-                  </div>
-                  <strong className="vet-symptom-name">{sym.tagalog}</strong>
-                  {sym.evidenceNotes && (
-                    <p className="vet-symptom-notes">{sym.evidenceNotes}</p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          renderSymptomCards(assessment.observedSymptoms)
         )}
       </div>
 
@@ -191,45 +267,101 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* ── Possible Conditions to Consider with Evidence Breakdown ── */}
+      {/* ── Possible Conditions to Consider with Mandatory Video Confirmation ── */}
       {assessment.possibleConditions.length > 0 && (
         <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 14 }}>
-          <h3 className="vet-section-heading">
-            Posibleng Kondisyong Isaalang-alang (Differential Possibilities)
-          </h3>
-          <div className="vet-conditions-list">
-            {assessment.possibleConditions.map((cond: VetPossibleCondition, idx: number) => (
-              <div key={idx} className="vet-condition-card">
-                <div className="vet-condition-top">
-                  <strong className="vet-condition-name">{cond.condition}</strong>
-                  <span className="vet-confidence-tag">
-                    {cond.confidenceLevel.toUpperCase()}
-                  </span>
-                </div>
-                {cond.supportingSigns.length > 0 && (
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    <strong>Sinusuportahang Senyales:</strong> {cond.supportingSigns.join(', ')}
-                  </div>
-                )}
-                {cond.missingEvidence.length > 0 && (
-                  <div style={{ fontSize: 12, color: '#b45309' }}>
-                    <strong>Kailangang Kumpirmahin:</strong> {cond.missingEvidence.join(', ')}
-                  </div>
-                )}
-                <small style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
-                  * Paalala: Visual evaluation lamang ito; kumonsulta sa lisensyadong beterinaryo para sa kumpirmasyon.
-                </small>
-              </div>
-            ))}
+          <div className="vet-diff-header">
+            <h3 className="vet-section-heading" style={{ margin: 0 }}>
+              Differential Possibilities (Hindi Kumpirmadong Diagnosis)
+            </h3>
           </div>
+          <div className="vet-conditions-list" style={{ marginTop: 10 }}>
+            {assessment.possibleConditions.map((cond: VetPossibleCondition, idx: number) => {
+              const condBadge = statusPillStyle(cond.status || assessment.assessmentStatus || 'POSSIBLE');
+              return (
+                <div key={idx} className="vet-condition-card">
+                  <div className="vet-condition-top">
+                    <strong className="vet-condition-name">{cond.condition}</strong>
+                    <span
+                      className="vet-confidence-tag"
+                      style={{
+                        background: condBadge.bg,
+                        color: condBadge.color,
+                        border: `1px solid ${condBadge.border}`,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {cond.status || assessment.assessmentStatus || 'POSSIBLE'}
+                    </span>
+                  </div>
+                  {cond.supportingSigns.length > 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      <strong>Observed signs:</strong> {cond.supportingSigns.join(', ')}
+                    </div>
+                  )}
+                  {cond.additionalAssessmentRequired && cond.additionalAssessmentRequired.length > 0 && (
+                    <div className="vet-additional-req-box">
+                      <strong>Additional assessment required:</strong>
+                      <ul>
+                        {cond.additionalAssessmentRequired.map((req, rIdx) => (
+                          <li key={rIdx}>{req}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {cond.missingEvidence.length > 0 && (
+                    <div style={{ fontSize: 12, color: '#b45309' }}>
+                      <strong>Kailangang Kumpirmahin ng Vet:</strong> {cond.missingEvidence.join(', ')}
+                    </div>
+                  )}
+                  <small style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
+                    * Paalala: Provisional visual evaluation lamang ito at hindi kumpirmadong clinical diagnosis.
+                  </small>
+                </div>
+              );
+            })}
+          </div>
+
+          {onStartVideoConfirmation && needsVideoConfirmation && (
+            <div className="vet-video-confirm-cta">
+              <div className="cta-copy">
+                <strong>Kailangan ng Karagdagang Video Evidence (15–30 segundo)</strong>
+                <span>Mag-record ng maikling video ng paghinga, tindig, at kilos ng hayop para sa ikalawang AI reassessment.</span>
+              </div>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={onStartVideoConfirmation}
+                leftIcon={<Video size={16} />}
+              >
+                Mag-record ng 15–30s Confirmation Video
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* ── Recommended Next Actions & Follow-up Monitoring ── */}
+      {/* ── Recommended Next Actions, Vet Necessity & Follow-up Monitoring ── */}
       <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 14 }}>
-        <h3 className="vet-section-heading">
-          Inirerekomendang Susunod na Hakbang (Next Actions)
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+          <h3 className="vet-section-heading" style={{ margin: 0 }}>
+            Inirerekomendang Susunod na Hakbang (Next Actions)
+          </h3>
+          <span
+            className="vet-exam-necessity-pill"
+            style={{
+              background: assessment.vetExaminationRecommended === 'urgent' || assessment.vetExaminationRecommended === 'yes'
+                ? 'rgba(239, 68, 68, 0.12)' : 'rgba(34, 197, 94, 0.1)',
+              color: assessment.vetExaminationRecommended === 'urgent' || assessment.vetExaminationRecommended === 'yes'
+                ? '#dc2626' : '#15803d',
+            }}
+          >
+            Vet Exam: {assessment.vetExaminationRecommended === 'urgent' ? 'URGENT REQUIRED'
+              : assessment.vetExaminationRecommended === 'yes' ? 'RECOMMENDED'
+              : assessment.vetExaminationRecommended === 'no' ? 'NOT NEEDED NOW' : 'MONITORING ONLY'}
+          </span>
+        </div>
         <ul className="vet-actions-list">
           {assessment.recommendedNextActions.map((action: string, idx: number) => (
             <li key={idx}>{action}</li>

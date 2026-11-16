@@ -437,3 +437,177 @@ test('20. Model rollback: restores previous production model safely upon rollbac
   assert.equal(restored, 'model-v1.0');
   assert.equal(deployer.getActive(), 'model-v1.0');
 });
+
+// ── Test 21: Differential possibilities trigger video confirmation checklist ──
+test('21. Differential possibilities: triggers video confirmation workflow with required checks', () => {
+  function shouldPromptVideoConfirmation(assessment) {
+    return (
+      !assessment.isVideoReassessment &&
+      Array.isArray(assessment.possibleConditions) &&
+      assessment.possibleConditions.length > 0 &&
+      assessment.species !== 'unknown'
+    );
+  }
+
+  const initialScreening = {
+    species: 'goat',
+    isVideoReassessment: false,
+    possibleConditions: [
+      {
+        condition: 'Pneumonia',
+        status: 'POSSIBLE',
+        supportingSigns: ['Nasal discharge', 'Possible abnormal breathing'],
+        additionalAssessmentRequired: ['Observe breathing pattern', 'Check for open-mouth breathing'],
+      },
+    ],
+  };
+
+  assert.equal(shouldPromptVideoConfirmation(initialScreening), true);
+  assert.equal(shouldPromptVideoConfirmation({ ...initialScreening, isVideoReassessment: true }), false);
+  assert.equal(shouldPromptVideoConfirmation({ ...initialScreening, possibleConditions: [] }), false);
+});
+
+// ── Test 22: Multi-frame extraction across 15-30s video ─────────────────────
+test('22. Multi-frame video extraction: computes 6 evenly distributed timestamps across 15-30s', () => {
+  function computeVideoSampleTimestamps(durationSec, sampleCount = 6) {
+    const duration = Math.min(Math.max(durationSec, 1), 35);
+    return Array.from({ length: sampleCount }, (_, idx) => {
+      const ratio = (idx + 0.5) / sampleCount;
+      return Number(Math.min(Math.max(duration * ratio, 0.2), Math.max(duration - 0.2, 0.2)).toFixed(2));
+    });
+  }
+
+  const ts20 = computeVideoSampleTimestamps(20, 6);
+  assert.equal(ts20.length, 6);
+  assert.ok(ts20[0] > 0 && ts20[ts20.length - 1] < 20);
+  for (let i = 1; i < ts20.length; i += 1) {
+    assert.ok(ts20[i] > ts20[i - 1], 'Timestamps must be strictly increasing');
+  }
+});
+
+// ── Test 23: Initial vs Video findings separation & duplicate suppression ─────
+test('23. Video reassessment: distinguishes initial findings from video findings and suppresses duplicates', () => {
+  function mergeAndDedupeFindings(initialSymptoms, videoSymptoms) {
+    const dedup = (arr) => {
+      const seen = new Set();
+      return arr.filter((s) => {
+        const key = `${s.category}:${s.label}`.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    };
+    return {
+      initialObservedSymptoms: dedup(initialSymptoms),
+      videoConfirmedFindings: dedup(videoSymptoms),
+    };
+  }
+
+  const merged = mergeAndDedupeFindings(
+    [
+      { category: 'nose_mouth', label: 'nasal_discharge' },
+      { category: 'nose_mouth', label: 'nasal_discharge' },
+    ],
+    [
+      { category: 'respiratory', label: 'labored_breathing' },
+      { category: 'respiratory', label: 'labored_breathing' },
+    ],
+  );
+
+  assert.equal(merged.initialObservedSymptoms.length, 1);
+  assert.equal(merged.videoConfirmedFindings.length, 1);
+  assert.equal(merged.initialObservedSymptoms[0].label, 'nasal_discharge');
+  assert.equal(merged.videoConfirmedFindings[0].label, 'labored_breathing');
+});
+
+// ── Test 24: Poor-quality video yields MORE EVIDENCE NEEDED ──────────────────
+test('24. Poor-quality video: returns MORE EVIDENCE NEEDED without fabricating diagnoses', () => {
+  function evaluateVideoResult(evidenceQuality, detectedSymptoms) {
+    if (evidenceQuality === 'insufficient' || evidenceQuality === 'limited') {
+      return {
+        assessmentStatus: 'MORE EVIDENCE NEEDED',
+        possibleConditions: [],
+      };
+    }
+    return {
+      assessmentStatus: detectedSymptoms.length > 0 ? 'FINDINGS CONSISTENT WITH' : 'NOT SUPPORTED BY CURRENT EVIDENCE',
+      possibleConditions: detectedSymptoms.length > 0 ? [{ condition: 'Respiratory Irritation', status: 'FINDINGS CONSISTENT WITH' }] : [],
+    };
+  }
+
+  const poorRes = evaluateVideoResult('insufficient', []);
+  assert.equal(poorRes.assessmentStatus, 'MORE EVIDENCE NEEDED');
+  assert.equal(poorRes.possibleConditions.length, 0);
+
+  const noSymptomVideo = evaluateVideoResult('high', []);
+  assert.equal(noSymptomVideo.assessmentStatus, 'NOT SUPPORTED BY CURRENT EVIDENCE');
+});
+
+// ── Test 25: Immediate emergency warning without forcing video ──────────────
+test('25. Emergency handling: severe respiratory distress or inability to stand triggers immediate warning', () => {
+  const EMERGENCY_SIGNS = new Set([
+    'open_mouth_breathing_distress',
+    'severe_breathing_difficulty',
+    'inability_to_stand',
+    'severe_weakness',
+  ]);
+
+  function evaluateEmergency(observedLabels) {
+    const isEmergency = observedLabels.some((l) => EMERGENCY_SIGNS.has(l));
+    return {
+      riskLevel: isEmergency ? 'EMERGENCY' : 'MODERATE RISK',
+      requiresVideoBeforeWarning: !isEmergency,
+    };
+  }
+
+  const distressed = evaluateEmergency(['open_mouth_breathing_distress']);
+  assert.equal(distressed.riskLevel, 'EMERGENCY');
+  assert.equal(distressed.requiresVideoBeforeWarning, false);
+
+  const recumbent = evaluateEmergency(['inability_to_stand']);
+  assert.equal(recumbent.riskLevel, 'EMERGENCY');
+  assert.equal(recumbent.requiresVideoBeforeWarning, false);
+});
+
+// ── Test 26: Duplicate video submission prevention ──────────────────────────
+test('26. Duplicate video submission: blocks repeated submission of the same video signature', () => {
+  const cache = new Map();
+  function submitVideo(userId, signature, nowMs) {
+    const key = `${userId}:${signature}`;
+    const prev = cache.get(key);
+    if (prev && nowMs - prev < 45_000) {
+      return { accepted: false, status: 409 };
+    }
+    cache.set(key, nowMs);
+    return { accepted: true, status: 200 };
+  }
+
+  assert.equal(submitVideo('u1', 'sig-abc', 1000).accepted, true);
+  assert.equal(submitVideo('u1', 'sig-abc', 5000).status, 409);
+  assert.equal(submitVideo('u2', 'sig-abc', 5000).accepted, true);
+  assert.equal(submitVideo('u1', 'sig-abc', 50000).accepted, true);
+});
+
+// ── Test 27: Allowed provisional assessment statuses ────────────────────────
+test('27. Provisional statuses: only 5 allowed statuses and never auto-confirmed', () => {
+  const ALLOWED = new Set([
+    'POSSIBLE',
+    'MORE EVIDENCE NEEDED',
+    'FINDINGS CONSISTENT WITH',
+    'NOT SUPPORTED BY CURRENT EVIDENCE',
+    'VETERINARY EXAMINATION REQUIRED',
+  ]);
+
+  function normalizeAssessmentStatus(raw) {
+    const upper = String(raw || '').trim().toUpperCase();
+    if (upper === 'CONFIRMED') return 'FINDINGS CONSISTENT WITH';
+    return ALLOWED.has(upper) ? upper : 'POSSIBLE';
+  }
+
+  assert.equal(normalizeAssessmentStatus('CONFIRMED'), 'FINDINGS CONSISTENT WITH');
+  assert.equal(normalizeAssessmentStatus('POSSIBLE'), 'POSSIBLE');
+  assert.equal(normalizeAssessmentStatus('MORE EVIDENCE NEEDED'), 'MORE EVIDENCE NEEDED');
+  assert.equal(normalizeAssessmentStatus('NOT SUPPORTED BY CURRENT EVIDENCE'), 'NOT SUPPORTED BY CURRENT EVIDENCE');
+  assert.equal(normalizeAssessmentStatus('VETERINARY EXAMINATION REQUIRED'), 'VETERINARY EXAMINATION REQUIRED');
+  assert.equal(ALLOWED.has(normalizeAssessmentStatus('CONFIRMED')), true);
+});

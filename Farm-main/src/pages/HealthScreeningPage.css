@@ -917,3 +917,85 @@
     width: 100%;
   }
 }
+
+/* ── Inline 15-30s Video Confirmation Panel ───────────────────────────────── */
+.video-confirm-panel {
+  background: var(--surface, #ffffff);
+  border: 1.5px solid rgba(35, 139, 69, 0.35);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  box-shadow: 0 6px 20px rgba(35, 139, 69, 0.08);
+}
+
+.video-confirm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.video-confirm-header h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--alpafarm-text, #0f172a);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.video-confirm-header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--alpafarm-text-muted, #64748b);
+  line-height: 1.4;
+}
+
+.video-confirm-checklist {
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px dashed rgba(245, 158, 11, 0.45);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.video-confirm-checklist strong {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.video-confirm-checklist ul {
+  margin: 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 3px;
+  color: var(--alpafarm-text, #334155);
+}
+
+.video-review-player {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 10px;
+  background: #0f172a;
+  object-fit: contain;
+}
+
+.video-review-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .video-review-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

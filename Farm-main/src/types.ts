@@ -446,6 +446,13 @@ export type VetSymptomCategory =
   | 'body_posture'
   | 'behavioral';
 
+export type VetAssessmentStatus =
+  | 'POSSIBLE'
+  | 'MORE EVIDENCE NEEDED'
+  | 'FINDINGS CONSISTENT WITH'
+  | 'NOT SUPPORTED BY CURRENT EVIDENCE'
+  | 'VETERINARY EXAMINATION REQUIRED';
+
 export interface VetObservedSymptom {
   id: string;
   category: VetSymptomCategory;
@@ -462,6 +469,8 @@ export interface VetPossibleCondition {
   supportingSigns: string[];
   missingEvidence: string[];
   confidenceLevel: 'possible' | 'likely' | 'unconfirmed';
+  status?: VetAssessmentStatus;
+  additionalAssessmentRequired?: string[];
 }
 
 export interface VetFrameObservation {
@@ -483,7 +492,14 @@ export interface VetAssessment {
   scanMethod: 'live_camera' | 'photo_upload' | 'video_scan';
   evidenceQuality: 'high' | 'moderate' | 'limited' | 'insufficient';
   riskLevel: VetRiskLevel;
+  assessmentStatus?: VetAssessmentStatus;
+  aiConfidence?: number;
+  explanation?: string;
   observedSymptoms: VetObservedSymptom[];
+  initialObservedSymptoms?: VetObservedSymptom[];
+  videoConfirmedFindings?: VetObservedSymptom[];
+  isVideoReassessment?: boolean;
+  videoDurationSec?: number;
   frameObservations: VetFrameObservation[];
   possibleConditions: VetPossibleCondition[];
   recommendedNextActions: string[];

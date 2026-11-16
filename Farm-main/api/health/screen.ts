@@ -10,11 +10,18 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 interface VisionImage { mimeType: string; base64: string }
 type VisibleStatus = 'healthy' | 'watch' | 'attention';
 type VetRiskLevel = 'NORMAL' | 'LOW RISK' | 'MODERATE RISK' | 'HIGH RISK' | 'EMERGENCY';
+type VetAssessmentStatus =
+  | 'POSSIBLE'
+  | 'MORE EVIDENCE NEEDED'
+  | 'FINDINGS CONSISTENT WITH'
+  | 'NOT SUPPORTED BY CURRENT EVIDENCE'
+  | 'VETERINARY EXAMINATION REQUIRED';
 type VisionProvider = 'groq' | 'gemini';
 
 // In-memory cache to avoid redundant token consumption on similar frames & provide instant fallback on rate limits
 const FRAME_RESULT_CACHE = new Map<string, { timestamp: number; base64Sample: string; payload: Record<string, unknown> }>();
 const LAST_USER_ASSESSMENT = new Map<string, { timestamp: number; payload: Record<string, unknown> }>();
+const VIDEO_SUBMISSION_CACHE = new Map<string, { timestamp: number; payload: Record<string, unknown> }>();
 
 class VisionApiError extends Error {
   constructor(readonly status: number, readonly retryAfterSeconds: number | null, readonly details?: string) {
@@ -271,12 +278,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       image?: unknown;
       frames?: Array<{ image?: unknown; timestampSec?: unknown; sharpnessScore?: unknown }>;
       scanMethod?: unknown;
+      videoDurationSec?: unknown;
+      submissionSignature?: unknown;
+      initialAssessment?: {
+        riskLevel?: string;
+        concern?: string;
+        observedSymptoms?: Array<{ category?: string; symptom?: string; tagalog?: string; severity?: string }>;
+        possibleConditions?: Array<{ condition?: string; category?: string }>;
+      };
     };
 
     const animalId = requiredText(body?.animalId, 64);
     const scanMethod = body?.scanMethod === 'video_scan' ? 'video_scan'
       : body?.scanMethod === 'photo_upload' ? 'photo_upload'
       : 'live_camera';
+    const videoDurationSec = typeof body?.videoDurationSec === 'number' && Number.isFinite(body.videoDurationSec)
+      ? Math.max(0, Math.round(body.videoDurationSec))
+      : undefined;
+    const submissionSignature = requiredText(body?.submissionSignature, 128);
+    const initialAssessment = body?.initialAssessment && typeof body.initialAssessment === 'object'
+      ? body.initialAssessment
+      : null;
+
+    // Prevent duplicate video submissions within 45 seconds
+    if (scanMethod === 'video_scan' && submissionSignature) {
+      const dupKey = `${userId}:${submissionSignature}`;
+      const prevSub = VIDEO_SUBMISSION_CACHE.get(dupKey);
+      if (prevSub && Date.now() - prevSub.timestamp < 45_000) {
+        res.status(200).json(prevSub.payload);
+        return;
+      }
+    }
 
     const rawFrames: Array<{ mimeType: string; base64: string; timestampSec: number }> = [];
 
@@ -308,14 +340,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       return;
     }
 
+    const maxFrames = scanMethod === 'video_scan' ? 6 : 3;
     const selectedFrames: Array<{ mimeType: string; base64: string; timestampSec: number; frameIndex: number }> = [];
     let lastBase64 = '';
     for (let i = 0; i < rawFrames.length; i += 1) {
       const current = rawFrames[i];
-      if (selectedFrames.length === 0 || estimateBase64Difference(current.base64, lastBase64) > 0.08 || i === rawFrames.length - 1) {
+      if (selectedFrames.length === 0 || estimateBase64Difference(current.base64, lastBase64) > 0.06 || i === rawFrames.length - 1) {
         selectedFrames.push({ ...current, frameIndex: i });
         lastBase64 = current.base64;
-        if (selectedFrames.length >= 3) break;
+        if (selectedFrames.length >= maxFrames) break;
       }
     }
 
@@ -415,26 +448,38 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
 
     const isVideo = scanMethod === 'video_scan' || images.length > 1;
+    const isReassessment = scanMethod === 'video_scan' && Boolean(initialAssessment);
 
-    // Compact, high-precision veterinary instruction (saves 60% input tokens while preserving 100% clinical depth)
+    // Compact, high-precision veterinary instruction
     const instruction = `You are ALPASFARM AI Vet Specialist for Philippine goats & sheep. Inspect visible signs across 5 categories:
 1."eye": discharge,redness,swelling,cloudiness,squinting
-2."nose_mouth": nasal discharge,drooling,orf/mouth lesions,jaw swelling
+2."nose_mouth": nasal discharge,drooling,orf/mouth lesions,jaw swelling,open-mouth breathing,coughing
 3."skin_coat": wounds,lesions,hair/wool loss,scabs,parasites,lumps
-4."body_posture": limping,arched back,unable to stand,head tilt,emaciation
-5."behavioral": lethargy,isolation,abnormal movements
+4."body_posture": limping,arched back,unable to stand,head tilt,emaciation,labored/rapid breathing posture
+5."behavioral": lethargy,isolation,abnormal movements,severe weakness
 Rules:
-- If NO goat/sheep is visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "observed_symptoms":[], and Tagalog "concern" asking to point camera at goat/sheep.
-- For "head_bbox", locate ONLY the goat/sheep's HEAD tightly (from ears/horns to chin, cheek-to-muzzle; NOT the neck/body). Match the exact size of the head (small if far, larger if close).
-- Only report visible evidence. Do not claim internal fever/worm diagnosis without clinical check.
+- If NO goat/sheep is visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "assessment_status":"MORE EVIDENCE NEEDED", "observed_symptoms":[], and Tagalog "concern" asking to point camera at goat/sheep.
+- For "head_bbox", locate ONLY the goat/sheep's HEAD tightly (from ears/horns to chin, cheek-to-muzzle; NOT the neck/body). Match the exact size of the head.
+- Only report visible evidence. NEVER claim video confirms internal diseases (e.g. pneumonia, fever, internal worms).
+- Allowed "assessment_status" values ONLY: "POSSIBLE" | "MORE EVIDENCE NEEDED" | "FINDINGS CONSISTENT WITH" | "NOT SUPPORTED BY CURRENT EVIDENCE" | "VETERINARY EXAMINATION REQUIRED". NEVER output "CONFIRMED".
+- Emergency: if severe breathing difficulty, open-mouth breathing with distress, inability to stand, or severe weakness is seen, immediately set "risk_level":"EMERGENCY", "vet_examination_recommended":"urgent", "assessment_status":"VETERINARY EXAMINATION REQUIRED".
+- For each item in "possible_conditions_detailed", include "status" (one of the 5 allowed statuses) and "additional_assessment_required" (2-4 specific Tagalog checks to observe in a 15-30s confirmation video, e.g. breathing pattern, posture/movement, open-mouth breathing, clear nose/mouth view).
 Return ONLY valid JSON:
-{"animal_visible":bool,"species":"goat"|"sheep"|"unknown","head_bbox":{"x":0-100,"y":0-100,"w":0-100,"h":0-100},"image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
+{"animal_visible":bool,"species":"goat"|"sheep"|"unknown","head_bbox":{"x":0-100,"y":0-100,"w":0-100,"h":0-100},"image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","assessment_status":"POSSIBLE"|"MORE EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"VETERINARY EXAMINATION REQUIRED","ai_confidence":0-100,"evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","explanation":"Tagalog clinical explanation comparing initial & video findings","possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","status":"POSSIBLE"|"MORE EVIDENCE NEEDED"|"FINDINGS CONSISTENT WITH"|"NOT SUPPORTED BY CURRENT EVIDENCE"|"VETERINARY EXAMINATION REQUIRED","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"additional_assessment_required":["Tagalog check"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
 
     const animalContext = animal
       ? `Animal:${animal.name || 'Alaga'}(${expectedSpecies || animal.species},Tag:${animal.tag_id || animal.eartag_number || 'N/A'}).${previousHistoryText}`
       : 'General Scan.';
 
-    const prompt = `Inspect ${images.length} frame(s). ${animalContext} Return Tagalog veterinary JSON.`;
+    const initialContext = isReassessment && initialAssessment
+      ? ` VIDEO REASSESSMENT (${videoDurationSec || 15}s clip, ${images.length} frames). Initial screening suspected: ${
+        (initialAssessment.possibleConditions || []).map((c) => c.condition).filter(Boolean).join(', ') || initialAssessment.concern || 'abnormal signs'
+      }. Initial symptoms: ${
+        (initialAssessment.observedSymptoms || []).map((s) => s.tagalog || s.symptom).filter(Boolean).join(', ') || 'none'
+      }. Compare initial findings with these multi-frame video observations (respiratory pattern, eyes/mouth, posture/movement), deduplicate repeated signs, and update assessment_status.`
+      : '';
+
+    const prompt = `Inspect ${images.length} frame(s). ${animalContext}${initialContext} Return Tagalog veterinary JSON.`;
 
     let result: Record<string, unknown> | null = null;
     let activeVision: { provider: VisionProvider; model: string } | null = null;
@@ -446,8 +491,8 @@ Return ONLY valid JSON:
         result = await requestVisionJson({
           ...candidate,
           images,
-          signal: AbortSignal.timeout(22_000),
-          maxTokens: 1400,
+          signal: AbortSignal.timeout(isVideo ? 30_000 : 22_000),
+          maxTokens: 1650,
           instruction,
           prompt,
         });
@@ -614,22 +659,62 @@ Return ONLY valid JSON:
     const recommendation = requiredText(result.recommendation, 500)
       || 'Ipagpatuloy ang regular na pagmamasid at tamang nutrisyon.';
 
+    const ALLOWED_STATUSES: VetAssessmentStatus[] = [
+      'POSSIBLE',
+      'MORE EVIDENCE NEEDED',
+      'FINDINGS CONSISTENT WITH',
+      'NOT SUPPORTED BY CURRENT EVIDENCE',
+      'VETERINARY EXAMINATION REQUIRED',
+    ];
+
+    const rawAssessmentStatus = String(result.assessment_status || '').toUpperCase();
+    const assessmentStatus: VetAssessmentStatus = (ALLOWED_STATUSES as string[]).includes(rawAssessmentStatus)
+      ? (rawAssessmentStatus as VetAssessmentStatus)
+      : riskLevel === 'EMERGENCY' || riskLevel === 'HIGH RISK'
+        ? 'VETERINARY EXAMINATION REQUIRED'
+        : isReassessment && observedSymptoms.length > 0
+          ? 'FINDINGS CONSISTENT WITH'
+          : isReassessment && observedSymptoms.length === 0
+            ? 'NOT SUPPORTED BY CURRENT EVIDENCE'
+            : 'POSSIBLE';
+
     const possibleConditionsDetailed = Array.isArray(result.possible_conditions_detailed)
       ? result.possible_conditions_detailed.map((item) => {
         const row = item as Record<string, unknown>;
+        const rawCondStatus = String(row.status || '').toUpperCase();
+        const condStatus: VetAssessmentStatus = (ALLOWED_STATUSES as string[]).includes(rawCondStatus)
+          ? (rawCondStatus as VetAssessmentStatus)
+          : assessmentStatus;
+        const additionalReqs = Array.isArray(row.additional_assessment_required) && row.additional_assessment_required.length > 0
+          ? row.additional_assessment_required.map(String)
+          : [
+            'Obserbahan ang pattern ng paghinga sa loob ng 15–30 segundo.',
+            'Suriin ang tindig, lakad, at malinaw na kuha ng ilong, mata, at bibig.',
+          ];
         return {
           condition: String(row.condition || 'Posibleng kondisyon'),
           category: String(row.category || 'Veterinary Consideration'),
+          status: condStatus,
           supportingSigns: Array.isArray(row.supporting_signs) ? row.supporting_signs.map(String) : [],
           missingEvidence: Array.isArray(row.missing_evidence) && row.missing_evidence.length > 0
             ? row.missing_evidence.map(String)
             : ['Kumpirmasyon ng lisensyadong beterinaryo at pagkuha ng temperatura'],
+          additionalAssessmentRequired: additionalReqs,
           confidenceLevel: ['possible', 'likely', 'unconfirmed'].includes(String(row.confidence_level))
             ? String(row.confidence_level)
             : 'possible',
         };
       })
       : [];
+
+    const aiConfidence = typeof result.ai_confidence === 'number' && Number.isFinite(result.ai_confidence)
+      ? Math.max(10, Math.min(99, Math.round(result.ai_confidence)))
+      : (observedSymptoms.length > 0 ? 84 : 91);
+
+    const explanation = requiredText(result.explanation, 600)
+      || (isReassessment
+        ? `Nasuri ang ${selectedFrames.length} frames mula sa confirmation video. ${concern}`
+        : concern);
 
     const frameObservations = selectedFrames.map((frame, index) => {
       const sec = Math.round(frame.timestampSec * 10) / 10;
@@ -729,14 +814,23 @@ Return ONLY valid JSON:
       bounding_boxes: parsedBbox,
       status,
       risk_level: riskLevel,
+      assessment_status: assessmentStatus,
+      ai_confidence: aiConfidence,
       evidence_quality: evidenceQuality,
       concern,
+      explanation,
       possible_condition: possibleCondition,
       possible_conditions: observedSymptoms.map((s) => s.tagalog),
       possible_conditions_detailed: possibleConditionsDetailed,
       affected_area: affectedArea,
       recommendation,
       observed_symptoms: observedSymptoms,
+      video_confirmed_findings: isReassessment ? observedSymptoms : [],
+      initial_observed_symptoms: isReassessment && Array.isArray(initialAssessment?.observedSymptoms)
+        ? initialAssessment.observedSymptoms
+        : undefined,
+      is_video_reassessment: isReassessment,
+      video_duration_sec: videoDurationSec,
       frame_observations: frameObservations,
       temporal_consistency: result.temporal_consistency || (isVideo ? 'Na-obserbahan ang mga sintomas sa sunod-sunod na video frames.' : 'Malinaw na nasuri ang kasalukuyang camera frame.'),
       vet_examination_recommended: vetExaminationRecommended,
@@ -749,6 +843,9 @@ Return ONLY valid JSON:
 
     FRAME_RESULT_CACHE.set(cacheKey, { timestamp: Date.now(), base64Sample: images[0].base64, payload: finalPayload });
     LAST_USER_ASSESSMENT.set(userId, { timestamp: Date.now(), payload: finalPayload });
+    if (scanMethod === 'video_scan' && submissionSignature) {
+      VIDEO_SUBMISSION_CACHE.set(`${userId}:${submissionSignature}`, { timestamp: Date.now(), payload: finalPayload });
+    }
 
     res.status(200).json(finalPayload);
   } catch (error) {

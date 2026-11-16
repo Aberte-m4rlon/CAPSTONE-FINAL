@@ -173,6 +173,12 @@ export function HealthScreeningPage() {
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('');
   const [showUploadDrawer, setShowUploadDrawer] = useState(false);
   const [uploadScanMode, setUploadScanMode] = useState<'photo' | 'video'>('photo');
+  const [confirmationVideoMode, setConfirmationVideoMode] = useState(false);
+  const [recordedVideoUrl, setRecordedVideoUrl] = useState('');
+  const [recordedDurationSec, setRecordedDurationSec] = useState(0);
+  const recordingTimerRef = useRef<number | null>(null);
+  const recordingSecondsRef = useRef(0);
+  const submittedVideoSigRef = useRef<string>('');
   const lastAutoSavedSigRef = useRef<string>('');
 
   // ── Assessment & Saving state ──────────────────────────────────────────────
@@ -540,10 +546,23 @@ export function HealthScreeningPage() {
     }
   };
 
-  // ── Video Recording (5-Second Multi-Frame Clip) ─────────────────────────────
+  // ── Video Recording (15–30s Confirmation Clip with Review/Retake) ───────────
   const startRecordingShortVideo = () => {
     if (!mediaStreamRef.current || cameraState !== 'on') return;
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    if (recordedVideoUrl) {
+      URL.revokeObjectURL(recordedVideoUrl);
+      setRecordedVideoUrl('');
+    }
     recordedChunksRef.current = [];
+    recordingSecondsRef.current = 0;
+    setRecordedDurationSec(0);
+    setConfirmationVideoMode(true);
+    setLiveScanActive(false);
+
     try {
       const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
         ? 'video/webm;codecs=vp9'
@@ -560,13 +579,22 @@ export function HealthScreeningPage() {
         }
       };
 
-      recorder.onstop = async () => {
+      recorder.onstop = () => {
+        if (recordingTimerRef.current !== null) {
+          window.clearInterval(recordingTimerRef.current);
+          recordingTimerRef.current = null;
+        }
         setIsRecordingVideo(false);
         const blob = new Blob(recordedChunksRef.current, { type: mime });
+        if (blob.size === 0) {
+          toast('Walang video data na naitala. Subukan muli.', 'warning');
+          return;
+        }
         const videoUrl = URL.createObjectURL(blob);
+        setRecordedVideoUrl(videoUrl);
         setUploadedVideoUrl(videoUrl);
-        toast('Nakuha ang 5-segundong video clip! Sinusuri ang multi-frame movement…', 'info');
-        await extractFramesAndAnalyzeVideo(videoUrl);
+        setRecordedDurationSec(Math.max(1, recordingSecondsRef.current));
+        toast('Naitala ang video! Panoorin muna at i-submit para sa AI analysis.', 'info');
       };
 
       recorder.start(500);
@@ -574,11 +602,15 @@ export function HealthScreeningPage() {
       setRecordingSeconds(0);
 
       let secs = 0;
-      const timer = setInterval(() => {
+      recordingTimerRef.current = window.setInterval(() => {
         secs += 1;
+        recordingSecondsRef.current = secs;
         setRecordingSeconds(secs);
-        if (secs >= 5) {
-          clearInterval(timer);
+        if (secs >= 30) {
+          if (recordingTimerRef.current !== null) {
+            window.clearInterval(recordingTimerRef.current);
+            recordingTimerRef.current = null;
+          }
           if (recorder.state === 'recording') recorder.stop();
         }
       }, 1000);
@@ -588,16 +620,24 @@ export function HealthScreeningPage() {
   };
 
   const stopRecordingVideo = () => {
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
       mediaRecorderRef.current.stop();
     }
   };
 
   // ── Multi-Frame Video Extraction & Analysis ────────────────────────────────
-  const extractFramesAndAnalyzeVideo = async (videoUrl: string) => {
+  const extractFramesAndAnalyzeVideo = async (
+    videoUrl: string,
+    options?: { durationSec?: number; initialAssessment?: VetAssessment | null },
+  ) => {
+    if (analyzingManual) return;
     setAnalyzingManual(true);
-    setManualProgress(20);
-    setManualStatusText('Kumukuha ng keyframes mula sa video clip…');
+    setManualProgress(15);
+    setManualStatusText('Kumukuha ng mga keyframes mula sa video clip…');
 
     try {
       const tempVideo = document.createElement('video');
@@ -610,32 +650,62 @@ export function HealthScreeningPage() {
         tempVideo.onerror = () => reject(new Error('Hindi mabuksan ang video file.'));
       });
 
-      const duration = Math.min(tempVideo.duration || 5, 12);
-      const timestamps = [0.5, duration * 0.35, duration * 0.7, Math.max(duration - 0.5, 1)];
-      const frames: Array<{ image: string; timestampSec: number }> = [];
+      const rawDur = Number.isFinite(tempVideo.duration) && tempVideo.duration > 0
+        ? tempVideo.duration
+        : (options?.durationSec ?? 15);
+      const duration = Math.min(Math.max(rawDur, 1), 35);
+
+      // Sample 6 evenly distributed timestamps across the video clip
+      const sampleCount = 6;
+      const timestamps = Array.from({ length: sampleCount }, (_, idx) => {
+        if (duration <= 1.2) return Number((0.15 + idx * 0.15).toFixed(2));
+        const ratio = (idx + 0.5) / sampleCount;
+        return Number(Math.min(Math.max(duration * ratio, 0.2), Math.max(duration - 0.2, 0.2)).toFixed(2));
+      });
+
+      const acceptableFrames: Array<{ image: string; timestampSec: number }> = [];
+      const fallbackFrames: Array<{ image: string; timestampSec: number }> = [];
 
       for (let i = 0; i < timestamps.length; i += 1) {
         const ts = timestamps[i];
         setManualStatusText(`Sinusuri ang video frame ${i + 1} ng ${timestamps.length} (${ts.toFixed(1)}s)…`);
-        setManualProgress(20 + Math.round(((i + 1) / timestamps.length) * 30));
+        setManualProgress(15 + Math.round(((i + 1) / timestamps.length) * 35));
 
         await new Promise<void>((resSeek) => {
           tempVideo.currentTime = ts;
           tempVideo.onseeked = () => {
             try {
-              const { dataUrl } = captureFrameFromVideo(tempVideo);
-              frames.push({ image: dataUrl, timestampSec: ts });
+              const { dataUrl, quality } = captureFrameFromVideo(tempVideo);
+              const frameEntry = { image: dataUrl, timestampSec: ts };
+              fallbackFrames.push(frameEntry);
+              if (quality.isAcceptable) {
+                acceptableFrames.push(frameEntry);
+              }
             } catch {}
             resSeek();
           };
         });
       }
 
+      const frames = acceptableFrames.length >= 2 ? acceptableFrames : fallbackFrames;
       if (frames.length === 0) {
         throw new Error('Walang malinaw na frame na nakuha sa video clip.');
       }
 
-      await executeManualAnalysis({ frames, scanMethod: 'video_scan' });
+      const sig = `${Math.round(duration)}-${frames.length}-${frames[0].image.slice(-32)}`;
+      if (submittedVideoSigRef.current === sig) {
+        toast('Nasuri na ang video na ito. Mag-record ng bagong video kung nais ulitin.', 'warning');
+        return;
+      }
+      submittedVideoSigRef.current = sig;
+
+      await executeManualAnalysis({
+        frames,
+        scanMethod: 'video_scan',
+        videoDurationSec: Math.round(options?.durationSec ?? duration),
+        submissionSignature: sig,
+        initialAssessment: options?.initialAssessment ?? assessment,
+      });
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Nabigo ang video analysis.', 'error');
     } finally {
@@ -648,10 +718,17 @@ export function HealthScreeningPage() {
     image?: string;
     frames?: Array<{ image: string; timestampSec: number }>;
     scanMethod: string;
+    videoDurationSec?: number;
+    submissionSignature?: string;
+    initialAssessment?: VetAssessment | null;
   }) => {
     setAnalyzingManual(true);
     setManualProgress(60);
-    setManualStatusText('Sinusuri ng AI Veterinary Engine ang tindig, mata, at balat…');
+    setManualStatusText(
+      payload.scanMethod === 'video_scan'
+        ? 'Pinaghahambing ng AI Veterinary Engine ang initial findings at video frames…'
+        : 'Sinusuri ng AI Veterinary Engine ang tindig, mata, at balat…',
+    );
 
     try {
       const res = await fetch('/api/health/screen', {
@@ -665,6 +742,15 @@ export function HealthScreeningPage() {
           image: payload.image,
           frames: payload.frames,
           scanMethod: payload.scanMethod,
+          videoDurationSec: payload.videoDurationSec,
+          submissionSignature: payload.submissionSignature,
+          initialAssessment: payload.initialAssessment
+            ? {
+                riskLevel: payload.initialAssessment.riskLevel,
+                observedSymptoms: payload.initialAssessment.observedSymptoms,
+                possibleConditions: payload.initialAssessment.possibleConditions,
+              }
+            : undefined,
         }),
       });
 
@@ -687,6 +773,13 @@ export function HealthScreeningPage() {
         scanMethod: payload.scanMethod as any,
         evidenceQuality: normalizedQuality,
         riskLevel: data.risk_level || 'NORMAL',
+        assessmentStatus: data.assessment_status || undefined,
+        aiConfidence: typeof data.ai_confidence === 'number' ? data.ai_confidence : undefined,
+        explanation: data.explanation || undefined,
+        initialObservedSymptoms: data.initial_observed_symptoms || payload.initialAssessment?.observedSymptoms || undefined,
+        videoConfirmedFindings: data.video_confirmed_findings || undefined,
+        isVideoReassessment: Boolean(data.is_video_reassessment ?? (payload.scanMethod === 'video_scan')),
+        videoDurationSec: data.video_duration_sec ?? payload.videoDurationSec,
         observedSymptoms: data.observed_symptoms || [],
         frameObservations: data.frame_observations || [],
         possibleConditions: data.possible_conditions_detailed || [],
@@ -702,6 +795,10 @@ export function HealthScreeningPage() {
 
       setAssessment(newAssessment);
       setSavedRecordId('');
+      if (payload.scanMethod === 'video_scan') {
+        setConfirmationVideoMode(false);
+        setRecordedVideoUrl('');
+      }
       if (data.animal_visible !== false && normSpecies !== 'unknown' && normalizedQuality !== 'insufficient') {
         setLiveScanActive(false);
       }
@@ -770,6 +867,13 @@ export function HealthScreeningPage() {
           vet_examination_recommended: assessToSave.vetExaminationRecommended,
           follow_up_instructions: assessToSave.followUpInstructions,
           follow_up_date: assessToSave.followUpDate,
+          assessment_status: assessToSave.assessmentStatus,
+          ai_confidence: assessToSave.aiConfidence,
+          explanation: assessToSave.explanation,
+          initial_observed_symptoms: assessToSave.initialObservedSymptoms,
+          video_confirmed_findings: assessToSave.videoConfirmedFindings,
+          is_video_reassessment: assessToSave.isVideoReassessment,
+          video_duration_sec: assessToSave.videoDurationSec,
         },
       };
 
@@ -1027,7 +1131,7 @@ export function HealthScreeningPage() {
             {isRecordingVideo && (
               <div className="recording-pill">
                 <span className="recording-dot" />
-                NAGRE-RECORD NG CLIP: 00:0{recordingSeconds} / 00:05
+                NAGRE-RECORD NG VIDEO: 00:{String(recordingSeconds).padStart(2, '0')} / 00:30
               </div>
             )}
 
@@ -1050,6 +1154,128 @@ export function HealthScreeningPage() {
               </div>
             )}
           </div>
+
+          {/* ── Inline 15–30s Video Confirmation & Review/Retake Panel ── */}
+          {confirmationVideoMode && (
+            <div className="video-confirm-panel">
+              <div className="video-confirm-header">
+                <div>
+                  <h4>
+                    <Video size={16} /> Video Confirmation (15–30 Segundo)
+                  </h4>
+                  <p>
+                    Mag-record ng 15–30 segundong video gamit ang camera upang suriin ng AI ang paghinga, paggalaw, mata, ilong, at bibig.
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (isRecordingVideo) stopRecordingVideo();
+                    if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
+                    setRecordedVideoUrl('');
+                    setRecordedDurationSec(0);
+                    setConfirmationVideoMode(false);
+                  }}
+                  leftIcon={<X size={14} />}
+                >
+                  Isara
+                </Button>
+              </div>
+
+              {assessment?.possibleConditions && assessment.possibleConditions.length > 0 && (
+                <div className="video-confirm-checklist">
+                  <strong>Mga Kailangang Suriin sa Video:</strong>
+                  <ul>
+                    {Array.from(
+                      new Set(
+                        assessment.possibleConditions.flatMap((c) =>
+                          c.additionalAssessmentRequired && c.additionalAssessmentRequired.length > 0
+                            ? c.additionalAssessmentRequired
+                            : ['Obserbahan ang paghinga at tindig', 'Kunin nang malinaw ang ilong, mata, at bibig'],
+                        ),
+                      ),
+                    )
+                      .slice(0, 6)
+                      .map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+
+              {!recordedVideoUrl ? (
+                <div className="video-review-actions">
+                  {!isRecordingVideo ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={startRecordingShortVideo}
+                      disabled={cameraState !== 'on' || analyzingManual}
+                      leftIcon={<Video size={15} />}
+                    >
+                      Simulan ang Pag-record (15–30s)
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={stopRecordingVideo}
+                      leftIcon={<Square size={15} />}
+                    >
+                      Itigil ang Pag-record ({recordingSeconds}s / 30s)
+                    </Button>
+                  )}
+                  <span style={{ fontSize: 12, color: 'var(--alpafarm-text-muted, #64748b)' }}>
+                    {isRecordingVideo
+                      ? recordingSeconds < 15
+                        ? `Ituloy hanggang 15–30s para sa pinakamalinaw na ebidensya (${15 - recordingSeconds}s pa)`
+                        : 'Sapat na ang haba — maaari nang itigil o ituloy hanggang 30s.'
+                      : 'Panatilihing nakatutok ang camera sa hayop.'}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <video
+                    src={recordedVideoUrl}
+                    controls
+                    playsInline
+                    className="video-review-player"
+                  />
+                  <div className="video-review-actions">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={analyzingManual}
+                      disabled={analyzingManual}
+                      onClick={() =>
+                        void extractFramesAndAnalyzeVideo(recordedVideoUrl, {
+                          durationSec: recordedDurationSec,
+                          initialAssessment: assessment,
+                        })
+                      }
+                      leftIcon={<Sparkles size={15} />}
+                    >
+                      I-submit para sa AI Video Analysis ({recordedDurationSec}s)
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={analyzingManual}
+                      onClick={() => {
+                        URL.revokeObjectURL(recordedVideoUrl);
+                        setRecordedVideoUrl('');
+                        setRecordedDurationSec(0);
+                      }}
+                      leftIcon={<RefreshCw size={15} />}
+                    >
+                      Ulitin (Retake)
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* ── Collapsible Manual Controls Bar (Hidden by Default) ── */}
           <div className="scanner-controls-collapsible">
@@ -1119,7 +1345,7 @@ export function HealthScreeningPage() {
                     disabled={cameraState !== 'on' || analyzingManual}
                     leftIcon={<Video size={16} />}
                   >
-                    Mag-record ng Clip (5s)
+                    Mag-record ng Video (15–30s)
                   </Button>
                 ) : (
                   <Button
@@ -1256,6 +1482,13 @@ export function HealthScreeningPage() {
               isSaving={saving}
               isSaved={Boolean(savedRecordId)}
               onSave={() => handleSaveAssessment(assessment, selectedAnimal)}
+              onStartVideoConfirmation={() => {
+                setLiveScanActive(false);
+                if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
+                setRecordedVideoUrl('');
+                setRecordedDurationSec(0);
+                setConfirmationVideoMode(true);
+              }}
               onCreateTreatment={() => {
                 if (selectedAnimal) {
                   navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`);
