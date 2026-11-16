@@ -44,6 +44,7 @@ import type {
 import { Button } from '../components/ui/Button';
 import { useToast } from '../components/ui/Toast';
 import { VetAssessmentCard } from '../components/domain/health/VetAssessmentCard';
+import { LiveAnimalTracker, type TrackedBox } from '../lib/liveObjectTracker';
 import './HealthScreeningPage.css';
 
 function animalLabel(animal: Animal): string {
@@ -161,16 +162,8 @@ export function HealthScreeningPage() {
   const [lastObservationTime, setLastObservationTime] = useState<string>('');
   const [liveQualityNote, setLiveQualityNote] = useState<string>('');
   const [consecutiveNormalCount, setConsecutiveNormalCount] = useState(0);
-  const [boundingBoxes, setBoundingBoxes] = useState<Array<{
-    species: string;
-    label: string;
-    riskLevel?: VetRiskLevel;
-    confidence: number;
-    xPct: number;
-    yPct: number;
-    wPct: number;
-    hPct: number;
-  }>>([]);
+  const [boundingBoxes, setBoundingBoxes] = useState<TrackedBox[]>([]);
+  const trackerRef = useRef<LiveAnimalTracker | null>(null);
   const temporalBufferRef = useRef<TemporalObservation[]>([]);
 
   // ── Optional Media & Collapsible Controls state ────────────────────────────
@@ -470,27 +463,30 @@ export function HealthScreeningPage() {
 
         setAssessment(consolidatedAssessment);
 
-        // Update real bounding boxes if an animal is detected
+        // Lock real-time object tracker onto the detected animal
         if (data.animal_visible !== false && normSpecies !== 'unknown' && normalizedQuality !== 'insufficient') {
-          if (Array.isArray(data.bounding_boxes) && data.bounding_boxes.length > 0) {
-            setBoundingBoxes(data.bounding_boxes.map((b: any) => ({ ...b, riskLevel: effectiveRisk })));
-          } else {
-            setBoundingBoxes([
-              {
-                species: normSpecies,
-                label: normSpecies === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)',
-                riskLevel: effectiveRisk,
-                confidence: 0.9,
-                xPct: 16,
-                yPct: 14,
-                wPct: 68,
-                hPct: 72,
-              },
-            ]);
+          const initialBox: TrackedBox = Array.isArray(data.bounding_boxes) && data.bounding_boxes.length > 0
+            ? { ...data.bounding_boxes[0], riskLevel: effectiveRisk }
+            : {
+              species: normSpecies,
+              label: normSpecies === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)',
+              riskLevel: effectiveRisk,
+              confidence: 0.9,
+              xPct: 16,
+              yPct: 14,
+              wPct: 68,
+              hPct: 72,
+            };
+
+          if (!trackerRef.current) trackerRef.current = new LiveAnimalTracker();
+          if (videoRef.current) {
+            trackerRef.current.initFromVideo(videoRef.current, initialBox);
           }
+          setBoundingBoxes([initialBox]);
           setSavedRecordId('');
           setLiveScanActive(false);
         } else {
+          trackerRef.current?.reset();
           setBoundingBoxes([]);
         }
       } catch (err) {
@@ -513,6 +509,26 @@ export function HealthScreeningPage() {
       window.clearInterval(interval);
     };
   }, [cameraState, liveScanActive, selectedAnimal, selectedAnimalId, session?.access_token, captureFrameFromVideo, isRecordingVideo]);
+
+  // ── 20 FPS Smooth Real-Time Bounding Box Tracking Loop ────────────────────
+  useEffect(() => {
+    if (cameraState !== 'on') return;
+
+    const trackTimer = window.setInterval(() => {
+      if (!trackerRef.current?.isActive() || !videoRef.current || document.hidden) return;
+      const updated = trackerRef.current.updateFromVideo(videoRef.current);
+      if (updated) {
+        setBoundingBoxes([updated]);
+      } else {
+        trackerRef.current.reset();
+        setBoundingBoxes([]);
+      }
+    }, 50);
+
+    return () => {
+      window.clearInterval(trackTimer);
+    };
+  }, [cameraState]);
 
   // ── Manual Snapshot Analysis ───────────────────────────────────────────────
   const handleSnapLiveCamera = async () => {
@@ -799,6 +815,7 @@ export function HealthScreeningPage() {
         // Automatically resume live scanning after saving the captured result
         window.setTimeout(() => {
           temporalBufferRef.current = [];
+          trackerRef.current?.reset();
           setBoundingBoxes([]);
           setSavedRecordId('');
           setAssessment(null);
@@ -867,6 +884,7 @@ export function HealthScreeningPage() {
               setSavedRecordId('');
               lastAutoSavedSigRef.current = '';
               temporalBufferRef.current = [];
+              trackerRef.current?.reset();
               setBoundingBoxes([]);
               setAssessment(null);
               setLiveScanActive(true);
@@ -1047,6 +1065,7 @@ export function HealthScreeningPage() {
                     style={{ borderColor: '#238b45', color: '#238b45' }}
                     onClick={() => {
                       temporalBufferRef.current = [];
+                      trackerRef.current?.reset();
                       setBoundingBoxes([]);
                       setSavedRecordId('');
                       setAssessment(null);

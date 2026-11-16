@@ -482,7 +482,8 @@
   position: absolute;
   border: 2.5px solid #22c55e;
   border-radius: 10px;
-  transition: all 0.28s ease-out;
+  transition: left 0.08s linear, top 0.08s linear, width 0.12s linear, height 0.12s linear, border-color 0.2s ease;
+  will-change: left, top;
 }
 
 .live-bbox-label {
