@@ -663,7 +663,7 @@ export function HealthScreeningPage() {
       const affectedAreaText =
         assessToSave.observedSymptoms.map((s) => s.category).join(', ') || null;
 
-      const payload = {
+      const payload: Record<string, any> = {
         user_id: user.id,
         animal_id: targetAnimal.id,
         prediction: assessToSave.riskLevel === 'NORMAL' ? 'normal_appearance' : 'possible_health_concern',
@@ -675,15 +675,17 @@ export function HealthScreeningPage() {
         recommendation: assessToSave.recommendedNextActions.join(' '),
         goat_detected: assessToSave.species === 'goat',
         detected_species: assessToSave.species,
-        scan_method: assessToSave.scanMethod,
-        evidence_quality: assessToSave.evidenceQuality,
-        vet_examination_recommended: assessToSave.vetExaminationRecommended,
-        symptoms: assessToSave.observedSymptoms,
-        frame_observations: assessToSave.frameObservations,
-        possible_conditions: assessToSave.possibleConditions,
-        follow_up_instructions: assessToSave.followUpInstructions,
-        follow_up_date: assessToSave.followUpDate,
+        scan_type: assessToSave.scanMethod,
         screening_source: assessToSave.scanMethod === 'video_scan' ? 'video_upload' : 'phone_camera',
+        indicators: {
+          symptoms: assessToSave.observedSymptoms,
+          frame_observations: assessToSave.frameObservations,
+          possible_conditions: assessToSave.possibleConditions,
+          evidence_quality: assessToSave.evidenceQuality,
+          vet_examination_recommended: assessToSave.vetExaminationRecommended,
+          follow_up_instructions: assessToSave.followUpInstructions,
+          follow_up_date: assessToSave.followUpDate,
+        },
       };
 
       const { data, error } = await supabase
