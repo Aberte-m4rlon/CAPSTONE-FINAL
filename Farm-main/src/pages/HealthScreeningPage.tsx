@@ -510,7 +510,7 @@ export function HealthScreeningPage() {
     };
   }, [cameraState, liveScanActive, selectedAnimal, selectedAnimalId, session?.access_token, captureFrameFromVideo, isRecordingVideo]);
 
-  // ── 20 FPS Smooth Real-Time Bounding Box Tracking Loop ────────────────────
+  // ── 30 FPS Fast & Smooth Real-Time Bounding Box Tracking Loop ───────────────
   useEffect(() => {
     if (cameraState !== 'on') return;
 
@@ -523,12 +523,93 @@ export function HealthScreeningPage() {
         trackerRef.current.reset();
         setBoundingBoxes([]);
       }
-    }, 50);
+    }, 33);
 
     return () => {
       window.clearInterval(trackTimer);
     };
   }, [cameraState]);
+
+  // ── Re-acquire New Head Automatically When Previous Animal Leaves Frame ────
+  useEffect(() => {
+    if (
+      cameraState !== 'on' ||
+      liveScanActive ||
+      isRecordingVideo ||
+      confirmationVideoMode ||
+      boundingBoxes.length > 0
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const searchForNewHead = async () => {
+      if (cancelled || !videoRef.current || isAnalyzingLiveRef.current || document.hidden) return;
+      if (trackerRef.current?.isActive()) return;
+
+      const { dataUrl, quality } = captureFrameFromVideo(videoRef.current);
+      if (!quality.isAcceptable) return;
+
+      isAnalyzingLiveRef.current = true;
+      try {
+        const res = await fetch('/api/health/screen', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+          },
+          body: JSON.stringify({
+            animalId: selectedAnimalId || undefined,
+            image: dataUrl,
+            scanMethod: 'live_camera',
+          }),
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (
+          !cancelled &&
+          data.animal_visible !== false &&
+          Array.isArray(data.bounding_boxes) &&
+          data.bounding_boxes.length > 0 &&
+          videoRef.current
+        ) {
+          const newBox: TrackedBox = {
+            ...data.bounding_boxes[0],
+            riskLevel: data.risk_level || 'NORMAL',
+          };
+          if (!trackerRef.current) trackerRef.current = new LiveAnimalTracker();
+          trackerRef.current.initFromVideo(videoRef.current, newBox);
+          setBoundingBoxes([newBox]);
+        }
+      } catch {
+        // Silent fail while searching for next head
+      } finally {
+        isAnalyzingLiveRef.current = false;
+      }
+    };
+
+    const quickTimer = window.setTimeout(() => {
+      void searchForNewHead();
+    }, 450);
+    const pollTimer = window.setInterval(() => {
+      void searchForNewHead();
+    }, 2400);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(quickTimer);
+      window.clearInterval(pollTimer);
+    };
+  }, [
+    cameraState,
+    liveScanActive,
+    isRecordingVideo,
+    confirmationVideoMode,
+    boundingBoxes.length,
+    selectedAnimalId,
+    session?.access_token,
+    captureFrameFromVideo,
+  ]);
 
   // ── Manual Snapshot Analysis ───────────────────────────────────────────────
   const handleSnapLiveCamera = async () => {

@@ -81,19 +81,21 @@ export class LiveAnimalTracker {
 
     const prevGx = (this.currentBox.xPct / 100) * GRID_W;
     const prevGy = (this.currentBox.yPct / 100) * GRID_H;
-    const gw = Math.max(4, (this.currentBox.wPct / 100) * GRID_W);
-    const gh = Math.max(4, (this.currentBox.hPct / 100) * GRID_H);
+    const prevGw = Math.max(4, (this.currentBox.wPct / 100) * GRID_W);
+    const prevGh = Math.max(4, (this.currentBox.hPct / 100) * GRID_H);
 
-    const maxGx = Math.max(0, GRID_W - gw);
-    const maxGy = Math.max(0, GRID_H - gh);
+    const maxGx = Math.max(0, GRID_W - prevGw);
+    const maxGy = Math.max(0, GRID_H - prevGh);
 
-    // Stage 1: Coarse search across a wide neighborhood (+-28% of frame)
+    // Stage 1: Wide coarse search (+-36% of frame) to follow fast animal movement
     let bestGx = prevGx;
     let bestGy = prevGy;
+    let bestGw = prevGw;
+    let bestGh = prevGh;
     let bestScore = -1;
 
-    const searchRadiusX = Math.round(GRID_W * 0.28);
-    const searchRadiusY = Math.round(GRID_H * 0.28);
+    const searchRadiusX = Math.round(GRID_W * 0.36);
+    const searchRadiusY = Math.round(GRID_H * 0.36);
 
     const startX = Math.max(0, Math.round(prevGx - searchRadiusX));
     const endX = Math.min(maxGx, Math.round(prevGx + searchRadiusX));
@@ -102,7 +104,7 @@ export class LiveAnimalTracker {
 
     for (let cy = startY; cy <= endY; cy += 3) {
       for (let cx = startX; cx <= endX; cx += 3) {
-        const score = this.scoreCandidate(frameData, cx, cy, gw, gh, prevGx, prevGy);
+        const score = this.scoreCandidate(frameData, cx, cy, prevGw, prevGh, prevGx, prevGy);
         if (score > bestScore) {
           bestScore = score;
           bestGx = cx;
@@ -111,7 +113,7 @@ export class LiveAnimalTracker {
       }
     }
 
-    // Stage 2: Fine 1-pixel search around best coarse position
+    // Stage 2: Fine 1-pixel position search around best coarse match
     const fineStartX = Math.max(0, Math.round(bestGx - 3));
     const fineEndX = Math.min(maxGx, Math.round(bestGx + 3));
     const fineStartY = Math.max(0, Math.round(bestGy - 3));
@@ -119,7 +121,7 @@ export class LiveAnimalTracker {
 
     for (let cy = fineStartY; cy <= fineEndY; cy += 1) {
       for (let cx = fineStartX; cx <= fineEndX; cx += 1) {
-        const score = this.scoreCandidate(frameData, cx, cy, gw, gh, prevGx, prevGy);
+        const score = this.scoreCandidate(frameData, cx, cy, prevGw, prevGh, prevGx, prevGy);
         if (score > bestScore) {
           bestScore = score;
           bestGx = cx;
@@ -128,10 +130,39 @@ export class LiveAnimalTracker {
       }
     }
 
-    // If match confidence is very low, target may have left the frame
-    if (bestScore < 0.72) {
+    // Stage 3: Multi-scale search so box shrinks when camera moves away & grows when closer
+    const centerX = bestGx + prevGw / 2;
+    const centerY = bestGy + prevGh / 2;
+    const minDimW = GRID_W * 0.06;
+    const maxDimW = GRID_W * 0.72;
+    const minDimH = GRID_H * 0.06;
+    const maxDimH = GRID_H * 0.72;
+    const scales = [0.84, 0.92, 1.0, 1.09, 1.18];
+
+    let bestScaleScore = bestScore;
+    for (const s of scales) {
+      if (s === 1.0) continue;
+      const candW = Math.min(maxDimW, Math.max(minDimW, prevGw * s));
+      const candH = Math.min(maxDimH, Math.max(minDimH, prevGh * s));
+      const candX = Math.max(0, Math.min(GRID_W - candW, centerX - candW / 2));
+      const candY = Math.max(0, Math.min(GRID_H - candH, centerY - candH / 2));
+      const rawScore = this.scoreCandidate(frameData, candX, candY, candW, candH, prevGx, prevGy);
+      // Small regularization so scale only shifts when it genuinely improves head fit
+      const scaleScore = rawScore - Math.abs(s - 1) * 0.012;
+      if (scaleScore > bestScaleScore) {
+        bestScaleScore = scaleScore;
+        bestScore = rawScore;
+        bestGx = candX;
+        bestGy = candY;
+        bestGw = candW;
+        bestGh = candH;
+      }
+    }
+
+    // Disappear promptly when the animal leaves the frame so scanner can search for another head
+    if (bestScore < 0.77) {
       this.lostFrames += 1;
-      if (this.lostFrames > 14) {
+      if (this.lostFrames >= 5) {
         return null;
       }
       return this.currentBox;
@@ -139,24 +170,41 @@ export class LiveAnimalTracker {
 
     this.lostFrames = 0;
 
-    // Convert back to percentages and apply deadband + EMA smoothing for zero jitter
+    // Convert back to percentages and apply adaptive EMA smoothing (fast on quick motion, steady when still)
     const rawXPct = (bestGx / GRID_W) * 100;
     const rawYPct = (bestGy / GRID_H) * 100;
+    const rawWPct = (bestGw / GRID_W) * 100;
+    const rawHPct = (bestGh / GRID_H) * 100;
 
-    const dx = Math.abs(rawXPct - this.currentBox.xPct) < 0.65 ? 0 : rawXPct - this.currentBox.xPct;
-    const dy = Math.abs(rawYPct - this.currentBox.yPct) < 0.65 ? 0 : rawYPct - this.currentBox.yPct;
+    const dxRaw = rawXPct - this.currentBox.xPct;
+    const dyRaw = rawYPct - this.currentBox.yPct;
+    const dwRaw = rawWPct - this.currentBox.wPct;
+    const dhRaw = rawHPct - this.currentBox.hPct;
 
-    const alpha = 0.34;
+    const moveMag = Math.hypot(dxRaw, dyRaw);
+    const dx = Math.abs(dxRaw) < 0.35 ? 0 : dxRaw;
+    const dy = Math.abs(dyRaw) < 0.35 ? 0 : dyRaw;
+    const dw = Math.abs(dwRaw) < 0.35 ? 0 : dwRaw;
+    const dh = Math.abs(dhRaw) < 0.35 ? 0 : dhRaw;
+
+    const posAlpha = Math.min(0.84, 0.38 + moveMag * 0.045);
+    const sizeAlpha = 0.36;
+
+    const nextW = Math.max(6, Math.min(72, this.currentBox.wPct + dw * sizeAlpha));
+    const nextH = Math.max(6, Math.min(72, this.currentBox.hPct + dh * sizeAlpha));
+
     this.currentBox = {
       ...this.currentBox,
-      xPct: Math.max(0, Math.min(100 - this.currentBox.wPct, this.currentBox.xPct + dx * alpha)),
-      yPct: Math.max(0, Math.min(100 - this.currentBox.hPct, this.currentBox.yPct + dy * alpha)),
+      xPct: Math.max(0, Math.min(100 - nextW, this.currentBox.xPct + dx * posAlpha)),
+      yPct: Math.max(0, Math.min(100 - nextH, this.currentBox.yPct + dy * posAlpha)),
+      wPct: nextW,
+      hPct: nextH,
     };
 
-    // Gentle online appearance adaptation when confidence is very high
-    if (bestScore > 0.89) {
-      const fresh = this.extractFeatureGrid(frameData, bestGx, bestGy, gw, gh);
-      const adapt = 0.04;
+    // Gentle online appearance adaptation when confidence is high
+    if (bestScore > 0.88) {
+      const fresh = this.extractFeatureGrid(frameData, bestGx, bestGy, bestGw, bestGh);
+      const adapt = 0.06;
       for (let i = 0; i < this.template.length; i += 1) {
         this.template[i] = this.template[i] * (1 - adapt) + fresh[i] * adapt;
       }
@@ -225,6 +273,6 @@ export class LiveAnimalTracker {
     const similarity = 1 - sad / (SAMPLE_COLS * SAMPLE_ROWS * 3 * 255);
     // Tiny stability bias toward previous location to prevent micro-jitter when stationary
     const distNorm = (Math.abs(gx - prevGx) + Math.abs(gy - prevGy)) / (GRID_W + GRID_H);
-    return similarity - distNorm * 0.035;
+    return similarity - distNorm * 0.018;
   }
 }
