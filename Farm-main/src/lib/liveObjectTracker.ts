@@ -15,8 +15,8 @@ export interface TrackedBox {
   hPct: number;
 }
 
-const GRID_W = 128;
-const GRID_H = 96;
+const GRID_W = 160;
+const GRID_H = 120;
 const SAMPLE_COLS = 8;
 const SAMPLE_ROWS = 8;
 
@@ -58,8 +58,8 @@ export class LiveAnimalTracker {
 
     const gx = (box.xPct / 100) * GRID_W;
     const gy = (box.yPct / 100) * GRID_H;
-    const gw = Math.max(8, (box.wPct / 100) * GRID_W);
-    const gh = Math.max(8, (box.hPct / 100) * GRID_H);
+    const gw = Math.max(4, (box.wPct / 100) * GRID_W);
+    const gh = Math.max(4, (box.hPct / 100) * GRID_H);
 
     this.template = this.extractFeatureGrid(frameData, gx, gy, gw, gh);
     this.currentBox = { ...box };
@@ -81,8 +81,8 @@ export class LiveAnimalTracker {
 
     const prevGx = (this.currentBox.xPct / 100) * GRID_W;
     const prevGy = (this.currentBox.yPct / 100) * GRID_H;
-    const gw = Math.max(8, (this.currentBox.wPct / 100) * GRID_W);
-    const gh = Math.max(8, (this.currentBox.hPct / 100) * GRID_H);
+    const gw = Math.max(4, (this.currentBox.wPct / 100) * GRID_W);
+    const gh = Math.max(4, (this.currentBox.hPct / 100) * GRID_H);
 
     const maxGx = Math.max(0, GRID_W - gw);
     const maxGy = Math.max(0, GRID_H - gh);
@@ -173,11 +173,11 @@ export class LiveAnimalTracker {
     gh: number,
   ): Float32Array {
     const out = new Float32Array(SAMPLE_COLS * SAMPLE_ROWS * 3);
-    // Inset by 10% to focus on the animal body rather than background edges
-    const insetX = gx + gw * 0.1;
-    const insetY = gy + gh * 0.1;
-    const innerW = gw * 0.8;
-    const innerH = gh * 0.8;
+    // Inset by 5% to preserve tight head/face features without background edges
+    const insetX = gx + gw * 0.05;
+    const insetY = gy + gh * 0.05;
+    const innerW = gw * 0.9;
+    const innerH = gh * 0.9;
 
     let idx = 0;
     for (let r = 0; r < SAMPLE_ROWS; r += 1) {
@@ -204,10 +204,10 @@ export class LiveAnimalTracker {
   ): number {
     if (!this.template) return 0;
 
-    const insetX = gx + gw * 0.1;
-    const insetY = gy + gh * 0.1;
-    const innerW = gw * 0.8;
-    const innerH = gh * 0.8;
+    const insetX = gx + gw * 0.05;
+    const insetY = gy + gh * 0.05;
+    const innerW = gw * 0.9;
+    const innerH = gh * 0.9;
 
     let sad = 0;
     let idx = 0;

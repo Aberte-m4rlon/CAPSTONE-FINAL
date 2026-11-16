@@ -154,6 +154,7 @@ export function HealthScreeningPage() {
   const [cameraState, setCameraState] = useState<'starting' | 'on' | 'off' | 'error'>('starting');
   const [cameraError, setCameraError] = useState('');
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
+  const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null);
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
 
@@ -463,26 +464,19 @@ export function HealthScreeningPage() {
 
         setAssessment(consolidatedAssessment);
 
-        // Lock real-time object tracker onto the detected animal
+        // Lock real-time object tracker onto the detected animal's head
         if (data.animal_visible !== false && normSpecies !== 'unknown' && normalizedQuality !== 'insufficient') {
-          const initialBox: TrackedBox = Array.isArray(data.bounding_boxes) && data.bounding_boxes.length > 0
-            ? { ...data.bounding_boxes[0], riskLevel: effectiveRisk }
-            : {
-              species: normSpecies,
-              label: normSpecies === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)',
-              riskLevel: effectiveRisk,
-              confidence: 0.9,
-              xPct: 16,
-              yPct: 14,
-              wPct: 68,
-              hPct: 72,
-            };
-
-          if (!trackerRef.current) trackerRef.current = new LiveAnimalTracker();
-          if (videoRef.current) {
-            trackerRef.current.initFromVideo(videoRef.current, initialBox);
+          if (Array.isArray(data.bounding_boxes) && data.bounding_boxes.length > 0) {
+            const initialBox: TrackedBox = { ...data.bounding_boxes[0], riskLevel: effectiveRisk };
+            if (!trackerRef.current) trackerRef.current = new LiveAnimalTracker();
+            if (videoRef.current) {
+              trackerRef.current.initFromVideo(videoRef.current, initialBox);
+            }
+            setBoundingBoxes([initialBox]);
+          } else {
+            trackerRef.current?.reset();
+            setBoundingBoxes([]);
           }
-          setBoundingBoxes([initialBox]);
           setSavedRecordId('');
           setLiveScanActive(false);
         } else {
@@ -923,12 +917,21 @@ export function HealthScreeningPage() {
       <div className="health-screen-grid">
         {/* Left Column: Live Camera & Collapsible Capture Tools */}
         <div className="health-scanner-stage">
-          <div className="health-camera-container">
+          <div
+            className="health-camera-container"
+            style={cameraState === 'on' && videoAspectRatio ? { aspectRatio: String(videoAspectRatio) } : undefined}
+          >
             <video
               ref={videoRef}
               autoPlay
               muted
               playsInline
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                if (v.videoWidth > 0 && v.videoHeight > 0) {
+                  setVideoAspectRatio(v.videoWidth / v.videoHeight);
+                }
+              }}
               className={`health-camera-video ${cameraState === 'on' ? 'visible' : 'hidden'}`}
             />
 
