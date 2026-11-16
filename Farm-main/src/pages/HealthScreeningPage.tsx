@@ -299,7 +299,7 @@ export function HealthScreeningPage() {
       throw new Error('Hintaying luminaw ang camera preview bago kumuha.');
     }
 
-    const scale = Math.min(1, 960 / videoElement.videoWidth);
+    const scale = Math.min(1, 540 / videoElement.videoWidth);
     canvas.width = Math.max(1, Math.round(videoElement.videoWidth * scale));
     canvas.height = Math.max(1, Math.round(videoElement.videoHeight * scale));
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -307,7 +307,7 @@ export function HealthScreeningPage() {
 
     context.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
     const quality = evaluateFrameQuality(context, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.80);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.74);
 
     return { dataUrl, quality };
   }, []);
@@ -322,8 +322,7 @@ export function HealthScreeningPage() {
       return;
     }
 
-    // Scan every 2.5 seconds
-    const interval = window.setInterval(async () => {
+    const runSingleLiveScan = async () => {
       if (isAnalyzingLiveRef.current || !videoRef.current || isRecordingVideo) return;
       if (document.hidden) return; // Pause when tab is backgrounded
 
@@ -364,9 +363,13 @@ export function HealthScreeningPage() {
         const normalizedQuality: 'high' | 'moderate' | 'limited' | 'insufficient' =
           rawQuality === 'high' ? 'high' : rawQuality === 'limited' || rawQuality === 'low' ? 'limited' : rawQuality === 'insufficient' ? 'insufficient' : 'moderate';
 
+        const rawSpecies = data.detected_species || data.species;
+        const normSpecies: 'goat' | 'sheep' | 'unknown' =
+          rawSpecies === 'sheep' ? 'sheep' : rawSpecies === 'goat' ? 'goat' : 'unknown';
+
         const newObs: TemporalObservation = {
           timestamp: Date.now(),
-          species: data.detected_species === 'sheep' ? 'sheep' : data.detected_species === 'goat' ? 'goat' : 'unknown',
+          species: normSpecies,
           riskLevel: data.risk_level || 'NORMAL',
           symptoms: data.observed_symptoms || [],
           possibleConditions: data.possible_conditions_detailed || [],
@@ -380,8 +383,7 @@ export function HealthScreeningPage() {
         temporalBufferRef.current = updatedBuffer;
 
         // Temporal Consistency Check:
-        // A symptom must persist across at least 2 observations to be confirmed
-        // This eliminates transient glitches like camera focus shift or quick blink
+        // Confirm symptoms that persist across >= 2 frames OR have high visual confidence (>= 0.85)
         const candidateSymptoms = newObs.symptoms;
         const confirmedSymptoms: VetObservedSymptom[] = [];
 
@@ -390,7 +392,7 @@ export function HealthScreeningPage() {
             const occurrences = updatedBuffer.filter((obs) =>
               obs.symptoms.some((s) => s.category === sym.category || s.tagalog === sym.tagalog),
             ).length;
-            if (occurrences >= 2) {
+            if (occurrences >= 2 || (typeof sym.confidence === 'number' && sym.confidence >= 0.85)) {
               confirmedSymptoms.push(sym);
             }
           });
@@ -402,7 +404,7 @@ export function HealthScreeningPage() {
           const hasSevere = confirmedSymptoms.some((s) => s.severity === 'severe');
           const hasModerate = confirmedSymptoms.some((s) => s.severity === 'moderate');
           effectiveRisk = hasSevere ? 'HIGH RISK' : hasModerate ? 'MODERATE RISK' : 'LOW RISK';
-          if (newObs.riskLevel === 'EMERGENCY' && updatedBuffer.filter((o) => o.riskLevel === 'EMERGENCY').length >= 2) {
+          if (newObs.riskLevel === 'EMERGENCY') {
             effectiveRisk = 'EMERGENCY';
           }
         }
@@ -416,7 +418,7 @@ export function HealthScreeningPage() {
         // Build consolidated VetAssessment
         const consolidatedAssessment: VetAssessment = {
           animalId: selectedAnimalId || 'unassigned',
-          animalName: selectedAnimal ? selectedAnimal.name : 'Hindi Pa Nakatalaga',
+          animalName: selectedAnimal ? selectedAnimal.name : 'Pangkalahatang Pagsusuri',
           species: newObs.species,
           scanDate: new Date().toISOString(),
           scanMethod: 'live_camera',
@@ -429,8 +431,8 @@ export function HealthScreeningPage() {
               timestampSec: 0,
               timestampLabel: obsTime,
               symptoms: confirmedSymptoms.map((s) => s.tagalog),
-              confidence: 0.9,
-              sharpnessScore: 0.85,
+              confidence: 0.92,
+              sharpnessScore: 0.88,
             },
           ],
           possibleConditions: effectiveRisk === 'NORMAL' ? [] : newObs.possibleConditions,
@@ -440,12 +442,19 @@ export function HealthScreeningPage() {
           followUpDate: data.follow_up_date || null,
           analysisModel: data.analysis_model || 'ai-veterinary-vision',
           imageUrl: dataUrl,
+          insufficientEvidenceMessage:
+            data.insufficient_evidence_message || (normalizedQuality === 'insufficient' ? data.concern : null),
         };
 
         setAssessment(consolidatedAssessment);
 
-        // Automatic background save when an animal is selected and observation is confirmed (at least 2 frames)
-        if (selectedAnimal && updatedBuffer.length >= 2) {
+        // Automatic background save when a real animal is visible and an animal profile is selected
+        if (
+          selectedAnimal &&
+          data.animal_visible !== false &&
+          normSpecies !== 'unknown' &&
+          normalizedQuality !== 'insufficient'
+        ) {
           const sig = `${selectedAnimal.id}:${effectiveRisk}:${confirmedSymptoms.map((s) => s.tagalog).sort().join('|')}`;
           if (lastAutoSavedSigRef.current !== sig) {
             lastAutoSavedSigRef.current = sig;
@@ -457,10 +466,18 @@ export function HealthScreeningPage() {
       } finally {
         isAnalyzingLiveRef.current = false;
       }
-    }, 2500);
+    };
+
+    const initialTimeout = window.setTimeout(() => {
+      void runSingleLiveScan();
+    }, 1200);
+    const interval = window.setInterval(() => {
+      void runSingleLiveScan();
+    }, 4000);
 
     liveScanTimerRef.current = interval;
     return () => {
+      window.clearTimeout(initialTimeout);
       window.clearInterval(interval);
     };
   }, [cameraState, liveScanActive, selectedAnimal, selectedAnimalId, session?.access_token, captureFrameFromVideo, isRecordingVideo]);
@@ -616,12 +633,13 @@ export function HealthScreeningPage() {
       const normalizedQuality: 'high' | 'moderate' | 'limited' | 'insufficient' =
         rawQuality === 'high' ? 'high' : rawQuality === 'limited' || rawQuality === 'low' ? 'limited' : rawQuality === 'insufficient' ? 'insufficient' : 'moderate';
 
+      const rawSpecies = data.detected_species || data.species;
       const normSpecies: 'goat' | 'sheep' | 'unknown' =
-        data.detected_species === 'sheep' ? 'sheep' : data.detected_species === 'goat' ? 'goat' : 'unknown';
+        rawSpecies === 'sheep' ? 'sheep' : rawSpecies === 'goat' ? 'goat' : 'unknown';
 
       const newAssessment: VetAssessment = {
         animalId: selectedAnimalId || 'unassigned',
-        animalName: selectedAnimal ? selectedAnimal.name : 'Hindi Pa Nakatalaga',
+        animalName: selectedAnimal ? selectedAnimal.name : 'Pangkalahatang Pagsusuri',
         species: normSpecies,
         scanDate: new Date().toISOString(),
         scanMethod: payload.scanMethod as any,
@@ -636,6 +654,8 @@ export function HealthScreeningPage() {
         followUpDate: data.follow_up_date || null,
         analysisModel: data.analysis_model || 'ai-veterinary-vision',
         imageUrl: payload.image || payload.frames?.[0]?.image || null,
+        insufficientEvidenceMessage:
+          data.insufficient_evidence_message || (normalizedQuality === 'insufficient' ? data.concern : null),
       };
 
       setAssessment(newAssessment);
@@ -643,8 +663,8 @@ export function HealthScreeningPage() {
       setManualStatusText('Kumpleto ang pagsusuri!');
       toast(`Kumpleto ang pagsusuri: ${newAssessment.riskLevel}`, 'success');
 
-      // If an animal is already selected, automatically save
-      if (selectedAnimal) {
+      // If an animal is already selected and a real animal is visible, automatically save
+      if (selectedAnimal && data.animal_visible !== false && normSpecies !== 'unknown' && normalizedQuality !== 'insufficient') {
         await handleSaveAssessment(newAssessment, selectedAnimal);
       }
     } catch (err) {
