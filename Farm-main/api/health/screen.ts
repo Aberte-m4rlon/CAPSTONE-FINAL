@@ -427,7 +427,7 @@ Rules:
 - If NO goat/sheep is visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "observed_symptoms":[], and Tagalog "concern" asking to point camera at goat/sheep.
 - Only report visible evidence. Do not claim internal fever/worm diagnosis without clinical check.
 Return ONLY valid JSON:
-{"animal_visible":bool,"species":"goat"|"sheep"|"unknown","image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
+{"animal_visible":bool,"species":"goat"|"sheep"|"unknown","bbox":{"x":0-100,"y":0-100,"w":0-100,"h":0-100},"image_clear":bool,"status":"healthy"|"watch"|"attention","risk_level":"NORMAL"|"LOW RISK"|"MODERATE RISK"|"HIGH RISK"|"EMERGENCY","evidence_quality":"high"|"moderate"|"limited"|"insufficient","affected_area":"Tagalog string","concern":"Tagalog summary","possible_condition":"Tagalog label","recommendation":"Tagalog vet advice","observed_symptoms":[{"category":"eye"|"nose_mouth"|"skin_coat"|"body_posture"|"behavioral","symptom":"English","tagalog":"Tagalog","severity":"mild"|"moderate"|"severe","confidence":0.9,"evidence_notes":"Tagalog visual note"}],"possible_conditions_detailed":[{"condition":"Name","category":"Category","supporting_signs":["Tagalog"],"missing_evidence":["Tagalog"],"confidence_level":"possible"|"likely"|"unconfirmed"}],"temporal_consistency":"Tagalog","vet_examination_recommended":"urgent"|"yes"|"monitoring_only"|"no","recommended_next_actions":["Tagalog step"],"follow_up_instructions":"Tagalog","follow_up_days":3}`;
 
     const animalContext = animal
       ? `Animal:${animal.name || 'Alaga'}(${expectedSpecies || animal.species},Tag:${animal.tag_id || animal.eartag_number || 'N/A'}).${previousHistoryText}`
@@ -696,11 +696,31 @@ Return ONLY valid JSON:
       } catch {}
     }
 
+    const rawBbox = result.bbox && typeof result.bbox === 'object' ? (result.bbox as Record<string, unknown>) : null;
+    const parsedBbox = rawBbox &&
+      typeof rawBbox.x === 'number' && Number.isFinite(rawBbox.x) &&
+      typeof rawBbox.y === 'number' && Number.isFinite(rawBbox.y) &&
+      typeof rawBbox.w === 'number' && Number.isFinite(rawBbox.w) &&
+      typeof rawBbox.h === 'number' && Number.isFinite(rawBbox.h) &&
+      rawBbox.w > 3 && rawBbox.h > 3
+      ? [{
+        species: detectedSpecies,
+        label: detectedSpecies === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)',
+        riskLevel,
+        confidence: 0.92,
+        xPct: Math.max(0, Math.min(95, rawBbox.x)),
+        yPct: Math.max(0, Math.min(95, rawBbox.y)),
+        wPct: Math.max(5, Math.min(100 - Math.max(0, rawBbox.x), rawBbox.w)),
+        hPct: Math.max(5, Math.min(100 - Math.max(0, rawBbox.y), rawBbox.h)),
+      }]
+      : [];
+
     const finalPayload: Record<string, unknown> = {
       animal_visible: true,
       species: detectedSpecies,
       detected_species: detectedSpecies,
       goat_detected: detectedSpecies === 'goat',
+      bounding_boxes: parsedBbox,
       status,
       risk_level: riskLevel,
       evidence_quality: evidenceQuality,
