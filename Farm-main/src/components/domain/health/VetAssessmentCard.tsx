@@ -55,6 +55,7 @@ export function VetAssessmentCard({
 }: VetAssessmentCardProps) {
   const [selectedFrameIndex, setSelectedFrameIndex] = useState<number | null>(null);
   const [showActions, setShowActions] = useState(false);
+  const [showEvidenceDetails, setShowEvidenceDetails] = useState(false);
 
   const statusPillStyle = (status?: VetAssessmentStatus) => {
     switch (status) {
@@ -240,85 +241,135 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* ── Explanation of Findings ── */}
-      {assessment.explanation && (
-        <div className="vet-explanation-box">
-          <strong>Paliwanag ng Pagsusuri:</strong> {assessment.explanation}
-        </div>
-      )}
-
-      {/* ── Initial Captured Photo, Initial Observations & Collected Photos/Videos ── */}
-      {(initialPhotoSrc ||
+      {/* ── Collapsible Longer Explanation, Captured Evidence & Timeline ── */}
+      {(assessment.explanation ||
+        initialPhotoSrc ||
         initialObsList.length > 0 ||
         (assessment.evidenceCollected && assessment.evidenceCollected.length > 0) ||
-        (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0)) && (
-        <div className="vet-movement-summary-grid">
-          {initialPhotoSrc && (
-            <div className="vet-mini-section vet-initial-photo-card">
-              <h4>Unang Nakuhang Larawan (Initial Captured Photo)</h4>
-              <img
-                src={initialPhotoSrc}
-                alt="Initial captured animal photo"
-                className="vet-evidence-thumb-main"
-              />
-            </div>
-          )}
-          {initialObsList.length > 0 && (
-            <div className="vet-mini-section">
-              <h4>Mga Paunang Obserbasyon (Initial Observations)</h4>
-              <ul>
-                {initialObsList.map((obs, idx) => (
-                  <li key={idx}>{obs}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {assessment.evidenceCollected && assessment.evidenceCollected.length > 0 && (
-            <div className="vet-mini-section">
-              <h4>Nakolektang Dagdag na Larawan at Video Evidence</h4>
-              <div className="vet-collected-media-grid">
-                {assessment.evidenceCollected.map((ev, idx) => (
-                  <div key={idx} className="vet-collected-media-item">
-                    <div className="vet-collected-media-head">
-                      <span className={`vet-media-badge ${ev.captureFormat === 'photo' ? 'photo' : 'video'}`}>
-                        {ev.captureFormat === 'photo' ? <Camera size={11} /> : <Video size={11} />}
-                        {ev.captureFormat === 'photo' ? 'PHOTO' : 'VIDEO'}
-                      </span>
-                      <strong>{ev.title}</strong>
-                    </div>
-                    {ev.previewUrl && ev.captureFormat === 'photo' && (
-                      <img src={ev.previewUrl} alt={ev.title} className="vet-collected-thumb" />
-                    )}
-                    {ev.captureFormat === 'video' && (
-                      <span className="vet-collected-meta">
-                        {ev.durationSec ? `${ev.durationSec}s` : '15–30s'} · {ev.frameCount || 6} analyzed frames
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0 && (
-            <div className="vet-mini-section">
-              <h4>Resulta ng AI Video Analysis (Video Findings)</h4>
-              <ul>
-                {assessment.videoAnalysisFindings.map((f, idx) => (
-                  <li key={idx}>{f}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
+        (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0) ||
+        (assessment.frameObservations && assessment.frameObservations.length > 1)) && (
+        <div className="vet-collapsible-details">
+          <button
+            type="button"
+            className="vet-details-toggle-btn"
+            onClick={() => setShowEvidenceDetails((prev) => !prev)}
+          >
+            <span>
+              {showEvidenceDetails ? 'Itago ang Paliwanag at Nakolektang Ebidensya' : 'Tingnan ang Paliwanag at Nakolektang Ebidensya'}
+            </span>
+            {showEvidenceDetails ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          </button>
 
-      {/* ── Initial vs Video-Confirmed Findings (Distinguishable) ── */}
-      {assessment.isVideoReassessment && assessment.initialObservedSymptoms && assessment.initialObservedSymptoms.length > 0 && (
-        <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 12 }}>
-          <h3 className="vet-section-heading">
-            <Camera size={15} /> Paunang Nakitang Sintomas (Initial Screening)
-          </h3>
-          {renderSymptomCards(assessment.initialObservedSymptoms)}
+          {showEvidenceDetails && (
+            <div className="vet-details-body">
+              {assessment.explanation && (
+                <div className="vet-explanation-box">
+                  <strong>Paliwanag ng Pagsusuri:</strong> {assessment.explanation}
+                </div>
+              )}
+
+              {(initialPhotoSrc ||
+                initialObsList.length > 0 ||
+                (assessment.evidenceCollected && assessment.evidenceCollected.length > 0) ||
+                (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0)) && (
+                <div className="vet-movement-summary-grid">
+                  {initialPhotoSrc && (
+                    <div className="vet-mini-section vet-initial-photo-card">
+                      <h4>Unang Nakuhang Larawan (Initial Captured Photo)</h4>
+                      <img
+                        src={initialPhotoSrc}
+                        alt="Initial captured animal photo"
+                        className="vet-evidence-thumb-main"
+                      />
+                    </div>
+                  )}
+                  {initialObsList.length > 0 && (
+                    <div className="vet-mini-section">
+                      <h4>Mga Paunang Obserbasyon (Initial Observations)</h4>
+                      <ul>
+                        {initialObsList.map((obs, idx) => (
+                          <li key={idx}>{obs}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {assessment.evidenceCollected && assessment.evidenceCollected.length > 0 && (
+                    <div className="vet-mini-section">
+                      <h4>Nakolektang Dagdag na Larawan at Video Evidence</h4>
+                      <div className="vet-collected-media-grid">
+                        {assessment.evidenceCollected.map((ev, idx) => (
+                          <div key={idx} className="vet-collected-media-item">
+                            <div className="vet-collected-media-head">
+                              <span className={`vet-media-badge ${ev.captureFormat === 'photo' ? 'photo' : 'video'}`}>
+                                {ev.captureFormat === 'photo' ? <Camera size={11} /> : <Video size={11} />}
+                                {ev.captureFormat === 'photo' ? 'PHOTO' : 'VIDEO'}
+                              </span>
+                              <strong>{ev.title}</strong>
+                            </div>
+                            {ev.previewUrl && ev.captureFormat === 'photo' && (
+                              <img src={ev.previewUrl} alt={ev.title} className="vet-collected-thumb" />
+                            )}
+                            {ev.captureFormat === 'video' && (
+                              <span className="vet-collected-meta">
+                                {ev.durationSec ? `${ev.durationSec}s` : '15–30s'} · {ev.frameCount || 6} analyzed frames
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0 && (
+                    <div className="vet-mini-section">
+                      <h4>Resulta ng AI Video Analysis (Video Findings)</h4>
+                      <ul>
+                        {assessment.videoAnalysisFindings.map((f, idx) => (
+                          <li key={idx}>{f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {assessment.isVideoReassessment && assessment.initialObservedSymptoms && assessment.initialObservedSymptoms.length > 0 && (
+                <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 10 }}>
+                  <h3 className="vet-section-heading">
+                    <Camera size={15} /> Paunang Nakitang Sintomas (Initial Screening)
+                  </h3>
+                  {renderSymptomCards(assessment.initialObservedSymptoms)}
+                </div>
+              )}
+
+              {assessment.frameObservations && assessment.frameObservations.length > 1 && (
+                <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 10 }}>
+                  <h3 className="vet-section-heading">
+                    <Video size={15} /> Video Observation Timeline ({assessment.frameObservations.length} frames)
+                  </h3>
+                  <div className="vet-timeline-scroll">
+                    {assessment.frameObservations.map((frame: VetFrameObservation, idx: number) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setSelectedFrameIndex(idx)}
+                        className="vet-timeline-btn"
+                        style={{
+                          border: selectedFrameIndex === idx ? '2px solid #238b45' : '1px solid var(--border, rgba(0,0,0,0.1))',
+                          background: selectedFrameIndex === idx ? 'rgba(35,139,69,0.08)' : 'var(--surface-raised, rgba(0,0,0,0.02))',
+                        }}
+                      >
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#238b45' }}>{frame.timestampLabel}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text, #1e293b)', marginTop: 2 }}>Frame {idx + 1}</div>
+                        <div style={{ fontSize: 10, color: 'var(--text-secondary, #64748b)' }}>
+                          {frame.symptoms.length > 0 ? `${frame.symptoms.length} sign(s)` : 'Clear'}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -326,7 +377,7 @@ export function VetAssessmentCard({
       <div>
         <h3 className="vet-section-heading">
           {assessment.isVideoReassessment ? <Video size={15} /> : <Stethoscope size={15} />}
-          {assessment.isVideoReassessment ? ' Mga Nakumpirmang Obserbasyon sa Video (Video Findings)' : ' Mga Nakikitang Sintomas (Observable Signs)'}
+          {assessment.isVideoReassessment ? ' Mga Nakumpirmang Obserbasyon (Confirmed Findings)' : ' Mga Nakikitang Sintomas (Observable Signs)'}
         </h3>
         {assessment.observedSymptoms.length === 0 ? (
           <div className="vet-clean-state">
@@ -337,35 +388,6 @@ export function VetAssessmentCard({
           renderSymptomCards(assessment.observedSymptoms)
         )}
       </div>
-
-      {/* ── Multi-frame Video Observation Timeline (if present) ── */}
-      {assessment.frameObservations && assessment.frameObservations.length > 1 && (
-        <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 14 }}>
-          <h3 className="vet-section-heading">
-            <Video size={15} /> Video Observation Timeline ({assessment.frameObservations.length} frames)
-          </h3>
-          <div className="vet-timeline-scroll">
-            {assessment.frameObservations.map((frame: VetFrameObservation, idx: number) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setSelectedFrameIndex(idx)}
-                className="vet-timeline-btn"
-                style={{
-                  border: selectedFrameIndex === idx ? '2px solid #238b45' : '1px solid var(--border, rgba(0,0,0,0.1))',
-                  background: selectedFrameIndex === idx ? 'rgba(35,139,69,0.08)' : 'var(--surface-raised, rgba(0,0,0,0.02))',
-                }}
-              >
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#238b45' }}>{frame.timestampLabel}</div>
-                <div style={{ fontSize: 11, color: 'var(--text, #1e293b)', marginTop: 2 }}>Frame {idx + 1}</div>
-                <div style={{ fontSize: 10, color: 'var(--text-secondary, #64748b)' }}>
-                  {frame.symptoms.length > 0 ? `${frame.symptoms.length} sign(s)` : 'Clear'}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* ── Possible Conditions to Consider with Mandatory Video Confirmation ── */}
       {assessment.possibleConditions.length > 0 && (

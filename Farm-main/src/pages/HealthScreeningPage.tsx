@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   AlertTriangle,
   Camera,
   CameraOff,
@@ -10,13 +9,11 @@ import {
   ChevronUp,
   Film,
   Image as ImageIcon,
-  ListChecks,
   RefreshCw,
   ScanEye,
   SlidersHorizontal,
   Sparkles,
   Square,
-  Stethoscope,
   Upload,
   Video,
   X,
@@ -1446,49 +1443,81 @@ export function HealthScreeningPage() {
     void startCamera('', nextFacing);
   };
 
+  // Single concise status string for the minimal camera-first UI
+  const compactStatusText = useMemo(() => {
+    if (cameraState === 'starting') return 'Initializing camera...';
+    if (cameraState === 'error' || cameraState === 'off') {
+      return cameraError || 'Camera offline.';
+    }
+    if (scannerRuntimeState === 'Scanner error') {
+      return scannerErrorText || 'Scanner error. Retrying...';
+    }
+    if (scannerRuntimeState === 'Insufficient evidence') {
+      return liveQualityNote || 'Unclear frame. Hold steady in good light.';
+    }
+    if (scannerRuntimeState === 'Capturing initial photo') {
+      return `${confirmedSpecies === 'sheep' ? 'Tupa' : 'Kambing'} detected. Capturing initial photo...`;
+    }
+    if (scannerRuntimeState === 'Analyzing initial photo') {
+      return 'Analyzing health indicators...';
+    }
+    if (scannerRuntimeState === 'Additional evidence required') {
+      const reqs = assessment?.requiredEvidence || [];
+      const hasPhoto = reqs.some((r) => r.captureFormat === 'photo');
+      const hasVideo = reqs.some((r) => r.captureFormat === 'video');
+      if (hasPhoto && hasVideo) return 'Additional photo & video required.';
+      if (hasVideo) return 'Additional video required.';
+      return 'Additional photo required.';
+    }
+    if (
+      scannerRuntimeState === 'Analyzing collected evidence' ||
+      scannerRuntimeState === 'Generating final assessment' ||
+      analyzingManual
+    ) {
+      return 'Generating final assessment...';
+    }
+    if (scannerRuntimeState === 'Assessment completed') {
+      return 'Assessment completed.';
+    }
+    if (scannerRuntimeState === 'Confirming species') {
+      return 'Confirming species...';
+    }
+    if (movementPhaseStatus.includes('Hindi kambing')) {
+      return 'Unsupported animal detected.';
+    }
+    if (confirmedSpecies && initialCapturedPhoto) {
+      return `${confirmedSpecies === 'sheep' ? 'Tupa' : 'Kambing'} detected.`;
+    }
+    return 'Searching for Kambing or Tupa...';
+  }, [
+    cameraState,
+    cameraError,
+    scannerRuntimeState,
+    scannerErrorText,
+    liveQualityNote,
+    confirmedSpecies,
+    assessment,
+    analyzingManual,
+    movementPhaseStatus,
+    initialCapturedPhoto,
+  ]);
+
+  const hasResultsPanel = Boolean(initialCapturedPhoto || assessment || confirmationVideoMode);
+
   return (
     <main className="health-screen-page">
-      {/* ── Page Header ── */}
+      {/* ── Compact Page Heading ── */}
       <header className="health-screen-heading">
         <div>
-          <span className="health-screen-eyebrow">
-            <Stethoscope size={15} /> ALPASFARM PROFESSIONAL AI VETERINARIAN
-          </span>
           <h1>AI Health Scanner</h1>
-          <p>
-            Awtomatikong kinukumpirma kung Kambing o Tupa, kumukuha ng malinaw na unang larawan, at humihingi ng tamang PHOTO o 15–30s VIDEO evidence kapag kinakailangan.
-          </p>
+          <p>Awtomatikong pagkilala at pagsusuri ng Kambing o Tupa gamit ang camera.</p>
         </div>
 
-        {/* Live Status Indicator */}
-        <div className="health-screen-live-badge">
-          <span className={`pulse-dot ${cameraState === 'on' ? 'active' : 'inactive'}`} />
-          <span>
-            {cameraState === 'on'
-              ? liveScanActive
-                ? 'SPECIES CONFIRMATION ACTIVE'
-                : confirmationVideoMode
-                  ? 'AI-GUIDED EVIDENCE COLLECTION'
-                  : assessment
-                    ? 'ASSESSMENT READY'
-                    : initialCapturedPhoto
-                      ? 'INITIAL PHOTO CAPTURED'
-                      : 'CAMERA READY'
-              : cameraState === 'starting'
-                ? 'BINUBUKSAN ANG CAMERA…'
-                : 'OFFLINE'}
-          </span>
-        </div>
-      </header>
-
-      {/* ── Animal Selection Bar ── */}
-      <section className="health-screen-animal-bar">
-        <div className="animal-bar-left">
-          <label htmlFor="top-animal-select" className="animal-bar-label">
-            Sinusuring Hayop:
-          </label>
+        {/* Compact Single-Row Animal Selector */}
+        <div className="health-screen-animal-bar">
           <select
             id="top-animal-select"
+            aria-label="Sinusuring Hayop"
             value={selectedAnimalId}
             onChange={(e) => {
               setSelectedAnimalId(e.target.value);
@@ -1496,37 +1525,24 @@ export function HealthScreeningPage() {
             }}
             className="animal-bar-select"
           >
-            <option value="">Pangkalahatang Pagsusuri (General Scan)</option>
+            <option value="">General Scan (Pangkalahatan)</option>
             {farmAnimals.map((a) => (
               <option key={a.id} value={a.id}>
                 {animalLabel(a)}
               </option>
             ))}
           </select>
-        </div>
-
-        {selectedAnimal && (
-          <div className="animal-bar-meta">
+          {selectedAnimal && (
             <span className="animal-meta-chip">
-              Kasaysayan: <strong>{animalHealthHistoryCount} nakaraang scan</strong>
+              <strong>{animalHealthHistoryCount}</strong> scan
             </span>
-            {showManualControls && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate(`/animals/${selectedAnimal.id}`)}
-              >
-                Tingnan ang Profile
-              </Button>
-            )}
-          </div>
-        )}
-      </section>
+          )}
+        </div>
+      </header>
 
-      {/* ── Main Two-Column Scanning Interface ── */}
-      <div className="health-screen-grid">
-        {/* Left Column: Live Camera & Guided Photo/Video Capture */}
+      {/* ── Camera-First Responsive Layout ── */}
+      <div className={`health-screen-grid ${hasResultsPanel ? 'has-results' : 'camera-only'}`}>
+        {/* Primary Camera Stage */}
         <div className="health-scanner-stage">
           <div
             className="health-camera-container"
@@ -1546,7 +1562,7 @@ export function HealthScreeningPage() {
               className={`health-camera-video ${cameraState === 'on' ? 'visible' : 'hidden'}`}
             />
 
-            {/* Subtle Floating Camera Flip Icon on Video */}
+            {/* Subtle Floating Camera Flip Icon */}
             {cameraState === 'on' && (
               <button
                 type="button"
@@ -1562,23 +1578,23 @@ export function HealthScreeningPage() {
             {/* Camera Permission / Error / Offline State */}
             {cameraState !== 'on' && (
               <div className="health-camera-overlay">
-                <CameraOff size={48} className="overlay-icon" />
+                <CameraOff size={40} className="overlay-icon" />
                 <h3>
                   {cameraState === 'starting'
-                    ? 'Awtomatikong Binubuksan ang Camera…'
-                    : cameraError || 'Nakasara ang Camera'}
+                    ? 'Initializing camera...'
+                    : cameraError || 'Camera Offline'}
                 </h3>
                 <p>
                   {cameraState === 'starting'
-                    ? 'Pindutin ang "Allow" sa prompt ng browser upang magsimula ang auto-scanner.'
-                    : 'Kailangan ang camera upang awtomatikong makilala at makunan ng larawan ang Kambing o Tupa.'}
+                    ? 'Pindutin ang "Allow" upang magsimula.'
+                    : 'Kailangan ang camera access para sa AI Health Scanner.'}
                 </p>
                 {cameraState === 'error' && (
                   <Button
                     variant="primary"
                     size="sm"
                     onClick={() => void startCamera()}
-                    leftIcon={<Camera size={16} />}
+                    leftIcon={<Camera size={15} />}
                   >
                     Subukan Muli
                   </Button>
@@ -1590,336 +1606,41 @@ export function HealthScreeningPage() {
             {isRecordingVideo && (
               <div className="recording-pill">
                 <span className="recording-dot" />
-                NAGRE-RECORD NG VIDEO: 00:{String(recordingSeconds).padStart(2, '0')} / 00:30
+                REC 00:{String(recordingSeconds).padStart(2, '0')} / 00:30
               </div>
             )}
 
-            {/* Live Clean Observation HUD (Zero Bounding Boxes) */}
+            {/* Single Compact Scanning Status Overlay */}
             {cameraState === 'on' && !isRecordingVideo && (
               <div className="live-camera-hud">
-                <div className="hud-status">
+                <div
+                  className={`hud-status ${
+                    scannerRuntimeState === 'Scanner error'
+                      ? 'is-error'
+                      : scannerRuntimeState === 'Insufficient evidence' || scannerRuntimeState === 'Additional evidence required'
+                        ? 'is-warn'
+                        : ''
+                  }`}
+                >
                   <span className="hud-indicator" />
-                  <span>
-                    {liveScanActive
-                      ? movementPhaseStatus
-                      : confirmationVideoMode
-                        ? 'Handa para sa AI-guided Photo / Video evidence collection'
-                        : confirmedSpecies
-                          ? `ANIMAL CONFIRMED: ${confirmedSpecies === 'sheep' ? 'TUPA' : 'KAMBING'} (${lastObservationTime || 'captured'})`
-                          : `Na-capture (${lastObservationTime || 'kumpleto'})`}
-                  </span>
+                  <span>{compactStatusText}</span>
                 </div>
-                {liveQualityNote && liveScanActive && (
-                  <div className="hud-quality-warning">
-                    <AlertTriangle size={13} /> {liveQualityNote}
-                  </div>
-                )}
               </div>
             )}
           </div>
 
-          {/* ── Confirmed Species & Initial Auto-Captured Photo Card ── */}
-          {initialCapturedPhoto && (
-            <div className="initial-photo-confirmed-card">
-              <img
-                src={initialCapturedPhoto}
-                alt="Captured initial animal photo"
-                className="initial-photo-thumb"
-              />
-              <div className="initial-photo-info">
-                <span className="confirmed-species-badge">
-                  <CheckCircle2 size={14} />{' '}
-                  {confirmedSpecies
-                    ? `ANIMAL CONFIRMED: ${confirmedSpecies === 'sheep' ? 'TUPA' : 'KAMBING'}${confirmedConfidence ? ` (${Math.round(confirmedConfidence * 100)}%)` : ''}`
-                    : 'INITIAL PHOTO CAPTURED'}
-                </span>
-                <strong>Initial photo captured successfully.</strong>
-                <span className="initial-photo-sub">
-                  Ginagamit ito bilang basehan ng paunang pagsusuri ng mga nakikitang sintomas.
-                </span>
-                <div className="initial-photo-actions">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={resetScannerSession}
-                    disabled={analyzingManual}
-                    leftIcon={<RefreshCw size={14} />}
-                  >
-                    Retake Initial Photo (Kunan Ulit)
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── Inline AI-Guided PHOTO / VIDEO Evidence Capture Panel ── */}
-          {confirmationVideoMode && (
-            <div className="video-confirm-panel">
-              {(() => {
-                const reqList: GuidedEvidenceRequest[] =
-                  assessment?.requiredEvidence && assessment.requiredEvidence.length > 0
-                    ? assessment.requiredEvidence
-                    : MANUAL_GUIDED_EVIDENCE_CATALOG;
-                const activeEv = reqList.find((r) => r.id === activeEvidenceId) || reqList[0];
-                const capturedCount = Object.keys(capturedEvidenceMap).length;
-                const isAlreadyAttached = Boolean(capturedEvidenceMap[activeEv.id]);
-                const isPhotoEvidence = activeEv.captureFormat === 'photo';
-
-                return (
-                  <>
-                    <div className="video-confirm-header">
-                      <div>
-                        <h4>
-                          {isPhotoEvidence ? <Camera size={16} /> : <Video size={16} />}{' '}
-                          AI-Guided Evidence Collection ({capturedCount}/{reqList.length} Completed)
-                        </h4>
-                        <p>
-                          Piliin ang hinihinging ebidensya sa ibaba at sundin ang AI instruction ({isPhotoEvidence ? 'PHOTO capture' : '15–30s VIDEO recording'}).
-                        </p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          if (isRecordingVideo) stopRecordingVideo();
-                          if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
-                          setRecordedVideoUrl('');
-                          setRecordedDurationSec(0);
-                          setPendingPhotoUrl('');
-                          setConfirmationVideoMode(false);
-                        }}
-                        leftIcon={<X size={14} />}
-                      >
-                        Itago
-                      </Button>
-                    </div>
-
-                    {/* Guided Evidence Selector Pills */}
-                    <div className="guided-evidence-tabs">
-                      {reqList.map((ev) => {
-                        const done = Boolean(capturedEvidenceMap[ev.id]);
-                        const isActive = activeEv.id === ev.id;
-                        return (
-                          <button
-                            key={ev.id}
-                            type="button"
-                            className={`guided-ev-tab ${isActive ? 'active' : ''} ${done ? 'done' : ''}`}
-                            onClick={() => {
-                              if (!isRecordingVideo) {
-                                setPendingPhotoUrl('');
-                                if (recordedVideoUrl) {
-                                  URL.revokeObjectURL(recordedVideoUrl);
-                                  setRecordedVideoUrl('');
-                                  setRecordedDurationSec(0);
-                                }
-                                setActiveEvidenceId(ev.id);
-                              }
-                            }}
-                          >
-                            {done ? (
-                              <CheckCircle2 size={13} />
-                            ) : ev.captureFormat === 'photo' ? (
-                              <Camera size={13} />
-                            ) : (
-                              <Video size={13} />
-                            )}
-                            <span>{ev.title}</span>
-                            <em className={`format-chip ${ev.captureFormat}`}>
-                              {ev.captureFormat === 'photo' ? 'PHOTO' : 'VIDEO'}
-                            </em>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Active Finding + Instruction Box */}
-                    <div className="video-confirm-checklist">
-                      <div className="evidence-finding-header">
-                        <span className={`evidence-type-pill ${activeEv.captureFormat}`}>
-                          Evidence type: {activeEv.captureFormat === 'photo' ? 'PHOTO' : 'VIDEO (15–30s)'}
-                        </span>
-                        <span className={`evidence-status-pill ${isAlreadyAttached ? 'done' : 'req'}`}>
-                          {isAlreadyAttached ? 'COMPLETED' : 'REQUIRED'}
-                        </span>
-                      </div>
-                      <strong>INITIAL FINDING: {activeEv.initialFinding}</strong>
-                      <p className="ai-instruction-line">
-                        <strong>AI INSTRUCTION:</strong> {activeEv.aiInstruction}
-                      </p>
-                      <ul>
-                        {activeEv.instructions.map((item, idx) => (
-                          <li key={idx}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* Dynamic Capture Area: PHOTO vs VIDEO */}
-                    {isPhotoEvidence ? (
-                      !pendingPhotoUrl ? (
-                        <div className="video-review-actions">
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={handleCaptureGuidedPhoto}
-                            disabled={cameraState !== 'on' || analyzingManual}
-                            leftIcon={<Camera size={15} />}
-                          >
-                            {isAlreadyAttached ? 'Retake Close-Up Photo' : 'Capture Close-Up Photo (Kunan)'}
-                          </Button>
-                          <label className="upload-inline-photo-btn">
-                            <Upload size={14} /> Mag-upload ng Close-Up Photo
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                const reader = new FileReader();
-                                reader.onload = (ev) => {
-                                  const url = ev.target?.result as string;
-                                  if (url) setPendingPhotoUrl(url);
-                                };
-                                reader.readAsDataURL(file);
-                              }}
-                              hidden
-                            />
-                          </label>
-                        </div>
-                      ) : (
-                        <>
-                          <img
-                            src={pendingPhotoUrl}
-                            alt={`Preview for ${activeEv.title}`}
-                            className="video-review-player"
-                          />
-                          <div className="video-review-actions">
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              disabled={analyzingManual}
-                              onClick={() => attachGuidedPhotoEvidence(activeEv)}
-                              leftIcon={<CheckCircle2 size={15} />}
-                            >
-                              Ilakip ang PHOTO ({activeEv.targetBodyPart})
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={analyzingManual}
-                              onClick={() => setPendingPhotoUrl('')}
-                              leftIcon={<RefreshCw size={15} />}
-                            >
-                              Retake Photo (Ulitin)
-                            </Button>
-                          </div>
-                        </>
-                      )
-                    ) : !recordedVideoUrl ? (
-                      <div className="video-review-actions">
-                        {!isRecordingVideo ? (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={startRecordingShortVideo}
-                            disabled={cameraState !== 'on' || analyzingManual}
-                            leftIcon={<Video size={15} />}
-                          >
-                            {isAlreadyAttached ? 'I-record Ulit Ito (15–30s)' : `I-record ang Video (15–30s)`}
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={stopRecordingVideo}
-                            leftIcon={<Square size={15} />}
-                          >
-                            Itigil ang Pag-record ({recordingSeconds}s / 30s)
-                          </Button>
-                        )}
-                        <span style={{ fontSize: 12, color: 'var(--alpafarm-text-muted, #64748b)' }}>
-                          {isRecordingVideo
-                            ? recordingSeconds < 15
-                              ? `Ituloy hanggang 15–30s (${15 - recordingSeconds}s pa)`
-                              : 'Sapat na ang haba — maaari nang itigil o ituloy hanggang 30s.'
-                            : 'I-focus nang malinaw sa paghinga, binti, o kilos habang nagre-record.'}
-                        </span>
-                      </div>
-                    ) : (
-                      <>
-                        <video
-                          src={recordedVideoUrl}
-                          controls
-                          playsInline
-                          className="video-review-player"
-                        />
-                        <div className="video-review-actions">
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            loading={analyzingManual}
-                            disabled={analyzingManual}
-                            onClick={() => void attachRecordedVideoToEvidence(activeEv)}
-                            leftIcon={<CheckCircle2 size={15} />}
-                          >
-                            Ilakip ang VIDEO ({recordedDurationSec}s)
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={analyzingManual}
-                            onClick={() => {
-                              URL.revokeObjectURL(recordedVideoUrl);
-                              setRecordedVideoUrl('');
-                              setRecordedDurationSec(0);
-                            }}
-                            leftIcon={<RefreshCw size={15} />}
-                          >
-                            Retake Video (Ulitin)
-                          </Button>
-                        </div>
-                      </>
-                    )}
-
-                    {/* Submit All Collected Evidence CTA */}
-                    {capturedCount > 0 && !recordedVideoUrl && !pendingPhotoUrl && (
-                      <div className="guided-submit-bar">
-                        <span>
-                          <strong>{capturedCount}</strong> / {reqList.length} nakolektang evidence item(s)
-                        </span>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          loading={analyzingManual}
-                          disabled={analyzingManual}
-                          onClick={() => void submitCollectedEvidence()}
-                          leftIcon={<Sparkles size={15} />}
-                        >
-                          Suriin ang Nakolektang Ebidensya (Final Assessment)
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-          )}
-
-          {/* ── Collapsible Manual Controls Bar ── */}
+          {/* Compact Controls Bar (Collapsed by Default) */}
           <div className="scanner-controls-collapsible">
             <div className="scanner-auto-bar">
-              <span className="scanner-auto-hint">
-                <Sparkles size={14} />
-                {liveScanActive
-                  ? 'Awtomatikong hinihintay ang kumpirmadong Kambing/Tupa bago kumuha ng larawan'
-                  : 'Tapos na ang auto-capture — gamitin ang Retake o Manual Controls kung kinakailangan'}
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <div className="scanner-status-inline">
+                {analyzingManual && <span className="compact-spinner" />}
+                <span>{compactStatusText}</span>
+              </div>
+              <div className="scanner-bar-actions">
                 {!liveScanActive && (
                   <button
                     type="button"
-                    className="scanner-toggle-controls-btn"
-                    style={{ borderColor: '#238b45', color: '#238b45' }}
+                    className="scanner-toggle-controls-btn primary-tint"
                     onClick={resetScannerSession}
                   >
                     <RefreshCw size={13} /> Scan Ulit
@@ -1936,11 +1657,8 @@ export function HealthScreeningPage() {
                   }}
                 >
                   <SlidersHorizontal size={13} />
-                  {showManualControls ? (
-                    <>Itago ang Manual Controls <ChevronUp size={14} /></>
-                  ) : (
-                    <>Ipakita ang Manual Controls <ChevronDown size={14} /></>
-                  )}
+                  <span>Controls</span>
+                  {showManualControls ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </button>
               </div>
             </div>
@@ -1953,9 +1671,9 @@ export function HealthScreeningPage() {
                   onClick={handleSnapLiveCamera}
                   loading={analyzingManual}
                   disabled={cameraState !== 'on' || analyzingManual}
-                  leftIcon={<ScanEye size={16} />}
+                  leftIcon={<ScanEye size={15} />}
                 >
-                  Kunan ng Snapshot
+                  Snapshot
                 </Button>
 
                 {!isRecordingVideo ? (
@@ -1964,23 +1682,23 @@ export function HealthScreeningPage() {
                     size="sm"
                     onClick={startRecordingShortVideo}
                     disabled={cameraState !== 'on' || analyzingManual}
-                    leftIcon={<Video size={16} />}
+                    leftIcon={<Video size={15} />}
                   >
-                    Mag-record ng Video (15–30s)
+                    Video (15–30s)
                   </Button>
                 ) : (
                   <Button
                     variant="danger"
                     size="sm"
                     onClick={stopRecordingVideo}
-                    leftIcon={<Square size={16} />}
+                    leftIcon={<Square size={15} />}
                   >
-                    Itigil ang Pag-record
+                    Stop
                   </Button>
                 )}
 
-                <label className="threshold-slider-label" title="Confidence threshold para sa automatic species confirmation">
-                  <span>Confidence: {Math.round(confidenceThreshold * 100)}%</span>
+                <label className="threshold-slider-label" title="Confidence threshold para sa species confirmation">
+                  <span>{Math.round(confidenceThreshold * 100)}%</span>
                   <input
                     type="range"
                     min={0.4}
@@ -2011,9 +1729,9 @@ export function HealthScreeningPage() {
                     variant="ghost"
                     size="sm"
                     onClick={toggleCameraFacing}
-                    leftIcon={<RefreshCw size={15} />}
+                    leftIcon={<RefreshCw size={14} />}
                   >
-                    Iikot ({cameraFacing === 'environment' ? 'Likod' : 'Harap'})
+                    Flip
                   </Button>
                 )}
 
@@ -2021,9 +1739,9 @@ export function HealthScreeningPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowUploadDrawer((prev) => !prev)}
-                  leftIcon={<Upload size={15} />}
+                  leftIcon={<Upload size={14} />}
                 >
-                  {showUploadDrawer ? 'Isara ang Upload' : 'Mag-upload ng File'}
+                  Upload
                 </Button>
               </div>
             )}
@@ -2038,22 +1756,21 @@ export function HealthScreeningPage() {
                   className={`drawer-tab-btn ${uploadScanMode === 'photo' ? 'active' : ''}`}
                   onClick={() => setUploadScanMode('photo')}
                 >
-                  <ImageIcon size={15} /> Mag-upload ng Larawan
+                  <ImageIcon size={14} /> Photo
                 </button>
                 <button
                   type="button"
                   className={`drawer-tab-btn ${uploadScanMode === 'video' ? 'active' : ''}`}
                   onClick={() => setUploadScanMode('video')}
                 >
-                  <Film size={15} /> Mag-upload ng Video Clip
+                  <Film size={14} /> Video
                 </button>
               </div>
 
               {uploadScanMode === 'photo' ? (
                 <label className="upload-dropzone">
-                  <Upload size={32} />
-                  <strong>Pumili ng Larawan ng Kambing o Tupa (JPEG, PNG, WebP)</strong>
-                  <span>I-click para magbukas ng file manager</span>
+                  <Upload size={24} />
+                  <strong>Pumili ng Larawan (JPEG, PNG, WebP)</strong>
                   <input
                     type="file"
                     accept="image/*"
@@ -2080,9 +1797,8 @@ export function HealthScreeningPage() {
                 </label>
               ) : (
                 <label className="upload-dropzone">
-                  <Film size={32} />
-                  <strong>Pumili ng Video Clip (MP4, WebM, MOV hanggang 50MB)</strong>
-                  <span>Sinusuri ang sunod-sunod na lakad, paghinga, at kilos sa video</span>
+                  <Film size={24} />
+                  <strong>Pumili ng Video Clip (MP4, WebM, MOV)</strong>
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime"
@@ -2099,11 +1815,11 @@ export function HealthScreeningPage() {
             </div>
           )}
 
-          {/* Manual Analysis Progress */}
+          {/* Compact Progress Bar */}
           {analyzingManual && (
             <div className="manual-progress-card">
               <div className="progress-labels">
-                <span>{manualStatusText || 'Sinusuri ang visual signs…'}</span>
+                <span>{manualStatusText || 'Sinusuri…'}</span>
                 <span>{manualProgress}%</span>
               </div>
               <div className="progress-bar-track">
@@ -2113,148 +1829,299 @@ export function HealthScreeningPage() {
           )}
         </div>
 
-        {/* Right Column: 5-Stage Auto-Photo Workflow, Guided Evidence Requirements & Assessment */}
-        <div className="health-scanner-results">
-          {/* ── 5-Stage Scanning Pipeline Card (Clean Glassmorphic, Zero Visible ML Labels) ── */}
-          <section className="scanner-stages-card">
-            <div className="scanner-stages-header">
-              <div>
-                <span className="movement-eyebrow">
-                  <Activity size={14} /> AI HEALTH SCREENING WORKFLOW (5 STAGES)
-                </span>
-                <div className="runtime-state-line">
-                  Status: <strong>{scannerRuntimeState}</strong>
+        {/* Right / Secondary Column: Shown Only When Captured Photo, Guided Evidence, or Assessment Exists */}
+        {hasResultsPanel && (
+          <div className="health-scanner-results">
+            {/* Compact Confirmed Species & Initial Auto-Captured Photo Strip */}
+            {initialCapturedPhoto && (
+              <div className="initial-photo-confirmed-card">
+                <img
+                  src={initialCapturedPhoto}
+                  alt="Captured initial animal photo"
+                  className="initial-photo-thumb"
+                />
+                <div className="initial-photo-info">
+                  <span className="confirmed-species-badge">
+                    <CheckCircle2 size={13} />{' '}
+                    {confirmedSpecies
+                      ? `${confirmedSpecies === 'sheep' ? 'TUPA' : 'KAMBING'} CONFIRMED${confirmedConfidence ? ` · ${Math.round(confirmedConfidence * 100)}%` : ''}`
+                      : 'INITIAL PHOTO'}
+                  </span>
+                  <span className="initial-photo-sub">
+                    Initial photo captured{lastObservationTime ? ` (${lastObservationTime})` : ''}.
+                  </span>
                 </div>
-              </div>
-            </div>
-
-            {scannerErrorText && (
-              <div className="scanner-error-alert" role="alert">
-                <AlertTriangle size={16} />
-                <span>{scannerErrorText}</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={resetScannerSession}
+                  disabled={analyzingManual}
+                  leftIcon={<RefreshCw size={13} />}
+                >
+                  Retake
+                </Button>
               </div>
             )}
 
-            <div className="stages-checklist">
-              {scanStages.map((st) => (
-                <div key={st.step} className={`stage-row ${st.status}`}>
-                  <span className={`stage-dot ${st.status}`}>
-                    {st.status === 'completed'
-                      ? '✓'
-                      : st.status === 'running'
-                        ? '●'
-                        : st.status === 'insufficient_evidence'
-                          ? '!'
-                          : st.status === 'failed'
-                            ? '✕'
-                            : st.step}
-                  </span>
-                  <div className="stage-copy">
-                    <strong>{st.title}</strong>
-                    <span>{st.detail}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+            {/* Compact AI-Guided PHOTO / VIDEO Evidence Capture Panel */}
+            {confirmationVideoMode && (
+              <div className="video-confirm-panel">
+                {(() => {
+                  const reqList: GuidedEvidenceRequest[] =
+                    assessment?.requiredEvidence && assessment.requiredEvidence.length > 0
+                      ? assessment.requiredEvidence
+                      : MANUAL_GUIDED_EVIDENCE_CATALOG;
+                  const activeEv = reqList.find((r) => r.id === activeEvidenceId) || reqList[0];
+                  const capturedCount = Object.keys(capturedEvidenceMap).length;
+                  const isAlreadyAttached = Boolean(capturedEvidenceMap[activeEv.id]);
+                  const isPhotoEvidence = activeEv.captureFormat === 'photo';
 
-          {/* ── AI-Guided Photo/Video Evidence Requirements Checklist Card ── */}
-          {assessment?.requiredEvidence && assessment.requiredEvidence.length > 0 && !assessment.isFinalAssessment && (
-            <section className="movement-screening-card">
-              <div className="movement-card-header">
-                <span className="movement-eyebrow">
-                  <ListChecks size={14} /> AI-GUIDED EVIDENCE REQUIREMENTS ({Object.keys(capturedEvidenceMap).length}/{assessment.requiredEvidence.length})
-                </span>
-                <span className="movement-status-pill warn">
-                  {assessment.requiredEvidence.every((e) => e.captureFormat === 'photo')
-                    ? 'PHOTO REQUIRED'
-                    : assessment.requiredEvidence.every((e) => e.captureFormat === 'video')
-                      ? 'VIDEO REQUIRED'
-                      : 'PHOTO & VIDEO REQUIRED'}
-                </span>
-              </div>
-
-              <div className="evidence-guide-list">
-                {assessment.requiredEvidence.map((ev) => {
-                  const captured = capturedEvidenceMap[ev.id];
                   return (
-                    <div key={ev.id} className={`evidence-guide-item ${captured ? 'done' : ''}`}>
-                      <div className="ev-item-head">
-                        <strong>{ev.title}</strong>
-                        <span className={`ev-badge ${captured ? 'done' : ev.captureFormat}`}>
-                          {captured
-                            ? `COMPLETED (${captured.captureFormat.toUpperCase()})`
-                            : ev.captureFormat === 'photo'
-                              ? 'REQUIRED: PHOTO'
-                              : 'REQUIRED: VIDEO (15–30s)'}
-                        </span>
+                    <>
+                      <div className="video-confirm-header">
+                        <h4>
+                          {isPhotoEvidence ? <Camera size={15} /> : <Video size={15} />}{' '}
+                          Evidence Collection ({capturedCount}/{reqList.length})
+                        </h4>
+                        <button
+                          type="button"
+                          className="scanner-toggle-controls-btn"
+                          onClick={() => {
+                            if (isRecordingVideo) stopRecordingVideo();
+                            if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
+                            setRecordedVideoUrl('');
+                            setRecordedDurationSec(0);
+                            setPendingPhotoUrl('');
+                            setConfirmationVideoMode(false);
+                          }}
+                        >
+                          <X size={13} /> Isara
+                        </button>
                       </div>
-                      <p className="ev-target">
-                        <strong>Initial Finding:</strong> {ev.initialFinding}
-                      </p>
-                      <p className="ev-target">
-                        <strong>AI Instruction:</strong> {ev.aiInstruction}
-                      </p>
-                      <Button
-                        type="button"
-                        variant={captured ? 'secondary' : 'primary'}
-                        size="sm"
-                        onClick={() => {
-                          setLiveScanActive(false);
-                          setActiveEvidenceId(ev.id);
-                          setPendingPhotoUrl('');
-                          setConfirmationVideoMode(true);
-                        }}
-                        leftIcon={captured ? <RefreshCw size={14} /> : ev.captureFormat === 'photo' ? <Camera size={14} /> : <Video size={14} />}
-                      >
-                        {captured
-                          ? `Retake ${ev.captureFormat === 'photo' ? 'Photo' : 'Video'}`
-                          : ev.captureFormat === 'photo'
-                            ? 'Capture Photo'
-                            : 'Record 15–30s Video'}
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
 
-          {assessment ? (
-            <VetAssessmentCard
-              assessment={assessment}
-              isSaving={saving}
-              isSaved={Boolean(savedRecordId)}
-              onSave={() => handleSaveAssessment(assessment, selectedAnimal)}
-              onStartVideoConfirmation={() => {
-                setLiveScanActive(false);
-                if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
-                setRecordedVideoUrl('');
-                setRecordedDurationSec(0);
-                setPendingPhotoUrl('');
-                if (assessment.requiredEvidence && assessment.requiredEvidence.length > 0 && !activeEvidenceId) {
-                  setActiveEvidenceId(assessment.requiredEvidence[0].id);
-                }
-                setConfirmationVideoMode(true);
-              }}
-              onCreateTreatment={() => {
-                if (selectedAnimal) {
-                  navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`);
-                }
-              }}
-            />
-          ) : (
-            <div className="health-empty-state">
-              <div className="empty-state-icon-wrap">
-                <Camera size={34} />
+                      {/* Compact Pending vs Completed Evidence Pills */}
+                      <div className="guided-evidence-tabs">
+                        {reqList.map((ev) => {
+                          const done = Boolean(capturedEvidenceMap[ev.id]);
+                          const isActive = activeEv.id === ev.id;
+                          return (
+                            <button
+                              key={ev.id}
+                              type="button"
+                              className={`guided-ev-tab ${isActive ? 'active' : ''} ${done ? 'done' : ''}`}
+                              onClick={() => {
+                                if (!isRecordingVideo) {
+                                  setPendingPhotoUrl('');
+                                  if (recordedVideoUrl) {
+                                    URL.revokeObjectURL(recordedVideoUrl);
+                                    setRecordedVideoUrl('');
+                                    setRecordedDurationSec(0);
+                                  }
+                                  setActiveEvidenceId(ev.id);
+                                }
+                              }}
+                            >
+                              {done ? (
+                                <CheckCircle2 size={12} />
+                              ) : ev.captureFormat === 'photo' ? (
+                                <Camera size={12} />
+                              ) : (
+                                <Video size={12} />
+                              )}
+                              <span>{ev.title.split('(')[0].trim()}</span>
+                              <em className={`format-chip ${ev.captureFormat}`}>
+                                {ev.captureFormat === 'photo' ? 'PHOTO' : 'VIDEO'}
+                              </em>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Compact Instruction Strip */}
+                      <div className="video-confirm-checklist">
+                        <div className="evidence-finding-header">
+                          <span className={`evidence-type-pill ${activeEv.captureFormat}`}>
+                            {activeEv.captureFormat === 'photo' ? 'PHOTO REQUIRED' : 'VIDEO REQUIRED (15–30s)'}
+                          </span>
+                          <span className={`evidence-status-pill ${isAlreadyAttached ? 'done' : 'req'}`}>
+                            {isAlreadyAttached ? 'COMPLETED' : 'PENDING'}
+                          </span>
+                        </div>
+                        <p className="ai-instruction-line">{activeEv.aiInstruction}</p>
+                        <span className="checklist-reason">{activeEv.initialFinding}</span>
+                      </div>
+
+                      {/* Dynamic Capture Controls: PHOTO vs VIDEO */}
+                      {isPhotoEvidence ? (
+                        !pendingPhotoUrl ? (
+                          <div className="video-review-actions">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={handleCaptureGuidedPhoto}
+                              disabled={cameraState !== 'on' || analyzingManual}
+                              leftIcon={<Camera size={14} />}
+                            >
+                              {isAlreadyAttached ? 'Retake Photo' : 'Capture Photo'}
+                            </Button>
+                            <label className="upload-inline-photo-btn">
+                              <Upload size={13} /> Upload Photo
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  const reader = new FileReader();
+                                  reader.onload = (ev) => {
+                                    const url = ev.target?.result as string;
+                                    if (url) setPendingPhotoUrl(url);
+                                  };
+                                  reader.readAsDataURL(file);
+                                }}
+                                hidden
+                              />
+                            </label>
+                          </div>
+                        ) : (
+                          <>
+                            <img
+                              src={pendingPhotoUrl}
+                              alt={`Preview for ${activeEv.title}`}
+                              className="video-review-player"
+                            />
+                            <div className="video-review-actions">
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                disabled={analyzingManual}
+                                onClick={() => attachGuidedPhotoEvidence(activeEv)}
+                                leftIcon={<CheckCircle2 size={14} />}
+                              >
+                                Ilakip ang Photo
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={analyzingManual}
+                                onClick={() => setPendingPhotoUrl('')}
+                                leftIcon={<RefreshCw size={14} />}
+                              >
+                                Retake
+                              </Button>
+                            </div>
+                          </>
+                        )
+                      ) : !recordedVideoUrl ? (
+                        <div className="video-review-actions">
+                          {!isRecordingVideo ? (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={startRecordingShortVideo}
+                              disabled={cameraState !== 'on' || analyzingManual}
+                              leftIcon={<Video size={14} />}
+                            >
+                              {isAlreadyAttached ? 'Retake Video (15–30s)' : 'Record Video (15–30s)'}
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={stopRecordingVideo}
+                              leftIcon={<Square size={14} />}
+                            >
+                              Stop ({recordingSeconds}s / 30s)
+                            </Button>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <video
+                            src={recordedVideoUrl}
+                            controls
+                            playsInline
+                            className="video-review-player"
+                          />
+                          <div className="video-review-actions">
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              loading={analyzingManual}
+                              disabled={analyzingManual}
+                              onClick={() => void attachRecordedVideoToEvidence(activeEv)}
+                              leftIcon={<CheckCircle2 size={14} />}
+                            >
+                              Ilakip ang Video ({recordedDurationSec}s)
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={analyzingManual}
+                              onClick={() => {
+                                URL.revokeObjectURL(recordedVideoUrl);
+                                setRecordedVideoUrl('');
+                                setRecordedDurationSec(0);
+                              }}
+                              leftIcon={<RefreshCw size={14} />}
+                            >
+                              Retake
+                            </Button>
+                          </div>
+                        </>
+                      )}
+
+                      {capturedCount > 0 && !recordedVideoUrl && !pendingPhotoUrl && (
+                        <div className="guided-submit-bar">
+                          <span>
+                            <strong>{capturedCount}</strong>/{reqList.length} ready
+                          </span>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            loading={analyzingManual}
+                            disabled={analyzingManual}
+                            onClick={() => void submitCollectedEvidence()}
+                            leftIcon={<Sparkles size={14} />}
+                          >
+                            Generate Final Assessment
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
-              <h3>Auto-Photo &amp; AI-Guided Veterinary Scanner</h3>
-              <p>
-                Itutok ang camera sa Kambing o Tupa. Awtomatikong kukumpirmahin ng AI ang uri ng hayop, kukuha ng malinaw na unang larawan, at hihingi ng dagdag na close-up PHOTO o 15–30s VIDEO evidence kapag kinakailangan.
-              </p>
-            </div>
-          )}
-        </div>
+            )}
+
+            {/* Compact Veterinary Assessment Card */}
+            {assessment && (
+              <VetAssessmentCard
+                assessment={assessment}
+                isSaving={saving}
+                isSaved={Boolean(savedRecordId)}
+                onSave={() => handleSaveAssessment(assessment, selectedAnimal)}
+                onStartVideoConfirmation={() => {
+                  setLiveScanActive(false);
+                  if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
+                  setRecordedVideoUrl('');
+                  setRecordedDurationSec(0);
+                  setPendingPhotoUrl('');
+                  if (assessment.requiredEvidence && assessment.requiredEvidence.length > 0 && !activeEvidenceId) {
+                    setActiveEvidenceId(assessment.requiredEvidence[0].id);
+                  }
+                  setConfirmationVideoMode(true);
+                }}
+                onCreateTreatment={() => {
+                  if (selectedAnimal) {
+                    navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`);
+                  }
+                }}
+              />
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Animal Selection Modal (Enforces Correct Species Profile Match) ── */}

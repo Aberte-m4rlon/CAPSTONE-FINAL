@@ -3,12 +3,14 @@
    ========================================================================== */
 
 .vet-assessment-card {
-  background: var(--surface, #ffffff);
-  border-radius: 16px;
-  padding: clamp(14px, 3vw, 24px);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.05);
+  background: var(--surface, rgba(255, 255, 255, 0.85));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 14px;
+  padding: clamp(12px, 2.4vw, 18px);
+  box-shadow: var(--shadow-card, 0 4px 20px rgba(0, 0, 0, 0.05));
   display: grid;
-  gap: 18px;
+  gap: 12px;
   width: 100%;
   box-sizing: border-box;
   overflow: hidden;
@@ -576,4 +578,35 @@
 .vet-collected-meta {
   font-size: 11px;
   color: var(--text-secondary, #64748b);
+}
+
+.vet-collapsible-details {
+  display: grid;
+  gap: 10px;
+}
+
+.vet-details-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(35, 139, 69, 0.16));
+  background: rgba(35, 139, 69, 0.05);
+  color: var(--primary, #238b45);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.vet-details-toggle-btn:hover {
+  background: rgba(35, 139, 69, 0.1);
+}
+
+.vet-details-body {
+  display: grid;
+  gap: 10px;
 }
