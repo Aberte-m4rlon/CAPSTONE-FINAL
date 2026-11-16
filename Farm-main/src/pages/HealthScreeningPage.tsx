@@ -562,6 +562,7 @@ export function HealthScreeningPage() {
             animalId: selectedAnimalId || undefined,
             image: dataUrl,
             scanMethod: 'live_camera',
+            bboxOnly: true,
           }),
         });
         if (!res.ok || cancelled) return;

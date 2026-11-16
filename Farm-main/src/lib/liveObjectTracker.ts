@@ -160,9 +160,9 @@ export class LiveAnimalTracker {
     }
 
     // Disappear promptly when the animal leaves the frame so scanner can search for another head
-    if (bestScore < 0.77) {
+    if (bestScore < 0.71) {
       this.lostFrames += 1;
-      if (this.lostFrames >= 5) {
+      if (this.lostFrames >= 6) {
         return null;
       }
       return this.currentBox;

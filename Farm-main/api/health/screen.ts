@@ -96,7 +96,26 @@ function extractCleanJsonString(raw: string): string {
   return cleaned;
 }
 
-async function detectSpeciesViaLocalMlServer(image: VisionImage): Promise<'goat' | 'sheep' | 'unknown' | null> {
+interface LocalMlBoxResult {
+  animalVisible: boolean;
+  species: 'goat' | 'sheep' | 'unknown';
+  confidence: number;
+  bbox: {
+    species: 'goat' | 'sheep';
+    label: string;
+    riskLevel: 'NORMAL';
+    confidence: number;
+    xPct: number;
+    yPct: number;
+    wPct: number;
+    hPct: number;
+  } | null;
+}
+
+async function detectViaLocalMlServer(
+  image: VisionImage,
+  expectedSpecies?: 'goat' | 'sheep' | null,
+): Promise<LocalMlBoxResult | null> {
   const mlUrl = (process.env.ML_BACKEND_URL || '').trim().replace(/\/$/, '');
   const mlSecret = (process.env.ML_API_SECRET || '').trim();
   if (!mlUrl || !mlSecret) return null;
@@ -108,7 +127,7 @@ async function detectSpeciesViaLocalMlServer(image: VisionImage): Promise<'goat'
       imgBuf,
       Buffer.from(`\r\n--${boundary}--\r\n`),
     ]);
-    const resp = await fetch(`${mlUrl}/api/v1/detect`, {
+    const resp = await fetch(`${mlUrl}/api/v1/detect-closeup?expected_species=${expectedSpecies || 'goat'}`, {
       method: 'POST',
       headers: {
         'Content-Type': `multipart/form-data; boundary=${boundary}`,
@@ -116,17 +135,40 @@ async function detectSpeciesViaLocalMlServer(image: VisionImage): Promise<'goat'
         'X-API-Key': mlSecret,
       },
       body: multipart as any,
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(4500),
     });
     if (!resp.ok) return null;
-    const data = await resp.json() as { detections?: Array<{ label?: string; class_name?: string; confidence?: number }> };
-    const detections = Array.isArray(data.detections) ? data.detections : [];
-    for (const det of detections) {
-      const lbl = String(det.label || det.class_name || '').toLowerCase();
-      if (lbl.includes('sheep')) return 'sheep';
-      if (lbl.includes('goat')) return 'goat';
+    const data = await resp.json() as {
+      animal_visible?: boolean;
+      species?: string;
+      confidence?: number;
+      head_bbox?: { x?: number; y?: number; w?: number; h?: number } | null;
+    };
+    const isVisible = data.animal_visible === true && Boolean(data.head_bbox);
+    const sp: 'goat' | 'sheep' | 'unknown' =
+      data.species === 'sheep' ? 'sheep' : data.species === 'goat' ? 'goat' : 'unknown';
+    if (!isVisible || sp === 'unknown' || !data.head_bbox) {
+      return { animalVisible: false, species: 'unknown', confidence: 0, bbox: null };
     }
-    return 'unknown';
+    const xPct = Math.max(0, Math.min(97, Number(data.head_bbox.x ?? 0)));
+    const yPct = Math.max(0, Math.min(97, Number(data.head_bbox.y ?? 0)));
+    const wPct = Math.max(4, Math.min(100 - xPct, Number(data.head_bbox.w ?? 20)));
+    const hPct = Math.max(4, Math.min(100 - yPct, Number(data.head_bbox.h ?? 20)));
+    return {
+      animalVisible: true,
+      species: sp,
+      confidence: Number(data.confidence ?? 0.85),
+      bbox: {
+        species: sp,
+        label: sp === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)',
+        riskLevel: 'NORMAL',
+        confidence: Number(data.confidence ?? 0.85),
+        xPct,
+        yPct,
+        wPct,
+        hPct,
+      },
+    };
   } catch {
     return null;
   }
@@ -426,6 +468,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       }
     }
 
+    if (body && (body as { bboxOnly?: unknown }).bboxOnly === true && images.length > 0) {
+      const mlBox = await detectViaLocalMlServer(images[0], expectedSpecies);
+      if (mlBox && mlBox.animalVisible && mlBox.bbox) {
+        res.status(200).json({
+          animal_visible: true,
+          species: mlBox.species,
+          detected_species: mlBox.species,
+          goat_detected: mlBox.species === 'goat',
+          bounding_boxes: [mlBox.bbox],
+          risk_level: 'NORMAL',
+          scan_method: scanMethod,
+          analysis_model: 'alpasfarm-local-yolo',
+        });
+        return;
+      }
+      res.status(200).json({
+        animal_visible: false,
+        species: 'unknown',
+        detected_species: 'unknown',
+        goat_detected: false,
+        bounding_boxes: [],
+        risk_level: 'NORMAL',
+        scan_method: scanMethod,
+        analysis_model: 'alpasfarm-local-yolo',
+      });
+      return;
+    }
+
     const groqApiKey = process.env.GROQ_API_KEY?.trim();
     const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
     const visionProviders: Array<{ provider: VisionProvider; apiKey: string; model: string }> = [];
@@ -504,8 +574,42 @@ Return ONLY valid JSON:
       }
     }
 
-    // If external vision API is temporarily rate-limited (429), use recent user cache or local YOLO detector so scan NEVER fails
+    // If external vision API is temporarily rate-limited (429), use local YOLO detector first (with bounding box), or recent user cache
     if (!result || !activeVision) {
+      const mlResult = await detectViaLocalMlServer(images[0], expectedSpecies);
+      if (mlResult && mlResult.animalVisible && mlResult.bbox) {
+        res.status(200).json({
+          animal_visible: true,
+          species: mlResult.species,
+          detected_species: mlResult.species,
+          goat_detected: mlResult.species === 'goat',
+          bounding_boxes: [mlResult.bbox],
+          status: 'healthy',
+          risk_level: 'NORMAL',
+          evidence_quality: 'moderate',
+          concern: 'Malinaw ang nakikitang tindig at anyo ng hayop; walang nakitang kagyat na sintomas.',
+          insufficient_evidence_message: null,
+          possible_condition: 'Malusog at Normal na Anyo',
+          possible_conditions: [],
+          possible_conditions_detailed: [],
+          affected_area: null,
+          recommendation: 'Ipagpatuloy ang regular na pagmamasid sa mata, ilong, balat, at lakad ng alaga.',
+          observed_symptoms: [],
+          frame_observations: [],
+          temporal_consistency: 'Patuloy ang live monitoring.',
+          vet_examination_recommended: 'monitoring_only',
+          recommended_next_actions: [
+            'Panatilihing malinis at tuyo ang kulungan.',
+            'Siguraduhing may sapat na malinis na tubig at sariwang pagkain.',
+          ],
+          follow_up_instructions: 'Awtomatikong magpapatuloy ang live health scan habang nakatutok ang camera.',
+          follow_up_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+          scan_method: scanMethod,
+          analysis_model: 'alpasfarm-local-yolo',
+        });
+        return;
+      }
+
       const recentUser = LAST_USER_ASSESSMENT.get(userId);
       if (recentUser && Date.now() - recentUser.timestamp < 60_000) {
         res.status(200).json({
@@ -515,25 +619,18 @@ Return ONLY valid JSON:
         return;
       }
 
-      const yoloSpecies = await detectSpeciesViaLocalMlServer(images[0]);
-      const finalFallbackSpecies = (yoloSpecies && yoloSpecies !== 'unknown')
-        ? yoloSpecies
-        : (expectedSpecies || 'goat');
-      const isAnimalFound = yoloSpecies !== 'unknown';
-
       res.status(200).json({
-        animal_visible: isAnimalFound,
-        species: isAnimalFound ? finalFallbackSpecies : 'unknown',
-        detected_species: isAnimalFound ? finalFallbackSpecies : 'unknown',
-        goat_detected: finalFallbackSpecies === 'goat' && isAnimalFound,
+        animal_visible: false,
+        species: 'unknown',
+        detected_species: 'unknown',
+        goat_detected: false,
+        bounding_boxes: [],
         status: 'healthy',
         risk_level: 'NORMAL',
-        evidence_quality: isAnimalFound ? 'moderate' : 'insufficient',
-        concern: isAnimalFound
-          ? 'Malinaw ang nakikitang tindig at anyo ng hayop; walang nakitang kagyat na sintomas.'
-          : 'Itutok nang malinaw ang camera sa Kambing o Tupa para sa buong pagsusuri.',
-        insufficient_evidence_message: isAnimalFound ? null : 'Pakitutok nang diretso ang camera sa Kambing o Tupa.',
-        possible_condition: isAnimalFound ? 'Malusog at Normal na Anyo' : 'Naghihintay ng malinaw na kuha',
+        evidence_quality: 'insufficient',
+        concern: 'Itutok nang malinaw ang camera sa Kambing o Tupa para sa buong pagsusuri.',
+        insufficient_evidence_message: 'Pakitutok nang diretso ang camera sa Kambing o Tupa.',
+        possible_condition: 'Naghihintay ng malinaw na kuha',
         possible_conditions: [],
         possible_conditions_detailed: [],
         affected_area: null,
@@ -788,21 +885,31 @@ Return ONLY valid JSON:
         ? result.bbox
         : null;
     const rawBbox = rawBoxCandidate as Record<string, unknown> | null;
+    const rawX = Number(rawBbox?.x);
+    const rawY = Number(rawBbox?.y);
+    const rawW = Number(rawBbox?.w);
+    const rawH = Number(rawBbox?.h);
+    const isNormalizedUnit = Number.isFinite(rawW) && Number.isFinite(rawH) && rawW > 0 && rawW <= 1 && rawH > 0 && rawH <= 1;
+    const scaleFactor = isNormalizedUnit ? 100 : 1;
+    const normX = rawX * scaleFactor;
+    const normY = rawY * scaleFactor;
+    const normW = rawW * scaleFactor;
+    const normH = rawH * scaleFactor;
     const parsedBbox = rawBbox &&
-      typeof rawBbox.x === 'number' && Number.isFinite(rawBbox.x) &&
-      typeof rawBbox.y === 'number' && Number.isFinite(rawBbox.y) &&
-      typeof rawBbox.w === 'number' && Number.isFinite(rawBbox.w) &&
-      typeof rawBbox.h === 'number' && Number.isFinite(rawBbox.h) &&
-      rawBbox.w >= 2 && rawBbox.h >= 2
+      Number.isFinite(normX) &&
+      Number.isFinite(normY) &&
+      Number.isFinite(normW) &&
+      Number.isFinite(normH) &&
+      normW >= 2 && normH >= 2
       ? [{
         species: detectedSpecies,
         label: detectedSpecies === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)',
         riskLevel,
         confidence: 0.92,
-        xPct: Math.max(0, Math.min(97, rawBbox.x)),
-        yPct: Math.max(0, Math.min(97, rawBbox.y)),
-        wPct: Math.max(2, Math.min(100 - Math.max(0, rawBbox.x), rawBbox.w)),
-        hPct: Math.max(2, Math.min(100 - Math.max(0, rawBbox.y), rawBbox.h)),
+        xPct: Math.max(0, Math.min(97, normX)),
+        yPct: Math.max(0, Math.min(97, normY)),
+        wPct: Math.max(2, Math.min(100 - Math.max(0, normX), normW)),
+        hPct: Math.max(2, Math.min(100 - Math.max(0, normY), normH)),
       }]
       : [];
 

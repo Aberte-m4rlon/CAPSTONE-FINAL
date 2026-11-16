@@ -407,3 +407,117 @@ async def rollback_vet_model():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No prior version available for rollback.")
     return {"success": True, "active_version": active}
 
+
+_COCO_FALLBACK_MODEL = None
+
+
+def _get_coco_fallback_model():
+    global _COCO_FALLBACK_MODEL
+    if _COCO_FALLBACK_MODEL is None:
+        from ultralytics import YOLO
+        _COCO_FALLBACK_MODEL = YOLO("/app/yolo11n.pt")
+    return _COCO_FALLBACK_MODEL
+
+
+def _run_closeup_detection(raw: bytes, expected_species: str = "goat"):
+    from io import BytesIO
+    from PIL import Image
+
+    # 1. Try custom goat/sheep detector first
+    try:
+        custom = detect_species_image(raw)
+        preds = custom.get("predictions") or []
+        img_w = max(1, int((custom.get("image") or {}).get("width") or 1))
+        img_h = max(1, int((custom.get("image") or {}).get("height") or 1))
+        if preds:
+            top = max(preds, key=lambda p: float(p.get("confidence", 0.0)))
+            bx = top.get("bbox") or {}
+            x1 = float(bx.get("x1", 0))
+            y1 = float(bx.get("y1", 0))
+            x2 = float(bx.get("x2", 0))
+            y2 = float(bx.get("y2", 0))
+            x_pct = max(0.0, min(97.0, (x1 / img_w) * 100.0))
+            y_pct = max(0.0, min(97.0, (y1 / img_h) * 100.0))
+            w_pct = max(4.0, min(100.0 - x_pct, ((x2 - x1) / img_w) * 100.0))
+            h_pct = max(4.0, min(100.0 - y_pct, ((y2 - y1) / img_h) * 100.0))
+            if w_pct > 42 or h_pct > 52:
+                # Focus tightly on the head region (upper-center of animal box)
+                head_w = max(14.0, w_pct * 0.52)
+                head_h = max(14.0, h_pct * 0.44)
+                x_pct = max(0.0, min(97.0, x_pct + (w_pct - head_w) * 0.5))
+                y_pct = max(0.0, min(97.0, y_pct + h_pct * 0.03))
+                w_pct = min(head_w, 100.0 - x_pct)
+                h_pct = min(head_h, 100.0 - y_pct)
+            lbl = str(top.get("class_name") or top.get("label") or expected_species).lower()
+            species = "sheep" if "sheep" in lbl else "goat"
+            return {
+                "animal_visible": True,
+                "species": species,
+                "confidence": round(float(top.get("confidence", 0.85)), 3),
+                "head_bbox": {"x": round(x_pct, 1), "y": round(y_pct, 1), "w": round(w_pct, 1), "h": round(h_pct, 1)},
+                "source": "custom_yolo",
+            }
+    except Exception:
+        pass
+
+    # 2. Fallback to COCO YOLO11n for close-up webcam/phone views
+    img = Image.open(BytesIO(raw)).convert("RGB")
+    model = _get_coco_fallback_model()
+    res = model.predict(img, conf=0.22, verbose=False)[0]
+    animal_classes = {"sheep", "cow", "horse", "dog", "cat", "goat"}
+    best = None
+    best_conf = 0.0
+    for b in res.boxes:
+        cls_name = str(res.names[int(b.cls[0])]).lower()
+        conf = float(b.conf[0])
+        if cls_name in animal_classes and conf > best_conf:
+            best_conf = conf
+            best = (cls_name, conf, b.xyxyn[0].tolist())
+
+    if not best:
+        return {"animal_visible": False, "species": "unknown", "head_bbox": None, "source": "coco_yolo11n"}
+
+    cls_name, conf, xyxyn = best
+    x1, y1, x2, y2 = [float(v) * 100.0 for v in xyxyn]
+    w_pct = max(4.0, x2 - x1)
+    h_pct = max(4.0, y2 - y1)
+    x_pct = max(0.0, min(97.0, x1))
+    y_pct = max(0.0, min(97.0, y1))
+
+    if w_pct > 42 or h_pct > 52:
+        head_w = max(14.0, w_pct * 0.52)
+        head_h = max(14.0, h_pct * 0.44)
+        x_pct = max(0.0, min(97.0, x_pct + (w_pct - head_w) * 0.5))
+        y_pct = max(0.0, min(97.0, y_pct + h_pct * 0.03))
+        w_pct = min(head_w, 100.0 - x_pct)
+        h_pct = min(head_h, 100.0 - y_pct)
+
+    species = "sheep" if cls_name == "sheep" else ("goat" if expected_species != "sheep" else "sheep")
+    return {
+        "animal_visible": True,
+        "species": species,
+        "confidence": round(conf, 3),
+        "head_bbox": {"x": round(x_pct, 1), "y": round(y_pct, 1), "w": round(w_pct, 1), "h": round(h_pct, 1)},
+        "source": "coco_yolo11n",
+    }
+
+
+@app.post("/api/v1/detect-closeup")
+async def detect_closeup_animal_head(
+    image: UploadFile = File(...),
+    x_api_key: str | None = Header(default=None),
+    expected_species: str = Query(default="goat"),
+):
+    """Detect goat/sheep head bounding box for live health screening (custom YOLO + COCO YOLO11n fallback)."""
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+
+    raw = await image.read()
+    if not raw:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Empty image.")
+    return await run_in_threadpool(_run_closeup_detection, raw, expected_species)
+
