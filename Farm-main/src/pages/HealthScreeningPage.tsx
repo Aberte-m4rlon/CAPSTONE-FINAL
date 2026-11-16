@@ -314,7 +314,7 @@ export function HealthScreeningPage() {
 
   // ── Continuous Live Observation Loop with Temporal Consistency ────────────
   useEffect(() => {
-    if (cameraState !== 'on' || !liveScanActive) {
+    if (cameraState !== 'on' || !liveScanActive || !session?.access_token) {
       if (liveScanTimerRef.current) {
         window.clearInterval(liveScanTimerRef.current);
         liveScanTimerRef.current = null;
@@ -327,25 +327,37 @@ export function HealthScreeningPage() {
       if (document.hidden) return; // Pause when tab is backgrounded
 
       try {
-        const { dataUrl, quality } = captureFrameFromVideo(videoRef.current);
+        const frame1 = captureFrameFromVideo(videoRef.current);
 
-        if (!quality.isAcceptable) {
-          setLiveQualityNote(quality.reason || 'Pinaayos ang anggulo para sa pagsusuri…');
+        if (!frame1.quality.isAcceptable) {
+          setLiveQualityNote(frame1.quality.reason || 'Pinaayos ang anggulo para sa pagsusuri…');
           return;
         }
 
         setLiveQualityNote('');
         isAnalyzingLiveRef.current = true;
 
+        // Capture a second frame 450ms later for live multi-frame video observation
+        await new Promise((r) => window.setTimeout(r, 450));
+        if (!videoRef.current) return;
+        const frame2 = captureFrameFromVideo(videoRef.current);
+        const dataUrl = frame2.quality.isAcceptable ? frame2.dataUrl : frame1.dataUrl;
+        const framesPayload = frame2.quality.isAcceptable
+          ? [
+              { image: frame1.dataUrl, timestampSec: 0 },
+              { image: frame2.dataUrl, timestampSec: 0.45 },
+            ]
+          : [{ image: frame1.dataUrl, timestampSec: 0 }];
+
         const res = await fetch('/api/health/screen', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+            Authorization: `Bearer ${session.access_token}`,
           },
           body: JSON.stringify({
             animalId: selectedAnimalId || undefined,
-            image: dataUrl,
+            frames: framesPayload,
             scanMethod: 'live_camera',
           }),
         });
@@ -829,6 +841,9 @@ export function HealthScreeningPage() {
               setSelectedAnimalId(e.target.value);
               setSavedRecordId('');
               lastAutoSavedSigRef.current = '';
+              temporalBufferRef.current = [];
+              setAssessment(null);
+              setLiveScanActive(true);
             }}
             className="animal-bar-select"
           >
@@ -950,23 +965,40 @@ export function HealthScreeningPage() {
                   ? 'Awtomatiko ang live pag-scan habang nakatutok ang camera'
                   : 'Naka-hold ang live capture — pindutin ang "I-save sa Health History" para mag-scan ulit'}
               </span>
-              <button
-                type="button"
-                className="scanner-toggle-controls-btn"
-                onClick={() => {
-                  setShowManualControls((prev) => {
-                    if (prev) setShowUploadDrawer(false);
-                    return !prev;
-                  });
-                }}
-              >
-                <SlidersHorizontal size={13} />
-                {showManualControls ? (
-                  <>Itago ang Manual Controls <ChevronUp size={14} /></>
-                ) : (
-                  <>Ipakita ang Manual Controls <ChevronDown size={14} /></>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {!liveScanActive && (
+                  <button
+                    type="button"
+                    className="scanner-toggle-controls-btn"
+                    style={{ borderColor: '#238b45', color: '#238b45' }}
+                    onClick={() => {
+                      temporalBufferRef.current = [];
+                      setSavedRecordId('');
+                      setAssessment(null);
+                      setLiveScanActive(true);
+                    }}
+                  >
+                    <RefreshCw size={13} /> Scan Ulit
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  className="scanner-toggle-controls-btn"
+                  onClick={() => {
+                    setShowManualControls((prev) => {
+                      if (prev) setShowUploadDrawer(false);
+                      return !prev;
+                    });
+                  }}
+                >
+                  <SlidersHorizontal size={13} />
+                  {showManualControls ? (
+                    <>Itago ang Manual Controls <ChevronUp size={14} /></>
+                  ) : (
+                    <>Ipakita ang Manual Controls <ChevronDown size={14} /></>
+                  )}
+                </button>
+              </div>
             </div>
 
             {showManualControls && (
