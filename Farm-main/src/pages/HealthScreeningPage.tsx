@@ -404,31 +404,22 @@ export function HealthScreeningPage() {
         const updatedBuffer = [...temporalBufferRef.current.slice(-3), newObs];
         temporalBufferRef.current = updatedBuffer;
 
-        // Temporal Consistency Check:
-        // Confirm symptoms that persist across >= 2 frames OR have high visual confidence (>= 0.85)
+        // Preserve all credible AI-detected symptoms without silently downgrading to NORMAL
         const candidateSymptoms = newObs.symptoms;
-        const confirmedSymptoms: VetObservedSymptom[] = [];
+        const confirmedSymptoms: VetObservedSymptom[] = candidateSymptoms.filter((sym) => {
+          const occurrences = updatedBuffer.filter((obs) =>
+            obs.symptoms.some((s) => s.category === sym.category || s.tagalog === sym.tagalog),
+          ).length;
+          const conf = typeof sym.confidence === 'number' ? sym.confidence : 0.75;
+          return occurrences >= 2 || conf >= 0.45 || newObs.riskLevel !== 'NORMAL';
+        });
 
-        if (candidateSymptoms.length > 0) {
-          candidateSymptoms.forEach((sym) => {
-            const occurrences = updatedBuffer.filter((obs) =>
-              obs.symptoms.some((s) => s.category === sym.category || s.tagalog === sym.tagalog),
-            ).length;
-            if (occurrences >= 2 || (typeof sym.confidence === 'number' && sym.confidence >= 0.85)) {
-              confirmedSymptoms.push(sym);
-            }
-          });
-        }
-
-        // Determine effective confirmed risk
-        let effectiveRisk: VetRiskLevel = 'NORMAL';
-        if (confirmedSymptoms.length > 0) {
+        // Never downgrade backend-detected risk to NORMAL when abnormalities are present
+        let effectiveRisk: VetRiskLevel = newObs.riskLevel;
+        if (confirmedSymptoms.length > 0 && effectiveRisk === 'NORMAL') {
           const hasSevere = confirmedSymptoms.some((s) => s.severity === 'severe');
           const hasModerate = confirmedSymptoms.some((s) => s.severity === 'moderate');
           effectiveRisk = hasSevere ? 'HIGH RISK' : hasModerate ? 'MODERATE RISK' : 'LOW RISK';
-          if (newObs.riskLevel === 'EMERGENCY') {
-            effectiveRisk = 'EMERGENCY';
-          }
         }
 
         if (effectiveRisk === 'NORMAL') {
@@ -446,6 +437,11 @@ export function HealthScreeningPage() {
           scanMethod: 'live_camera',
           evidenceQuality: newObs.evidenceQuality,
           riskLevel: effectiveRisk,
+          assessmentStatus: data.assessment_status || undefined,
+          aiConfidence: typeof data.ai_confidence === 'number' ? data.ai_confidence : undefined,
+          explanation: data.explanation || undefined,
+          initialObservedSymptoms: data.initial_observed_symptoms || confirmedSymptoms,
+          videoConfirmedFindings: data.video_confirmed_findings || undefined,
           observedSymptoms: confirmedSymptoms,
           frameObservations: [
             {
@@ -453,11 +449,14 @@ export function HealthScreeningPage() {
               timestampSec: 0,
               timestampLabel: obsTime,
               symptoms: confirmedSymptoms.map((s) => s.tagalog),
-              confidence: 0.92,
+              confidence: typeof data.ai_confidence === 'number' ? data.ai_confidence / 100 : 0.85,
               sharpnessScore: 0.88,
             },
           ],
-          possibleConditions: effectiveRisk === 'NORMAL' ? [] : newObs.possibleConditions,
+          possibleConditions:
+            effectiveRisk === 'NORMAL' && (!newObs.possibleConditions || newObs.possibleConditions.length === 0)
+              ? []
+              : newObs.possibleConditions,
           recommendedNextActions: data.recommended_next_actions || [newObs.recommendation],
           vetExaminationRecommended: data.vet_examination_recommended || (effectiveRisk === 'EMERGENCY' ? 'urgent' : 'monitoring_only'),
           followUpInstructions: data.follow_up_instructions || 'Muling suriin gamit ang camera bukas.',

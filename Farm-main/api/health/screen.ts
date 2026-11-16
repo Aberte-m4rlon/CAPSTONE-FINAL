@@ -528,6 +528,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 4."body_posture": limping,arched back,unable to stand,head tilt,emaciation,labored/rapid breathing posture
 5."behavioral": lethargy,isolation,abnormal movements,severe weakness
 Rules:
+- Carefully inspect every visible detail. NEVER output "NORMAL" or empty "observed_symptoms" if ANY abnormality is visible (eye discharge, redness, swelling, cloudiness, nasal mucus/crusts, drooling, mouth sores, scabs, mange, hair loss, rough/matted coat, lumps, thin/emaciated ribs, hunched back, head tilt, limping, weakness, rapid/labored/open-mouth breathing).
+- Even a single mild or moderate visible abnormality MUST be listed in "observed_symptoms" with "risk_level" set to at least "LOW RISK" or "MODERATE RISK" (never "NORMAL"), and "possible_conditions_detailed" populated with "status":"POSSIBLE" so video confirmation is offered.
 - If NO goat/sheep is visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "assessment_status":"MORE EVIDENCE NEEDED", "observed_symptoms":[], and Tagalog "concern" asking to point camera at goat/sheep.
 - For "head_bbox", locate ONLY the goat/sheep's HEAD tightly (from ears/horns to chin, cheek-to-muzzle; NOT the neck/body). Match the exact size of the head.
 - Only report visible evidence. NEVER claim video confirms internal diseases (e.g. pneumonia, fever, internal worms).
@@ -584,25 +586,28 @@ Return ONLY valid JSON:
           detected_species: mlResult.species,
           goat_detected: mlResult.species === 'goat',
           bounding_boxes: [mlResult.bbox],
-          status: 'healthy',
+          status: 'watch',
           risk_level: 'NORMAL',
-          evidence_quality: 'moderate',
-          concern: 'Malinaw ang nakikitang tindig at anyo ng hayop; walang nakitang kagyat na sintomas.',
-          insufficient_evidence_message: null,
-          possible_condition: 'Malusog at Normal na Anyo',
+          assessment_status: 'MORE EVIDENCE NEEDED',
+          ai_confidence: 35,
+          evidence_quality: 'insufficient',
+          concern: 'Natukoy ang hayop sa camera, ngunit pansamantalang puno ang AI Vision quota kaya hindi pa nasuri ang mga sintomas.',
+          explanation: 'Na-detect ng local YOLO tracker ang hayop sa frame, pero kailangan ng aktibong Vision AI pass upang masuri ang mata, ilong, bibig, balat, at paghinga.',
+          insufficient_evidence_message: 'Pansamantalang puno ang AI Vision capacity (429). Panatilihing nakatutok ang camera o mag-upload ng malinaw na larawan/video makalipas ang ilang sandali.',
+          possible_condition: 'Kailangan ng karagdagang AI clinical scan',
           possible_conditions: [],
           possible_conditions_detailed: [],
           affected_area: null,
-          recommendation: 'Ipagpatuloy ang regular na pagmamasid sa mata, ilong, balat, at lakad ng alaga.',
+          recommendation: 'Suriin nang personal ang mata, ilong, bibig, balat, at paghinga ng alaga habang naghihintay ng susunod na AI scan.',
           observed_symptoms: [],
           frame_observations: [],
-          temporal_consistency: 'Patuloy ang live monitoring.',
+          temporal_consistency: 'Naka-standby ang local head tracker.',
           vet_examination_recommended: 'monitoring_only',
           recommended_next_actions: [
-            'Panatilihing malinis at tuyo ang kulungan.',
-            'Siguraduhing may sapat na malinis na tubig at sariwang pagkain.',
+            'Tingnan kung may muta, sipon, sugat, o hirap sa paghinga.',
+            'Subukan muli ang Snapshot o 15–30s Video Scan makalipas ang ilang sandali.',
           ],
-          follow_up_instructions: 'Awtomatikong magpapatuloy ang live health scan habang nakatutok ang camera.',
+          follow_up_instructions: 'Awtomatikong magpapatuloy ang paghahanap ng sintomas kapag available na ang AI Vision.',
           follow_up_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
           scan_method: scanMethod,
           analysis_model: 'alpasfarm-local-yolo',
