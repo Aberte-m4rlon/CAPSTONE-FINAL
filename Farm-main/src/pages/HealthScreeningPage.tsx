@@ -448,11 +448,14 @@ export function HealthScreeningPage() {
 
         setAssessment(consolidatedAssessment);
 
-        // Reset saved state when the observed clinical picture changes so farmer can manually save
-        const sig = `${selectedAnimalId || 'general'}:${effectiveRisk}:${confirmedSymptoms.map((s) => s.tagalog).sort().join('|')}`;
-        if (lastAutoSavedSigRef.current !== sig) {
-          lastAutoSavedSigRef.current = sig;
+        // When a valid animal assessment is captured, hold/pause live scanning until the farmer saves it
+        if (
+          data.animal_visible !== false &&
+          normSpecies !== 'unknown' &&
+          normalizedQuality !== 'insufficient'
+        ) {
           setSavedRecordId('');
+          setLiveScanActive(false);
         }
       } catch (err) {
         // Silent fail on single live frame to keep stream fluid
@@ -653,6 +656,9 @@ export function HealthScreeningPage() {
 
       setAssessment(newAssessment);
       setSavedRecordId('');
+      if (data.animal_visible !== false && normSpecies !== 'unknown' && normalizedQuality !== 'insufficient') {
+        setLiveScanActive(false);
+      }
       setManualProgress(100);
       setManualStatusText('Kumpleto ang pagsusuri!');
       toast(`Kumpleto ang pagsusuri: ${newAssessment.riskLevel}`, 'success');
@@ -731,7 +737,7 @@ export function HealthScreeningPage() {
         setSavedRecordId(data.id);
         setShowAnimalSelectModal(false);
         if (!options?.silent) {
-          toast(`Naitala ang pagsusuri sa rekord ni ${targetAnimal.name}.`, 'success');
+          toast(`Naitala ang pagsusuri sa rekord ni ${targetAnimal.name}. Magsisimula ulit ang live scan…`, 'success');
         }
 
         // Internal background self-learning pipeline ingestion (zero farmer UI)
@@ -753,6 +759,14 @@ export function HealthScreeningPage() {
         }).catch(() => {});
 
         void refresh();
+
+        // Automatically resume live scanning after saving the captured result
+        window.setTimeout(() => {
+          temporalBufferRef.current = [];
+          setSavedRecordId('');
+          setAssessment(null);
+          setLiveScanActive(true);
+        }, 1200);
       } else {
         throw new Error(error?.message || 'Hindi maitala sa database.');
       }
@@ -794,7 +808,7 @@ export function HealthScreeningPage() {
             {cameraState === 'on'
               ? liveScanActive
                 ? 'LIVE AUTO-SCAN ACTIVE'
-                : 'CAMERA ON (PAUSED)'
+                : 'CAPTURE READY (I-SAVE PARA MAG-SCAN MULI)'
               : cameraState === 'starting'
                 ? 'BINUBUKSAN ANG CAMERA…'
                 : 'OFFLINE'}
@@ -912,9 +926,13 @@ export function HealthScreeningPage() {
               <div className="live-camera-hud">
                 <div className="hud-status">
                   <span className="hud-indicator" />
-                  <span>Auto-Scan: {lastObservationTime || 'Aktibo…'}</span>
+                  <span>
+                    {liveScanActive
+                      ? `Live Auto-Scan: ${lastObservationTime || 'Aktibo…'}`
+                      : `Na-capture (${lastObservationTime}) — I-save ang resulta para mag-scan muli`}
+                  </span>
                 </div>
-                {liveQualityNote && (
+                {liveQualityNote && liveScanActive && (
                   <div className="hud-quality-warning">
                     <AlertTriangle size={13} /> {liveQualityNote}
                   </div>
@@ -927,7 +945,10 @@ export function HealthScreeningPage() {
           <div className="scanner-controls-collapsible">
             <div className="scanner-auto-bar">
               <span className="scanner-auto-hint">
-                <Sparkles size={14} /> Awtomatiko ang live pag-scan habang nakatutok ang camera
+                <Sparkles size={14} />
+                {liveScanActive
+                  ? 'Awtomatiko ang live pag-scan habang nakatutok ang camera'
+                  : 'Naka-hold ang live capture — pindutin ang "I-save sa Health History" para mag-scan ulit'}
               </span>
               <button
                 type="button"
