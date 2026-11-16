@@ -419,18 +419,79 @@ def _get_coco_fallback_model():
     return _COCO_FALLBACK_MODEL
 
 
+def _box_iou_norm(box_a: tuple[float, float, float, float], box_b: tuple[float, float, float, float]) -> float:
+    ax1, ay1, ax2, ay2 = box_a
+    bx1, by1, bx2, by2 = box_b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
+    area_a = max(1e-6, (ax2 - ax1) * (ay2 - ay1))
+    area_b = max(1e-6, (bx2 - bx1) * (by2 - by1))
+    return inter / max(1e-6, area_a + area_b - inter)
+
+
+def _overlaps_person_norm(cand_box: tuple[float, float, float, float], person_box: tuple[float, float, float, float]) -> bool:
+    if _box_iou_norm(cand_box, person_box) >= 0.25:
+        return True
+    cx = (cand_box[0] + cand_box[2]) * 0.5
+    cy = (cand_box[1] + cand_box[3]) * 0.5
+    return person_box[0] <= cx <= person_box[2] and person_box[1] <= cy <= person_box[3]
+
+
 def _run_closeup_detection(raw: bytes, expected_species: str = "goat"):
     from io import BytesIO
     from PIL import Image
 
-    # 1. Try custom goat/sheep detector first
+    img = Image.open(BytesIO(raw)).convert("RGB")
+
+    # 1. Inspect COCO YOLO11n first for humans ("person") and unsupported objects
+    person_boxes: list[tuple[float, float, float, float]] = []
+    coco_boxes: list[tuple[str, float, list[float]]] = []
     try:
-        custom = detect_species_image(raw)
+        coco_model = load_person_guard_model()
+        coco_res = coco_model.predict(img, conf=0.25, verbose=False)[0]
+        if coco_res.boxes is not None:
+            for b in coco_res.boxes:
+                cls_name = str(coco_res.names[int(b.cls[0])]).lower()
+                conf = float(b.conf[0])
+                xyxyn = b.xyxyn[0].tolist()
+                if cls_name == "person" and conf >= 0.32:
+                    person_boxes.append((float(xyxyn[0]), float(xyxyn[1]), float(xyxyn[2]), float(xyxyn[3])))
+                else:
+                    coco_boxes.append((cls_name, conf, xyxyn))
+    except Exception:
+        pass
+
+    animal_classes = {"sheep", "cow", "horse", "dog", "goat"}
+    has_dominant_person = any((pb[2] - pb[0]) * (pb[3] - pb[1]) >= 0.10 for pb in person_boxes)
+    has_coco_livestock = any(cls_name in animal_classes and conf >= 0.40 for cls_name, conf, _ in coco_boxes)
+    if person_boxes and (has_dominant_person or not has_coco_livestock):
+        return {"animal_visible": False, "species": "unsupported", "head_bbox": None, "source": "person_guard"}
+
+    # 2. Try custom goat/sheep detector, rejecting candidates on humans or weak conf alongside a person
+    try:
+        custom = detect_goat_sheep(img)
         preds = custom.get("predictions") or []
         img_w = max(1, int((custom.get("image") or {}).get("width") or 1))
         img_h = max(1, int((custom.get("image") or {}).get("height") or 1))
-        if preds:
-            top = max(preds, key=lambda p: float(p.get("confidence", 0.0)))
+        filtered_preds = []
+        for p in preds:
+            bx = p.get("bbox") or {}
+            cand_norm = (
+                float(bx.get("x1", 0)) / img_w,
+                float(bx.get("y1", 0)) / img_h,
+                float(bx.get("x2", 0)) / img_w,
+                float(bx.get("y2", 0)) / img_h,
+            )
+            p_conf = float(p.get("confidence", 0.0))
+            if any(_overlaps_person_norm(cand_norm, pb) for pb in person_boxes):
+                continue
+            if person_boxes and p_conf < 0.65:
+                continue
+            filtered_preds.append(p)
+
+        if filtered_preds:
+            top = max(filtered_preds, key=lambda p: float(p.get("confidence", 0.0)))
             bx = top.get("bbox") or {}
             x1 = float(bx.get("x1", 0))
             y1 = float(bx.get("y1", 0))
@@ -460,19 +521,16 @@ def _run_closeup_detection(raw: bytes, expected_species: str = "goat"):
     except Exception:
         pass
 
-    # 2. Fallback to COCO YOLO11n for close-up webcam/phone views
-    img = Image.open(BytesIO(raw)).convert("RGB")
-    model = _get_coco_fallback_model()
-    res = model.predict(img, conf=0.22, verbose=False)[0]
-    animal_classes = {"sheep", "cow", "horse", "dog", "cat", "goat"}
+    if person_boxes:
+        return {"animal_visible": False, "species": "unsupported", "head_bbox": None, "source": "person_guard"}
+
+    # 3. Fallback to COCO YOLO11n for close-up webcam/phone livestock views (excluding cat and low-conf hits)
     best = None
     best_conf = 0.0
-    for b in res.boxes:
-        cls_name = str(res.names[int(b.cls[0])]).lower()
-        conf = float(b.conf[0])
-        if cls_name in animal_classes and conf > best_conf:
+    for cls_name, conf, xyxyn in coco_boxes:
+        if cls_name in animal_classes and conf >= 0.45 and conf > best_conf:
             best_conf = conf
-            best = (cls_name, conf, b.xyxyn[0].tolist())
+            best = (cls_name, conf, xyxyn)
 
     if not best:
         return {"animal_visible": False, "species": "unknown", "head_bbox": None, "source": "coco_yolo11n"}

@@ -154,6 +154,19 @@ def _compute_iou(box_a: tuple[float, float, float, float], box_b: tuple[float, f
     return inter / max(1e-6, area_a + area_b - inter)
 
 
+def _overlaps_person(
+    cand_box: tuple[float, float, float, float],
+    person_box: tuple[float, float, float, float],
+) -> bool:
+    """Return True if candidate livestock box overlaps or is centered inside a person box."""
+    if _compute_iou(cand_box, person_box) >= 0.20:
+        return True
+    cx = (cand_box[0] + cand_box[2]) * 0.5
+    cy = (cand_box[1] + cand_box[3]) * 0.5
+    px1, py1, px2, py2 = person_box
+    return px1 <= cx <= px2 and py1 <= cy <= py2
+
+
 def _detect_subjects_on_frame(
     pil_img: Image.Image,
     raw_bytes: bytes,
@@ -163,75 +176,108 @@ def _detect_subjects_on_frame(
     width, height = max(1, pil_img.width), max(1, pil_img.height)
     livestock_boxes: list[dict[str, Any]] = []
     unsupported_boxes: list[dict[str, Any]] = []
+    person_boxes: list[dict[str, Any]] = []
+    coco_livestock_candidates: list[tuple[str, float, tuple[float, float, float, float]]] = []
 
-    # 1. Try specialized barn goat/sheep YOLO detector if configured
-    #    Also rescue center-frame detections that were only rejected by the fixed barn-aisle bucket mask
+    # 1. Always inspect COCO YOLO11n first so humans/unsupported subjects are never bypassed
     try:
-        custom = detect_goat_sheep(raw_bytes, include_debug=True)
-        accepted_preds = list(custom.get("predictions") or [])
-        rejected_preds = (custom.get("developer_diagnostics") or {}).get("rejected_detections") or []
-        for rej in rejected_preds:
-            reasons = rej.get("rejection_reasons") or []
-            if reasons == ["static_infrastructure_artifact"]:
-                accepted_preds.append(rej)
+        coco = load_person_guard_model()
+        res = coco.predict(pil_img, conf=0.25, imgsz=512, max_det=10, verbose=False)[0]
+        if res.boxes is not None:
+            for b in res.boxes:
+                cls_name = str(res.names[int(b.cls[0])]).lower()
+                conf = float(b.conf[0].item())
+                x1, y1, x2, y2 = [float(v) for v in b.xyxyn[0].tolist()]
+                if (x2 - x1) * (y2 - y1) < 0.015:
+                    continue
+                norm_box = (x1, y1, x2, y2)
+                if cls_name == "person" and conf >= 0.30:
+                    entry = {
+                        "label": "person",
+                        "confidence": conf,
+                        "is_person": True,
+                        "norm_box": norm_box,
+                    }
+                    person_boxes.append(entry)
+                    unsupported_boxes.append(entry)
+                elif cls_name in UNSUPPORTED_ANIMAL_OR_OBJECT_CLASSES and conf >= 0.38:
+                    unsupported_boxes.append({
+                        "label": cls_name,
+                        "confidence": conf,
+                        "is_person": False,
+                        "norm_box": norm_box,
+                    })
+                elif cls_name in LIVESTOCK_COCO_CLASSES:
+                    min_conf = 0.50 if cls_name == "dog" else 0.35
+                    if conf >= min_conf:
+                        coco_livestock_candidates.append((cls_name, conf, norm_box))
+    except Exception:
+        pass
 
+    # 2. Try specialized barn goat/sheep YOLO detector, rejecting overlaps with detected humans
+    try:
+        custom = detect_goat_sheep(pil_img, include_debug=True)
+        accepted_preds = list(custom.get("predictions") or [])
+        if not unsupported_boxes:
+            rejected_preds = (custom.get("developer_diagnostics") or {}).get("rejected_detections") or []
+            for rej in rejected_preds:
+                reasons = rej.get("rejection_reasons") or []
+                if reasons == ["static_infrastructure_artifact"]:
+                    accepted_preds.append(rej)
+
+        strong_person_present = any(pb["confidence"] >= 0.45 for pb in person_boxes)
+        dominant_person = any(
+            (pb["norm_box"][2] - pb["norm_box"][0]) * (pb["norm_box"][3] - pb["norm_box"][1]) >= 0.10
+            and pb["confidence"] >= 0.38
+            for pb in person_boxes
+        )
+        require_very_high_custom = bool(person_boxes and (dominant_person or not coco_livestock_candidates))
         for p in accepted_preds:
             bx = p.get("bbox") or {}
             cls_lbl = str(p.get("class") or p.get("class_name") or "").lower()
             sp = "sheep" if "sheep" in cls_lbl else "goat"
+            custom_conf = float(p.get("confidence", 0.7))
+            cand_box = (
+                max(0.0, float(bx.get("x1", 0)) / width),
+                max(0.0, float(bx.get("y1", 0)) / height),
+                min(1.0, float(bx.get("x2", width)) / width),
+                min(1.0, float(bx.get("y2", height)) / height),
+            )
+            if any(_overlaps_person(cand_box, pb["norm_box"]) for pb in person_boxes):
+                continue
+            if require_very_high_custom and custom_conf < 0.85:
+                continue
+            if strong_person_present and custom_conf < 0.68:
+                continue
             livestock_boxes.append({
                 "species": sp,
-                "confidence": float(p.get("confidence", 0.7)),
+                "confidence": custom_conf,
                 "source": "custom_yolo",
-                "norm_box": (
-                    max(0.0, float(bx.get("x1", 0)) / width),
-                    max(0.0, float(bx.get("y1", 0)) / height),
-                    min(1.0, float(bx.get("x2", width)) / width),
-                    min(1.0, float(bx.get("y2", height)) / height),
-                ),
+                "norm_box": cand_box,
             })
     except Exception:
         pass
 
-    # 2. If custom detector found nothing (e.g., closeup/handheld camera), inspect COCO YOLO11n
-    if not livestock_boxes:
-        try:
-            coco = load_person_guard_model()
-            res = coco.predict(pil_img, conf=0.20, imgsz=512, max_det=8, verbose=False)[0]
-            if res.boxes is not None:
-                for b in res.boxes:
-                    cls_name = str(res.names[int(b.cls[0])]).lower()
-                    conf = float(b.conf[0].item())
-                    x1, y1, x2, y2 = [float(v) for v in b.xyxyn[0].tolist()]
-                    if (x2 - x1) * (y2 - y1) < 0.015:
-                        continue
-                    if cls_name in LIVESTOCK_COCO_CLASSES:
-                        mapped_sp = "sheep" if cls_name == "sheep" else (
-                            "sheep" if expected_species == "sheep" and cls_name in {"cow", "horse", "dog"} else "goat"
-                        )
-                        cand_box = (x1, y1, x2, y2)
-                        overlapping_idx = next(
-                            (i for i, existing in enumerate(livestock_boxes) if _compute_iou(existing["norm_box"], cand_box) >= 0.45),
-                            None,
-                        )
-                        entry = {
-                            "species": mapped_sp,
-                            "confidence": conf,
-                            "source": "coco_quadruped" if cls_name == "dog" else "coco_livestock",
-                            "norm_box": cand_box,
-                        }
-                        if overlapping_idx is None:
-                            livestock_boxes.append(entry)
-                        elif conf > livestock_boxes[overlapping_idx]["confidence"]:
-                            livestock_boxes[overlapping_idx] = entry
-                    elif cls_name in UNSUPPORTED_ANIMAL_OR_OBJECT_CLASSES and conf >= 0.42:
-                        unsupported_boxes.append({
-                            "label": cls_name,
-                            "confidence": conf,
-                            "norm_box": (x1, y1, x2, y2),
-                        })
-        except Exception:
-            pass
+    # 3. Only fall back to COCO livestock classes if custom detector found nothing AND zero humans exist
+    if not livestock_boxes and not person_boxes:
+        for cls_name, conf, cand_box in coco_livestock_candidates:
+            mapped_sp = "sheep" if cls_name == "sheep" else (
+                "sheep" if expected_species == "sheep" and cls_name in {"cow", "horse", "dog"} else "goat"
+            )
+            overlapping_idx = next(
+                (i for i, existing in enumerate(livestock_boxes) if _compute_iou(existing["norm_box"], cand_box) >= 0.45),
+                None,
+            )
+            entry = {
+                "species": mapped_sp,
+                "confidence": conf,
+                "source": "coco_quadruped" if cls_name == "dog" else "coco_livestock",
+                "norm_box": cand_box,
+            }
+            if overlapping_idx is None:
+                livestock_boxes.append(entry)
+            elif conf > livestock_boxes[overlapping_idx]["confidence"]:
+                livestock_boxes[overlapping_idx] = entry
 
     return {
         "livestock": livestock_boxes,
@@ -621,44 +667,60 @@ def analyze_movement_sequence(
 
     # Aggregate verified species vs unsupported subjects without guessing
     livestock_counts: dict[str, int] = {"goat": 0, "sheep": 0}
+    livestock_frame_votes = 0
     unsupported_votes = 0
+    person_votes = 0
     max_animals_in_frame = 0
 
     for det in raw_detections_by_idx.values():
         lv = det["livestock"]
         un = det["unsupported"]
         if lv:
+            livestock_frame_votes += 1
             max_animals_in_frame = max(max_animals_in_frame, len(lv))
             for b in lv:
                 livestock_counts[b["species"]] = livestock_counts.get(b["species"], 0) + 1
-        elif un:
+        if un:
             unsupported_votes += 1
+            if any(u.get("is_person") or u.get("label") == "person" for u in un):
+                person_votes += 1
 
     gray_mats = [d[1] for d in clear_frames]
     total_livestock_hits = livestock_counts["goat"] + livestock_counts["sheep"]
     detection_source = "yolo"
 
-    if total_livestock_hits == 0 and unsupported_votes > 0:
+    def _no_target_response(
+        *,
+        status_val: str,
+        species_val: str,
+        source_val: str,
+        observations_val: list[str],
+        assessment_val: str,
+        reasoning_val: str,
+        domain_msg: str,
+        quality_val: int,
+    ) -> dict[str, Any]:
         return {
-            "status": "normal_monitoring",
-            "species": "unsupported",
-            "detectionSource": "yolo_unsupported",
+            "status": status_val,
+            "species": species_val,
+            "animal_detected": False,
+            "detectionSource": source_val,
             "animalCount": 0,
-            "observations": ["Hindi kambing o tupa ang pangunahing nakikita sa camera."],
-            "initialAssessment": "Kambing at tupa lamang ang sinusuportahan ng ALPASFARM AI Health Scanner.",
-            "reasoning": "Nakita ng internal detector ang ibang bagay o hayop ngunit walang na-verify na kambing o tupa.",
+            "observations": observations_val,
+            "initialAssessment": assessment_val,
+            "reasoning": reasoning_val,
             "domains": {
-                "walkingAndMovement": "Unsupported subject sa frame.",
-                "bodyPosture": "Unsupported subject sa frame.",
-                "activityAndBehavior": "Unsupported subject sa frame.",
-                "respiratoryBehavior": "Unsupported subject sa frame.",
+                "walkingAndMovement": domain_msg,
+                "bodyPosture": domain_msg,
+                "activityAndBehavior": domain_msg,
+                "respiratoryBehavior": domain_msg,
             },
             "noiseFilterSummary": {
                 "cameraMotionDetected": False,
                 "lightingChangeFiltered": False,
                 "backgroundNoiseSuppressed": True,
                 "occlusionHandled": False,
-                "qualityScore": 75,
+                "qualityScore": quality_val,
             },
             "requiredEvidence": [],
             "metrics": {
@@ -672,44 +734,57 @@ def analyze_movement_sequence(
             },
         }
 
+    unsupported_msg = "Tao o hindi suportadong bagay/hayop ang nakikita sa camera. Kambing at Tupa lamang ang sinusuportahan."
+    if (person_votes > 0 and (total_livestock_hits == 0 or person_votes >= livestock_frame_votes)) or (
+        total_livestock_hits == 0 and unsupported_votes > 0
+    ):
+        return _no_target_response(
+            status_val="normal_monitoring",
+            species_val="unsupported",
+            source_val="yolo_unsupported",
+            observations_val=[unsupported_msg],
+            assessment_val="Kambing at tupa lamang ang sinusuportahan ng ALPASFARM AI Health Scanner.",
+            reasoning_val="Nakita ng internal detector ang tao o ibang hindi suportadong subject sa frame.",
+            domain_msg="Unsupported subject sa frame.",
+            quality_val=75,
+        )
+
     fg_motion_roi: tuple[float, float, float, float] | None = None
     if total_livestock_hits == 0:
+        if unsupported_votes > 0:
+            return _no_target_response(
+                status_val="normal_monitoring",
+                species_val="unsupported",
+                source_val="yolo_unsupported",
+                observations_val=[unsupported_msg],
+                assessment_val="Kambing at tupa lamang ang sinusuportahan ng ALPASFARM AI Health Scanner.",
+                reasoning_val="Nakita ng internal detector ang tao o ibang bagay ngunit walang na-verify na kambing o tupa.",
+                domain_msg="Unsupported subject sa frame.",
+                quality_val=75,
+            )
         fg_motion_roi = _detect_foreground_motion_roi(gray_mats, timestamps)
         if fg_motion_roi is None:
-            return {
-                "status": "insufficient_evidence",
-                "species": "unknown",
-                "detectionSource": "none",
-                "animalCount": 0,
-                "observations": ["No animal detected — walang malinaw na kambing o tupa sa sequence ng video."],
-                "initialAssessment": "Itutok nang malinaw ang camera sa kambing o tupa upang masimulan ang movement screening.",
-                "reasoning": "Walang na-detect na kambing/tupa o malinaw na localized animal motion sa mga nasuring keyframes.",
-                "domains": {
-                    "walkingAndMovement": "Walang target na hayop sa frame.",
-                    "bodyPosture": "Walang target na hayop sa frame.",
-                    "activityAndBehavior": "Walang target na hayop sa frame.",
-                    "respiratoryBehavior": "Walang target na hayop sa frame.",
-                },
-                "noiseFilterSummary": {
-                    "cameraMotionDetected": False,
-                    "lightingChangeFiltered": False,
-                    "backgroundNoiseSuppressed": True,
-                    "occlusionHandled": False,
-                    "qualityScore": 45,
-                },
-                "requiredEvidence": [],
-                "metrics": {
-                    "framesAnalyzed": len(clear_frames),
-                    "spanSeconds": span_seconds,
-                    "animalMotionEnergy": 0.0,
-                    "gaitAsymmetryScore": 0.0,
-                    "postureInstabilityScore": 0.0,
-                    "inactivityRatio": 0.0,
-                    "respiratoryOscillationScore": 0.0,
-                },
-            }
-        detection_source = "optical_flow_unverified"
-        detected_species = expected_species if expected_species in ("goat", "sheep") else "unknown"
+            return _no_target_response(
+                status_val="insufficient_evidence",
+                species_val="unknown",
+                source_val="none",
+                observations_val=["No animal detected — walang malinaw na kambing o tupa sa sequence ng video."],
+                assessment_val="Itutok nang malinaw ang camera sa kambing o tupa upang masimulan ang movement screening.",
+                reasoning_val="Walang na-detect na kambing/tupa o malinaw na localized animal motion sa mga nasuring keyframes.",
+                domain_msg="Walang target na hayop sa frame.",
+                quality_val=45,
+            )
+        # Never fall back to expected_species when no goat/sheep was detected
+        return _no_target_response(
+            status_val="insufficient_evidence",
+            species_val="unknown",
+            source_val="optical_flow_unverified",
+            observations_val=["May nakitang galaw sa camera ngunit walang na-verify na kambing o tupa."],
+            assessment_val="Itutok nang malinaw ang camera sa aktwal na kambing o tupa; hindi sapat ang galaw lamang para sa screening.",
+            reasoning_val="May foreground motion sa frame ngunit hindi nakumpirma ng species detector ang kambing o tupa.",
+            domain_msg="Hindi pa kumpirmadong may kambing o tupa sa frame.",
+            quality_val=50,
+        )
     else:
         detected_species = "sheep" if livestock_counts["sheep"] > livestock_counts["goat"] else "goat"
 
@@ -746,6 +821,7 @@ def analyze_movement_sequence(
         return {
             "status": "insufficient_evidence",
             "species": detected_species,
+            "animal_detected": False,
             "animalCount": max(1, max_animals_in_frame),
             "observations": ["Masyadong magalaw ang camera kaya hindi maihiwalay nang maayos ang aktwal na kilos ng hayop."],
             "initialAssessment": "Panatilihing steady ang camera sa hayop nang ilang segundo para sa tumpak na movement screening.",
@@ -877,6 +953,7 @@ def analyze_movement_sequence(
     return {
         "status": status_out,
         "species": detected_species,
+        "animal_detected": True,
         "detectionSource": detection_source,
         "animalCount": max(1, max_animals_in_frame),
         "observations": observations,

@@ -822,3 +822,80 @@ test('34. Runtime states: maps API error vs no animal vs suspicious movement acc
   assert.equal(resolveRuntimeState(true, { species: 'goat', status: 'requires_additional_assessment' }), 'Additional evidence required');
   assert.equal(resolveRuntimeState(true, { species: 'goat', status: 'normal_monitoring' }), 'Movement observation completed');
 });
+
+// ── Test 35: Human / person guard prevents scanning humans as goat/sheep ────
+test('35. Human / person guard: strictly classifies human in camera as unsupported and never defaults to expectedSpecies', () => {
+  function resolveMovementSpecies({
+    mlMovementSpecies,
+    personDetected,
+    visionResult,
+    expectedSpecies,
+  }) {
+    // 1. ML movement layer never falls back to expectedSpecies on optical_flow_unverified
+    let verifiedSpecies = mlMovementSpecies || 'unknown';
+    if (personDetected && verifiedSpecies !== 'unsupported') {
+      verifiedSpecies = 'unsupported';
+    }
+
+    let finalStatus = verifiedSpecies === 'unsupported'
+      ? 'normal_monitoring'
+      : verifiedSpecies === 'unknown'
+        ? 'insufficient_evidence'
+        : 'normal_monitoring';
+    const requiredEvidence = ['walking'];
+
+    // 2. Vision AI override unconditionally rejects humans/unsupported subjects
+    if (visionResult) {
+      const mvSp = String(visionResult.species || '').toLowerCase();
+      const isUnsupported = mvSp === 'unsupported' || visionResult.human_detected === true;
+      if (isUnsupported || visionResult.animal_visible === false) {
+        verifiedSpecies = isUnsupported ? 'unsupported' : 'unknown';
+        finalStatus = verifiedSpecies === 'unsupported' ? 'normal_monitoring' : 'insufficient_evidence';
+        requiredEvidence.length = 0;
+      } else if (mvSp === 'goat' || mvSp === 'sheep') {
+        verifiedSpecies = mvSp;
+      }
+    }
+
+    return {
+      species: verifiedSpecies,
+      status: finalStatus,
+      animalCount: verifiedSpecies === 'goat' || verifiedSpecies === 'sheep' ? 1 : 0,
+      requiredEvidenceCount: requiredEvidence.length,
+      ignoredExpectedSpecies: expectedSpecies !== verifiedSpecies,
+    };
+  }
+
+  // Case A: Moving human in front of camera with selected goat animal (expectedSpecies='goat')
+  const humanCase = resolveMovementSpecies({
+    mlMovementSpecies: 'unknown',
+    personDetected: true,
+    visionResult: { animal_visible: false, species: 'unsupported', human_detected: true },
+    expectedSpecies: 'goat',
+  });
+  assert.equal(humanCase.species, 'unsupported');
+  assert.equal(humanCase.status, 'normal_monitoring');
+  assert.equal(humanCase.animalCount, 0);
+  assert.equal(humanCase.requiredEvidenceCount, 0);
+
+  // Case B: Spurious YOLO box on a human overridden unconditionally by Vision AI
+  const visionOverrideCase = resolveMovementSpecies({
+    mlMovementSpecies: 'goat',
+    personDetected: false,
+    visionResult: { animal_visible: false, species: 'unsupported' },
+    expectedSpecies: 'goat',
+  });
+  assert.equal(visionOverrideCase.species, 'unsupported');
+  assert.equal(visionOverrideCase.animalCount, 0);
+  assert.equal(visionOverrideCase.requiredEvidenceCount, 0);
+
+  // Case C: Real goat still passes cleanly
+  const goatCase = resolveMovementSpecies({
+    mlMovementSpecies: 'goat',
+    personDetected: false,
+    visionResult: { animal_visible: true, species: 'goat', human_detected: false },
+    expectedSpecies: 'goat',
+  });
+  assert.equal(goatCase.species, 'goat');
+  assert.equal(goatCase.animalCount, 1);
+});
