@@ -323,6 +323,18 @@ svg {
   gap: 16px;
 }
 
+@media (min-width: 768px) {
+  .topbar .logo-section {
+    display: none !important;
+  }
+
+  .topbar .search-section.desktop-search-only {
+    flex: 1 1 420px;
+    max-width: 480px;
+    margin-right: auto;
+  }
+}
+
 .topbar-title,
 .topbar-title h1,
 .topbar-title h2,
@@ -411,14 +423,14 @@ textarea::placeholder {
 
 /* Desktop Translucent Green Sidebar */
 .alpas-sidebar.desktop-sidebar {
-  width: 226px !important;
-  min-width: 226px !important;
-  max-width: 226px !important;
+  width: 248px !important;
+  min-width: 248px !important;
+  max-width: 248px !important;
   left: 0 !important;
   top: 0 !important;
   height: 100dvh !important;
   max-height: 100dvh !important;
-  padding: 18px 12px 14px !important;
+  padding: 16px 12px 12px !important;
   border: none !important;
   border-right: 1px solid rgba(255, 255, 255, 0.22) !important;
   border-radius: 0 !important;
@@ -431,7 +443,7 @@ textarea::placeholder {
 .alpas-sidebar.desktop-sidebar:hover,
 .alpas-sidebar.desktop-sidebar:focus-within,
 .alpas-sidebar.desktop-sidebar.expanded {
-  width: 226px !important;
+  width: 248px !important;
   box-shadow: 8px 0 32px rgba(10, 46, 26, 0.18) !important;
 }
 
@@ -440,27 +452,32 @@ textarea::placeholder {
   display: flex;
   flex-direction: column;
   overflow: hidden !important;
-  gap: 8px !important;
+  gap: 6px !important;
 }
 
 .alpas-sidebar.desktop-sidebar .alpas-nav-scroll-area {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto !important;
-  padding: 6px 2px !important;
+  scrollbar-width: none;
+  padding: 4px 2px !important;
+}
+
+.alpas-sidebar.desktop-sidebar .alpas-nav-scroll-area::-webkit-scrollbar {
+  display: none;
 }
 
 .alpas-sidebar.desktop-sidebar .alpas-nav-list {
-  gap: 4px !important;
+  gap: 2px !important;
 }
 
 .alpas-sidebar.desktop-sidebar .alpas-nav-item,
 .alpas-sidebar.desktop-sidebar.expanded .alpas-nav-item {
   width: 100% !important;
   height: auto !important;
-  min-height: 40px !important;
-  padding: 8px 12px !important;
-  gap: 11px !important;
+  min-height: 36px !important;
+  padding: 6px 12px !important;
+  gap: 10px !important;
   border: 1px solid transparent !important;
   border-radius: 12px !important;
   color: rgba(255, 255, 255, 0.90) !important;
@@ -538,9 +555,9 @@ textarea::placeholder {
 
 @media (min-width: 1024px) {
   .main-area {
-    margin-left: 226px !important;
-    width: calc(100% - 226px) !important;
-    max-width: calc(100% - 226px) !important;
+    margin-left: 248px !important;
+    width: calc(100% - 248px) !important;
+    max-width: calc(100% - 248px) !important;
     padding: 0 !important;
   }
 }
@@ -550,15 +567,15 @@ textarea::placeholder {
   .alpas-sidebar.desktop-sidebar:hover,
   .alpas-sidebar.desktop-sidebar:focus-within,
   .alpas-sidebar.desktop-sidebar.expanded {
-    width: 210px !important;
-    min-width: 210px !important;
-    max-width: 210px !important;
+    width: 224px !important;
+    min-width: 224px !important;
+    max-width: 224px !important;
   }
 
   .main-area {
-    margin-left: 210px !important;
-    width: calc(100% - 210px) !important;
-    max-width: calc(100% - 210px) !important;
+    margin-left: 224px !important;
+    width: calc(100% - 224px) !important;
+    max-width: calc(100% - 224px) !important;
     padding: 0 !important;
   }
 
@@ -914,27 +931,32 @@ select:-webkit-autofill {
 
 /* Desktop Footer & Floating Add Button */
 .alpas-desktop-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 24px;
-  background: linear-gradient(90deg, rgba(18, 79, 50, 0.86) 0%, rgba(22, 108, 54, 0.80) 100%);
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 11px 96px 11px 24px;
+  background: linear-gradient(90deg, rgba(18, 79, 50, 0.88) 0%, rgba(22, 108, 54, 0.84) 100%);
   border-top: 1px solid rgba(255, 255, 255, 0.22);
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(255, 255, 255, 0.94);
   font-size: 12px;
   font-weight: 500;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .desktop-fab-add {
   position: fixed;
   right: 26px;
-  bottom: 24px;
+  bottom: 18px;
   z-index: 95;
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
   border-radius: 9999px;
   border: 3px solid rgba(255, 255, 255, 0.92);
   background: linear-gradient(135deg, #21A34A 0%, #16813F 100%);
