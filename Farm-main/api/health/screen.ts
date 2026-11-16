@@ -638,42 +638,64 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       };
       const requiredEvidence = Array.isArray(mlMovement?.requiredEvidence) ? mlMovement.requiredEvidence : [];
       let movementModel = mlMovement ? 'alpasfarm-opencv-flow' : 'movement-unavailable';
+      let visionErrorNote: string | null = null;
 
-      // Refine with Vision AI on sampled keyframes ONLY when ML verified goat/sheep in clear frames
-      if (mlMovement && (verifiedSpecies === 'goat' || verifiedSpecies === 'sheep') && finalStatus !== 'insufficient_evidence' && visionProviders.length > 0) {
+      // Refine with Vision AI on sampled keyframes whenever frames are clear enough (even if YOLO missed a close-up angle)
+      const qualityOkForVision = (mlMovement?.noiseFilterSummary?.qualityScore ?? 60) >= 20;
+      if (images.length >= 1 && qualityOkForVision && visionProviders.length > 0) {
         try {
-          const mvFrames = selectedFrames.length <= 4
-            ? selectedFrames
-            : [selectedFrames[0], selectedFrames[Math.floor(selectedFrames.length / 2)], selectedFrames[selectedFrames.length - 1]];
-          const mvInstruction = `You are ALPASFARM Movement Screening AI Vet Specialist. Observe animal species, movement & behavior across sequential frames BEFORE diagnosing.
-OpenCV Optical-Flow Telemetry: ${JSON.stringify(mlMovement.metrics || {})}, NoiseFilter: ${JSON.stringify(mlMovement.noiseFilterSummary || {})}.
+          const mvFrames = images.length <= 4
+            ? images
+            : [images[0], images[Math.floor(images.length / 2)], images[images.length - 1]];
+          const mvInstruction = `You are ALPASFARM Movement Screening AI Vet Specialist. Observe animal species, movement, posture, activity & breathing across sequential frames BEFORE diagnosing.
+OpenCV Optical-Flow Telemetry: ${JSON.stringify(mlMovement?.metrics || {})}, NoiseFilter: ${JSON.stringify(mlMovement?.noiseFilterSummary || {})}.
 Rules:
-- Identify species accurately: "goat" | "sheep" | "unsupported".
-- Distinguish animal movement from camera movement/shadows/lighting changes.
+- First check if a goat or sheep is visible ("animal_visible":true/false, "species":"goat"|"sheep"|"unsupported"|"unknown"). Do NOT classify non-animals or humans/dogs/cats as goat/sheep.
+- Distinguish actual animal movement/posture from camera movement, shadows, and lighting changes.
 - NEVER declare or confirm a disease during movement screening.
-- If ANY suspicious walking, posture, inactivity, or respiratory distress is seen, list "observations" (Tagalog bullets), "initial_assessment" (plain Tagalog explanation without naming a confirmed disease), "reasoning" (why suspicious movement was flagged), and select ONLY relevant "requested_evidence_types" from ["eye","nose","mouth","breathing","walking","skin_body"].
+- If ANY suspicious walking/limping, abnormal posture, reduced movement/weakness, head/mouth/eye abnormality, or abnormal breathing is seen, set "suspicious_movement":true, list "observations" (Tagalog bullets), "initial_assessment" (plain Tagalog explanation without naming a confirmed disease), "reasoning" (why suspicious movement/appearance was flagged), and select ONLY relevant "requested_evidence_types" from ["eye","nose","mouth","breathing","walking","skin_body"].
 - Emergency: if severe respiratory distress, open-mouth breathing with distress, inability to stand, or severe weakness is clearly seen, set "urgent_emergency":true.
 Return ONLY valid JSON:
-{"species":"goat"|"sheep"|"unsupported","urgent_emergency":bool,"suspicious_movement":bool,"observations":["Tagalog"],"initial_assessment":"Tagalog","reasoning":"Tagalog","walking_and_movement":"Tagalog","body_posture":"Tagalog","activity_and_behavior":"Tagalog","respiratory_behavior":"Tagalog","requested_evidence_types":["walking"|"breathing"|"eye"|"nose"|"mouth"|"skin_body"]}`;
+{"animal_visible":bool,"species":"goat"|"sheep"|"unsupported"|"unknown","urgent_emergency":bool,"suspicious_movement":bool,"observations":["Tagalog"],"initial_assessment":"Tagalog","reasoning":"Tagalog","walking_and_movement":"Tagalog","body_posture":"Tagalog","activity_and_behavior":"Tagalog","respiratory_behavior":"Tagalog","requested_evidence_types":["walking"|"breathing"|"eye"|"nose"|"mouth"|"skin_body"]}`;
           const mvResult = await requestVisionJson({
             ...visionProviders[0],
             images: mvFrames,
-            signal: AbortSignal.timeout(14_000),
-            maxTokens: 700,
+            signal: AbortSignal.timeout(15_000),
+            maxTokens: 750,
             instruction: mvInstruction,
-            prompt: `Observe ${mvFrames.length} sequential frames for movement/posture/activity/breathing and verify goat vs sheep.`,
+            prompt: `Observe ${mvFrames.length} sequential frame(s) for movement/posture/activity/breathing and verify goat vs sheep.`,
           });
           movementModel = `hybrid:opencv+${visionProviders[0].provider}`;
           const mvSp = String(mvResult.species || '').toLowerCase();
-          if (mvSp === 'goat' || mvSp === 'sheep' || mvSp === 'unsupported') {
+          if (mvResult.animal_visible === false) {
+            if (verifiedSpecies !== 'goat' && verifiedSpecies !== 'sheep') {
+              verifiedSpecies = mvSp === 'unsupported' ? 'unsupported' : 'unknown';
+              finalStatus = mvSp === 'unsupported' ? 'normal_monitoring' : 'insufficient_evidence';
+            }
+          } else if (mvSp === 'goat' || mvSp === 'sheep') {
             verifiedSpecies = mvSp;
+            if (finalStatus === 'insufficient_evidence') {
+              finalStatus = 'normal_monitoring';
+            }
+          } else if (mvSp === 'unsupported' && verifiedSpecies !== 'goat' && verifiedSpecies !== 'sheep') {
+            verifiedSpecies = 'unsupported';
+            finalStatus = 'normal_monitoring';
           }
-          if (mvResult.urgent_emergency === true) {
+
+          if (mvResult.urgent_emergency === true && (verifiedSpecies === 'goat' || verifiedSpecies === 'sheep')) {
             finalStatus = 'urgent_emergency';
-          } else if (mvResult.suspicious_movement === true && finalStatus === 'normal_monitoring') {
+          } else if (mvResult.suspicious_movement === true && (verifiedSpecies === 'goat' || verifiedSpecies === 'sheep')) {
             finalStatus = 'requires_additional_assessment';
           }
           if (Array.isArray(mvResult.observations) && mvResult.observations.length > 0) {
+            // Replace generic "No animal detected" if Vision AI confirmed animal
+            if (verifiedSpecies === 'goat' || verifiedSpecies === 'sheep') {
+              for (let i = baseObservations.length - 1; i >= 0; i -= 1) {
+                if (/no animal|walang natukoy/i.test(baseObservations[i])) {
+                  baseObservations.splice(i, 1);
+                }
+              }
+            }
             for (const obs of mvResult.observations) {
               const s = String(obs).trim();
               if (s && !baseObservations.includes(s)) baseObservations.push(s);
@@ -745,8 +767,11 @@ Return ONLY valid JSON:
               }
             }
           }
-        } catch {
-          // OpenCV movement screening remains intact even when external Vision AI quota is hit (429)
+          if (requiredEvidence.length > 0 && finalStatus === 'normal_monitoring' && (verifiedSpecies === 'goat' || verifiedSpecies === 'sheep')) {
+            finalStatus = 'requires_additional_assessment';
+          }
+        } catch (err) {
+          visionErrorNote = err instanceof Error ? err.message.slice(0, 160) : 'Vision API unavailable';
         }
       }
 
@@ -755,7 +780,7 @@ Return ONLY valid JSON:
         movement_screening: {
           status: finalStatus,
           species: verifiedSpecies,
-          animalCount: mlMovement?.animalCount ?? 0,
+          animalCount: Math.max(mlMovement?.animalCount ?? 0, verifiedSpecies === 'goat' || verifiedSpecies === 'sheep' ? 1 : 0),
           observations: baseObservations,
           initialAssessment: initialAssessmentText,
           reasoning: reasoningText,
@@ -765,12 +790,12 @@ Return ONLY valid JSON:
             lightingChangeFiltered: false,
             backgroundNoiseSuppressed: true,
             occlusionHandled: false,
-            qualityScore: 0,
+            qualityScore: 65,
           },
           requiredEvidence,
           metrics: mlMovement?.metrics || {
             framesAnalyzed: selectedFrames.length,
-            spanSeconds: 0,
+            spanSeconds: Number(((selectedFrames[selectedFrames.length - 1]?.timestampSec || 0) - (selectedFrames[0]?.timestampSec || 0)).toFixed(2)),
             animalMotionEnergy: 0,
             gaitAsymmetryScore: 0,
             postureInstabilityScore: 0,
@@ -779,6 +804,12 @@ Return ONLY valid JSON:
           },
           scanTimestamp: new Date().toISOString(),
           analysisModel: movementModel,
+        },
+        diagnostics: {
+          framesReceived: rawFrames.length,
+          framesAnalyzed: selectedFrames.length,
+          mlDetectionSource: mlMovement?.detectionSource || (mlMovement ? 'yolo' : 'ml_unreachable'),
+          visionProviderNote: visionErrorNote || 'ok',
         },
       });
       return;

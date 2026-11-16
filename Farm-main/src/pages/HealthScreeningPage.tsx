@@ -129,6 +129,115 @@ interface TemporalObservation {
   imageUrl: string;
 }
 
+export type ScannerRuntimeState =
+  | 'Initializing camera'
+  | 'Waiting for animal'
+  | 'Analyzing movement'
+  | 'Movement observation completed'
+  | 'Additional evidence required'
+  | 'Analyzing submitted video'
+  | 'Generating final assessment'
+  | 'Assessment completed'
+  | 'Insufficient evidence'
+  | 'Scanner error';
+
+export interface ScanStageItem {
+  step: number;
+  title: string;
+  status: 'pending' | 'running' | 'completed' | 'insufficient_evidence' | 'failed';
+  detail: string;
+}
+
+const INITIAL_SCAN_STAGES: ScanStageItem[] = [
+  { step: 1, title: '1/6 · Camera & Frame Quality', status: 'pending', detail: 'Naghihintay ng malinaw na camera stream…' },
+  { step: 2, title: '2/6 · Multi-Frame Motion Sequence', status: 'pending', detail: 'Kumukuha ng sunod-sunod na frames…' },
+  { step: 3, title: '3/6 · Animal Detection & Tracking', status: 'pending', detail: 'Tinutukoy kung may kambing o tupa…' },
+  { step: 4, title: '4/6 · Walking, Gait & Posture', status: 'pending', detail: 'Sinusuri ang hakbang, lakad, at tindig…' },
+  { step: 5, title: '5/6 · Activity & Respiratory Motion', status: 'pending', detail: 'Sinusuri ang aktibidad at galaw ng dibdib…' },
+  { step: 6, title: '6/6 · Screening Result & Evidence Plan', status: 'pending', detail: 'Binubuo ang movement observation…' },
+];
+
+const MANUAL_GUIDED_EVIDENCE_CATALOG: GuidedEvidenceRequest[] = [
+  {
+    id: 'ev-eye',
+    evidenceType: 'eye',
+    title: 'A. Eye Examination (Pagsusuri sa Mata)',
+    targetBodyPart: 'Mga Mata (Both Eyes & Surrounding Area)',
+    instructions: [
+      'I-focus nang malapit ang parehong mata ng hayop.',
+      'Ipakita kung may muta (discharge), pamumula, pamamaga, o pagkalabo.',
+    ],
+    recommendedDurationSec: 15,
+    priority: 'high',
+    reasonFromMovement: 'Suriin nang malapitan ang mata at paligid nito.',
+  },
+  {
+    id: 'ev-nose',
+    evidenceType: 'nose',
+    title: 'B. Nose Examination (Pagsusuri sa Ilong)',
+    targetBodyPart: 'Mga Butas ng Ilong at Nguso',
+    instructions: [
+      'Ipakita nang malinaw ang dalawang butas ng ilong.',
+      'Tingnan kung may sipon (nasal discharge) o tuyong muta sa paligid ng nguso.',
+    ],
+    recommendedDurationSec: 15,
+    priority: 'high',
+    reasonFromMovement: 'Suriin kung may sipon o iritasyon sa ilong.',
+  },
+  {
+    id: 'ev-mouth',
+    evidenceType: 'mouth',
+    title: 'C. Mouth Examination (Pagsusuri sa Bibig)',
+    targetBodyPart: 'Bibig at Nguso (Mouth & Lips)',
+    instructions: [
+      'Kunin ang bibig at paligid ng nguso nang malinaw.',
+      'Tingnan kung may singaw, sugat (lesions), pamamaga, o labis na paglalaway.',
+    ],
+    recommendedDurationSec: 15,
+    priority: 'high',
+    reasonFromMovement: 'Suriin ang bibig at nguso para sa sugat o laway.',
+  },
+  {
+    id: 'ev-breathing',
+    evidenceType: 'breathing',
+    title: 'D. Breathing Assessment (Pagsusuri sa Paghinga)',
+    targetBodyPart: 'Dibdib at Tiyan (Chest & Abdominal Flank)',
+    instructions: [
+      'I-record ang pagtaas-baba ng dibdib at tiyan mula sa gilid nang 15–30 segundo.',
+      'Obserbahan kung mabilis, mabigat, o nakabuka ang bibig habang humihinga.',
+    ],
+    recommendedDurationSec: 20,
+    priority: 'high',
+    reasonFromMovement: 'Suriin ang bilis at lalim ng paghinga sa dibdib at tiyan.',
+  },
+  {
+    id: 'ev-walking',
+    evidenceType: 'walking',
+    title: 'E. Leg and Walking Assessment (Paglakad at mga Binti)',
+    targetBodyPart: 'Apat na Binti at Paglakad (Legs & Gait)',
+    instructions: [
+      'I-record ang paglakad ng hayop mula sa gilid nang 15–30 segundo.',
+      'Obserbahan kung may pilay, hindi pantay na hakbang, o hirap sa pagtayo.',
+    ],
+    recommendedDurationSec: 20,
+    priority: 'high',
+    reasonFromMovement: 'Suriin ang apat na binti at hakbang habang naglalakad.',
+  },
+  {
+    id: 'ev-skin_body',
+    evidenceType: 'skin_body',
+    title: 'F. Skin and Body Assessment (Balat at Katawan)',
+    targetBodyPart: 'Apektadong Bahagi ng Balat/Katawan',
+    instructions: [
+      'Ilapit ang camera sa apektadong bahagi ng balat, paa, o katawan.',
+      'Ipakita kung may sugat, galis (lesions), paglalagas ng balahibo, o bukol.',
+    ],
+    recommendedDurationSec: 15,
+    priority: 'medium',
+    reasonFromMovement: 'Suriin ang balat at balahibo sa apektadong bahagi.',
+  },
+];
+
 export function HealthScreeningPage() {
   const { user, session } = useAuth();
   const navigate = useNavigate();
@@ -168,7 +277,33 @@ export function HealthScreeningPage() {
   const [lastObservationTime, setLastObservationTime] = useState<string>('');
   const [liveQualityNote, setLiveQualityNote] = useState<string>('');
   const [movementPhaseStatus, setMovementPhaseStatus] = useState<string>('Sinisimulan ang pag-obserba sa kilos…');
+  const [scannerRuntimeState, setScannerRuntimeState] = useState<ScannerRuntimeState>('Initializing camera');
+  const [scanStages, setScanStages] = useState<ScanStageItem[]>(INITIAL_SCAN_STAGES);
+  const [scannerErrorText, setScannerErrorText] = useState<string>('');
+  const [showDevDiagnostics, setShowDevDiagnostics] = useState(false);
+  const [devDiagnostics, setDevDiagnostics] = useState<{
+    lastStageReached: number;
+    framesCaptured: number;
+    framesSent: number;
+    apiLatencyMs: number | null;
+    modelUsed: string;
+    mlDetectionSource: string;
+    visionProviderNote: string;
+    lastError: string | null;
+    updatedAt: string;
+  }>({
+    lastStageReached: 0,
+    framesCaptured: 0,
+    framesSent: 0,
+    apiLatencyMs: null,
+    modelUsed: 'standby',
+    mlDetectionSource: 'standby',
+    visionProviderNote: 'standby',
+    lastError: null,
+    updatedAt: '—',
+  });
   const [movementScreening, setMovementScreening] = useState<MovementScreeningResult | null>(null);
+  const lastSampleFrameRef = useRef<string>('');
   const trackerRef = useRef<LiveAnimalTracker | null>(null);
   const temporalBufferRef = useRef<TemporalObservation[]>([]);
 
@@ -212,6 +347,14 @@ export function HealthScreeningPage() {
     [animals, user?.id],
   );
   const selectedAnimal = farmAnimals.find((animal) => animal.id === selectedAnimalId) ?? null;
+  const selectedAnimalRef = useRef<Animal | null>(selectedAnimal);
+  const selectedAnimalIdRef = useRef<string>(selectedAnimalId);
+  const toastRef = useRef(toast);
+  useEffect(() => {
+    selectedAnimalRef.current = selectedAnimal;
+    selectedAnimalIdRef.current = selectedAnimalId;
+    toastRef.current = toast;
+  }, [selectedAnimal, selectedAnimalId, toast]);
 
   // Selected animal health history count
   const animalHealthHistoryCount = useMemo(() => {
@@ -340,8 +483,79 @@ export function HealthScreeningPage() {
     return { dataUrl, quality };
   }, []);
 
-  // ── Movement-First Rolling Multi-Frame Screening Loop (No Visible Boxes) ──
+  // ── Helper to update a specific stage in the 6-stage pipeline ──────────────
+  const updateStageState = useCallback(
+    (
+      stepNumber: number,
+      status: ScanStageItem['status'],
+      detail: string,
+      resetAfter = false,
+    ) => {
+      setScanStages((prev) =>
+        prev.map((st) => {
+          if (st.step === stepNumber) return { ...st, status, detail };
+          if (resetAfter && st.step > stepNumber) {
+            return { ...INITIAL_SCAN_STAGES[st.step - 1] };
+          }
+          return st;
+        }),
+      );
+    },
+    [],
+  );
+
+  // ── Complete a Normal Movement Screening into a Savable VetAssessment ──────
+  const finalizeNormalMovementAssessment = useCallback(
+    (ms: MovementScreeningResult) => {
+      const sp = ms.species === 'sheep' ? 'sheep' : ms.species === 'goat' ? 'goat' : 'unknown';
+      const curAnimal = selectedAnimalRef.current;
+      const curAnimalId = selectedAnimalIdRef.current;
+      const normalAssess: VetAssessment = {
+        animalId: curAnimalId || 'unassigned',
+        animalName: curAnimal ? curAnimal.name : 'Pangkalahatang Pagsusuri',
+        species: sp,
+        scanDate: new Date().toISOString(),
+        scanMethod: 'live_camera',
+        evidenceQuality: ms.noiseFilterSummary.qualityScore >= 70 ? 'high' : 'moderate',
+        riskLevel: 'NORMAL',
+        assessmentStatus: 'NORMAL OBSERVATIONS',
+        aiConfidence: Math.max(80, Math.min(96, ms.noiseFilterSummary.qualityScore)),
+        explanation: ms.reasoning || ms.initialAssessment,
+        initialMovementObservations: ms.observations,
+        videoAnalysisFindings: [
+          `Walking & Movement: ${ms.domains.walkingAndMovement}`,
+          `Body Posture: ${ms.domains.bodyPosture}`,
+          `Activity & Behavior: ${ms.domains.activityAndBehavior}`,
+          `Respiratory Behavior: ${ms.domains.respiratoryBehavior}`,
+        ],
+        observedSymptoms: [],
+        possibleConditions: [],
+        frameObservations: [],
+        recommendedNextActions: [
+          'Ipagpatuloy ang regular na pagpapakain, malinis na tubig, at pagmamasid sa kawan.',
+          'Gamitin muli ang Movement Scanner kung may mapansing pagbabago sa lakad, gana, o paghinga.',
+        ],
+        vetExaminationRecommended: 'no',
+        followUpInstructions: 'Muling suriin sa susunod na regular na health check.',
+        followUpDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        analysisModel: ms.analysisModel || 'alpasfarm-opencv-flow',
+        imageUrl: lastSampleFrameRef.current || null,
+      };
+      setAssessment(normalAssess);
+      setSavedRecordId('');
+      setLiveScanActive(false);
+      setScannerRuntimeState('Assessment completed');
+      setMovementPhaseStatus('6/6 · Kumpleto ang Normal Movement Assessment');
+    },
+    [],
+  );
+
+  // ── Movement-First 6-Stage Pipeline Loop (No Visible Bounding Boxes) ───────
   useEffect(() => {
+    if (cameraState === 'starting') {
+      setScannerRuntimeState('Initializing camera');
+      return;
+    }
     if (cameraState !== 'on' || !liveScanActive || !session?.access_token) {
       if (liveScanTimerRef.current) {
         window.clearInterval(liveScanTimerRef.current);
@@ -364,68 +578,164 @@ export function HealthScreeningPage() {
       }
 
       isAnalyzingLiveRef.current = true;
-      try {
-        if (!trackerRef.current) trackerRef.current = new LiveAnimalTracker();
-        trackerRef.current.sampleMotionEnvironment(videoRef.current);
+      setScannerErrorText('');
 
-        const collectedFrames: Array<{ image: string; timestampSec: number }> = [];
+      try {
+        // ── STAGE 1/6: Camera & Frame Readiness Verification ─────────────────
+        setScannerRuntimeState('Analyzing movement');
+        setMovementPhaseStatus('1/6 · Sinusuri ang linaw ng camera at liwanag…');
+        updateStageState(1, 'running', 'Sinusuri ang resolution, brightness, at sharpness ng live video…', true);
+
+        if (!trackerRef.current) trackerRef.current = new LiveAnimalTracker();
+        const initialSnap = captureFrameFromVideo(videoRef.current);
+        if (!initialSnap.quality.isAcceptable) {
+          const reason = initialSnap.quality.reason || 'Madilim o malabo ang kuha ng camera.';
+          setLiveQualityNote(reason);
+          setScannerRuntimeState('Insufficient evidence');
+          setMovementPhaseStatus(`1/6 · Insufficient visibility: ${reason}`);
+          updateStageState(1, 'insufficient_evidence', reason);
+          setDevDiagnostics((d) => ({
+            ...d,
+            lastStageReached: 1,
+            lastError: reason,
+            updatedAt: new Date().toLocaleTimeString('fil-PH'),
+          }));
+          return;
+        }
+
+        setLiveQualityNote('');
+        lastSampleFrameRef.current = initialSnap.dataUrl;
+        updateStageState(
+          1,
+          'completed',
+          `Malinaw ang video stream (brightness ${Math.round(initialSnap.quality.brightness)}, sharpness ${Math.round(initialSnap.quality.variance)})`,
+        );
+
+        // ── STAGE 2/6: Multi-Frame Motion Sequence Acquisition ───────────────
+        setMovementPhaseStatus('2/6 · Kumukuha ng sunod-sunod na video frames para sa motion analysis…');
+        updateStageState(2, 'running', 'Kumukuha ng 5 sequential frames (1/5)…');
+
+        const collectedFrames: Array<{ image: string; timestampSec: number }> = [
+          { image: initialSnap.dataUrl, timestampSec: 0 },
+        ];
         let excessiveShakeCount = 0;
 
-        for (let step = 0; step < 6; step += 1) {
+        for (let fIdx = 1; fIdx < 5; fIdx += 1) {
+          await new Promise((r) => window.setTimeout(r, 380));
           if (cancelled || !videoRef.current || isRecordingVideo || confirmationVideoMode) return;
+
           const envNoise = trackerRef.current.sampleMotionEnvironment(videoRef.current);
           if (envNoise.cameraShakeLikely) excessiveShakeCount += 1;
 
           const snap = captureFrameFromVideo(videoRef.current);
-          if (!snap.quality.isAcceptable) {
-            setLiveQualityNote(snap.quality.reason || 'Inaayos ang linaw ng camera…');
-          } else {
-            setLiveQualityNote('');
+          if (snap.quality.isAcceptable) {
             collectedFrames.push({
               image: snap.dataUrl,
-              timestampSec: Number((step * 0.65).toFixed(2)),
+              timestampSec: Number((fIdx * 0.38).toFixed(2)),
             });
+            lastSampleFrameRef.current = snap.dataUrl;
           }
-          setMovementPhaseStatus(`Inoobserbahan ang galaw at tindig (${step + 1}/6)…`);
-          if (step < 5) {
-            await new Promise((r) => window.setTimeout(r, 650));
-          }
+          updateStageState(
+            2,
+            'running',
+            `Nakuha ang ${collectedFrames.length}/5 malinaw na frames (${(fIdx * 0.38).toFixed(1)}s)…`,
+          );
         }
 
         if (cancelled) return;
 
-        if (collectedFrames.length < 3) {
-          setLiveQualityNote('Hindi sapat ang malinaw na frames. Panatilihing maliwanag at nakaharap sa hayop.');
-          setMovementPhaseStatus('Naghihintay ng malinaw na kuha…');
+        if (collectedFrames.length < 2) {
+          const msg = 'Hindi sapat ang malinaw na frames sa sequence. Panatilihing nakaharap sa hayop.';
+          setLiveQualityNote(msg);
+          setScannerRuntimeState('Insufficient evidence');
+          setMovementPhaseStatus('2/6 · Kulang ang malinaw na video frames');
+          updateStageState(2, 'insufficient_evidence', msg);
           return;
         }
 
         if (excessiveShakeCount >= 4) {
-          setLiveQualityNote('Masyadong magalaw ang camera; panatilihing steady upang hindi magkamali sa pagsusuri ng lakad.');
-          setMovementPhaseStatus('I-steady ang camera…');
+          const msg = 'Masyadong magalaw ang camera; panatilihing steady upang maihiwalay ang galaw ng hayop.';
+          setLiveQualityNote(msg);
+          setScannerRuntimeState('Insufficient evidence');
+          setMovementPhaseStatus('2/6 · Camera motion filtered — i-steady ang camera');
+          updateStageState(2, 'insufficient_evidence', msg);
           return;
         }
 
-        setMovementPhaseStatus('Sinusuri ng AI ang pattern ng lakad, tindig, aktibidad, at paghinga…');
+        const spanSec = collectedFrames[collectedFrames.length - 1].timestampSec;
+        updateStageState(
+          2,
+          'completed',
+          `${collectedFrames.length} sequential frames nakuha sa loob ng ${spanSec.toFixed(1)}s`,
+        );
 
-        const res = await fetch('/api/health/movement-screen', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({
-            animalId: selectedAnimalId || undefined,
-            frames: collectedFrames,
-            stage: 'movement_screening',
-            scanMethod: 'live_camera',
-          }),
-        });
+        // ── STAGE 3/6: Subject Detection, Tracking & Backend Inference ───────
+        setMovementPhaseStatus('3/6 · Tinutukoy ang hayop at sinusuri ang galaw sa AI backend…');
+        updateStageState(3, 'running', 'Ipinapadala ang frame sequence sa OpenCV + Vision AI analyzer…');
 
-        if (!res.ok || cancelled) return;
+        const t0 = performance.now();
+        let res: Response | null = null;
+        let fetchErr: string | null = null;
+
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const ctrl = new AbortController();
+          const timer = window.setTimeout(() => ctrl.abort(), 20_000);
+          try {
+            res = await fetch('/api/health/movement-screen', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${session.access_token}`,
+              },
+              signal: ctrl.signal,
+              body: JSON.stringify({
+                animalId: selectedAnimalIdRef.current || undefined,
+                frames: collectedFrames,
+                stage: 'movement_screening',
+                scanMethod: 'live_camera',
+              }),
+            });
+            window.clearTimeout(timer);
+            if (res.ok) break;
+            const errJson = await res.json().catch(() => ({}));
+            fetchErr = errJson.error || `HTTP ${res.status}`;
+          } catch (e) {
+            window.clearTimeout(timer);
+            fetchErr = e instanceof Error ? e.message : 'Network timeout';
+          }
+        }
+
+        const latencyMs = Math.round(performance.now() - t0);
+        if (cancelled) return;
+
+        if (!res || !res.ok) {
+          const errMsg = fetchErr || 'Hindi makakonekta sa Movement Analysis API.';
+          setScannerRuntimeState('Scanner error');
+          setScannerErrorText(errMsg);
+          setMovementPhaseStatus(`3/6 · Scanner error: ${errMsg}`);
+          updateStageState(3, 'failed', errMsg);
+          setDevDiagnostics({
+            lastStageReached: 3,
+            framesCaptured: collectedFrames.length,
+            framesSent: collectedFrames.length,
+            apiLatencyMs: latencyMs,
+            modelUsed: 'error',
+            mlDetectionSource: 'error',
+            visionProviderNote: errMsg,
+            lastError: errMsg,
+            updatedAt: new Date().toLocaleTimeString('fil-PH'),
+          });
+          return;
+        }
+
         const data = await res.json();
         const ms = data.movement_screening as MovementScreeningResult | undefined;
-        if (!ms) return;
+        const diag = data.diagnostics || {};
+        if (!ms) {
+          updateStageState(3, 'failed', 'Walang movement_screening payload mula sa server.');
+          setScannerRuntimeState('Scanner error');
+          return;
+        }
 
         const obsTime = new Date().toLocaleTimeString('fil-PH', {
           hour: '2-digit',
@@ -435,18 +745,78 @@ export function HealthScreeningPage() {
         setLastObservationTime(obsTime);
         setMovementScreening(ms);
 
-        // Immediate Emergency Handling (Section 9): never block on video workflow
+        setDevDiagnostics({
+          lastStageReached: 6,
+          framesCaptured: collectedFrames.length,
+          framesSent: diag.framesReceived ?? collectedFrames.length,
+          apiLatencyMs: latencyMs,
+          modelUsed: ms.analysisModel || 'alpasfarm-opencv-flow',
+          mlDetectionSource: diag.mlDetectionSource || 'yolo',
+          visionProviderNote: diag.visionProviderNote || 'ok',
+          lastError: null,
+          updatedAt: obsTime,
+        });
+
+        // Evaluate Stage 3 outcome (Animal Detection & Species)
+        if (ms.species === 'unsupported') {
+          updateStageState(3, 'insufficient_evidence', 'Hindi kambing o tupa ang nakita sa camera (Unsupported species).');
+          updateStageState(4, 'insufficient_evidence', 'Nangangailangan ng kambing o tupa.');
+          updateStageState(5, 'insufficient_evidence', 'Nangangailangan ng kambing o tupa.');
+          updateStageState(6, 'insufficient_evidence', 'Itutok ang camera sa kambing o tupa.');
+          setScannerRuntimeState('Waiting for animal');
+          setMovementPhaseStatus('Waiting for animal — Kambing at Tupa lamang ang sinusuportahan.');
+          return;
+        }
+
+        if (ms.species === 'unknown' || ms.status === 'insufficient_evidence') {
+          const noAnimalDetail = ms.observations?.[0] || 'Walang malinaw na kambing o tupa sa frame.';
+          updateStageState(3, 'insufficient_evidence', noAnimalDetail);
+          updateStageState(4, 'insufficient_evidence', ms.domains.walkingAndMovement);
+          updateStageState(5, 'insufficient_evidence', ms.domains.activityAndBehavior);
+          updateStageState(6, 'insufficient_evidence', 'Insufficient evidence — naghihintay ng malinaw na view ng hayop.');
+          setScannerRuntimeState('Waiting for animal');
+          setMovementPhaseStatus('Waiting for animal — Itutok nang malinaw ang camera sa kambing o tupa…');
+          return;
+        }
+
+        const speciesLabel = ms.species === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)';
+        updateStageState(
+          3,
+          'completed',
+          `Natukoy: ${speciesLabel} · ${ms.animalCount} hayop · Tracking: ${ms.noiseFilterSummary.occlusionHandled ? 'occlusion-recovered' : 'stable'}`,
+        );
+
+        // ── STAGE 4/6: Walking, Gait & Posture Analysis ──────────────────────
+        setMovementPhaseStatus('4/6 · Sinusuri ang lakad, hakbang, at tindig…');
+        updateStageState(
+          4,
+          'completed',
+          `${ms.domains.walkingAndMovement} | ${ms.domains.bodyPosture}`,
+        );
+
+        // ── STAGE 5/6: Activity & Respiratory Screening ──────────────────────
+        setMovementPhaseStatus('5/6 · Sinusuri ang aktibidad at paghinga…');
+        updateStageState(
+          5,
+          'completed',
+          `${ms.domains.activityAndBehavior} | ${ms.domains.respiratoryBehavior}`,
+        );
+
+        // ── STAGE 6/6: Screening Decision & Guided Evidence Plan ─────────────
         if (ms.status === 'urgent_emergency') {
+          updateStageState(6, 'completed', 'URGENT: Nakakita ng matinding senyales na nangangailangan ng agarang beterinaryo!');
+          const curAnimal = selectedAnimalRef.current;
+          const curAnimalId = selectedAnimalIdRef.current;
           const urgentAssess: VetAssessment = {
-            animalId: selectedAnimalId || 'unassigned',
-            animalName: selectedAnimal ? selectedAnimal.name : 'Pangkalahatang Pagsusuri',
-            species: ms.species === 'sheep' ? 'sheep' : ms.species === 'goat' ? 'goat' : 'unknown',
+            animalId: curAnimalId || 'unassigned',
+            animalName: curAnimal ? curAnimal.name : 'Pangkalahatang Pagsusuri',
+            species: ms.species === 'sheep' ? 'sheep' : 'goat',
             scanDate: new Date().toISOString(),
             scanMethod: 'live_camera',
             evidenceQuality: 'moderate',
             riskLevel: 'EMERGENCY',
             assessmentStatus: 'URGENT VETERINARY ATTENTION',
-            aiConfidence: 82,
+            aiConfidence: 85,
             explanation: ms.reasoning || ms.initialAssessment,
             initialMovementObservations: ms.observations,
             observedSymptoms: ms.observations.map((obs, idx) => ({
@@ -482,33 +852,47 @@ export function HealthScreeningPage() {
           setAssessment(urgentAssess);
           setSavedRecordId('');
           setLiveScanActive(false);
-          setMovementPhaseStatus('URGENT WARNING: Kailangan ng agarang atensyong beterinaryo.');
-          toast('BABALA: May agarang senyales na nakita! Kumonsulta agad sa beterinaryo.', 'error');
+          setScannerRuntimeState('Assessment completed');
+          setMovementPhaseStatus('6/6 · URGENT WARNING: Kailangan ng agarang atensyong beterinaryo.');
+          toastRef.current('BABALA: May agarang senyales na nakita! Kumonsulta agad sa beterinaryo.', 'error');
           return;
         }
 
-        // Suspicious movement detected -> Pause auto-loop & open AI-Guided Visual Evidence Collection
         if (ms.status === 'requires_additional_assessment') {
+          updateStageState(
+            6,
+            'completed',
+            `Nakakita ng kahina-hinalang kilos — humihingi ng ${ms.requiredEvidence.length || 1} guided video evidence.`,
+          );
           setSavedRecordId('');
           setAssessment(null);
           setCapturedEvidenceMap({});
           setActiveEvidenceId(ms.requiredEvidence?.[0]?.id || 'ev-walking');
           setConfirmationVideoMode(true);
           setLiveScanActive(false);
-          setMovementPhaseStatus('May nakitang kakaibang kilos — sundin ang guided video evidence sa ibaba.');
-          toast('May nakitang kapansin-pansing kilos. Kumpletuhin ang gabay na video assessment.', 'warning');
+          setScannerRuntimeState('Additional evidence required');
+          setMovementPhaseStatus('6/6 · Additional evidence required — i-record ang hinihinging video sa ibaba.');
+          toastRef.current('May nakitang kapansin-pansing kilos. Kumpletuhin ang gabay na video assessment.', 'warning');
           return;
         }
 
-        if (ms.species === 'unsupported') {
-          setMovementPhaseStatus('Hindi kambing o tupa ang nakikita sa camera.');
-        } else if (ms.status === 'insufficient_evidence') {
-          setMovementPhaseStatus('Naghihintay ng malinaw at steady na galaw sa frame…');
-        } else {
-          setMovementPhaseStatus(`Normal na obserbasyon (${obsTime}) — patuloy ang pagsubaybay`);
-        }
-      } catch {
-        // Keep live movement scanner resilient across transient camera glitches
+        // Normal movement observation completed (all 6 stages finished!)
+        updateStageState(
+          6,
+          'completed',
+          `Movement observation completed (${obsTime}) — Normal ang lakad, tindig, at aktibidad.`,
+        );
+        setScannerRuntimeState('Movement observation completed');
+        setMovementPhaseStatus(`6/6 · Movement observation completed (${obsTime}) — Normal ang kilos`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unexpected scanner error';
+        setScannerRuntimeState('Scanner error');
+        setScannerErrorText(msg);
+        setDevDiagnostics((d) => ({
+          ...d,
+          lastError: msg,
+          updatedAt: new Date().toLocaleTimeString('fil-PH'),
+        }));
       } finally {
         isAnalyzingLiveRef.current = false;
       }
@@ -516,10 +900,10 @@ export function HealthScreeningPage() {
 
     const initialTimeout = window.setTimeout(() => {
       void runMovementWindowScan();
-    }, 800);
+    }, 500);
     const interval = window.setInterval(() => {
       void runMovementWindowScan();
-    }, 5200);
+    }, 4800);
 
     liveScanTimerRef.current = interval;
     return () => {
@@ -530,13 +914,11 @@ export function HealthScreeningPage() {
   }, [
     cameraState,
     liveScanActive,
-    selectedAnimal,
-    selectedAnimalId,
     session?.access_token,
     captureFrameFromVideo,
     isRecordingVideo,
     confirmationVideoMode,
-    toast,
+    updateStageState,
   ]);
 
   // ── Manual Snapshot Analysis ───────────────────────────────────────────────
@@ -840,13 +1222,16 @@ export function HealthScreeningPage() {
     }>;
   }) => {
     setAnalyzingManual(true);
-    setManualProgress(60);
+    setScannerErrorText('');
+    setScannerRuntimeState(payload.scanMethod === 'video_scan' ? 'Analyzing submitted video' : 'Generating final assessment');
+    setManualProgress(55);
     setManualStatusText(
       payload.scanMethod === 'video_scan'
-        ? 'Pinagsasama ng AI ang movement screening at nakolektang video evidence…'
-        : 'Sinusuri ng AI Veterinary Engine ang tindig, mata, at balat…',
+        ? 'Sinusuri ang nakolektang video frames at inihahambing sa movement screening…'
+        : 'Binubuo ng AI Veterinary Engine ang final assessment…',
     );
 
+    const t0 = performance.now();
     try {
       const res = await fetch('/api/health/screen', {
         method: 'POST',
@@ -882,7 +1267,10 @@ export function HealthScreeningPage() {
         }),
       });
 
+      setScannerRuntimeState('Generating final assessment');
+      setManualProgress(85);
       const data = await res.json();
+      const latencyMs = Math.round(performance.now() - t0);
       if (!res.ok) throw new Error(data.error || 'Hindi natapos ang scan.');
 
       const rawQuality = data.evidence_quality;
@@ -927,6 +1315,21 @@ export function HealthScreeningPage() {
 
       setAssessment(newAssessment);
       setSavedRecordId('');
+      setDevDiagnostics((d) => ({
+        ...d,
+        framesSent: payload.frames?.length || 1,
+        apiLatencyMs: latencyMs,
+        modelUsed: newAssessment.analysisModel,
+        lastError: null,
+        updatedAt: new Date().toLocaleTimeString('fil-PH'),
+      }));
+
+      if (normalizedQuality === 'insufficient') {
+        setScannerRuntimeState('Insufficient evidence');
+      } else {
+        setScannerRuntimeState('Assessment completed');
+      }
+
       if (payload.scanMethod === 'video_scan' && normalizedQuality !== 'insufficient') {
         setConfirmationVideoMode(false);
         setRecordedVideoUrl('');
@@ -938,7 +1341,15 @@ export function HealthScreeningPage() {
       setManualStatusText('Kumpleto ang pagsusuri!');
       toast(`Kumpleto ang pagsusuri: ${newAssessment.assessmentStatus || newAssessment.riskLevel}`, 'success');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Error during analysis', 'error');
+      const msg = err instanceof Error ? err.message : 'Error during analysis';
+      setScannerRuntimeState('Scanner error');
+      setScannerErrorText(msg);
+      setDevDiagnostics((d) => ({
+        ...d,
+        lastError: msg,
+        updatedAt: new Date().toLocaleTimeString('fil-PH'),
+      }));
+      toast(msg, 'error');
     } finally {
       setAnalyzingManual(false);
     }
@@ -1259,21 +1670,7 @@ export function HealthScreeningPage() {
                 const reqList: GuidedEvidenceRequest[] =
                   movementScreening?.requiredEvidence && movementScreening.requiredEvidence.length > 0
                     ? movementScreening.requiredEvidence
-                    : [
-                        {
-                          id: 'ev-walking',
-                          evidenceType: 'walking',
-                          title: 'Guided Behavior & Movement Video',
-                          targetBodyPart: 'Kabuuan ng Katawan, Mata, Ilong, at Paghinga',
-                          instructions: [
-                            'I-record ang lakad, tindig, at paghinga ng hayop nang 15–30 segundo.',
-                            'Kunin nang malinaw ang mukha (mata, ilong, bibig) at dibdib.',
-                          ],
-                          recommendedDurationSec: 20,
-                          priority: 'high',
-                          reasonFromMovement: 'Kinakailangang video confirmation para sa pagsusuri.',
-                        },
-                      ];
+                    : MANUAL_GUIDED_EVIDENCE_CATALOG;
                 const activeEv = reqList.find((r) => r.id === activeEvidenceId) || reqList[0];
                 const capturedCount = Object.keys(capturedEvidenceMap).length;
                 const isAlreadyAttached = Boolean(capturedEvidenceMap[activeEv.id]);
@@ -1648,8 +2045,71 @@ export function HealthScreeningPage() {
           )}
         </div>
 
-        {/* Right Column: Live Movement Screening & Final Veterinary Assessment */}
+        {/* Right Column: Live 6-Stage Movement Pipeline, Observations & Final Assessment */}
         <div className="health-scanner-results">
+          {/* ── Real-Time 6-Stage Scanning Pipeline & Runtime State Card ── */}
+          <section className="scanner-stages-card">
+            <div className="scanner-stages-header">
+              <div>
+                <span className="movement-eyebrow">
+                  <Activity size={14} /> LIVE SCANNING PIPELINE (6 STAGES)
+                </span>
+                <div className="runtime-state-line">
+                  Status: <strong>{scannerRuntimeState}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="scanner-toggle-controls-btn"
+                onClick={() => setShowDevDiagnostics((p) => !p)}
+              >
+                {showDevDiagnostics ? 'Itago ang Diagnostics' : 'Diagnostics'}
+              </button>
+            </div>
+
+            {scannerErrorText && (
+              <div className="scanner-error-alert" role="alert">
+                <AlertTriangle size={16} />
+                <span>{scannerErrorText}</span>
+              </div>
+            )}
+
+            <div className="stages-checklist">
+              {scanStages.map((st) => (
+                <div key={st.step} className={`stage-row ${st.status}`}>
+                  <span className={`stage-dot ${st.status}`}>
+                    {st.status === 'completed'
+                      ? '✓'
+                      : st.status === 'running'
+                        ? '●'
+                        : st.status === 'insufficient_evidence'
+                          ? '!'
+                          : st.status === 'failed'
+                            ? '✕'
+                            : st.step}
+                  </span>
+                  <div className="stage-copy">
+                    <strong>{st.title}</strong>
+                    <span>{st.detail}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {showDevDiagnostics && (
+              <div className="dev-diagnostics-box">
+                <div><strong>Last Stage Reached:</strong> {devDiagnostics.lastStageReached}/6 ({devDiagnostics.updatedAt})</div>
+                <div><strong>Frames Captured / Sent:</strong> {devDiagnostics.framesCaptured} / {devDiagnostics.framesSent}</div>
+                <div><strong>API Latency:</strong> {devDiagnostics.apiLatencyMs !== null ? `${devDiagnostics.apiLatencyMs} ms` : '—'}</div>
+                <div><strong>Model / ML Source:</strong> {devDiagnostics.modelUsed} ({devDiagnostics.mlDetectionSource})</div>
+                <div><strong>Vision Provider Note:</strong> {devDiagnostics.visionProviderNote}</div>
+                {devDiagnostics.lastError && (
+                  <div style={{ color: '#dc2626' }}><strong>Last Error:</strong> {devDiagnostics.lastError}</div>
+                )}
+              </div>
+            )}
+          </section>
+
           {assessment ? (
             <VetAssessmentCard
               assessment={assessment}
@@ -1673,7 +2133,7 @@ export function HealthScreeningPage() {
             <section className="movement-screening-card">
               <div className="movement-card-header">
                 <span className="movement-eyebrow">
-                  <Activity size={14} /> MOVEMENT SCREENING
+                  <Activity size={14} /> MOVEMENT SCREENING OBSERVATIONS
                 </span>
                 <span
                   className={`movement-status-pill ${
@@ -1693,8 +2153,8 @@ export function HealthScreeningPage() {
                       : movementScreening.species === 'unsupported'
                         ? 'Unsupported Animal'
                         : movementScreening.status === 'insufficient_evidence'
-                          ? 'Needs Clearer View'
-                          : 'Normal Monitoring'}
+                          ? 'Insufficient Visibility / Waiting for Animal'
+                          : 'Normal Movement Observed'}
                 </span>
               </div>
 
@@ -1708,10 +2168,10 @@ export function HealthScreeningPage() {
                         ? 'Kambing (Goat)'
                         : movementScreening.species === 'unsupported'
                           ? 'Hindi Suportadong Uri'
-                          : 'Tinutukoy…'}
+                          : 'Walang Natukoy (No Animal Detected)'}
                   </strong>
                 </span>
-                {movementScreening.animalCount > 1 && (
+                {movementScreening.animalCount > 0 && (
                   <span>Bilang sa frame: <strong>{movementScreening.animalCount} hayop</strong></span>
                 )}
                 <span>Frames: <strong>{movementScreening.metrics.framesAnalyzed} ({movementScreening.metrics.spanSeconds}s)</strong></span>
@@ -1753,42 +2213,67 @@ export function HealthScreeningPage() {
                 </div>
               </div>
 
-              {movementScreening.requiredEvidence.length > 0 && (
-                <div className="movement-evidence-guide">
-                  <div className="evidence-guide-title">
-                    <ListChecks size={15} /> Kailangang Karagdagang Visual Evidence ({movementScreening.requiredEvidence.length})
+              {/* Action bar when normal movement is observed on a goat/sheep */}
+              {movementScreening.status === 'normal_monitoring' &&
+                (movementScreening.species === 'goat' || movementScreening.species === 'sheep') && (
+                  <div className="normal-complete-cta">
+                    <div className="normal-cta-copy">
+                      <strong>Normal ang Kilos at Tindig (6/6 Completed)</strong>
+                      <span>Maaari mo nang tapusin at i-save ang normal assessment o kumuha ng guided symptom video sa ibaba.</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => finalizeNormalMovementAssessment(movementScreening)}
+                      leftIcon={<CheckCircle2 size={15} />}
+                    >
+                      Tapusin bilang Normal Assessment
+                    </Button>
                   </div>
-                  <div className="evidence-guide-list">
-                    {movementScreening.requiredEvidence.map((ev) => {
-                      const captured = capturedEvidenceMap[ev.id];
-                      return (
-                        <div key={ev.id} className={`evidence-guide-item ${captured ? 'done' : ''}`}>
-                          <div className="ev-item-head">
-                            <strong>{ev.title}</strong>
-                            <span className="ev-badge">
-                              {captured ? `Naitala (${captured.durationSec}s)` : `${ev.recommendedDurationSec}s Video`}
-                            </span>
-                          </div>
-                          <p className="ev-target">{ev.reasonFromMovement}</p>
-                          <Button
-                            type="button"
-                            variant={captured ? 'secondary' : 'primary'}
-                            size="sm"
-                            onClick={() => {
-                              setLiveScanActive(false);
-                              setActiveEvidenceId(ev.id);
-                              setConfirmationVideoMode(true);
-                            }}
-                            leftIcon={captured ? <RefreshCw size={14} /> : <Video size={14} />}
-                          >
-                            {captured ? 'Ulitin ang Capture' : 'I-record Ito Ngayon'}
-                          </Button>
-                        </div>
-                      );
-                    })}
-                  </div>
+                )}
+
+              {/* AI-Guided Evidence Collection Checklist (Automatic on suspicious movement, or manual quick-launch) */}
+              <div className="movement-evidence-guide">
+                <div className="evidence-guide-title">
+                  <ListChecks size={15} />{' '}
+                  {movementScreening.requiredEvidence.length > 0
+                    ? `AI-Guided Visual Evidence Required (${movementScreening.requiredEvidence.length})`
+                    : 'Guided Symptom Video Capture (Pumili ng Bahagi kung May Napansing Kakaiba)'}
                 </div>
-              )}
+                <div className="evidence-guide-list">
+                  {(movementScreening.requiredEvidence.length > 0
+                    ? movementScreening.requiredEvidence
+                    : MANUAL_GUIDED_EVIDENCE_CATALOG
+                  ).map((ev) => {
+                    const captured = capturedEvidenceMap[ev.id];
+                    return (
+                      <div key={ev.id} className={`evidence-guide-item ${captured ? 'done' : ''}`}>
+                        <div className="ev-item-head">
+                          <strong>{ev.title}</strong>
+                          <span className="ev-badge">
+                            {captured ? `Naitala (${captured.durationSec}s)` : `${ev.recommendedDurationSec}s Video`}
+                          </span>
+                        </div>
+                        <p className="ev-target">{ev.reasonFromMovement}</p>
+                        <Button
+                          type="button"
+                          variant={captured ? 'secondary' : 'primary'}
+                          size="sm"
+                          onClick={() => {
+                            setLiveScanActive(false);
+                            setActiveEvidenceId(ev.id);
+                            setConfirmationVideoMode(true);
+                          }}
+                          leftIcon={captured ? <RefreshCw size={14} /> : <Video size={14} />}
+                        >
+                          {captured ? 'Ulitin ang Capture' : 'I-record Ito Ngayon'}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
 
               <div className="noise-filter-footer">
                 Noise &amp; Tracking Guard: Camera motion{' '}
@@ -1804,25 +2289,24 @@ export function HealthScreeningPage() {
               </div>
               <h3>Movement-First AI Veterinary Scanner</h3>
               <p>
-                Kusang inoobserbahan muna ng AI ang paglakad, tindig, aktibidad, at paghinga ng kambing o tupa. Kapag may nakitang kakaiba sa kilos, hihingi ang AI ng tiyak na gabay na video bago maglabas ng assessment.
+                Kusang inoobserbahan muna ng AI ang paglakad, tindig, aktibidad, at paghinga ng kambing o tupa sa 6 na stages. Maaari ka ring pumili ng Guided Video Capture sa ibaba anumang oras.
               </p>
-              <div className="scanner-instruction-list">
-                <div className="instruction-item">
-                  <Activity size={16} />
-                  <span><strong>Lakad at Kilos:</strong> Pilay, hindi pantay na hakbang, o panghihina</span>
-                </div>
-                <div className="instruction-item">
-                  <HeartPulse size={16} />
-                  <span><strong>Tindig at Paghinga:</strong> Balanse, paghiga, at galaw ng dibdib</span>
-                </div>
-                <div className="instruction-item">
-                  <Eye size={16} />
-                  <span><strong>Gabay sa Mata/Ilong:</strong> Muta, pamumula, sipon, o bibig</span>
-                </div>
-                <div className="instruction-item">
-                  <Layers size={16} />
-                  <span><strong>Balat at Katawan:</strong> Sugat, galis, pamamaga, o bukol</span>
-                </div>
+              <div className="guided-evidence-tabs" style={{ justifyContent: 'center', marginTop: 4 }}>
+                {MANUAL_GUIDED_EVIDENCE_CATALOG.map((ev) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    className="guided-ev-tab"
+                    onClick={() => {
+                      setLiveScanActive(false);
+                      setActiveEvidenceId(ev.id);
+                      setConfirmationVideoMode(true);
+                    }}
+                  >
+                    <Video size={13} />
+                    <span>{ev.title.split('(')[0].trim()}</span>
+                  </button>
+                ))}
               </div>
             </div>
           )}

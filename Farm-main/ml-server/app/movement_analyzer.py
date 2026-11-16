@@ -34,9 +34,9 @@ MIN_SHARPNESS = 18.0
 MIN_LUMA = 22.0
 MAX_LUMA = 244.0
 
-LIVESTOCK_COCO_CLASSES = {"sheep", "goat", "cow", "horse"}
+LIVESTOCK_COCO_CLASSES = {"sheep", "goat", "cow", "horse", "dog"}
 UNSUPPORTED_ANIMAL_OR_OBJECT_CLASSES = {
-    "person", "dog", "cat", "bird", "bear", "elephant", "zebra", "giraffe",
+    "person", "cat", "bird", "bear", "elephant", "zebra", "giraffe",
     "bicycle", "car", "motorcycle", "bus", "truck",
 }
 
@@ -165,15 +165,24 @@ def _detect_subjects_on_frame(
     unsupported_boxes: list[dict[str, Any]] = []
 
     # 1. Try specialized barn goat/sheep YOLO detector if configured
+    #    Also rescue center-frame detections that were only rejected by the fixed barn-aisle bucket mask
     try:
-        custom = detect_goat_sheep(raw_bytes)
-        for p in custom.get("predictions") or []:
+        custom = detect_goat_sheep(raw_bytes, include_debug=True)
+        accepted_preds = list(custom.get("predictions") or [])
+        rejected_preds = (custom.get("developer_diagnostics") or {}).get("rejected_detections") or []
+        for rej in rejected_preds:
+            reasons = rej.get("rejection_reasons") or []
+            if reasons == ["static_infrastructure_artifact"]:
+                accepted_preds.append(rej)
+
+        for p in accepted_preds:
             bx = p.get("bbox") or {}
             cls_lbl = str(p.get("class") or p.get("class_name") or "").lower()
             sp = "sheep" if "sheep" in cls_lbl else "goat"
             livestock_boxes.append({
                 "species": sp,
                 "confidence": float(p.get("confidence", 0.7)),
+                "source": "custom_yolo",
                 "norm_box": (
                     max(0.0, float(bx.get("x1", 0)) / width),
                     max(0.0, float(bx.get("y1", 0)) / height),
@@ -188,7 +197,7 @@ def _detect_subjects_on_frame(
     if not livestock_boxes:
         try:
             coco = load_person_guard_model()
-            res = coco.predict(pil_img, conf=0.22, imgsz=512, max_det=8, verbose=False)[0]
+            res = coco.predict(pil_img, conf=0.20, imgsz=512, max_det=8, verbose=False)[0]
             if res.boxes is not None:
                 for b in res.boxes:
                     cls_name = str(res.names[int(b.cls[0])]).lower()
@@ -198,10 +207,9 @@ def _detect_subjects_on_frame(
                         continue
                     if cls_name in LIVESTOCK_COCO_CLASSES:
                         mapped_sp = "sheep" if cls_name == "sheep" else (
-                            "sheep" if expected_species == "sheep" and cls_name in {"cow", "horse"} else "goat"
+                            "sheep" if expected_species == "sheep" and cls_name in {"cow", "horse", "dog"} else "goat"
                         )
                         cand_box = (x1, y1, x2, y2)
-                        # Deduplicate overlapping COCO animal classes on the same animal (keep highest confidence)
                         overlapping_idx = next(
                             (i for i, existing in enumerate(livestock_boxes) if _compute_iou(existing["norm_box"], cand_box) >= 0.45),
                             None,
@@ -209,13 +217,14 @@ def _detect_subjects_on_frame(
                         entry = {
                             "species": mapped_sp,
                             "confidence": conf,
+                            "source": "coco_quadruped" if cls_name == "dog" else "coco_livestock",
                             "norm_box": cand_box,
                         }
                         if overlapping_idx is None:
                             livestock_boxes.append(entry)
                         elif conf > livestock_boxes[overlapping_idx]["confidence"]:
                             livestock_boxes[overlapping_idx] = entry
-                    elif cls_name in UNSUPPORTED_ANIMAL_OR_OBJECT_CLASSES and conf >= 0.40:
+                    elif cls_name in UNSUPPORTED_ANIMAL_OR_OBJECT_CLASSES and conf >= 0.42:
                         unsupported_boxes.append({
                             "label": cls_name,
                             "confidence": conf,
@@ -228,6 +237,58 @@ def _detect_subjects_on_frame(
         "livestock": livestock_boxes,
         "unsupported": unsupported_boxes,
     }
+
+
+def _detect_foreground_motion_roi(
+    gray_frames: list[np.ndarray],
+    timestamps_sec: list[float],
+) -> tuple[float, float, float, float] | None:
+    """Locate a coherent moving foreground region via camera-compensated optical flow when close-up angles miss full-body YOLO."""
+    if len(gray_frames) < 2:
+        return None
+    acc_mag = np.zeros((ANALYSIS_H, ANALYSIS_W), dtype=np.float32)
+    valid = 0
+    for idx in range(len(gray_frames) - 1):
+        prev = gray_frames[idx]
+        curr = gray_frames[idx + 1]
+        dt = max(0.15, float(timestamps_sec[idx + 1] - timestamps_sec[idx]))
+        prev_m = float(prev.mean())
+        curr_m = float(curr.mean())
+        curr_norm = np.clip(curr.astype(np.float32) - (curr_m - prev_m), 0, 255).astype(np.uint8)
+        flow = cv2.calcOpticalFlowFarneback(prev, curr_norm, None, 0.5, 3, 13, 3, 5, 1.2, 0)
+        vx = flow[:, :, 0] / dt
+        vy = flow[:, :, 1] / dt
+        border_mask = np.zeros((ANALYSIS_H, ANALYSIS_W), dtype=bool)
+        border_mask[:6, :] = True
+        border_mask[-6:, :] = True
+        border_mask[:, :8] = True
+        border_mask[:, -8:] = True
+        bg_vx = float(np.median(vx[border_mask]))
+        bg_vy = float(np.median(vy[border_mask]))
+        bg_mag = float(np.hypot(bg_vx, bg_vy))
+        if bg_mag > 3.0:
+            continue
+        comp_mag = np.hypot(vx - bg_vx, vy - bg_vy)
+        acc_mag += comp_mag
+        valid += 1
+    if valid == 0:
+        return None
+    mean_mag = acc_mag / valid
+    thresh = max(0.55, float(np.percentile(mean_mag, 82)))
+    fg_mask = (mean_mag >= thresh).astype(np.uint8)
+    fg_pixels = int(fg_mask.sum())
+    if fg_pixels < int(ANALYSIS_W * ANALYSIS_H * 0.04) or fg_pixels > int(ANALYSIS_W * ANALYSIS_H * 0.85):
+        return None
+    ys, xs = np.where(fg_mask > 0)
+    if ys.size < 12:
+        return None
+    x1 = float(np.percentile(xs, 5)) / ANALYSIS_W
+    x2 = float(np.percentile(xs, 95)) / ANALYSIS_W
+    y1 = float(np.percentile(ys, 5)) / ANALYSIS_H
+    y2 = float(np.percentile(ys, 95)) / ANALYSIS_H
+    if (x2 - x1) < 0.12 or (y2 - y1) < 0.12:
+        return None
+    return (max(0.05, x1), max(0.05, y1), min(0.95, x2), min(0.95, y2))
 
 
 def compute_compensated_motion_metrics(
@@ -573,11 +634,15 @@ def analyze_movement_sequence(
         elif un:
             unsupported_votes += 1
 
+    gray_mats = [d[1] for d in clear_frames]
     total_livestock_hits = livestock_counts["goat"] + livestock_counts["sheep"]
+    detection_source = "yolo"
+
     if total_livestock_hits == 0 and unsupported_votes > 0:
         return {
             "status": "normal_monitoring",
             "species": "unsupported",
+            "detectionSource": "yolo_unsupported",
             "animalCount": 0,
             "observations": ["Hindi kambing o tupa ang pangunahing nakikita sa camera."],
             "initialAssessment": "Kambing at tupa lamang ang sinusuportahan ng ALPASFARM AI Health Scanner.",
@@ -607,44 +672,50 @@ def analyze_movement_sequence(
             },
         }
 
+    fg_motion_roi: tuple[float, float, float, float] | None = None
     if total_livestock_hits == 0:
-        return {
-            "status": "insufficient_evidence",
-            "species": "unknown",
-            "animalCount": 0,
-            "observations": ["Walang natukoy na kambing o tupa sa sequence ng video."],
-            "initialAssessment": "Itutok nang malinaw ang camera sa kambing o tupa upang masimulan ang movement screening.",
-            "reasoning": "Hindi nakakita ng maaasahang kambing o tupa sa mga nasuring keyframes.",
-            "domains": {
-                "walkingAndMovement": "Walang target na hayop sa frame.",
-                "bodyPosture": "Walang target na hayop sa frame.",
-                "activityAndBehavior": "Walang target na hayop sa frame.",
-                "respiratoryBehavior": "Walang target na hayop sa frame.",
-            },
-            "noiseFilterSummary": {
-                "cameraMotionDetected": False,
-                "lightingChangeFiltered": False,
-                "backgroundNoiseSuppressed": True,
-                "occlusionHandled": False,
-                "qualityScore": 45,
-            },
-            "requiredEvidence": [],
-            "metrics": {
-                "framesAnalyzed": len(clear_frames),
-                "spanSeconds": span_seconds,
-                "animalMotionEnergy": 0.0,
-                "gaitAsymmetryScore": 0.0,
-                "postureInstabilityScore": 0.0,
-                "inactivityRatio": 0.0,
-                "respiratoryOscillationScore": 0.0,
-            },
-        }
-
-    detected_species = "sheep" if livestock_counts["sheep"] > livestock_counts["goat"] else "goat"
+        fg_motion_roi = _detect_foreground_motion_roi(gray_mats, timestamps)
+        if fg_motion_roi is None:
+            return {
+                "status": "insufficient_evidence",
+                "species": "unknown",
+                "detectionSource": "none",
+                "animalCount": 0,
+                "observations": ["No animal detected — walang malinaw na kambing o tupa sa sequence ng video."],
+                "initialAssessment": "Itutok nang malinaw ang camera sa kambing o tupa upang masimulan ang movement screening.",
+                "reasoning": "Walang na-detect na kambing/tupa o malinaw na localized animal motion sa mga nasuring keyframes.",
+                "domains": {
+                    "walkingAndMovement": "Walang target na hayop sa frame.",
+                    "bodyPosture": "Walang target na hayop sa frame.",
+                    "activityAndBehavior": "Walang target na hayop sa frame.",
+                    "respiratoryBehavior": "Walang target na hayop sa frame.",
+                },
+                "noiseFilterSummary": {
+                    "cameraMotionDetected": False,
+                    "lightingChangeFiltered": False,
+                    "backgroundNoiseSuppressed": True,
+                    "occlusionHandled": False,
+                    "qualityScore": 45,
+                },
+                "requiredEvidence": [],
+                "metrics": {
+                    "framesAnalyzed": len(clear_frames),
+                    "spanSeconds": span_seconds,
+                    "animalMotionEnergy": 0.0,
+                    "gaitAsymmetryScore": 0.0,
+                    "postureInstabilityScore": 0.0,
+                    "inactivityRatio": 0.0,
+                    "respiratoryOscillationScore": 0.0,
+                },
+            }
+        detection_source = "optical_flow_unverified"
+        detected_species = expected_species if expected_species in ("goat", "sheep") else "unknown"
+    else:
+        detected_species = "sheep" if livestock_counts["sheep"] > livestock_counts["goat"] else "goat"
 
     # Assign continuous primary ROI track across all frames, gracefully bridging temporary occlusions
     rois_norm: list[tuple[float, float, float, float] | None] = [None] * len(clear_frames)
-    last_roi: tuple[float, float, float, float] | None = None
+    last_roi: tuple[float, float, float, float] | None = fg_motion_roi
     occlusion_handled = False
 
     for idx in range(len(clear_frames)):
@@ -657,17 +728,14 @@ def analyze_movement_sequence(
             last_roi = chosen["norm_box"]
             rois_norm[idx] = last_roi
         elif last_roi is not None:
-            # Handle temporary occlusion or intermediate non-sampled frame using last consistent track ROI
             rois_norm[idx] = last_roi
-            if idx in raw_detections_by_idx:
+            if idx in raw_detections_by_idx and total_livestock_hits > 0:
                 occlusion_handled = True
 
-    # Backfill earlier frames if first detection appeared mid-sequence
     first_valid = next((r for r in rois_norm if r is not None), None)
     if first_valid is not None:
         rois_norm = [r if r is not None else first_valid for r in rois_norm]
 
-    gray_mats = [d[1] for d in clear_frames]
     motion = compute_compensated_motion_metrics(gray_mats, timestamps, rois_norm)
 
     # Quality & camera-shake guard: do NOT emit false abnormality when shaky camera wiped out valid pairs
@@ -720,28 +788,28 @@ def analyze_movement_sequence(
     head_motion = motion["head_motion_score"]
 
     # Domain A: Walking & Movement
-    if gait_asym >= 0.48:
+    if gait_asym >= 0.35:
         walk_desc = "May hindi pantay o paika-ikang galaw sa ibabang bahagi habang naglalakad (asymmetric gait)."
-        observations.append("Possible abnormal walking pattern o hindi pantay na hakbang habang kumikilos.")
+        observations.append("Possible uneven gait o hindi pantay na hakbang habang kumikilos.")
         evidence_plan.append(("walking", "high", "May napansing hindi pantay na galaw sa mga binti habang naglalakad."))
         evidence_plan.append(("skin_body", "medium", "Suriin kung may sugat, pamamaga, o bukol sa mga paa o katawan."))
         status_out = "requires_additional_assessment"
-    elif motion["centroid_speed"] > 0.015:
-        walk_desc = "Normal at balanse ang paggalaw habang naglalakad sa loob ng frame."
+    elif motion["centroid_speed"] > 0.012:
+        walk_desc = "Normal walking observed — balanse ang paggalaw habang naglalakad sa loob ng frame."
     else:
         walk_desc = "Nakatigil ang hayop sa puwesto sa kabuuan ng obserbasyon."
 
     # Domain B: Body Posture
-    if aspect_mean < 0.52 and inactivity >= 0.85:
+    if aspect_mean < 0.56 and inactivity >= 0.75:
         posture_desc = "Mababang tindig o matagal na paghiga/hirap sa pagtayo na may napakakaunting paggalaw."
-        observations.append("Possible difficulty standing o matagal na pananatiling nakahiga/mababa ang tindig.")
+        observations.append("Abnormal posture observed — posibleng hirap sa pagtayo o matagal na nakahiga.")
         evidence_plan.append(("walking", "high", "Suriin kung kaya pang tumayo at maglakad nang maayos ang hayop."))
         evidence_plan.append(("breathing", "high", "Obserbahan ang paghinga habang nakahiga upang makita kung may paghihirap."))
         evidence_plan.append(("eye", "medium", "Suriin ang sigla ng mga mata upang malaman kung nanghihina."))
         status_out = "requires_additional_assessment"
-    elif posture_instab >= 0.48:
+    elif posture_instab >= 0.34:
         posture_desc = "May pagbabago-bago sa tindig at balanse ng katawan sa paglipas ng mga frames."
-        observations.append("Possible abnormal standing posture o hindi matatag na balanse.")
+        observations.append("Abnormal posture observed — hindi matatag ang tindig o balanse.")
         evidence_plan.append(("walking", "high", "Kailangan makita ang pagtayo at paglakad mula sa gilid at likod."))
         evidence_plan.append(("eye", "medium", "Tingnan kung may senyales ng panghihina o pagkahilo sa mata."))
         status_out = "requires_additional_assessment"
@@ -749,13 +817,13 @@ def analyze_movement_sequence(
         posture_desc = "Maayos at matatag ang tindig at pagkakatimbang ng katawan."
 
     # Domain C: Activity & Behavior
-    if inactivity >= 0.94 and motion["animal_motion_energy"] < 0.18 and span_seconds >= 4.2:
-        act_desc = "Kapansin-pansing mababang aktibidad o halos walang paggalaw sa buong observation window."
-        observations.append("Reduced activity o kapansin-pansing pagkatamlay sa paggalaw.")
+    if inactivity >= 0.85 and motion["animal_motion_energy"] < 0.28 and span_seconds >= 1.8:
+        act_desc = "Reduced movement observed — kapansin-pansing mababang aktibidad sa observation window."
+        observations.append("Reduced movement observed o kapansin-pansing pagkatamlay sa paggalaw.")
         evidence_plan.append(("eye", "high", "Tingnan kung may muta, pamumula, o matamlay na tingin sa mata."))
         evidence_plan.append(("nose", "medium", "Tingnan kung may sipon o tuyong dumi sa ilong."))
         status_out = "requires_additional_assessment"
-    elif head_motion >= 1.8 and motion["centroid_speed"] < 0.015:
+    elif head_motion >= 1.35 and motion["centroid_speed"] < 0.018:
         act_desc = "May paulit-ulit na mabilis na paggalaw sa bahagi ng ulo habang nakatigil ang katawan."
         observations.append("Unusual repeated head movement ang naobserbahan habang nakatigil.")
         evidence_plan.append(("mouth", "high", "Suriin ang bibig at nguso kung may singaw, sugat, o labis na laway."))
@@ -770,7 +838,7 @@ def analyze_movement_sequence(
         )
 
     # Domain D: Respiratory Behavior
-    if resp_osc >= 0.48:
+    if resp_osc >= 0.36:
         resp_desc = "May mabilis o malalim na paulit-ulit na galaw sa bahagi ng dibdib at tiyan habang nakatigil."
         observations.append("Possible abnormal breathing behavior o mabilis na pagtaas-baba ng dibdib at tiyan.")
         evidence_plan.append(("breathing", "high", "May napansing mabilis/malalim na paggalaw sa dibdib at tiyan habang nakatigil."))
@@ -781,12 +849,15 @@ def analyze_movement_sequence(
         resp_desc = "Banayad at hindi kapansin-pansin ang galaw ng paghinga sa obserbasyon."
 
     # Immediate emergency escalation if both prolonged immobility/low recumbency AND respiratory distress
-    if aspect_mean < 0.50 and inactivity >= 0.92 and resp_osc >= 0.55 and span_seconds >= 4.0:
+    if aspect_mean < 0.50 and inactivity >= 0.90 and resp_osc >= 0.50 and span_seconds >= 2.5:
         status_out = "urgent_emergency"
         observations.append("Babala: Posibleng hirap sa pagtayo kasabay ng mabigat na paghinga.")
 
+    if detected_species == "unknown":
+        status_out = "insufficient_evidence"
+
     if not observations:
-        observations.append("Normal na paggalaw, matatag na tindig, at walang nakitang kakaibang pagkilos.")
+        observations.append("Normal walking / standing posture observed — walang nakitang kakaibang pagkilos.")
         initial_assessment = "Maayos ang kilos at tindig ng hayop; patuloy na sinusubaybayan ng live camera."
         reasoning = "Sumailalim sa multi-frame optical flow analysis nang may shadow at camera-motion filtering; walang nakitang abnormalidad sa lakad, tindig, aktibidad, o paghinga."
     elif status_out == "urgent_emergency":
@@ -796,16 +867,17 @@ def analyze_movement_sequence(
         initial_assessment = "May naobserbahang kakaibang pattern sa galaw o kilos na nangangailangan ng mas malapit na visual video confirmation."
         reasoning = (
             f"Nakita sa {len(clear_frames)} frames ({span_seconds}s) ang sinyales sa "
-            + ("lakad/binti, " if gait_asym >= 0.42 else "")
-            + ("tindig/balanse, " if posture_instab >= 0.45 or (aspect_mean < 0.52 and inactivity >= 0.85) else "")
-            + ("aktibidad/ulo, " if head_motion >= 1.8 or (inactivity >= 0.90 and motion['animal_motion_energy'] < 0.22) else "")
-            + ("paghinga sa dibdib, " if resp_osc >= 0.48 else "")
+            + ("lakad/binti, " if gait_asym >= 0.35 else "")
+            + ("tindig/balanse, " if posture_instab >= 0.34 or (aspect_mean < 0.56 and inactivity >= 0.75) else "")
+            + ("aktibidad/ulo, " if head_motion >= 1.35 or (inactivity >= 0.85 and motion['animal_motion_energy'] < 0.28) else "")
+            + ("paghinga sa dibdib, " if resp_osc >= 0.36 else "")
             + "matapos i-filter ang camera shake at pagbabago ng ilaw."
         )
 
     return {
         "status": status_out,
         "species": detected_species,
+        "detectionSource": detection_source,
         "animalCount": max(1, max_animals_in_frame),
         "observations": observations,
         "initialAssessment": initial_assessment,

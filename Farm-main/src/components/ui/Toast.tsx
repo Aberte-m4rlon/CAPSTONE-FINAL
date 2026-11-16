@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, useEffect, type ReactNode } from 'react';
 import { Check, X, AlertTriangle, Info } from 'lucide-react';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'danger';
@@ -140,8 +140,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const contextValue = useMemo(
+    () => ({ toast, success, error, warning, info }),
+    [toast, success, error, warning, info],
+  );
+
   return (
-    <ToastContext.Provider value={{ toast, success, error, warning, info }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       <div
         style={{
@@ -171,27 +176,29 @@ export type ToastHook = ((message: string, type?: ToastType) => void) & ToastCon
 
 export function useToast(): ToastHook {
   const ctx = useContext(ToastContext);
-  if (!ctx) {
-    const fallbackFn = ((msg: string, type?: ToastType) => {
-      console.warn('[Toast]', type, msg);
+  return useMemo(() => {
+    if (!ctx) {
+      const fallbackFn = ((msg: string, type?: ToastType) => {
+        console.warn('[Toast]', type, msg);
+      }) as ToastHook;
+      fallbackFn.toast = (msg: string, type?: ToastType) => console.warn('[Toast]', type, msg);
+      fallbackFn.success = (msg: string) => console.warn('[Toast success]', msg);
+      fallbackFn.error = (msg: string) => console.warn('[Toast error]', msg);
+      fallbackFn.warning = (msg: string) => console.warn('[Toast warning]', msg);
+      fallbackFn.info = (msg: string) => console.warn('[Toast info]', msg);
+      return fallbackFn;
+    }
+
+    const fn = ((message: string, type?: ToastType) => {
+      ctx.toast(message, type);
     }) as ToastHook;
-    fallbackFn.toast = (msg: string, type?: ToastType) => console.warn('[Toast]', type, msg);
-    fallbackFn.success = (msg: string) => console.warn('[Toast success]', msg);
-    fallbackFn.error = (msg: string) => console.warn('[Toast error]', msg);
-    fallbackFn.warning = (msg: string) => console.warn('[Toast warning]', msg);
-    fallbackFn.info = (msg: string) => console.warn('[Toast info]', msg);
-    return fallbackFn;
-  }
 
-  const fn = ((message: string, type?: ToastType) => {
-    ctx.toast(message, type);
-  }) as ToastHook;
+    fn.toast = ctx.toast;
+    fn.success = ctx.success;
+    fn.error = ctx.error;
+    fn.warning = ctx.warning;
+    fn.info = ctx.info;
 
-  fn.toast = ctx.toast;
-  fn.success = ctx.success;
-  fn.error = ctx.error;
-  fn.warning = ctx.warning;
-  fn.info = ctx.info;
-
-  return fn;
+    return fn;
+  }, [ctx]);
 }

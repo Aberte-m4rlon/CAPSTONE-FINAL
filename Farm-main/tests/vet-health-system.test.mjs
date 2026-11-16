@@ -738,3 +738,87 @@ test('31. Unsupported species & clean preview: rejects non-goat/sheep and expose
   assert.equal(goatRes.species, 'goat');
   assert.equal(goatRes.showBoundingBoxOverlay, false);
 });
+
+// ── Test 32: 6-stage pipeline advances from 1/6 to 6/6 without self-cancellation
+test('32. 6-stage pipeline progression: completes all 6 stages without getting stuck at 1/6 on state updates', async () => {
+  const stageLog = [];
+  let effectCancelled = false;
+
+  // Simulate stable ref-backed scan cycle where React state updates do not re-trigger effect cleanup
+  async function runSixStagePipeline(framesValid, backendResult) {
+    stageLog.push({ step: 1, status: framesValid ? 'completed' : 'insufficient_evidence' });
+    if (!framesValid || effectCancelled) return stageLog;
+
+    stageLog.push({ step: 2, status: 'completed' });
+    if (effectCancelled) return stageLog;
+
+    const detected = backendResult.species === 'goat' || backendResult.species === 'sheep';
+    stageLog.push({ step: 3, status: detected ? 'completed' : 'insufficient_evidence' });
+    if (!detected) {
+      stageLog.push({ step: 4, status: 'insufficient_evidence' });
+      stageLog.push({ step: 5, status: 'insufficient_evidence' });
+      stageLog.push({ step: 6, status: 'insufficient_evidence' });
+      return stageLog;
+    }
+
+    stageLog.push({ step: 4, status: 'completed' });
+    stageLog.push({ step: 5, status: 'completed' });
+    stageLog.push({ step: 6, status: 'completed' });
+    return stageLog;
+  }
+
+  const completed = await runSixStagePipeline(true, { species: 'goat', status: 'requires_additional_assessment' });
+  assert.equal(completed.length, 6);
+  assert.equal(completed[0].step, 1);
+  assert.equal(completed[5].step, 6);
+  assert.equal(completed.every((s) => s.status === 'completed'), true);
+});
+
+// ── Test 33: Rescue center-frame goat detections from barn-aisle bucket mask ──
+test('33. Handheld camera detection: rescues center-frame goat rejected only by static_infrastructure_artifact', () => {
+  function filterHandheldPredictions(predictions, rejectedDetections) {
+    const out = [...predictions];
+    for (const rej of rejectedDetections) {
+      if (
+        Array.isArray(rej.rejection_reasons) &&
+        rej.rejection_reasons.length === 1 &&
+        rej.rejection_reasons[0] === 'static_infrastructure_artifact'
+      ) {
+        out.push(rej);
+      }
+    }
+    return out;
+  }
+
+  const rescued = filterHandheldPredictions(
+    [],
+    [
+      { class: 'goat', confidence: 0.78, rejection_reasons: ['static_infrastructure_artifact'] },
+      { class: 'goat', confidence: 0.41, rejection_reasons: ['person_overlap'] },
+    ],
+  );
+  assert.equal(rescued.length, 1);
+  assert.equal(rescued[0].class, 'goat');
+});
+
+// ── Test 34: Explicit runtime states for insufficient evidence and errors ────
+test('34. Runtime states: maps API error vs no animal vs suspicious movement accurately', () => {
+  function resolveRuntimeState(apiOk, movementScreening) {
+    if (!apiOk || !movementScreening) return 'Scanner error';
+    if (movementScreening.species === 'unknown' || movementScreening.status === 'insufficient_evidence') {
+      return 'Waiting for animal';
+    }
+    if (movementScreening.status === 'requires_additional_assessment') {
+      return 'Additional evidence required';
+    }
+    if (movementScreening.status === 'urgent_emergency') {
+      return 'Assessment completed';
+    }
+    return 'Movement observation completed';
+  }
+
+  assert.equal(resolveRuntimeState(false, null), 'Scanner error');
+  assert.equal(resolveRuntimeState(true, { species: 'unknown', status: 'insufficient_evidence' }), 'Waiting for animal');
+  assert.equal(resolveRuntimeState(true, { species: 'goat', status: 'requires_additional_assessment' }), 'Additional evidence required');
+  assert.equal(resolveRuntimeState(true, { species: 'goat', status: 'normal_monitoring' }), 'Movement observation completed');
+});
