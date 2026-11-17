@@ -163,15 +163,15 @@ function AppRoutes() {
         <Route path="/inventory" element={<RequireRole allowed={ALL_FARM_ROLES}><InventoryPage /></RequireRole>} />
         <Route path="/analytics" element={<Navigate to="/reports" replace />} />
         <Route path="/reports" element={<RequireRole allowed={ALL_FARM_ROLES}><ReportsPage /></RequireRole>} />
-        <Route path="/recommendations" element={<Navigate to="/myai" replace />} />
+        <Route path="/recommendations" element={<Navigate to="/dashboard" replace />} />
         <Route path="/daily-alerts" element={<RequireRole allowed={ALL_FARM_ROLES}><DailyAlertsPage /></RequireRole>} />
         <Route path="/notifications" element={<Navigate to="/daily-alerts" replace />} />
         <Route path="/scanner" element={<Navigate to="/livestock-monitoring" replace />} />
         <Route path="/activity-log" element={<RequireRole allowed={ALL_FARM_ROLES}><ActivityLogPage /></RequireRole>} />
         <Route path="/archived-records" element={<RequireRole allowed={ALL_FARM_ROLES}><ArchivedRecordsPage /></RequireRole>} />
         <Route path="/settings" element={<RequireRole allowed={ALL_FARM_ROLES}><SettingsPage /></RequireRole>} />
-        <Route path="/myai" element={<RequireRole allowed={ALL_FARM_ROLES}><MyAIPage /></RequireRole>} />
-        <Route path="/camera-screening" element={<RequireRole allowed={ALL_FARM_ROLES}><HealthScreeningPage /></RequireRole>} />
+        <Route path="/myai" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/camera-screening" element={<Navigate to="/health-screening" replace />} />
         <Route path="/health-screening" element={<RequireRole allowed={ALL_FARM_ROLES}><HealthScreeningPage /></RequireRole>} />
         <Route path="/livestock-monitoring" element={<RequireRole allowed={ALL_FARM_ROLES}><LivestockMonitoringPage /></RequireRole>} />
 

@@ -792,8 +792,8 @@ export function AnimalProfilePage() {
     }
   };
 
-  const openAnimalCamera = (intent: 'monitor' | 'scan-qr') => {
-    navigate('/livestock-monitoring', { state: { animalId: animal.id, cameraIntent: intent } });
+  const openAnimalCamera = () => {
+    navigate('/livestock-monitoring');
   };
 
   const askAssistantAboutAnimal = () => {
@@ -1114,7 +1114,7 @@ export function AnimalProfilePage() {
                 <CardTitle icon={Camera} title="Camera Monitoring" />
                 {!isUnavailable && (
                   <div className="animal-profile-camera-action-buttons">
-                    <Button variant="primary" onClick={() => openAnimalCamera('monitor')} leftIcon={<Camera size={15} />}>Buksan ang live camera</Button>
+                    <Button variant="primary" onClick={openAnimalCamera} leftIcon={<Camera size={15} />}>Buksan ang live camera</Button>
                   </div>
                 )}
               </div>
