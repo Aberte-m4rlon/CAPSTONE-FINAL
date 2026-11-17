@@ -739,63 +739,47 @@ export function InventoryPage() {
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* ── Page Header ── */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+      <header className="alerts-header-card" style={{ marginBottom: 0 }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h1 style={{ fontSize: 24, fontWeight: 900, margin: 0, letterSpacing: '-0.4px', color: 'var(--color-text-primary, #0F172A)' }}>
-              Goat and Sheep Essentials (Mga Pangunahing Pangangailangan ng Kambing at Tupa)
-            </h1>
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                padding: '3px 8px',
-                borderRadius: 6,
-                background: '#EAF6ED',
-                color: 'var(--color-primary, #238B45)',
-                textTransform: 'uppercase',
-                letterSpacing: '0.4px',
-              }}
-            >
-              Mga Pangunahing Pangangailangan
-            </span>
-          </div>
-          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4, marginBottom: 0 }}>
+          <h1 style={{ fontSize: 21, fontWeight: 850, margin: 0, letterSpacing: '-0.3px', color: 'var(--alpafarm-text)' }}>
+            Gamot at Gamit
+          </h1>
+          <p style={{ color: 'var(--alpafarm-text-secondary)', fontSize: 12.5, marginTop: 3, marginBottom: 0 }}>
             Mga bakuna, gamot, kagamitan, at suplay para sa mga kambing at tupa.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="alerts-actions-grid">
           <button
             type="button"
-            className="btn btn-secondary"
+            className="alpas-btn alpas-btn-secondary"
             onClick={() => navigate('/animals?action=add')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12.5, fontWeight: 700 }}
           >
-            <PawPrint size={15} />
-            Magdagdag ng Kambing o Tupa
+            <PawPrint size={14} />
+            + Kambing / Tupa
           </button>
           <button
             type="button"
-            className="btn btn-primary"
+            className="alpas-btn alpas-btn-primary"
             onClick={openAdd}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12.5, fontWeight: 700 }}
           >
-            <Plus size={16} />
+            <Plus size={15} />
             Magdagdag ng Item
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* ── Main Inventory Overview (Top 6 Cards) ── */}
+      {/* ── Main Inventory Overview (Top 5 Cards) ── */}
       <div>
-        <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--color-text-secondary, #64748B)', marginBottom: 8 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--alpafarm-text-secondary)', marginBottom: 8 }}>
           Mahahalagang Tala ng Bukid
         </div>
-        <div className="dashboard-stats stats-grid gen-inv-grid mobile-stats-grid-3">
+        <div className="dashboard-stats stats-grid gen-inv-grid">
           {/* 1. Livestock */}
           <div className="kpi-card" onClick={() => setActiveTab('livestock')} style={{ cursor: 'pointer' }}>
             <div className="kpi-top">

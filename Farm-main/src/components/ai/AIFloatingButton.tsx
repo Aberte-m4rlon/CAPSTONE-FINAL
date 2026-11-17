@@ -137,8 +137,8 @@ export function AIFloatingButton({
   if (!mounted || modalOpen) return null;
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 767;
-  const bottomOffset = isMobile ? 96 : 118;
-  const rightOffset = isMobile ? MARGIN : 26;
+  const bottomOffset = isMobile ? 96 : 58;
+  const rightOffset = isMobile ? MARGIN : 24;
 
   // Compute position styles
   const getPositionStyles = (): React.CSSProperties => {

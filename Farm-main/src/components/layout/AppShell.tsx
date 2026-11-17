@@ -1,6 +1,6 @@
 import { type ReactNode, useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Plus, Leaf } from 'lucide-react';
+import { Leaf } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { useFarmData } from '../../lib/useFarmData';
 import { isAnimalActive } from '../../lib/animalLifecycle';
@@ -8,7 +8,6 @@ import { useNotifications } from '../../context/NotificationContext';
 import { AppSidebar } from './AppSidebar';
 import { MobileSidebar } from './MobileSidebar';
 import { MobileBottomNav } from './MobileBottomNav';
-import { QuickAddSheet } from './QuickAddSheet';
 import { AppHeader } from './AppHeader';
 import { FloatingAICloud } from '../FloatingAICloud';
 import { BreedingDueAlertCenter } from '../domain/breeding/BreedingDueAlertCenter';
@@ -56,7 +55,6 @@ export function AppShell({ children }: AppShellProps) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   // Close mobile drawer on route change
   useEffect(() => {
@@ -140,25 +138,13 @@ export function AppShell({ children }: AppShellProps) {
         </footer>
       </div>
 
-      {/* Desktop Floating Quick-Add Button */}
-      <button
-        type="button"
-        className="desktop-fab-add"
-        onClick={() => setQuickAddOpen(true)}
-        aria-label="Mabilis na pagdaragdag"
-        title="Mabilis na pagdaragdag"
-      >
-        <Plus size={26} strokeWidth={2.6} />
-      </button>
-
       {/* Hide the floating assistant on camera monitoring so it does not cover the live preview. */}
       {location.pathname !== '/livestock-monitoring' && <FloatingAICloud />}
 
       {/* Mobile Fixed Bottom Navigation (<= 768px) */}
       <MobileBottomNav role={role} getBadge={getBadge} />
 
-      {/* Quick-Add Sheet & Admin Support Modal */}
-      <QuickAddSheet isOpen={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
+      {/* Admin Support Modal */}
       <HelpSupportModal
         open={supportOpen}
         onClose={() => setSupportOpen(false)}
