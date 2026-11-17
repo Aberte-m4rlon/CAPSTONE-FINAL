@@ -13,12 +13,12 @@
   --alpafarm-sage: #ECFDF5;
   --alpafarm-mint: #F5FAF6;
 
-  --alpafarm-background: #F5FAF6;
-  --alpafarm-surface: #FFFFFF;
-  --alpafarm-surface-raised: #FFFFFF;
-  --alpafarm-surface-soft: #F0F7F2;
-  --alpafarm-border: #E2EFE5;
-  --alpafarm-border-strong: #C5E0CC;
+  --alpafarm-background: #EAF4EC;
+  --alpafarm-surface: rgba(255, 255, 255, 0.78);
+  --alpafarm-surface-raised: rgba(255, 255, 255, 0.90);
+  --alpafarm-surface-soft: rgba(242, 250, 244, 0.74);
+  --alpafarm-border: rgba(255, 255, 255, 0.84);
+  --alpafarm-border-strong: rgba(7, 91, 53, 0.22);
 
   --alpafarm-text: #153D2B;
   --alpafarm-text-secondary: #4B6B5A;
@@ -225,7 +225,7 @@
   --shadow-floating: 0 10px 26px rgba(0, 0, 0, 0.42);
 }
 
-/* Clean SaaS Off-White Body Background */
+/* Global Countryside Background */
 html,
 body {
   min-height: 100%;
@@ -241,16 +241,24 @@ body {
 
 body,
 [data-theme="light"] body {
-  background-color: #F5FAF6 !important;
-  background-image: radial-gradient(ellipse at 12% 0%, rgba(22, 163, 74, 0.06), transparent 45%) !important;
+  background-image:
+    linear-gradient(180deg, rgba(242, 250, 244, 0.12) 0%, rgba(232, 245, 235, 0.20) 100%),
+    url('/farm-bg.jpg') !important;
+  background-size: cover !important;
+  background-position: center bottom !important;
   background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
   color: var(--alpafarm-text);
 }
 
 [data-theme="dark"] body {
-  background-color: #0D1B13 !important;
-  background-image: radial-gradient(ellipse at 12% 0%, rgba(22, 163, 74, 0.10), transparent 45%) !important;
+  background-image:
+    linear-gradient(180deg, rgba(10, 24, 15, 0.72) 0%, rgba(10, 24, 15, 0.82) 100%),
+    url('/farm-bg.jpg') !important;
+  background-size: cover !important;
+  background-position: center bottom !important;
   background-attachment: fixed !important;
+  background-repeat: no-repeat !important;
   color: var(--alpafarm-text);
 }
 
