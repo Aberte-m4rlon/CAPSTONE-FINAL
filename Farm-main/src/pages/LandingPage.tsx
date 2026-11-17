@@ -60,26 +60,43 @@ export function LandingPage() {
             padding: 0 !important;
             min-height: auto !important;
             border-radius: 20px !important;
+            background: url('/farm-bg.jpg') 68% 72% / cover no-repeat !important;
+          }
+          .landing-hero-card::before,
+          .landing-hero-card::after {
+            display: none !important;
+            content: none !important;
           }
           .landing-hero-card .dash-hero-content {
             max-width: 100% !important;
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 251, 245, 0.80) 100%);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            padding: 20px 16px;
+            background: linear-gradient(
+              180deg,
+              rgba(255, 255, 255, 0) 0%,
+              rgba(255, 255, 255, 0.08) 40%,
+              rgba(244, 251, 245, 0.90) 56%,
+              rgba(244, 251, 245, 0.97) 100%
+            );
+            padding: 132px 16px 16px;
             border-radius: 20px;
           }
           [data-theme="dark"] .landing-hero-card .dash-hero-content {
-            background: linear-gradient(180deg, rgba(13, 30, 22, 0.88) 0%, rgba(16, 38, 28, 0.80) 100%);
+            background: linear-gradient(
+              180deg,
+              rgba(13, 30, 22, 0) 0%,
+              rgba(13, 30, 22, 0.22) 36%,
+              rgba(13, 30, 22, 0.88) 56%,
+              rgba(16, 38, 28, 0.96) 100%
+            );
           }
           .landing-hero-card h1 {
-            font-size: 1.48rem !important;
+            font-size: 1.38rem !important;
             line-height: 1.16 !important;
+            margin-bottom: 6px !important;
           }
           .landing-hero-card p {
-            font-size: 0.86rem !important;
-            line-height: 1.45 !important;
-            margin-bottom: 16px !important;
+            font-size: 0.85rem !important;
+            line-height: 1.4 !important;
+            margin-bottom: 14px !important;
           }
           .landing-hero-actions,
           .landing-cta-actions {
@@ -92,8 +109,9 @@ export function LandingPage() {
           .landing-cta-actions button {
             width: 100%;
             justify-content: center;
-            padding: 10px 12px !important;
-            font-size: 13px !important;
+            padding: 10px 10px !important;
+            font-size: 12.5px !important;
+            white-space: nowrap;
           }
           .landing-features-grid {
             grid-template-columns: repeat(2, 1fr) !important;
@@ -349,7 +367,7 @@ export function LandingPage() {
             </h1>
 
             <p style={{ fontSize: 'clamp(0.9rem, 1.3vw, 1.02rem)', marginBottom: 20 }}>
-              Pamahalaan ang iyong mga kambing at tupa, AI Health Scanner, Camera sa Gate, bakuna, gamutan, pagpaparami, benta, at mga ulat sa iisang modernong sistema.
+              Smart livestock system para sa kambing at tupa — kalusugan, AI scanner, bakuna, benta, at mga ulat.
             </p>
 
             <div className="landing-hero-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
