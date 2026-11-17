@@ -1,7 +1,7 @@
 // ALPASFARM Progressive Web App Service Worker
-// Version: 1.0.0
-const CACHE_NAME = 'alpasfarm-shell-v1';
-const STATIC_CACHE = 'alpasfarm-static-v1';
+// Version: 2.0.0
+const CACHE_NAME = 'alpasfarm-shell-v2';
+const STATIC_CACHE = 'alpasfarm-static-v2';
 
 // Static assets forming the core application shell
 const APP_SHELL = [
@@ -9,12 +9,13 @@ const APP_SHELL = [
   '/index.html',
   '/manifest.webmanifest',
   '/manifest.json',
-  '/alpasfarm-logo.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-192.png',
-  '/icons/icon-maskable-512.png',
-  '/icons/favicon-32.png'
+  '/favicon.ico?v=2',
+  '/icons/icon-192.png?v=2',
+  '/icons/icon-512.png?v=2',
+  '/icons/icon-maskable-192.png?v=2',
+  '/icons/icon-maskable-512.png?v=2',
+  '/icons/apple-touch-icon.png?v=2',
+  '/icons/favicon-32.png?v=2'
 ];
 
 // Installation: Cache App Shell
