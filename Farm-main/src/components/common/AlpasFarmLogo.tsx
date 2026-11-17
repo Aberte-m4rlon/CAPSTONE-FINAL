@@ -23,7 +23,7 @@ export interface AlpasFarmLogoProps {
   tabIndex?: number;
 }
 
-const LOGO_SRC = '/alpasfarm-logo.png';
+const LOGO_SRC = '/icons/icon-512.png?v=2';
 const DEFAULT_ALT = 'ALPASFARM – Smart Livestock Management System';
 
 export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
@@ -36,7 +36,7 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
   role,
   tabIndex,
 }) => {
-  // Collapsed circular emblem for narrow sidebar state (40px)
+  // Collapsed emblem for narrow sidebar state (40px)
   if (variant === 'emblem' || size === 'sidebar-collapsed') {
     return (
       <div
@@ -47,7 +47,7 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
         style={{
           width: 40,
           height: 40,
-          borderRadius: '50%',
+          borderRadius: 11,
           overflow: 'hidden',
           display: 'inline-flex',
           alignItems: 'center',
@@ -65,11 +65,10 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
           loading="eager"
           decoding="async"
           style={{
-            width: 76,
-            height: 'auto',
-            maxWidth: 'none',
+            width: '100%',
+            height: '100%',
             objectFit: 'contain',
-            transform: 'translateY(-2px)',
+            display: 'block',
           }}
         />
       </div>

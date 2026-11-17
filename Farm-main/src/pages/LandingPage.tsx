@@ -106,21 +106,19 @@ export function LandingPage() {
               flexShrink: 0,
             }}
           >
-            <span
+            <img
+              src="/icons/icon-192.png?v=2"
+              alt="ALPAS FARM"
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: 9999,
-                background: 'linear-gradient(135deg, #16A34A 0%, #075B35 100%)',
-                color: '#FFFFFF',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(7, 91, 53, 0.25)',
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                objectFit: 'contain',
+                display: 'block',
+                flexShrink: 0,
+                boxShadow: '0 4px 12px rgba(7, 91, 53, 0.22)',
               }}
-            >
-              <GoatIcon size={21} color="#FFFFFF" strokeWidth={2.1} />
-            </span>
+            />
             <span>
               <strong style={{ display: 'block', fontSize: 15, fontWeight: 850, letterSpacing: '0.04em', color: 'var(--alpafarm-text)', lineHeight: 1.1 }}>
                 ALPAS FARM
@@ -488,7 +486,11 @@ export function LandingPage() {
       {/* Footer */}
       <footer className="alpas-desktop-footer" style={{ display: 'flex', padding: '12px 24px' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <GoatIcon size={16} color="#FFFFFF" strokeWidth={2} />
+          <img
+            src="/icons/icon-192.png?v=2"
+            alt="ALPAS FARM"
+            style={{ width: 22, height: 22, borderRadius: 6, objectFit: 'contain', display: 'block' }}
+          />
           <strong>ALPAS FARM</strong>
           <span style={{ opacity: 0.7 }}>|</span>
           <span>Smart Livestock Management System</span>

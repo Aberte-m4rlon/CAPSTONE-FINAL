@@ -12,7 +12,6 @@ import { AppHeader } from './AppHeader';
 import { FloatingAICloud } from '../FloatingAICloud';
 import { BreedingDueAlertCenter } from '../domain/breeding/BreedingDueAlertCenter';
 import { HelpSupportModal } from '../auth/HelpSupportModal';
-import { GoatIcon } from './GoatIcon';
 
 export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   '/dashboard':        { title: 'Kalagayan ng Bukid', subtitle: 'Tingnan ang mga kailangang asikasuhin para sa mga alaga.' },
@@ -126,7 +125,11 @@ export function AppShell({ children }: AppShellProps) {
         {/* Desktop Footer */}
         <footer className="alpas-desktop-footer">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <GoatIcon size={16} color="#FFFFFF" strokeWidth={2} />
+            <img
+              src="/icons/icon-192.png?v=2"
+              alt="ALPAS FARM"
+              style={{ width: 22, height: 22, borderRadius: 6, objectFit: 'contain', display: 'block' }}
+            />
             <strong>ALPASFARM</strong>
             <span style={{ opacity: 0.7 }}>|</span>
             <span>Smart Livestock Management System</span>
