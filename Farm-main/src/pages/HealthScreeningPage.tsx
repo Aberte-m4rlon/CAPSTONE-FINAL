@@ -8,9 +8,11 @@ import {
   ChevronDown,
   ChevronUp,
   Film,
+  History,
   Image as ImageIcon,
   RefreshCw,
   ScanEye,
+  Search,
   SlidersHorizontal,
   Sparkles,
   Square,
@@ -261,7 +263,7 @@ export function HealthScreeningPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const { animals, cameraHealthScreenings, refresh } = useFarmData();
+  const { animals, cameraHealthScreenings, healthRecords, refresh } = useFarmData();
 
   const requestedAnimalId = (location.state as { animalId?: string } | null)?.animalId;
 
@@ -347,6 +349,71 @@ export function HealthScreeningPage() {
     if (!selectedAnimalId) return 0;
     return cameraHealthScreenings.filter((s) => s.animal_id === selectedAnimalId).length;
   }, [cameraHealthScreenings, selectedAnimalId]);
+
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'selected'>('all');
+  const [historySearch, setHistorySearch] = useState('');
+
+  const combinedHealthHistory = useMemo(() => {
+    const animalMap = new Map(animals.map((a) => [a.id, a]));
+    const items: Array<{
+      id: string;
+      kind: 'ai_scan' | 'health_record';
+      animalId: string;
+      animalName: string;
+      animalTag: string;
+      species: string;
+      risk: string;
+      summary: string;
+      dateStr: string;
+      sortMs: number;
+    }> = [];
+
+    for (const s of cameraHealthScreenings) {
+      const a = animalMap.get(s.animal_id);
+      const rawDate = s.created_at || s.scan_date || '';
+      items.push({
+        id: `scan-${s.id}`,
+        kind: 'ai_scan',
+        animalId: s.animal_id || '',
+        animalName: a?.name || s.animal_name || 'Alaga',
+        animalTag: String(a?.eartag_number ?? a?.tag_id ?? '—'),
+        species: a?.species === 'Sheep' || String(s.detected_species).toLowerCase() === 'sheep' ? 'Tupa' : 'Kambing',
+        risk: String(s.risk_level || 'NORMAL').toUpperCase(),
+        summary: s.observed_concern || s.recommendation || 'AI Health Scan',
+        dateStr: rawDate ? new Date(rawDate).toLocaleString('fil-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—',
+        sortMs: rawDate ? new Date(rawDate).getTime() : 0,
+      });
+    }
+
+    for (const r of healthRecords) {
+      const a = animalMap.get(r.animal_id);
+      const rawDate = r.record_date || r.created_at || '';
+      items.push({
+        id: `rec-${r.id}`,
+        kind: 'health_record',
+        animalId: r.animal_id || '',
+        animalName: a?.name || 'Alaga',
+        animalTag: String(a?.eartag_number ?? a?.tag_id ?? '—'),
+        species: a?.species === 'Sheep' ? 'Tupa' : 'Kambing',
+        risk: 'RECORDED',
+        summary: [r.reasons, r.notes].filter(Boolean).join(' · ') || 'Health Checkup',
+        dateStr: rawDate ? new Date(rawDate).toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
+        sortMs: rawDate ? new Date(rawDate).getTime() : 0,
+      });
+    }
+
+    const q = historySearch.trim().toLowerCase();
+    return items
+      .filter((item) => {
+        if (historyFilter === 'selected' && selectedAnimalId && item.animalId !== selectedAnimalId) return false;
+        if (q) {
+          const hay = `${item.animalName} ${item.animalTag} ${item.species} ${item.risk} ${item.summary}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.sortMs - a.sortMs);
+  }, [animals, cameraHealthScreenings, healthRecords, historyFilter, historySearch, selectedAnimalId]);
 
   useEffect(() => {
     if (requestedAnimalId && farmAnimals.some((a) => a.id === requestedAnimalId)) {
@@ -2123,6 +2190,194 @@ export function HealthScreeningPage() {
           </div>
         )}
       </div>
+
+      {/* ── All Health Records & AI Scan History ── */}
+      <section
+        className="alpas-card"
+        style={{
+          marginTop: 16,
+          padding: 'clamp(14px, 2.4vw, 20px)',
+          display: 'grid',
+          gap: 12,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: '#DCFCE7',
+                color: '#075B35',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <History size={18} />
+            </span>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--alpafarm-text)' }}>
+                All Health Records &amp; History ({combinedHealthHistory.length})
+              </h2>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                Lahat ng naitalang AI Health Scans at Health Records ng mga alaga.
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'inline-flex', gap: 4, background: 'var(--alpafarm-surface-soft)', padding: 3, borderRadius: 10 }}>
+              <button
+                type="button"
+                onClick={() => setHistoryFilter('all')}
+                className={historyFilter === 'all' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
+                style={{ padding: '5px 10px', fontSize: 12, borderRadius: 8 }}
+              >
+                Lahat
+              </button>
+              {selectedAnimal && (
+                <button
+                  type="button"
+                  onClick={() => setHistoryFilter('selected')}
+                  className={historyFilter === 'selected' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
+                  style={{ padding: '5px 10px', fontSize: 12, borderRadius: 8 }}
+                >
+                  {selectedAnimal.name}
+                </button>
+              )}
+            </div>
+
+            <div style={{ position: 'relative', minWidth: 200, flex: '1 1 200px' }}>
+              <Search
+                size={14}
+                style={{
+                  position: 'absolute',
+                  left: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--alpafarm-text-secondary)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <input
+                type="text"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Maghanap ng alaga o resulta..."
+                style={{
+                  width: '100%',
+                  padding: '6px 10px 6px 30px',
+                  borderRadius: 10,
+                  border: '1px solid var(--alpafarm-border)',
+                  background: 'var(--alpafarm-surface-raised)',
+                  color: 'var(--alpafarm-text)',
+                  fontSize: 12.5,
+                  outline: 'none',
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {combinedHealthHistory.length === 0 ? (
+          <div
+            style={{
+              padding: '20px 14px',
+              textAlign: 'center',
+              borderRadius: 12,
+              background: 'var(--alpafarm-surface-soft)',
+              color: 'var(--alpafarm-text-secondary)',
+              fontSize: 13,
+            }}
+          >
+            Wala pang naitalang health scan o health record.
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gap: 8 }}>
+            {combinedHealthHistory.slice(0, 30).map((item) => {
+              const isHigh = item.risk.includes('EMERGENCY') || item.risk.includes('HIGH') || item.risk.includes('CRITICAL');
+              const isMod = item.risk.includes('MODERATE') || item.risk.includes('WATCH') || item.risk.includes('LOW');
+              const badgeBg = isHigh ? 'rgba(239,68,68,0.14)' : isMod ? 'rgba(234,179,8,0.16)' : 'rgba(34,197,94,0.14)';
+              const badgeColor = isHigh ? '#dc2626' : isMod ? '#b45309' : '#15803d';
+
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => item.animalId && navigate(`/animals/${item.animalId}`)}
+                  role={item.animalId ? 'button' : undefined}
+                  tabIndex={item.animalId ? 0 : undefined}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    justifyContent: 'space-between',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 12,
+                    background: 'var(--alpafarm-surface-raised)',
+                    border: '1px solid var(--alpafarm-border)',
+                    cursor: item.animalId ? 'pointer' : 'default',
+                  }}
+                >
+                  <div style={{ display: 'grid', gap: 3, flex: '1 1 240px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                      <strong style={{ fontSize: 13.5, color: 'var(--alpafarm-text)' }}>
+                        {item.animalName}
+                      </strong>
+                      <span style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>
+                        {item.species} · #{item.animalTag}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 750,
+                          padding: '2px 7px',
+                          borderRadius: 9999,
+                          background: item.kind === 'ai_scan' ? '#DCFCE7' : 'rgba(59,130,246,0.12)',
+                          color: item.kind === 'ai_scan' ? '#075B35' : '#1d4ed8',
+                        }}
+                      >
+                        {item.kind === 'ai_scan' ? 'AI Scan' : 'Health Record'}
+                      </span>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 12.5, color: 'var(--alpafarm-text-secondary)', lineHeight: 1.4 }}>
+                      {item.summary}
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        padding: '3px 9px',
+                        borderRadius: 9999,
+                        background: badgeBg,
+                        color: badgeColor,
+                      }}
+                    >
+                      {item.risk}
+                    </span>
+                    <span style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary)' }}>
+                      {item.dateStr}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* ── Animal Selection Modal (Enforces Correct Species Profile Match) ── */}
       {showAnimalSelectModal && (
