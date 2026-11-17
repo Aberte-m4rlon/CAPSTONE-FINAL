@@ -1414,3 +1414,79 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* ── Mobile Polish (≤767px) ──────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  .health-screen-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .health-screen-page,
+  .health-screen-grid,
+  .health-scanner-stage,
+  .health-scanner-results,
+  .scanner-controls-collapsible,
+  .health-camera-overlay {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .health-screen-heading {
+    background: var(--alpafarm-surface-raised, rgba(255, 255, 255, 0.88));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--alpafarm-border, rgba(15, 23, 42, 0.08));
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: var(--alpafarm-shadow-soft, 0 4px 14px rgba(0, 0, 0, 0.05));
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .animal-bar-select {
+    min-width: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    text-overflow: ellipsis;
+  }
+  .health-screen-tabs-wrap {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+  .health-screen-tabs-wrap > button {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 6px !important;
+    font-size: 12px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .health-camera-container {
+    min-height: 240px;
+    border-radius: 18px;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    box-sizing: border-box;
+  }
+  .scanner-auto-bar {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .scanner-status-inline {
+    font-size: 12px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .scanner-bar-actions {
+    flex-shrink: 0;
+  }
+}

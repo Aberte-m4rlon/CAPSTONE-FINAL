@@ -1718,14 +1718,27 @@ export function HealthScreeningPage() {
                     : 'Kailangan ang camera access para sa AI Health Scanner.'}
                 </p>
                 {cameraState === 'error' && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => void startCamera()}
-                    leftIcon={<Camera size={15} />}
-                  >
-                    Subukan Muli
-                  </Button>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', maxWidth: '100%' }}>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => void startCamera()}
+                      leftIcon={<Camera size={15} />}
+                    >
+                      Subukan Muli
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setShowManualControls(true);
+                        setShowUploadDrawer(true);
+                      }}
+                      leftIcon={<Upload size={15} />}
+                    >
+                      Upload Photo
+                    </Button>
+                  </div>
                 )}
               </div>
             )}
@@ -1767,7 +1780,7 @@ export function HealthScreeningPage() {
                 </div>
               ) : (
                 <div className="scanner-status-inline">
-                  <span>{cameraState === 'starting' ? 'Binubuksan ang camera…' : 'Gamitin ang Controls para mag-upload o mag-scan.'}</span>
+                  <span>{cameraState === 'starting' ? 'Binubuksan ang camera…' : 'Mag-upload o mag-scan'}</span>
                 </div>
               )}
               <div className="scanner-bar-actions">
@@ -2422,7 +2435,17 @@ export function HealthScreeningPage() {
                     </p>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      paddingTop: 6,
+                      borderTop: '1px solid var(--alpafarm-border)',
+                      gap: 8,
+                    }}
+                  >
                     <span
                       style={{
                         fontSize: 11,
