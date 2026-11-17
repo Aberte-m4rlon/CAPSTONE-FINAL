@@ -1610,22 +1610,37 @@ export function HealthScreeningPage() {
 
       {/* ── Clean Tab Bar: AI Scanner | All Health Records & History ── */}
       <div
+        className="health-screen-tabs-wrap"
         style={{
           display: 'inline-flex',
+          alignItems: 'center',
           gap: 6,
           padding: 4,
-          borderRadius: 12,
-          background: 'var(--alpafarm-surface-raised)',
+          borderRadius: 14,
+          background: 'var(--alpafarm-surface-soft)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
           border: '1px solid var(--alpafarm-border)',
+          width: 'fit-content',
+          maxWidth: '100%',
           marginBottom: 12,
-          flexWrap: 'wrap',
         }}
       >
         <button
           type="button"
           onClick={() => setActiveTab('scanner')}
           className={activeTab === 'scanner' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
-          style={{ padding: '7px 14px', fontSize: 13, borderRadius: 9 }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 7,
+            padding: '8px 14px',
+            fontSize: 13,
+            fontWeight: 700,
+            borderRadius: 10,
+            whiteSpace: 'nowrap',
+          }}
         >
           <ScanEye size={15} />
           <span>AI Scanner</span>
@@ -1634,10 +1649,20 @@ export function HealthScreeningPage() {
           type="button"
           onClick={() => setActiveTab('history')}
           className={activeTab === 'history' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
-          style={{ padding: '7px 14px', fontSize: 13, borderRadius: 9 }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 7,
+            padding: '8px 14px',
+            fontSize: 13,
+            fontWeight: 700,
+            borderRadius: 10,
+            whiteSpace: 'nowrap',
+          }}
         >
           <History size={15} />
-          <span>Health Records &amp; History ({combinedHealthHistory.length})</span>
+          <span>Records &amp; History ({combinedHealthHistory.length})</span>
         </button>
       </div>
 
@@ -1735,10 +1760,16 @@ export function HealthScreeningPage() {
           {/* Compact Controls Bar (Collapsed by Default) */}
           <div className="scanner-controls-collapsible">
             <div className="scanner-auto-bar">
-              <div className="scanner-status-inline">
-                {analyzingManual && <span className="compact-spinner" />}
-                <span>{compactStatusText}</span>
-              </div>
+              {cameraState === 'on' ? (
+                <div className="scanner-status-inline">
+                  {analyzingManual && <span className="compact-spinner" />}
+                  <span>{compactStatusText}</span>
+                </div>
+              ) : (
+                <div className="scanner-status-inline">
+                  <span>{cameraState === 'starting' ? 'Binubuksan ang camera…' : 'Gamitin ang Controls para mag-upload o mag-scan.'}</span>
+                </div>
+              )}
               <div className="scanner-bar-actions">
                 {!liveScanActive && (
                   <button
