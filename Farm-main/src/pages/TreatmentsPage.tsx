@@ -86,29 +86,40 @@ export function TreatmentsPage() {
   const openModal = () => setTreatmentModalOpen(true);
 
   return (
-    <div className="page-container" style={{ display: 'grid', gap: 18 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+    <div className="page-container" style={{ display: 'grid', gap: 12 }}>
+      <header className="alerts-header-card" style={{ marginBottom: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ width: 46, height: 46, borderRadius: 14, display: 'grid', placeItems: 'center', color: '#238B45', background: 'rgba(35,139,69,.10)' }}>
-            <Pill size={23} />
+          <span style={{ width: 42, height: 42, borderRadius: 12, display: 'grid', placeItems: 'center', color: '#075B35', background: '#DCFCE7', flexShrink: 0 }}>
+            <Pill size={21} />
           </span>
           <div>
-            <h1 style={{ margin: 0, color: 'var(--text)', fontSize: 24, fontWeight: 850 }}>Treatment Records (Mga Tala ng Paggamot)</h1>
-            <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: 14 }}>Tingnan at itala ang mga gamutang naibigay sa mga alaga.</p>
+            <h1 style={{ margin: 0, color: 'var(--alpafarm-text)', fontSize: 20, fontWeight: 800 }}>Treatment Records</h1>
+            <p style={{ margin: '2px 0 0', color: 'var(--alpafarm-text-secondary)', fontSize: 12.5 }}>Tingnan at itala ang mga gamutang naibigay sa mga alaga.</p>
           </div>
         </div>
-        <Button variant="primary" onClick={openModal} leftIcon={<Plus size={17} />}>Mag-record ng Gamutan</Button>
+        <Button variant="primary" onClick={openModal} leftIcon={<Plus size={16} />} style={{ width: 'auto' }}>
+          Mag-record ng Gamutan
+        </Button>
       </header>
 
-      <section className="card" style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Search size={18} color="var(--text-secondary)" />
+      <section
+        className="card"
+        style={{
+          padding: '10px 14px',
+          borderRadius: '9999px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+        }}
+      >
+        <Search size={17} color="var(--alpafarm-primary)" style={{ flexShrink: 0 }} />
         <input
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Maghanap ng alaga o gamot..."
           aria-label="Maghanap ng alaga o gamot"
-          style={{ flex: 1, minWidth: 0, border: 0, outline: 0, color: 'var(--text)', background: 'transparent', font: 'inherit' }}
+          style={{ flex: 1, minWidth: 0, border: 0, outline: 0, color: 'var(--alpafarm-text)', background: 'transparent', fontSize: 13.5, fontWeight: 500 }}
         />
       </section>
 
@@ -162,22 +173,54 @@ export function TreatmentsPage() {
               </tbody>
             </table>
           </div>
-          <div className="treatment-cards-mobile">
+          <div className="treatment-cards-mobile" style={{ gap: 10, padding: '10px 12px' }}>
             {rows.map((row) => {
               const animal = farmData.animals.find((item) => item.id === row.animalId);
+              const badgeCls =
+                row.status === 'Tapos na' || row.status === 'Naibigay'
+                  ? 'badge-healthy'
+                  : row.status === 'Kasalukuyan' || row.status === 'Nakatakda'
+                  ? 'badge-orange'
+                  : 'badge-gray';
               return (
-                <article className="treatment-mobile-card" key={row.id}>
-                  <div className="treatment-mobile-heading">
-                    <div><strong>{row.medicine}</strong><span>{animal?.name || animal?.tag_id || 'Hindi naka-link sa alaga'}</span></div>
-                    <span>{row.status}</span>
+                <article className="treatment-mobile-card" key={row.id} style={{ padding: '12px 14px', display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ display: 'block', fontSize: 14.5, color: 'var(--alpafarm-text)' }}>{row.medicine}</strong>
+                      <span style={{ fontSize: 12.5, color: 'var(--alpafarm-text-secondary)', fontWeight: 600 }}>
+                        {animal?.name || animal?.tag_id || 'Hindi naka-link sa alaga'}
+                      </span>
+                    </div>
+                    <span className={`badge ${badgeCls}`} style={{ padding: '3px 9px', borderRadius: 9999, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      {row.status}
+                    </span>
                   </div>
-                  <div className="treatment-mobile-details">
-                    <span>Petsa: {row.date ? new Date(row.date).toLocaleDateString('fil-PH') : 'Walang petsa'}</span>
-                    <span>Dosis: {row.dosage || 'Hindi nakatala'}</span>
-                    <span>Dalas: {row.frequency || 'Hindi nakatala'}</span>
-                    {row.notes && <span>Tala: {row.notes}</span>}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '4px 10px', fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                    <span><strong>Petsa:</strong> {row.date ? new Date(row.date).toLocaleDateString('fil-PH') : '—'}</span>
+                    <span><strong>Dosis:</strong> {row.dosage || '—'}</span>
+                    <span style={{ gridColumn: '1 / -1' }}><strong>Dalas:</strong> {row.frequency || '—'}</span>
+                    {row.notes && <span style={{ gridColumn: '1 / -1' }}><strong>Tala:</strong> {row.notes}</span>}
                   </div>
-                  {animal && <Link to={`/animals/${animal.id}`} className="treatment-mobile-animal-link">Tingnan ang alaga</Link>}
+                  {animal && (
+                    <Link
+                      to={`/animals/${animal.id}`}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '6px 12px',
+                        borderRadius: 9999,
+                        background: '#DCFCE7',
+                        color: '#075B35',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                        width: 'fit-content',
+                      }}
+                    >
+                      Tingnan ang alaga →
+                    </Link>
+                  )}
                 </article>
               );
             })}
