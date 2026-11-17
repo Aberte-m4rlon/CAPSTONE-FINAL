@@ -75,6 +75,65 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
     );
   }
 
+  // Horizontal compact lockup for mobile top header bar
+  if (size === 'mobile-header') {
+    return (
+      <div
+        className={`alpas-logo-mobile-lockup ${className}`}
+        onClick={onClick}
+        role={role || (onClick ? 'button' : undefined)}
+        tabIndex={tabIndex ?? (onClick ? 0 : undefined)}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 9,
+          cursor: onClick ? 'pointer' : 'default',
+          userSelect: 'none',
+          flexShrink: 0,
+          ...style,
+        }}
+        title={alt}
+      >
+        <img
+          src="/icons/icon-192.png?v=3"
+          alt="ALPAS FARM"
+          loading="eager"
+          decoding="async"
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            objectFit: 'contain',
+            display: 'block',
+            flexShrink: 0,
+            boxShadow: '0 3px 10px rgba(7, 91, 53, 0.2)',
+          }}
+        />
+        <span style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', lineHeight: 1.12 }}>
+          <strong
+            style={{
+              fontSize: 14,
+              fontWeight: 850,
+              letterSpacing: '0.03em',
+              color: 'var(--color-text-primary, #0F172A)',
+            }}
+          >
+            ALPAS FARM
+          </strong>
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              color: 'var(--color-text-secondary, #64748B)',
+            }}
+          >
+            Smart Livestock System
+          </span>
+        </span>
+      </div>
+    );
+  }
+
   // Predefined responsive classes & styles based on location
   const sizeClasses: Record<LogoSize, string> = {
     hero: 'alpas-logo-hero',
