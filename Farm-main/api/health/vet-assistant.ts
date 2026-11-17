@@ -179,7 +179,7 @@ Keep answers well-formatted with markdown bullet points, clear headings, and a r
     let aiResponseText = '';
 
     if (geminiKey) {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`;
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent`;
       const geminiBody = JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [

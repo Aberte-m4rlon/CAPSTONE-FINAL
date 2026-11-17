@@ -857,6 +857,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
     const visionProviders: Array<{ provider: VisionProvider; apiKey: string; model: string }> = [];
 
+    if (geminiApiKey) {
+      const rawGeminiModel = process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-3.5-flash-lite';
+      const validGeminiModel =
+        rawGeminiModel.includes('3.6') || rawGeminiModel.includes('2.5') || rawGeminiModel.includes('3.8')
+          ? 'gemini-3.5-flash-lite'
+          : rawGeminiModel;
+      visionProviders.push({
+        provider: 'gemini',
+        apiKey: geminiApiKey,
+        model: validGeminiModel,
+      });
+      if (validGeminiModel !== 'gemini-3.1-flash-lite') {
+        visionProviders.push({
+          provider: 'gemini',
+          apiKey: geminiApiKey,
+          model: 'gemini-3.1-flash-lite',
+        });
+      }
+    }
     if (groqApiKey) {
       visionProviders.push({
         provider: 'groq',
@@ -864,100 +883,95 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         model: process.env.GROQ_VISION_MODEL?.trim() || 'qwen/qwen3.8-27b',
       });
     }
-    if (geminiApiKey && geminiApiKey.startsWith('AIza')) {
-      const rawGeminiModel = process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-2.5-flash';
-      const validGeminiModel = rawGeminiModel.includes('3.6') ? 'gemini-2.5-flash' : rawGeminiModel;
-      visionProviders.push({
-        provider: 'gemini',
-        apiKey: geminiApiKey,
-        model: validGeminiModel,
-      });
-    }
 
     // ── STAGE 0/1: LIGHTWEIGHT MULTI-FRAME SPECIES CONFIRMATION ─────────────
     if (stage === 'species_confirmation') {
       const checkFrames = images.slice(0, 3);
-      const [perFrameMl, mlSeq] = await Promise.all([
-        Promise.all(checkFrames.map((img) => detectViaLocalMlServer(img, null))),
-        selectedFrames.length >= 2 ? analyzeMovementViaMlServer(selectedFrames.slice(0, 3), null) : Promise.resolve(null),
-      ]);
-
-      let goatHits = 0;
-      let sheepHits = 0;
-      let unsupportedHits = 0;
-      let bestGoatConf = 0;
-      let bestSheepConf = 0;
-      let bestUnsupportedConf = 0;
-
-      for (const boxRes of perFrameMl) {
-        if (!boxRes) continue;
-        if (boxRes.species === 'unsupported') {
-          unsupportedHits += 1;
-          bestUnsupportedConf = Math.max(bestUnsupportedConf, boxRes.confidence || 0.88);
-        } else if (boxRes.animalVisible && boxRes.species === 'goat' && boxRes.confidence >= confidenceThreshold) {
-          goatHits += 1;
-          bestGoatConf = Math.max(bestGoatConf, boxRes.confidence);
-        } else if (boxRes.animalVisible && boxRes.species === 'sheep' && boxRes.confidence >= confidenceThreshold) {
-          sheepHits += 1;
-          bestSheepConf = Math.max(bestSheepConf, boxRes.confidence);
-        }
-      }
-
-      const seqSpecies = String(mlSeq?.species || '').toLowerCase();
-      if (seqSpecies === 'unsupported') {
-        unsupportedHits += 1;
-        bestUnsupportedConf = Math.max(bestUnsupportedConf, 0.9);
-      } else if (mlSeq?.animal_detected !== false && seqSpecies === 'goat') {
-        goatHits += 1;
-        bestGoatConf = Math.max(bestGoatConf, 0.72);
-      } else if (mlSeq?.animal_detected !== false && seqSpecies === 'sheep') {
-        sheepHits += 1;
-        bestSheepConf = Math.max(bestSheepConf, 0.72);
-      }
-
-      if (unsupportedHits > 0 && unsupportedHits >= goatHits + sheepHits) {
-        res.status(200).json({
-          stage: 'species_confirmation',
-          confirmed: false,
-          species: 'unsupported',
-          confidence: Number(Math.max(0.85, bestUnsupportedConf).toFixed(3)),
-          consistentFrames: unsupportedHits,
-          totalFrames: checkFrames.length,
-          source: 'yolo_person_guard',
-          message: 'Hindi kambing o tupa ang nakikita sa camera. Kambing at Tupa lamang ang sinusuportahan.',
-        });
-        return;
-      }
-
       const requiredConsistent = checkFrames.length >= 2 ? 2 : 1;
       const singleFrameMinConf = checkFrames.length === 1 ? Math.max(confidenceThreshold, 0.7) : confidenceThreshold;
-      if (goatHits >= requiredConsistent && goatHits > sheepHits && bestGoatConf >= singleFrameMinConf) {
-        res.status(200).json({
-          stage: 'species_confirmation',
-          confirmed: true,
-          species: 'goat',
-          speciesLabel: 'KAMBING',
-          confidence: Number(bestGoatConf.toFixed(3)),
-          consistentFrames: goatHits,
-          totalFrames: checkFrames.length,
-          source: 'yolo',
-          message: 'ANIMAL CONFIRMED: KAMBING',
-        });
-        return;
-      }
-      if (sheepHits >= requiredConsistent && sheepHits > goatHits && bestSheepConf >= singleFrameMinConf) {
-        res.status(200).json({
-          stage: 'species_confirmation',
-          confirmed: true,
-          species: 'sheep',
-          speciesLabel: 'TUPA',
-          confidence: Number(bestSheepConf.toFixed(3)),
-          consistentFrames: sheepHits,
-          totalFrames: checkFrames.length,
-          source: 'yolo',
-          message: 'ANIMAL CONFIRMED: TUPA',
-        });
-        return;
+
+      // Prefer Google Gemini Vision API directly instead of local ML server when configured
+      if (!geminiApiKey) {
+        const [perFrameMl, mlSeq] = await Promise.all([
+          Promise.all(checkFrames.map((img) => detectViaLocalMlServer(img, null))),
+          selectedFrames.length >= 2 ? analyzeMovementViaMlServer(selectedFrames.slice(0, 3), null) : Promise.resolve(null),
+        ]);
+
+        let goatHits = 0;
+        let sheepHits = 0;
+        let unsupportedHits = 0;
+        let bestGoatConf = 0;
+        let bestSheepConf = 0;
+        let bestUnsupportedConf = 0;
+
+        for (const boxRes of perFrameMl) {
+          if (!boxRes) continue;
+          if (boxRes.species === 'unsupported') {
+            unsupportedHits += 1;
+            bestUnsupportedConf = Math.max(bestUnsupportedConf, boxRes.confidence || 0.88);
+          } else if (boxRes.animalVisible && boxRes.species === 'goat' && boxRes.confidence >= confidenceThreshold) {
+            goatHits += 1;
+            bestGoatConf = Math.max(bestGoatConf, boxRes.confidence);
+          } else if (boxRes.animalVisible && boxRes.species === 'sheep' && boxRes.confidence >= confidenceThreshold) {
+            sheepHits += 1;
+            bestSheepConf = Math.max(bestSheepConf, boxRes.confidence);
+          }
+        }
+
+        const seqSpecies = String(mlSeq?.species || '').toLowerCase();
+        if (seqSpecies === 'unsupported') {
+          unsupportedHits += 1;
+          bestUnsupportedConf = Math.max(bestUnsupportedConf, 0.9);
+        } else if (mlSeq?.animal_detected !== false && seqSpecies === 'goat') {
+          goatHits += 1;
+          bestGoatConf = Math.max(bestGoatConf, 0.72);
+        } else if (mlSeq?.animal_detected !== false && seqSpecies === 'sheep') {
+          sheepHits += 1;
+          bestSheepConf = Math.max(bestSheepConf, 0.72);
+        }
+
+        if (unsupportedHits > 0 && unsupportedHits >= goatHits + sheepHits) {
+          res.status(200).json({
+            stage: 'species_confirmation',
+            confirmed: false,
+            species: 'unsupported',
+            confidence: Number(Math.max(0.85, bestUnsupportedConf).toFixed(3)),
+            consistentFrames: unsupportedHits,
+            totalFrames: checkFrames.length,
+            source: 'yolo_person_guard',
+            message: 'Hindi kambing o tupa ang nakikita sa camera. Kambing at Tupa lamang ang sinusuportahan.',
+          });
+          return;
+        }
+
+        if (goatHits >= requiredConsistent && goatHits > sheepHits && bestGoatConf >= singleFrameMinConf) {
+          res.status(200).json({
+            stage: 'species_confirmation',
+            confirmed: true,
+            species: 'goat',
+            speciesLabel: 'KAMBING',
+            confidence: Number(bestGoatConf.toFixed(3)),
+            consistentFrames: goatHits,
+            totalFrames: checkFrames.length,
+            source: 'yolo',
+            message: 'ANIMAL CONFIRMED: KAMBING',
+          });
+          return;
+        }
+        if (sheepHits >= requiredConsistent && sheepHits > goatHits && bestSheepConf >= singleFrameMinConf) {
+          res.status(200).json({
+            stage: 'species_confirmation',
+            confirmed: true,
+            species: 'sheep',
+            speciesLabel: 'TUPA',
+            confidence: Number(bestSheepConf.toFixed(3)),
+            consistentFrames: sheepHits,
+            totalFrames: checkFrames.length,
+            source: 'yolo',
+            message: 'ANIMAL CONFIRMED: TUPA',
+          });
+          return;
+        }
       }
 
       // Lightweight Vision fallback when YOLO is inconclusive (e.g., tight close-up)
