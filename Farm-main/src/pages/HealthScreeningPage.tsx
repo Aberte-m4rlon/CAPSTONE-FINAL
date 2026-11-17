@@ -1577,8 +1577,8 @@ export function HealthScreeningPage() {
       {/* ── Compact Page Heading ── */}
       <header className="health-screen-heading">
         <div>
-          <h1>AI Health Scanner</h1>
-          <p>Awtomatikong pagkilala at pagsusuri ng Kambing o Tupa gamit ang camera.</p>
+          <h1>Suriin ang Hayop</h1>
+          <p>Kunan ng larawan o video ang kambing o tupa para makita kung malusog ito.</p>
         </div>
 
         {/* Compact Single-Row Animal Selector */}
@@ -1643,7 +1643,7 @@ export function HealthScreeningPage() {
           }}
         >
           <ScanEye size={15} />
-          <span>AI Scanner</span>
+          <span>Suriin</span>
         </button>
         <button
           type="button"
@@ -1662,7 +1662,7 @@ export function HealthScreeningPage() {
           }}
         >
           <History size={15} />
-          <span>Records &amp; History ({combinedHealthHistory.length})</span>
+          <span>Mga Rekord ({combinedHealthHistory.length})</span>
         </button>
       </div>
 
@@ -1709,13 +1709,13 @@ export function HealthScreeningPage() {
                 <CameraOff size={40} className="overlay-icon" />
                 <h3>
                   {cameraState === 'starting'
-                    ? 'Initializing camera...'
-                    : cameraError || 'Camera Offline'}
+                    ? 'Binubuksan ang camera…'
+                    : cameraError || 'Hindi Nakabukas ang Camera'}
                 </h3>
                 <p>
                   {cameraState === 'starting'
                     ? 'Pindutin ang "Allow" upang magsimula.'
-                    : 'Kailangan ang camera access para sa AI Health Scanner.'}
+                    : 'Puwede mong buksan ang camera o pumili ng larawan mula sa phone.'}
                 </p>
                 {cameraState === 'error' && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center', maxWidth: '100%' }}>
@@ -1736,7 +1736,7 @@ export function HealthScreeningPage() {
                       }}
                       leftIcon={<Upload size={15} />}
                     >
-                      Upload Photo
+                      Pumili ng Larawan
                     </Button>
                   </div>
                 )}
@@ -1804,7 +1804,7 @@ export function HealthScreeningPage() {
                   }}
                 >
                   <SlidersHorizontal size={13} />
-                  <span>Controls</span>
+                  <span>Mga Opsyon</span>
                   {showManualControls ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </button>
               </div>
@@ -2307,7 +2307,7 @@ export function HealthScreeningPage() {
             </span>
             <div>
               <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--alpafarm-text)' }}>
-                All Health Records &amp; History ({combinedHealthHistory.length})
+                Lahat ng Rekord ng Kalusugan ({combinedHealthHistory.length})
               </h2>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
                 Lahat ng naitalang AI Health Scans at Health Records ng mga alaga.

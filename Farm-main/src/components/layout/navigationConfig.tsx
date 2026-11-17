@@ -36,14 +36,14 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
   const items: NavItemConfig[] = [
     {
       to: isSuperAdmin ? '/super-admin' : '/dashboard',
-      label: isSuperAdmin ? 'System Status' : 'Kalagayan',
+      label: isSuperAdmin ? 'Kalagayan ng Sistema' : 'Kalagayan',
       icon: <LayoutDashboard size={20} strokeWidth={2.2} />,
       roles: isSuperAdmin ? ['super_admin'] : FARM_ROLES,
     },
     { to: '/animals', label: 'Mga Hayop', icon: <GoatIcon size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/mortality', label: 'Mga Namatay na Hayop', icon: <HeartCrack size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/livestock-monitoring', label: 'Camera sa Gate', icon: <ScanLine size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
-    { to: '/health-screening', label: 'AI Health Scanner', icon: <Stethoscope size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
+    { to: '/health-screening', label: 'Suriin ang Hayop', icon: <Stethoscope size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/inventory', label: 'Gamot at Gamit', icon: <Package size={20} strokeWidth={2.2} />, badgeKey: 'inventory', roles: FARM_ROLES },
     { to: '/breeding', label: 'Pagpaparami', icon: <Heart size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/vaccinations', label: 'Bakuna', icon: <Syringe size={20} strokeWidth={2.2} />, badgeKey: 'vaccinations', roles: FARM_ROLES },
@@ -55,12 +55,12 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
   ];
 
   if (isAdmin) {
-    items.push({ to: '/admin', label: 'Users', icon: <Users size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES });
+    items.push({ to: '/admin', label: 'Mga Miyembro', icon: <Users size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES });
   }
 
   items.push(
-    { to: '/settings', label: 'Settings', icon: <SettingsIcon size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
-    { to: '/archived-records', label: 'Naka-archive', icon: <Archive size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
+    { to: '/settings', label: 'Mga Setting', icon: <SettingsIcon size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
+    { to: '/archived-records', label: 'Mga Itinagong Tala', icon: <Archive size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
   );
 
   return items;
