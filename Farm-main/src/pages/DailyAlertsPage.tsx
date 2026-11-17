@@ -4,7 +4,7 @@ import { useFarmData } from '../lib/useFarmData';
 import { useNotifications } from '../context/NotificationContext';
 import { generateDailyAlerts, type DailyAlert } from '../lib/recommendations';
 import { matchDailyAlertsWithReadState } from '../lib/dailyAlertMatching';
-import { FilterToolbar, FilterPill } from '../components/FilterToolbar';
+import { FilterPill } from '../components/FilterToolbar';
 import { sendPushNotifications, generateAlertSummary, copyAlertSummaryToClipboard } from '../lib/alertNotifications';
 import { useToast } from '../components/ui/Toast';
 import {
@@ -185,135 +185,103 @@ export function DailyAlertsPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+      <section className="alerts-header-card">
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 800 }}>Mga Paalala</h1>
-          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4 }}>
+          <h1 style={{ fontSize: 21, fontWeight: 800, margin: 0 }}>Mga Paalala</h1>
+          <p style={{ color: 'var(--alpafarm-text-secondary)', fontSize: 12.5, margin: '3px 0 0' }}>
             Mahalagang listahan ng mga gawain, panganib sa kalusugan, at paalala para sa araw na ito.
           </p>
         </div>
         {rawAlerts.length > 0 && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="alerts-actions-grid">
             <Button
               variant="secondary"
+              size="sm"
               onClick={markAllAsRead}
               disabled={unreadCount === 0}
-              leftIcon={<CheckCircle2 size={15} />}
+              leftIcon={<CheckCircle2 size={14} />}
             >
-              Markahang Nabasa Lahat
+              Nabasa Lahat
             </Button>
             <Button
               variant="primary"
+              size="sm"
               onClick={handleSendPushNotifications}
               loading={sending}
-              leftIcon={<Bell size={15} />}
+              leftIcon={<Bell size={14} />}
             >
-              Magpadala ng Notipikasyon
+              Ipadala
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               onClick={() => setSummaryOpen(true)}
-              leftIcon={<Mail size={15} />}
+              leftIcon={<Mail size={14} />}
             >
-              Tingnan ang Kalagayan
+              Kalagayan
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               onClick={handleCopySummary}
-              leftIcon={<Copy size={15} />}
+              leftIcon={<Copy size={14} />}
             >
-              Kopyahin ang mga Paalala
+              Kopyahin
             </Button>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 3-Column Summary Cards: All | Unread | Urgent */}
-      <div className="mobile-stats-grid-3" style={{ marginBottom: 16 }}>
-        {/* All */}
-        <div
+      {/* 3-Column Compact Summary Cards: All | Unread | Urgent */}
+      <div className="animals-kpi-3">
+        <button
+          type="button"
           onClick={() => setPriorityFilter('All')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: priorityFilter === 'All' ? '2px solid #238B45' : undefined,
-          }}
+          className={`animals-kpi-card ${priorityFilter === 'All' ? 'is-selected' : ''}`}
         >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Lahat
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Bell size={15} />
-            </div>
-          </div>
+          <span className="animals-kpi-icon">
+            <Bell size={20} />
+          </span>
           <div>
-            <div className="stat-card-value">
-              {rawAlerts.length}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Kabuuang alerto
-            </div>
+            <div className="animals-kpi-label">LAHAT</div>
+            <div className="animals-kpi-value">{rawAlerts.length}</div>
+            <div className="animals-kpi-desc">Kabuuang alerto</div>
           </div>
-        </div>
+        </button>
 
-        {/* Unread */}
-        <div
+        <button
+          type="button"
           onClick={() => setPriorityFilter('Unread')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: priorityFilter === 'Unread' ? '2px solid #238B45' : undefined,
-          }}
+          className={`animals-kpi-card ${priorityFilter === 'Unread' ? 'is-selected' : ''}`}
         >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Hindi pa Nababasa
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Mail size={15} />
-            </div>
-          </div>
+          <span className="animals-kpi-icon">
+            <Mail size={20} />
+          </span>
           <div>
-            <div className="stat-card-value">
-              {unreadCount}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Di pa nababasa
-            </div>
+            <div className="animals-kpi-label">DI PA NABASA</div>
+            <div className="animals-kpi-value">{unreadCount}</div>
+            <div className="animals-kpi-desc">Di pa nababasa</div>
           </div>
-        </div>
+        </button>
 
-        {/* Urgent */}
-        <div
+        <button
+          type="button"
           onClick={() => setPriorityFilter(priorityFilter === 'Critical' ? 'All' : 'Critical')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: priorityFilter === 'Critical' ? '2px solid #EF4444' : undefined,
-          }}
+          className={`animals-kpi-card ${priorityFilter === 'Critical' ? 'is-selected' : ''}`}
         >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700, color: 'var(--color-danger, #EF4444)' }}>
-              Kailangan ng Aksyon
-            </span>
-            <div className="stat-card-icon red" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <AlertTriangle size={15} />
-            </div>
-          </div>
+          <span className="animals-kpi-icon" style={{ background: '#FEE2E2', color: '#DC2626' }}>
+            <AlertTriangle size={20} />
+          </span>
           <div>
-            <div className="stat-card-value" style={{ color: 'var(--color-danger, #EF4444)' }}>
-              {urgentCount}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Kailangang aksyonan
-            </div>
+            <div className="animals-kpi-label" style={{ color: '#DC2626' }}>AKSYON</div>
+            <div className="animals-kpi-value" style={{ color: '#DC2626' }}>{urgentCount}</div>
+            <div className="animals-kpi-desc">Kailangang aksyonan</div>
           </div>
-        </div>
+        </button>
       </div>
 
-      {/* Filter Toolbar */}
-      <FilterToolbar>
+      {/* Horizontal Compact Filter Pills */}
+      <div className="alerts-filter-scroll" role="tablist" aria-label="Salain ang mga paalala">
         {priorityPills.map((pill) => {
           let count = rawAlerts.length;
           if (pill.id === 'Unread') count = alertsWithReadState.filter((a) => !a.isRead).length;
@@ -329,7 +297,7 @@ export function DailyAlertsPage() {
             />
           );
         })}
-      </FilterToolbar>
+      </div>
 
       {/* Alerts Card List */}
       <Card variant="glass" padding="none">
