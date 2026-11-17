@@ -37,7 +37,7 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
 };
 
 const PAGES_WITH_OWN_HEADING = new Set([
-  '/dashboard', '/animals', '/treatments', '/breeding', '/sales', '/vaccinations',
+  '/dashboard', '/animals', '/mortality', '/treatments', '/breeding', '/sales', '/vaccinations',
   '/inventory', '/reports', '/daily-alerts', '/activity-log', '/archived-records',
   '/livestock-monitoring', '/health-screening', '/admin', '/super-admin', '/settings',
 ]);
