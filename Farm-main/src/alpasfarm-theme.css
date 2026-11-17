@@ -1990,6 +1990,15 @@ select:-webkit-autofill {
 }
 
 @media (max-width: 767px) {
+  .mobile-stats-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .mobile-stats-card-3 {
+    padding: 10px 8px !important;
+  }
+
   .alerts-header-card {
     padding: 12px;
   }

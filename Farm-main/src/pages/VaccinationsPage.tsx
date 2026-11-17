@@ -10,7 +10,7 @@ import { Modal, ModalHeader, ModalBody, ModalFooter, ConfirmDialog } from '../co
 import { Button } from '../components/ui/Button';
 import { FormField, Input, Select } from '../components/ui/Input';
 import { ComboBox } from '../components/ComboBox';
-import { FilterToolbar, FilterSearch, FilterPill } from '../components/FilterToolbar';
+import { FilterSearch, FilterPill } from '../components/FilterToolbar';
 import {
   Plus,
   Pencil,
@@ -388,41 +388,25 @@ export function VaccinationsPage() {
           </div>
         </div>
 
-        {/* ── Add Vaccination — Floating Liquid Glass Pill ─────────── */}
+        {/* ── Add Vaccination — ALPAS FARM Green Pill ─────────── */}
         <button
           onClick={() => openAdd()}
           disabled={activeAnimals.length === 0}
+          className="alpas-btn alpas-btn-primary"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: 8,
-            padding: '12px 26px',
+            padding: '10px 20px',
             borderRadius: 999,
-            background: 'linear-gradient(135deg, rgba(255, 59, 48, 0.92), rgba(255, 106, 42, 0.84))',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-            border: '1px solid rgba(255, 255, 255, 0.30)',
-            boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 10px 30px rgba(255, 80, 30, 0.25)',
-            color: '#FFFFFF',
-            fontWeight: 800,
+            fontWeight: 750,
             fontSize: '13px',
-            letterSpacing: '0.2px',
             cursor: activeAnimals.length === 0 ? 'not-allowed' : 'pointer',
             opacity: activeAnimals.length === 0 ? 0.5 : 1,
-            transition: 'transform 200ms ease, box-shadow 200ms ease',
-          }}
-          onMouseEnter={(e) => {
-            if (activeAnimals.length > 0) {
-              e.currentTarget.style.transform = 'translateY(-2px)';
-              e.currentTarget.style.boxShadow = 'inset 0 1px 1px rgba(255, 255, 255, 0.45), 0 14px 36px rgba(255, 80, 30, 0.35)';
-            }
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'translateY(0)';
-            e.currentTarget.style.boxShadow = 'inset 0 1px 1px rgba(255, 255, 255, 0.35), 0 10px 30px rgba(255, 80, 30, 0.25)';
           }}
         >
-          <Plus size={16} strokeWidth={2.8} />
+          <Plus size={16} strokeWidth={2.6} />
           Mag-record ng Bakuna
         </button>
       </div>
@@ -613,24 +597,26 @@ export function VaccinationsPage() {
         </div>
       </div>
 
-      {/* ── Floating Liquid Glass Filter & Search Toolbar (One Row) ────── */}
-      <FilterToolbar>
+      {/* ── Compact Search + Horizontal Scrollable Filter Pills ────── */}
+      <div style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
         <FilterSearch
           placeholder="Maghanap ng animal, ID, breed, o item..."
           value={searchQuery}
           onChange={setSearchQuery}
-          minWidth={240}
+          minWidth={200}
         />
-        {filterTabs.map((tab) => (
-          <FilterPill
-            key={tab.id}
-            active={fStatus === tab.id}
-            onClick={() => setFStatus(tab.id)}
-            label={tab.label}
-            count={tab.count ?? undefined}
-          />
-        ))}
-      </FilterToolbar>
+        <div className="alerts-filter-scroll" style={{ marginBottom: 0 }}>
+          {filterTabs.map((tab) => (
+            <FilterPill
+              key={tab.id}
+              active={fStatus === tab.id}
+              onClick={() => setFStatus(tab.id)}
+              label={tab.label}
+              count={tab.count ?? undefined}
+            />
+          ))}
+        </div>
+      </div>
 
       {/* ── Main Liquid Glass Table Card ──────────────────────────── */}
       <div style={{ ...liquidGlassCard, padding: 0 }}>
@@ -638,7 +624,7 @@ export function VaccinationsPage() {
 
         {filtered.length === 0 ? (
           /* Empty State */
-          <div style={{ padding: '70px 24px', textAlign: 'center', position: 'relative', zIndex: 2 }}>
+          <div style={{ padding: '28px 16px', textAlign: 'center', position: 'relative', zIndex: 2 }}>
             <div
               style={{
                 width: 72,
