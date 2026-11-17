@@ -2009,6 +2009,41 @@ select:-webkit-autofill {
   }
 }
 
+/* Fix Animal Actions Dropdown Stacking & Clipping */
+.animal-actions-menu[open],
+.compact-actions-menu[open] {
+  z-index: 200 !important;
+}
+
+.animal-actions-menu > summary::after {
+  content: none !important;
+}
+
+.animal-mobile-card:has(.animal-actions-menu[open]),
+.alpas-card:has(.animal-actions-menu[open]),
+.card:has(.animal-actions-menu[open]),
+.table-wrap:has(.animal-actions-menu[open]),
+.data-table tbody tr:has(.animal-actions-menu[open]) {
+  position: relative;
+  z-index: 150 !important;
+  overflow: visible !important;
+}
+
+.animal-actions-menu-items {
+  background: var(--alpafarm-surface-raised, #FFFFFF) !important;
+  border: 1px solid var(--alpafarm-border-strong) !important;
+  box-shadow: 0 16px 38px rgba(7, 91, 53, 0.22) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  z-index: 220 !important;
+}
+
+.animal-mobile-card:last-child .animal-actions-menu-items,
+.data-table tbody tr:last-child .animal-actions-menu-items {
+  top: auto !important;
+  bottom: calc(100% + 6px) !important;
+}
+
 /* AI Chat & Assistant Panels */
 .ai-assistant-panel,
 .ai-chat-panel,
