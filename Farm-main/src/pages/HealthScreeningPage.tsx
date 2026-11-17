@@ -350,6 +350,7 @@ export function HealthScreeningPage() {
     return cameraHealthScreenings.filter((s) => s.animal_id === selectedAnimalId).length;
   }, [cameraHealthScreenings, selectedAnimalId]);
 
+  const [activeTab, setActiveTab] = useState<'scanner' | 'history'>('scanner');
   const [historyFilter, setHistoryFilter] = useState<'all' | 'selected'>('all');
   const [historySearch, setHistorySearch] = useState('');
 
@@ -1607,6 +1608,41 @@ export function HealthScreeningPage() {
         </div>
       </header>
 
+      {/* ── Clean Tab Bar: AI Scanner | All Health Records & History ── */}
+      <div
+        style={{
+          display: 'inline-flex',
+          gap: 6,
+          padding: 4,
+          borderRadius: 12,
+          background: 'var(--alpafarm-surface-raised)',
+          border: '1px solid var(--alpafarm-border)',
+          marginBottom: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab('scanner')}
+          className={activeTab === 'scanner' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
+          style={{ padding: '7px 14px', fontSize: 13, borderRadius: 9 }}
+        >
+          <ScanEye size={15} />
+          <span>AI Scanner</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('history')}
+          className={activeTab === 'history' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
+          style={{ padding: '7px 14px', fontSize: 13, borderRadius: 9 }}
+        >
+          <History size={15} />
+          <span>Health Records &amp; History ({combinedHealthHistory.length})</span>
+        </button>
+      </div>
+
+      {activeTab === 'scanner' ? (
+      <>
       {/* ── Camera-First Responsive Layout ── */}
       <div className={`health-screen-grid ${hasResultsPanel ? 'has-results' : 'camera-only'}`}>
         {/* Primary Camera Stage */}
@@ -2190,12 +2226,12 @@ export function HealthScreeningPage() {
           </div>
         )}
       </div>
-
-      {/* ── All Health Records & AI Scan History ── */}
+      </>
+      ) : (
+      /* ── All Health Records & AI Scan History ── */
       <section
         className="alpas-card"
         style={{
-          marginTop: 16,
           padding: 'clamp(14px, 2.4vw, 20px)',
           display: 'grid',
           gap: 12,
@@ -2378,6 +2414,7 @@ export function HealthScreeningPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* ── Animal Selection Modal (Enforces Correct Species Profile Match) ── */}
       {showAnimalSelectModal && (
