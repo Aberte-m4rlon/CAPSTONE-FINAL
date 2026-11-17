@@ -54,6 +54,7 @@ export function AppShell({ children }: AppShellProps) {
   const { notifications, unreadCount, refresh: refreshNotifications } = useNotifications();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
@@ -84,13 +85,15 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       {/* Desktop Sidebar */}
       <AppSidebar
         role={role}
         getBadge={getBadge}
         user={user}
         signOut={signOut}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         onOpenSupport={() => setSupportOpen(true)}
       />
 

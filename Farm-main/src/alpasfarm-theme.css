@@ -3,49 +3,49 @@
 :root {
   color-scheme: light;
 
-  /* Exact Reference Palette */
-  --alpafarm-primary: #16813F;
-  --alpafarm-primary-button: #16813F;
-  --alpafarm-primary-strong: #124F32;
-  --alpafarm-primary-bright: #21A34A;
-  --alpafarm-primary-soft: #DDF4E3;
-  --alpafarm-leaf: #21A34A;
-  --alpafarm-sage: #E6F5EA;
-  --alpafarm-mint: #F0FAF3;
+  /* Modern Agricultural SaaS Palette */
+  --alpafarm-primary: #075B35;
+  --alpafarm-primary-button: #16A34A;
+  --alpafarm-primary-strong: #054729;
+  --alpafarm-primary-bright: #16A34A;
+  --alpafarm-primary-soft: #DCFCE7;
+  --alpafarm-leaf: #16A34A;
+  --alpafarm-sage: #ECFDF5;
+  --alpafarm-mint: #F5FAF6;
 
-  --alpafarm-background: #EAF4EC;
-  --alpafarm-surface: rgba(255, 255, 255, 0.74);
-  --alpafarm-surface-raised: rgba(255, 255, 255, 0.88);
-  --alpafarm-surface-soft: rgba(242, 250, 244, 0.72);
-  --alpafarm-border: rgba(255, 255, 255, 0.82);
-  --alpafarm-border-strong: rgba(22, 129, 63, 0.24);
+  --alpafarm-background: #F5FAF6;
+  --alpafarm-surface: #FFFFFF;
+  --alpafarm-surface-raised: #FFFFFF;
+  --alpafarm-surface-soft: #F0F7F2;
+  --alpafarm-border: #E2EFE5;
+  --alpafarm-border-strong: #C5E0CC;
 
-  --alpafarm-text: #24372C;
-  --alpafarm-text-secondary: #53665A;
-  --alpafarm-text-muted: #68766C;
-  --alpafarm-text-disabled: #95A59A;
+  --alpafarm-text: #153D2B;
+  --alpafarm-text-secondary: #4B6B5A;
+  --alpafarm-text-muted: #688274;
+  --alpafarm-text-disabled: #9EB3A7;
 
-  --alpafarm-success: #16813F;
-  --alpafarm-success-button: #16813F;
-  --alpafarm-success-soft: rgba(221, 244, 227, 0.90);
+  --alpafarm-success: #16A34A;
+  --alpafarm-success-button: #16A34A;
+  --alpafarm-success-soft: #DCFCE7;
   --alpafarm-warning: #D97706;
   --alpafarm-warning-button: #D97706;
-  --alpafarm-warning-soft: rgba(254, 243, 199, 0.90);
+  --alpafarm-warning-soft: #FEF3C7;
   --alpafarm-danger: #DC2626;
   --alpafarm-danger-button: #DC2626;
-  --alpafarm-danger-soft: rgba(254, 226, 226, 0.90);
+  --alpafarm-danger-soft: #FEE2E2;
   --alpafarm-info: #0284C7;
-  --alpafarm-info-soft: rgba(224, 242, 254, 0.90);
-  --alpafarm-focus: rgba(33, 163, 74, 0.24);
+  --alpafarm-info-soft: #E0F2FE;
+  --alpafarm-focus: rgba(22, 163, 74, 0.22);
 
-  --alpafarm-sidebar: linear-gradient(180deg, rgba(22, 129, 63, 0.88) 0%, rgba(18, 79, 50, 0.95) 100%);
-  --alpafarm-active-nav: #21A34A;
+  --alpafarm-sidebar: linear-gradient(180deg, #075B35 0%, #054729 100%);
+  --alpafarm-active-nav: #16A34A;
   --alpafarm-active-nav-text: #FFFFFF;
 
-  --alpafarm-shadow-soft: 0 4px 16px rgba(18, 79, 50, 0.08);
-  --alpafarm-shadow-card: 0 10px 28px rgba(18, 79, 50, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.78);
-  --alpafarm-shadow-raised: 0 16px 36px rgba(18, 79, 50, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --alpafarm-shadow-modal: 0 24px 64px rgba(18, 79, 50, 0.24);
+  --alpafarm-shadow-soft: 0 2px 10px rgba(7, 91, 53, 0.05);
+  --alpafarm-shadow-card: 0 8px 24px rgba(7, 91, 53, 0.06);
+  --alpafarm-shadow-raised: 0 14px 32px rgba(7, 91, 53, 0.10);
+  --alpafarm-shadow-modal: 0 24px 64px rgba(7, 91, 53, 0.20);
 
   /* Compatibility aliases consumed across existing CSS & TSX */
   --color-primary: var(--alpafarm-primary);
@@ -225,7 +225,7 @@
   --shadow-floating: 0 10px 26px rgba(0, 0, 0, 0.42);
 }
 
-/* Global Countryside Background */
+/* Clean SaaS Off-White Body Background */
 html,
 body {
   min-height: 100%;
@@ -241,24 +241,16 @@ body {
 
 body,
 [data-theme="light"] body {
-  background-image:
-    linear-gradient(180deg, rgba(242, 250, 244, 0.12) 0%, rgba(232, 245, 235, 0.20) 100%),
-    url('/farm-bg.jpg') !important;
-  background-size: cover !important;
-  background-position: center bottom !important;
+  background-color: #F5FAF6 !important;
+  background-image: radial-gradient(ellipse at 12% 0%, rgba(22, 163, 74, 0.06), transparent 45%) !important;
   background-attachment: fixed !important;
-  background-repeat: no-repeat !important;
   color: var(--alpafarm-text);
 }
 
 [data-theme="dark"] body {
-  background-image:
-    linear-gradient(180deg, rgba(10, 24, 15, 0.72) 0%, rgba(10, 24, 15, 0.82) 100%),
-    url('/farm-bg.jpg') !important;
-  background-size: cover !important;
-  background-position: center bottom !important;
+  background-color: #0D1B13 !important;
+  background-image: radial-gradient(ellipse at 12% 0%, rgba(22, 163, 74, 0.10), transparent 45%) !important;
   background-attachment: fixed !important;
-  background-repeat: no-repeat !important;
   color: var(--alpafarm-text);
 }
 
@@ -589,12 +581,40 @@ textarea::placeholder {
   }
 }
 
+/* Collapsible Desktop Sidebar State */
+.alpas-sidebar.desktop-sidebar.is-collapsed,
+.alpas-sidebar.desktop-sidebar.is-collapsed:hover {
+  width: 74px !important;
+  min-width: 74px !important;
+  max-width: 74px !important;
+  padding: 14px 8px 12px !important;
+}
+
+.alpas-sidebar.desktop-sidebar.is-collapsed .alpas-nav-item {
+  justify-content: center !important;
+  padding: 8px !important;
+}
+
+.alpas-sidebar.desktop-sidebar.is-collapsed .alpas-nav-label,
+.alpas-sidebar.desktop-sidebar.is-collapsed .alpas-nav-badge,
+.alpas-sidebar.desktop-sidebar.is-collapsed .sidebar-brand-text,
+.alpas-sidebar.desktop-sidebar.is-collapsed .sidebar-support-label {
+  display: none !important;
+}
+
 @media (min-width: 1024px) {
   .main-area {
     margin-left: 256px !important;
     width: calc(100% - 256px) !important;
     max-width: calc(100% - 256px) !important;
     padding: 0 !important;
+    transition: margin-left 0.2s ease, width 0.2s ease, max-width 0.2s ease;
+  }
+
+  .app-layout.sidebar-collapsed .main-area {
+    margin-left: 74px !important;
+    width: calc(100% - 74px) !important;
+    max-width: calc(100% - 74px) !important;
   }
 }
 
@@ -643,26 +663,218 @@ textarea::placeholder {
   box-shadow: 0 4px 14px rgba(10, 56, 26, 0.28) !important;
 }
 
-/* Mobile Bottom Nav */
+/* Mobile Bottom Nav (Fixed 5-Button White Bar) */
 .mobile-bottom-nav {
   color: var(--alpafarm-text-secondary);
-  background: rgba(255, 255, 255, 0.84) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.90) !important;
-  box-shadow: 0 -8px 28px rgba(18, 79, 50, 0.12) !important;
-  backdrop-filter: blur(20px) saturate(145%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
+  background: #FFFFFF !important;
+  border-top: 1px solid var(--alpafarm-border) !important;
+  box-shadow: 0 -6px 22px rgba(7, 91, 53, 0.08) !important;
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  align-items: center !important;
+  padding: 6px 6px max(8px, env(safe-area-inset-bottom, 0px)) !important;
 }
 
 [data-theme="dark"] .mobile-bottom-nav {
-  background: rgba(14, 34, 22, 0.90) !important;
-  border-top: 1px solid rgba(132, 204, 152, 0.22) !important;
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.42) !important;
+  background: #102117 !important;
+  border-top: 1px solid rgba(132, 204, 152, 0.18) !important;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.36) !important;
 }
 
-.mobile-add-button {
-  background: linear-gradient(135deg, #21A34A 0%, #16813F 100%) !important;
-  border: 3px solid rgba(255, 255, 255, 0.92) !important;
-  box-shadow: 0 8px 22px rgba(22, 129, 63, 0.38) !important;
+.mobile-bottom-nav .mobile-nav-item.active {
+  color: #16A34A !important;
+}
+
+/* Scenic Livestock Hero Banner & 3-Col Summary & Pagination */
+.animals-hero-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--alpafarm-border);
+  box-shadow: var(--alpafarm-shadow-card);
+  background-image:
+    linear-gradient(90deg, rgba(245, 250, 246, 0.96) 0%, rgba(245, 250, 246, 0.84) 42%, rgba(245, 250, 246, 0.14) 76%, rgba(245, 250, 246, 0.02) 100%),
+    url('/farm-bg.jpg');
+  background-size: cover;
+  background-position: right 62%;
+  padding: 20px 22px;
+  margin-bottom: var(--space-section-gap);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+[data-theme="dark"] .animals-hero-banner {
+  background-image:
+    linear-gradient(90deg, rgba(14, 30, 20, 0.95) 0%, rgba(14, 30, 20, 0.84) 46%, rgba(14, 30, 20, 0.30) 80%, rgba(14, 30, 20, 0.12) 100%),
+    url('/farm-bg.jpg');
+}
+
+.animals-hero-copy h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 800;
+  color: var(--alpafarm-text);
+  letter-spacing: -0.025em;
+}
+
+.animals-hero-copy p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--alpafarm-text-secondary);
+}
+
+.animals-kpi-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-grid-gap);
+  margin-bottom: var(--space-section-gap);
+}
+
+.animals-kpi-card {
+  position: relative;
+  background: var(--alpafarm-surface);
+  border: 1px solid var(--alpafarm-border);
+  border-radius: 18px;
+  box-shadow: var(--alpafarm-shadow-card);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.animals-kpi-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--alpafarm-shadow-raised);
+  border-color: #16A34A;
+}
+
+.animals-kpi-card.is-selected {
+  border: 2px solid #16A34A;
+}
+
+.animals-kpi-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  background: #DCFCE7;
+  color: #075B35;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .animals-kpi-icon {
+  background: rgba(22, 163, 74, 0.22);
+  color: #6EE78F;
+}
+
+.animals-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  color: var(--alpafarm-text-secondary);
+  text-transform: uppercase;
+}
+
+.animals-kpi-value {
+  font-size: clamp(1.35rem, 2.1vw, 1.75rem);
+  font-weight: 800;
+  color: var(--alpafarm-text);
+  line-height: 1.15;
+}
+
+.animals-kpi-desc {
+  font-size: 0.78rem;
+  color: var(--alpafarm-text-muted);
+}
+
+.animals-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-top: 1px solid var(--alpafarm-border);
+  font-size: 0.82rem;
+  color: var(--alpafarm-text-secondary);
+}
+
+.animals-page-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.animals-page-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--alpafarm-border);
+  background: var(--alpafarm-surface);
+  color: var(--alpafarm-text);
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.animals-page-btn.is-active {
+  background: #075B35;
+  color: #FFFFFF;
+  border-color: #075B35;
+}
+
+.animals-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  .animals-hero-banner {
+    padding: 16px 14px;
+    background-image:
+      linear-gradient(180deg, rgba(245, 250, 246, 0.92) 0%, rgba(245, 250, 246, 0.60) 60%, rgba(245, 250, 246, 0.25) 100%),
+      url('/farm-bg.jpg');
+    background-position: center 70%;
+  }
+
+  .animals-hero-banner .alpas-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .animals-kpi-3 {
+    gap: 8px;
+  }
+
+  .animals-kpi-card {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 10px 6px;
+    gap: 6px;
+  }
+
+  .animals-kpi-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .animals-kpi-desc {
+    display: none;
+  }
 }
 
 /* Unified Frosted Glass Cards */

@@ -1,4 +1,4 @@
-import { X, ShieldCheck, Headphones } from 'lucide-react';
+import { X, ShieldCheck, Headphones, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { AlpasLogo } from './AlpasLogo';
 import { GoatIcon } from './GoatIcon';
 import { SidebarItem } from './SidebarItem';
@@ -12,6 +12,8 @@ export interface AppSidebarProps {
   open?: boolean;
   onClose?: () => void;
   isMobile?: boolean;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onOpenAICloud?: () => void;
   onOpenSupport?: () => void;
   user?: any;
@@ -24,6 +26,8 @@ export function AppSidebar({
   open = false,
   onClose,
   isMobile = false,
+  collapsed = false,
+  onToggleCollapse,
   onOpenAICloud,
   onOpenSupport,
 }: AppSidebarProps) {
@@ -42,66 +46,92 @@ export function AppSidebar({
       ? 'Farm Worker'
       : 'Super Admin';
 
-  // Desktop and tablet sidebar stays expanded so navigation labels remain visible.
+  // Desktop and tablet sidebar stays expanded (or collapsible via toggle).
   if (!isMobile) {
     return (
       <aside
-        className="alpas-sidebar desktop-sidebar expanded"
+        className={`alpas-sidebar desktop-sidebar ${collapsed ? 'is-collapsed' : 'expanded'}`}
         aria-label="Main Navigation"
       >
         <div className="alpas-sidebar-inner">
-          {/* ── Top: White ALPASFARM Brand Header ── */}
+          {/* ── Top: White ALPAS FARM Brand Header + Collapse Toggle ── */}
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '4px 8px 14px',
+              padding: '4px 6px 12px',
               borderBottom: '1px solid rgba(255, 255, 255, 0.16)',
               marginBottom: '4px',
               textAlign: 'center',
               gap: '6px',
+              position: 'relative',
             }}
           >
+            {onToggleCollapse && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label={collapsed ? 'Palawakin ang sidebar' : 'Paliitin ang sidebar'}
+                title={collapsed ? 'Palawakin' : 'Paliitin'}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  width: 26,
+                  height: 26,
+                  borderRadius: 8,
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                  background: 'rgba(255, 255, 255, 0.10)',
+                  color: '#FFFFFF',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+              </button>
+            )}
             <div
               style={{
-                width: '52px',
-                height: '52px',
+                width: collapsed ? '40px' : '50px',
+                height: collapsed ? '40px' : '50px',
                 borderRadius: '9999px',
                 background: 'rgba(255, 255, 255, 0.96)',
                 border: '2px solid rgba(255, 255, 255, 0.85)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 6px 16px rgba(10, 46, 26, 0.24)',
+                boxShadow: '0 6px 16px rgba(5, 71, 41, 0.24)',
                 overflow: 'hidden',
               }}
             >
-              <GoatIcon size={28} color="#16813F" strokeWidth={2.1} />
+              <GoatIcon size={collapsed ? 22 : 28} color="#075B35" strokeWidth={2.1} />
             </div>
-            <div>
+            <div className="sidebar-brand-text">
               <div
                 style={{
                   color: '#FFFFFF',
-                  fontSize: '17px',
+                  fontSize: '16px',
                   fontWeight: 800,
                   letterSpacing: '0.06em',
                   lineHeight: 1.15,
                 }}
               >
-                ALPASFARM
+                ALPAS FARM
               </div>
               <div
                 style={{
-                  color: 'rgba(221, 244, 227, 0.88)',
+                  color: 'rgba(220, 252, 231, 0.88)',
                   fontSize: '10.5px',
                   fontWeight: 500,
-                  letterSpacing: '0.03em',
+                  letterSpacing: '0.02em',
                   marginTop: '2px',
                 }}
               >
-                Track · Monitor · Manage
+                Livestock Management System
               </div>
             </div>
           </div>
@@ -158,7 +188,7 @@ export function AppSidebar({
               }}
             >
               <Headphones size={18} style={{ flexShrink: 0 }} />
-              <span style={{ lineHeight: 1.2 }}>Makipag-ugnay sa Admin</span>
+              <span className="sidebar-support-label" style={{ lineHeight: 1.2 }}>Makipag-ugnay sa Admin</span>
             </button>
           </div>
         </div>

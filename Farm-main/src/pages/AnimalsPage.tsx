@@ -13,7 +13,8 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ComboBox } from '../components/ComboBox';
 import { FilterToolbar, FilterSearch, FilterSelect } from '../components/FilterToolbar';
 import { Icons } from '../lib/icons';
-import { Plus, Pencil, Eye, Archive, RotateCcw, QrCode, Download, Printer, Layers, PawPrint } from 'lucide-react';
+import { Plus, Pencil, Eye, Archive, RotateCcw, QrCode, Download, Printer, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreVertical } from 'lucide-react';
+import { GoatIcon } from '../components/layout/GoatIcon';
 import { ageLabel } from '../lib/analytics';
 import { getBreedsForSpecies } from '../lib/farmDefaults';
 import { generateNextAnimalId, fetchNextUniqueAnimalId, insertAnimalWithUniqueRetry, createAnimalWithInitialWeight } from '../lib/animalId';
@@ -82,10 +83,14 @@ export function AnimalsPage() {
   const [confirmDelete, setConfirmDelete] = useState<Animal | null>(null);
   const [qrAnimal, setQrAnimal] = useState<Animal | null>(null);
 
-  // Filters
+  // Filters & Pagination
   const [fSpecies, setFSpecies] = useState('All');
   const [fStatus, setFStatus] = useState<'Active' | 'Sold' | 'Deceased' | 'All'>('Active');
+  const [fSex, setFSex] = useState<'All' | 'Female' | 'Male'>('All');
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const soldAnimalIds = useMemo(() => {
     return new Set((farmData.sales || []).map((s) => s.animal_id));
@@ -106,7 +111,8 @@ export function AnimalsPage() {
         }
         return true; // 'All'
       })
-      .filter((a) => fSpecies === 'All' || a.species === fSpecies);
+      .filter((a) => fSpecies === 'All' || a.species === fSpecies)
+      .filter((a) => fSex === 'All' || a.sex === fSex);
     const normalizedSearch = search.trim().toLowerCase();
     const exactNumberMatches = /^[0-9]+$/.test(normalizedSearch)
       ? eligible.filter((animal) => String(animal.eartag_number ?? '') === String(Number(normalizedSearch)))
@@ -121,7 +127,12 @@ export function AnimalsPage() {
           (a.breed ?? '').toLowerCase().includes(normalizedSearch)
         );
     return matches.sort((a, b) => Number(String(b.eartag_number ?? '') === String(Number(normalizedSearch))) - Number(String(a.eartag_number ?? '') === String(Number(normalizedSearch))));
-  }, [farmData.animals, soldAnimalIds, fStatus, fSpecies, search]);
+  }, [farmData.animals, soldAnimalIds, fStatus, fSpecies, fSex, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const pagedAnimals = filtered.slice(startIdx, startIdx + pageSize);
 
   const animalsNeedingAttention = new Set(
     farmData.healthAlerts
@@ -412,119 +423,73 @@ export function AnimalsPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20, paddingBottom: 24 }}>
-      {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: '26px',
-              fontWeight: 800,
-              color: 'var(--color-text-primary, #0F172A)',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Kambing at Tupa
-          </h1>
-          <p style={{ margin: '4px 0 0', color: 'var(--color-text-secondary, #475569)', fontSize: '14px' }}>
+      {/* Scenic Hero Banner */}
+      <section className="animals-hero-banner">
+        <div className="animals-hero-copy">
+          <h1>Kambing at Tupa</h1>
+          <p>
             {filtered.length} {filtered.length === 1 ? 'kambing o tupa' : 'kambing at tupa'} {fStatus === 'Sold' ? 'na naibenta' : fStatus === 'Deceased' ? 'na namatay' : fStatus === 'All' ? 'kabuuang rekord' : 'sa bukid'}
           </p>
         </div>
         <Button variant="primary" onClick={openAdd} leftIcon={<Plus size={16} />}>
           Magdagdag ng Kambing o Tupa
         </Button>
-      </div>
+      </section>
 
-      {/* 3-Column Summary Cards: Total | Goats | Sheep */}
-      <div className="mobile-stats-grid-3 animal-stats-grid">
-        {/* Total */}
-        <div
-          onClick={() => setFSpecies('All')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: fSpecies === 'All' ? '2px solid #238B45' : undefined,
-          }}
+      {/* 3-Column Summary Cards: KABUUAN | KAMBING | TUPA */}
+      <div className="animals-kpi-3">
+        <button
+          type="button"
+          onClick={() => { setFSpecies('All'); setPage(1); }}
+          className={`animals-kpi-card ${fSpecies === 'All' ? 'is-selected' : ''}`}
         >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Kabuuan
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <PawPrint size={15} />
-            </div>
-          </div>
+          <span className="animals-kpi-icon">
+            <GoatIcon size={24} color="currentColor" strokeWidth={2.1} />
+          </span>
           <div>
-            <div className="stat-card-value">
-              {animalStats.total}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              kabuuang kambing at tupa
-            </div>
+            <div className="animals-kpi-label">KABUUAN</div>
+            <div className="animals-kpi-value">{animalStats.total}</div>
+            <div className="animals-kpi-desc">Kabuuang kambing at tupa</div>
           </div>
-        </div>
+        </button>
 
-        {/* Goats */}
-        <div
-          onClick={() => setFSpecies(fSpecies === 'Goat' ? 'All' : 'Goat')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: fSpecies === 'Goat' ? '2px solid #238B45' : undefined,
-          }}
+        <button
+          type="button"
+          onClick={() => { setFSpecies(fSpecies === 'Goat' ? 'All' : 'Goat'); setPage(1); }}
+          className={`animals-kpi-card ${fSpecies === 'Goat' ? 'is-selected' : ''}`}
         >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Kambing
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Layers size={15} />
-            </div>
-          </div>
+          <span className="animals-kpi-icon">
+            <GoatIcon size={24} color="currentColor" strokeWidth={2.1} />
+          </span>
           <div>
-            <div className="stat-card-value">
-              {animalStats.goats}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Mga Kambing
-            </div>
+            <div className="animals-kpi-label">KAMBING</div>
+            <div className="animals-kpi-value">{animalStats.goats}</div>
+            <div className="animals-kpi-desc">Mga Kambing</div>
           </div>
-        </div>
+        </button>
 
-        {/* Sheep */}
-        <div
-          onClick={() => setFSpecies(fSpecies === 'Sheep' ? 'All' : 'Sheep')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: fSpecies === 'Sheep' ? '2px solid #238B45' : undefined,
-          }}
+        <button
+          type="button"
+          onClick={() => { setFSpecies(fSpecies === 'Sheep' ? 'All' : 'Sheep'); setPage(1); }}
+          className={`animals-kpi-card ${fSpecies === 'Sheep' ? 'is-selected' : ''}`}
         >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Tupa
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Layers size={15} />
-            </div>
-          </div>
+          <span className="animals-kpi-icon">
+            <GoatIcon size={24} color="currentColor" strokeWidth={2.1} />
+          </span>
           <div>
-            <div className="stat-card-value">
-              {animalStats.sheep}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Mga Tupa
-            </div>
+            <div className="animals-kpi-label">TUPA</div>
+            <div className="animals-kpi-value">{animalStats.sheep}</div>
+            <div className="animals-kpi-desc">Mga Tupa</div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Filter Toolbar */}
       <FilterToolbar>
-        <FilterSearch value={search} onChange={setSearch} placeholder="Maghanap ng pangalan, eartag, o lahi..." />
+        <FilterSearch value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Maghanap ng pangalan, eartag, o lahi..." />
         <FilterSelect
           value={fSpecies}
-          onChange={setFSpecies}
+          onChange={(v) => { setFSpecies(v); setPage(1); }}
           options={[
             { value: 'All', label: 'Lahat ng Uri' },
             { value: 'Goat', label: 'Kambing' },
@@ -534,7 +499,7 @@ export function AnimalsPage() {
         />
         <FilterSelect
           value={fStatus}
-          onChange={(val) => setFStatus(val as 'Active' | 'Sold' | 'Deceased' | 'All')}
+          onChange={(val) => { setFStatus(val as 'Active' | 'Sold' | 'Deceased' | 'All'); setPage(1); }}
           options={[
             { value: 'Active', label: 'Nasa bukid' },
             { value: 'Sold', label: 'Nabenta' },
@@ -543,7 +508,31 @@ export function AnimalsPage() {
           ]}
           ariaLabel="Kalagayan ng hayop"
         />
+        <Button
+          variant={moreFiltersOpen ? 'primary' : 'outline'}
+          size="sm"
+          onClick={() => setMoreFiltersOpen((o) => !o)}
+          leftIcon={<SlidersHorizontal size={14} />}
+        >
+          Mas maraming filter
+        </Button>
       </FilterToolbar>
+
+      {moreFiltersOpen && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, padding: '8px 12px', borderRadius: 12, background: 'var(--alpafarm-surface)', border: '1px solid var(--alpafarm-border)' }}>
+          {(['All', 'Female', 'Male'] as const).map((sexVal) => (
+            <button
+              key={sexVal}
+              type="button"
+              className={`animals-page-btn ${fSex === sexVal ? 'is-active' : ''}`}
+              onClick={() => { setFSex(sexVal); setPage(1); }}
+              style={{ padding: '0 12px' }}
+            >
+              {sexVal === 'All' ? 'Lahat ng Kasarian' : sexVal === 'Female' ? 'Babae / Inahin' : 'Lalaki / Barako'}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Table Card */}
       <Card variant="default" padding="none">
@@ -572,53 +561,60 @@ export function AnimalsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((a) => (
+                  {pagedAnimals.map((a) => (
                     <tr key={a.id}>
                       <td
                         style={{
                           fontWeight: 700,
-                          color: 'var(--color-text-primary, #0F172A)',
+                          color: 'var(--alpafarm-text)',
                           cursor: 'pointer',
                         }}
                         onClick={() => navigate(`/animals/${a.id}`)}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {a.photo_url ? (
+                            <img
+                              src={a.photo_url}
+                              alt={a.name || 'Alaga'}
+                              style={{ width: 38, height: 38, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--alpafarm-border)', flexShrink: 0 }}
+                            />
+                          ) : (
+                            <span style={{ width: 38, height: 38, borderRadius: 10, background: '#DCFCE7', color: '#075B35', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                              <GoatIcon size={20} color="currentColor" />
+                            </span>
+                          )}
                           <span>{a.name || 'Walang pangalan'}</span>
                           {(soldAnimalIds.has(a.id) || a.status === 'Sold' || a.is_sold) && (
-                            <span style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              padding: '2px 8px',
-                              borderRadius: '9999px',
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              backgroundColor: '#EAF6ED',
-                              color: '#238B45',
-                              border: '1px solid #C7E9C0',
-                            }}>
+                            <span className="badge-green" style={{ padding: '2px 8px', borderRadius: 9999, fontSize: 11, fontWeight: 700 }}>
                               Nabenta
                             </span>
                           )}
                           {isAnimalDeceased(a) && !(soldAnimalIds.has(a.id) || a.status === 'Sold' || a.is_sold) && (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', padding: '2px 8px', borderRadius: 9999, fontSize: 11, fontWeight: 700, backgroundColor: '#fff0ef', color: '#9f2d25', border: '1px solid #f0c7c3' }}>
+                            <span className="badge-red" style={{ padding: '2px 8px', borderRadius: 9999, fontSize: 11, fontWeight: 700 }}>
                               NAMATAY NA
                             </span>
                           )}
                         </div>
                       </td>
-                      <td style={{ color: 'var(--color-text-secondary, #475569)' }}>
-                        <strong>{a.species === 'Goat' ? 'Kambing' : 'Tupa'}</strong>
+                      <td style={{ color: 'var(--alpafarm-text-secondary)' }}>
+                        <span style={{ display: 'inline-block', padding: '1px 8px', borderRadius: 9999, background: '#DCFCE7', color: '#075B35', fontSize: 11.5, fontWeight: 700 }}>
+                          {a.species === 'Goat' ? 'Kambing' : 'Tupa'}
+                        </span>
                         <div style={{ fontSize: 12, marginTop: 3 }}>{[a.breed, a.sex === 'Female' ? 'Babae' : 'Lalaki'].filter(Boolean).join(' · ')}</div>
-                        <div style={{ color: 'var(--color-primary, #238B45)', fontSize: 14, fontWeight: 800, marginTop: 2 }}>Eartag {a.eartag_number ?? '—'}</div>
+                        <span style={{ display: 'inline-block', marginTop: 3, padding: '1px 8px', borderRadius: 9999, background: '#ECFDF5', color: '#075B35', border: '1px solid #C5E0CC', fontSize: 11.5, fontWeight: 750 }}>
+                          Eartag {a.eartag_number ?? '—'}
+                        </span>
                       </td>
-                      <td style={{ color: 'var(--color-text-secondary, #475569)' }}>
+                      <td style={{ color: 'var(--alpafarm-text-secondary)' }}>
                         <div>{a.date_of_birth ? ageLabel(a.date_of_birth) : 'Edad hindi nakatala'}</div>
-                        <div style={{ fontSize: 12, marginTop: 3 }}>{a.weight_kg ? `${a.weight_kg} kg` : 'Walang timbang'}</div>
+                        <div style={{ fontSize: 12, marginTop: 2 }}>{a.weight_kg ? `${a.weight_kg} kg` : 'Walang timbang'}</div>
                       </td>
                       <td>
                         {animalsNeedingAttention.has(a.id) || animalsNeedingMedicine.has(a.id) ? (
                           <span className="animal-attention-badge">{animalsNeedingAttention.has(a.id) ? 'Suriin' : 'May iskedyul'}</span>
-                        ) : <span style={{ color: 'var(--color-text-muted, #64748B)' }}>Wala</span>}
+                        ) : (
+                          <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: 9999, background: '#DCFCE7', color: '#075B35', fontSize: 11.5, fontWeight: 650 }}>Wala</span>
+                        )}
                       </td>
                       <td>
                         <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
@@ -628,10 +624,12 @@ export function AnimalsPage() {
                             title="Tingnan ang detalye"
                             onClick={() => navigate(`/animals/${a.id}`)}
                           >
-                            <Eye size={15} />
+                            <Eye size={16} />
                           </Button>
                           <details className="animal-actions-menu">
-                            <summary>Aksyon</summary>
+                            <summary aria-label="Iba pang aksyon" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <MoreVertical size={15} />
+                            </summary>
                             <div className="animal-actions-menu-items">
                               <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>
                               <button onClick={() => generateQR(a)}><QrCode size={15} /> QR code</button>
@@ -646,33 +644,39 @@ export function AnimalsPage() {
               </table>
             </div>
             <div className="animal-cards-mobile" aria-label="Listahan ng kambing at tupa">
-              {filtered.map((a) => {
+              {pagedAnimals.map((a) => {
                 const isSold = soldAnimalIds.has(a.id) || a.status === 'Sold' || a.is_sold;
                 const isDeceased = isAnimalDeceased(a) && !isSold;
-                const needsAttention = animalsNeedingAttention.has(a.id);
-                const hasTreatment = animalsNeedingMedicine.has(a.id);
                 return (
-                  <article className="animal-mobile-card" key={a.id}>
-                    <div className="animal-mobile-card-top">
-                      <div>
-                        <h3>{a.name || 'Walang pangalan'}</h3>
-                        <span className="animal-mobile-tag">Eartag {a.eartag_number ?? '—'}</span>
+                  <article className="animal-mobile-card" key={a.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }} onClick={() => navigate(`/animals/${a.id}`)}>
+                      {a.photo_url ? (
+                        <img src={a.photo_url} alt={a.name || 'Alaga'} style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', border: '1px solid var(--alpafarm-border)', flexShrink: 0 }} />
+                      ) : (
+                        <span style={{ width: 46, height: 46, borderRadius: 12, background: '#DCFCE7', color: '#075B35', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <GoatIcon size={24} color="currentColor" />
+                        </span>
+                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 750, fontSize: 14, color: 'var(--alpafarm-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {a.name || 'Walang pangalan'}
+                          {isSold && <span className="badge-green" style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 9999, fontSize: 10 }}>Nabenta</span>}
+                          {isDeceased && <span className="badge-red" style={{ marginLeft: 6, padding: '1px 6px', borderRadius: 9999, fontSize: 10 }}>NAMATAY NA</span>}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)', marginTop: 1 }}>
+                          {[a.species === 'Goat' ? 'Kambing' : 'Tupa', a.breed, a.sex === 'Female' ? 'Babae' : 'Lalaki'].filter(Boolean).join(' · ')}
+                        </div>
+                        <span style={{ display: 'inline-block', marginTop: 3, padding: '1px 8px', borderRadius: 9999, background: '#DCFCE7', color: '#075B35', fontSize: 11, fontWeight: 700 }}>
+                          Eartag {a.eartag_number ?? '—'}
+                        </span>
                       </div>
-                      {isSold && <span className="animal-mobile-sold">Nabenta</span>}
-                      {isDeceased && <span style={{ padding: '3px 8px', borderRadius: 9999, background: '#fff0ef', color: '#9f2d25', fontSize: 11, fontWeight: 750 }}>NAMATAY NA</span>}
                     </div>
-                    <div className="animal-mobile-card-meta">
-                      <span>{a.species === 'Goat' ? 'Kambing' : 'Tupa'}{a.breed ? ` · ${a.breed}` : ''}</span>
-                      <span>{a.sex === 'Female' ? 'Babae' : 'Lalaki'} · {a.date_of_birth ? ageLabel(a.date_of_birth) : 'Edad hindi nakatala'}</span>
-                      <span>{a.weight_kg ? `${a.weight_kg} kg` : 'Walang timbang'}</span>
-                    </div>
-                    {(needsAttention || hasTreatment) && (
-                      <div className="animal-mobile-alert">{needsAttention ? 'Kailangan ng pagsusuri' : 'May nakatakdang gamutan'}</div>
-                    )}
-                    <div className="animal-mobile-card-actions">
-                      <Button variant="primary" size="sm" onClick={() => navigate(`/animals/${a.id}`)} leftIcon={<Eye size={15} />}>Tingnan</Button>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                      <Button variant="ghost" size="sm" onClick={() => navigate(`/animals/${a.id}`)} aria-label="Tingnan ang detalye">
+                        <Eye size={17} color="#075B35" />
+                      </Button>
                       <details className="animal-actions-menu">
-                        <summary>Iba pang aksyon</summary>
+                        <summary aria-label="Iba pang aksyon"><MoreVertical size={16} /></summary>
                         <div className="animal-actions-menu-items">
                           <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>
                           <button onClick={() => generateQR(a)}><QrCode size={15} /> QR code</button>
@@ -683,6 +687,42 @@ export function AnimalsPage() {
                   </article>
                 );
               })}
+            </div>
+            <div className="animals-pagination">
+              <span>
+                Ipinapakita {filtered.length === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + pageSize, filtered.length)} ng {filtered.length} rekord
+              </span>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span>Bawat pahina:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                    style={{ padding: '4px 8px', borderRadius: 8, border: '1px solid var(--alpafarm-border)' }}
+                  >
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
+                </label>
+                <div className="animals-page-btns">
+                  <button type="button" className="animals-page-btn" disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="Unang pahina">
+                    <ChevronsLeft size={14} />
+                  </button>
+                  <button type="button" className="animals-page-btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Nakaraang pahina">
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button type="button" className="animals-page-btn is-active" aria-current="page">
+                    {safePage}
+                  </button>
+                  <button type="button" className="animals-page-btn" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label="Susunod na pahina">
+                    <ChevronRight size={14} />
+                  </button>
+                  <button type="button" className="animals-page-btn" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} aria-label="Huling pahina">
+                    <ChevronsRight size={14} />
+                  </button>
+                </div>
+              </div>
             </div>
             </>
           )}
