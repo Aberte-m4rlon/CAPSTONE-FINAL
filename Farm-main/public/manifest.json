@@ -1,13 +1,13 @@
 {
-  "name": "ALPASFARM - Smart Livestock Management System",
-  "short_name": "ALPASFARM",
+  "name": "ALPAS FARM - Smart Livestock Management System",
+  "short_name": "ALPAS FARM",
   "description": "Smart Livestock Management - Goat and Sheep Farm Management System",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#238B45",
-  "background_color": "#F7FAF6",
+  "theme_color": "#075B35",
+  "background_color": "#F5FAF6",
   "categories": [
     "productivity",
     "business",
