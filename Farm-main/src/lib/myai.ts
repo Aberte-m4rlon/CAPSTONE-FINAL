@@ -112,6 +112,9 @@ export type AIStatus =
   | 'unavailable';  // production endpoint returned an error
 
 // ── Status check ──────────────────────────────────────────────────────────────
+let cachedAiStatus: { value: AIStatus; ts: number } | null = null;
+const AI_STATUS_CACHE_MS = 5 * 60_000;
+
 export async function checkAIStatus(): Promise<AIStatus> {
   // Local mode: test Ollama directly
   if (AI_MODE === 'local') {
@@ -130,24 +133,19 @@ export async function checkAIStatus(): Promise<AIStatus> {
     }
   }
 
-  // Probe the authenticated ALPASFARM API endpoint.
-  // A 503 means provider configuration is missing; 404 means the route is unavailable.
+  if (cachedAiStatus && Date.now() - cachedAiStatus.ts < AI_STATUS_CACHE_MS) {
+    return cachedAiStatus.value;
+  }
+
+  // Probe availability via lightweight OPTIONS request so we never trigger 400/429 rate limits on navigation.
   try {
-    const accessToken = await getSupabaseAccessToken();
     const r = await fetch(AI_CHAT_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({ messages: [] }),   // empty → 400 (not 503) when key exists
-      signal: AbortSignal.timeout(6000),
+      method: 'OPTIONS',
+      signal: AbortSignal.timeout(5000),
     });
-    if (r.status === 400 || r.status === 200) return 'production';
-    if (r.status === 503) return 'unavailable';
-    if (r.status === 404) return 'unavailable';
-    if (r.status === 429) return 'production';    // rate limited but reachable
-    return 'production';   // other codes still mean the endpoint is there
+    const status: AIStatus = r.status === 404 || r.status === 503 ? 'unavailable' : 'production';
+    cachedAiStatus = { value: status, ts: Date.now() };
+    return status;
   } catch {
     return 'unavailable';
   }
