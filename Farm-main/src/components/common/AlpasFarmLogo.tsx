@@ -23,7 +23,7 @@ export interface AlpasFarmLogoProps {
   tabIndex?: number;
 }
 
-const LOGO_SRC = '/icons/icon-512.png?v=2';
+const LOGO_SRC = '/icons/icon-512.png?v=3';
 const DEFAULT_ALT = 'ALPASFARM – Smart Livestock Management System';
 
 export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({

@@ -126,7 +126,7 @@ export function AppShell({ children }: AppShellProps) {
         <footer className="alpas-desktop-footer">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
             <img
-              src="/icons/icon-192.png?v=2"
+              src="/icons/icon-192.png?v=3"
               alt="ALPAS FARM"
               style={{ width: 22, height: 22, borderRadius: 6, objectFit: 'contain', display: 'block' }}
             />

@@ -180,7 +180,7 @@ export function LandingPage() {
             }}
           >
             <img
-              src="/icons/icon-192.png?v=2"
+              src="/icons/icon-192.png?v=3"
               alt="ALPAS FARM"
               style={{
                 width: 40,
@@ -561,7 +561,7 @@ export function LandingPage() {
       <footer className="alpas-desktop-footer landing-footer" style={{ display: 'flex', padding: '12px 24px' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <img
-            src="/icons/icon-192.png?v=2"
+            src="/icons/icon-192.png?v=3"
             alt="ALPAS FARM"
             style={{ width: 22, height: 22, borderRadius: 6, objectFit: 'contain', display: 'block' }}
           />
