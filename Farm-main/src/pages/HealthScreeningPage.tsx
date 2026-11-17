@@ -583,7 +583,7 @@ export function HealthScreeningPage() {
           return;
         }
 
-        await new Promise((r) => window.setTimeout(r, 320));
+        await new Promise((r) => window.setTimeout(r, 120));
         if (cancelled || hasAutoCapturedRef.current || !videoRef.current) return;
 
         const snap2 = captureFrameFromVideo(videoRef.current, { maxWidth: 480, quality: 0.72 });
@@ -687,7 +687,7 @@ export function HealthScreeningPage() {
         updateStageState(3, 'running', 'Sinusuri ang sharpness at brightness ng final photo capture…');
 
         if (!videoRef.current || cancelled || hasAutoCapturedRef.current) return;
-        const finalPhotoSnap = captureFrameFromVideo(videoRef.current, { maxWidth: 960, quality: 0.86 });
+        const finalPhotoSnap = captureFrameFromVideo(videoRef.current, { maxWidth: 720, quality: 0.78 });
         if (!finalPhotoSnap.quality.isAcceptable) {
           const blurMsg = finalPhotoSnap.quality.reason || 'Malabo ang larawan sa sandaling kinunan — maghihintay ng mas malinaw na frame.';
           setLiveQualityNote(blurMsg);
@@ -727,10 +727,10 @@ export function HealthScreeningPage() {
 
     const initialTimeout = window.setTimeout(() => {
       void runSpeciesConfirmationTick();
-    }, 600);
+    }, 200);
     const interval = window.setInterval(() => {
       void runSpeciesConfirmationTick();
-    }, 1800);
+    }, 1000);
 
     liveScanTimerRef.current = interval;
     return () => {

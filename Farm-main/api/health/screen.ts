@@ -980,9 +980,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           try {
             const spRes = await requestVisionJson({
               ...provider,
-              images: checkFrames.slice(0, 2),
-              signal: AbortSignal.timeout(10_000),
-              maxTokens: 220,
+              images: checkFrames.slice(0, 1),
+              signal: AbortSignal.timeout(8_000),
+              maxTokens: 120,
               instruction: `Identify whether a domestic GOAT ("goat") or SHEEP ("sheep") is clearly and consistently visible across all frames.
 Rules:
 - Humans/faces/hands/clothing or dogs/cats/cars/empty walls MUST return {"animal_visible":false,"human_detected":true_or_false,"species":"unsupported","confidence":0.95,"image_clear":true}.
