@@ -349,16 +349,35 @@ svg {
   color: var(--alpafarm-text-secondary);
 }
 
-.search-box,
-.topbar-search input,
-.topbar-center .search-input {
+.search-section .search-box,
+.topbar-mobile-search .search-box,
+.topbar-center .search-box {
   color: var(--alpafarm-text);
-  background: var(--header-search-bg);
-  border: 1px solid var(--header-search-border);
+  background: var(--header-search-bg) !important;
+  border: 1px solid var(--header-search-border) !important;
   border-radius: 9999px !important;
-  box-shadow: 0 6px 20px rgba(18, 79, 50, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  overflow: hidden !important;
+  box-shadow: 0 6px 20px rgba(18, 79, 50, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+}
+
+.search-section .search-input,
+.topbar-mobile-search .search-input,
+.topbar-center .search-input {
+  color: var(--alpafarm-text) !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 9999px !important;
+}
+
+.search-section .search-input:focus,
+.topbar-mobile-search .search-input:focus,
+.topbar-center .search-input:focus {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .search-input::placeholder,
@@ -369,11 +388,18 @@ textarea::placeholder {
   opacity: 1;
 }
 
-.search-box:focus-within,
-.topbar-search input:focus,
+.search-section .search-box:focus-within,
+.topbar-mobile-search .search-box:focus-within,
 .topbar-center .search-box:focus-within {
-  border-color: var(--alpafarm-primary);
-  box-shadow: 0 0 0 3px var(--alpafarm-focus), 0 8px 22px rgba(18, 79, 50, 0.12);
+  border-color: var(--alpafarm-primary) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 0 0 3px var(--alpafarm-focus), 0 8px 22px rgba(18, 79, 50, 0.12) !important;
+}
+
+[data-theme="dark"] .search-section .search-box:focus-within,
+[data-theme="dark"] .topbar-mobile-search .search-box:focus-within,
+[data-theme="dark"] .topbar-center .search-box:focus-within {
+  background: rgba(22, 44, 30, 0.94) !important;
 }
 
 .topbar-icon-btn {
@@ -423,14 +449,14 @@ textarea::placeholder {
 
 /* Desktop Translucent Green Sidebar */
 .alpas-sidebar.desktop-sidebar {
-  width: 248px !important;
-  min-width: 248px !important;
-  max-width: 248px !important;
+  width: 256px !important;
+  min-width: 256px !important;
+  max-width: 256px !important;
   left: 0 !important;
   top: 0 !important;
   height: 100dvh !important;
   max-height: 100dvh !important;
-  padding: 16px 12px 12px !important;
+  padding: 14px 12px 12px !important;
   border: none !important;
   border-right: 1px solid rgba(255, 255, 255, 0.22) !important;
   border-radius: 0 !important;
@@ -443,7 +469,7 @@ textarea::placeholder {
 .alpas-sidebar.desktop-sidebar:hover,
 .alpas-sidebar.desktop-sidebar:focus-within,
 .alpas-sidebar.desktop-sidebar.expanded {
-  width: 248px !important;
+  width: 256px !important;
   box-shadow: 8px 0 32px rgba(10, 46, 26, 0.18) !important;
 }
 
@@ -460,7 +486,7 @@ textarea::placeholder {
   min-height: 0;
   overflow-y: auto !important;
   scrollbar-width: none;
-  padding: 4px 2px !important;
+  padding: 2px !important;
 }
 
 .alpas-sidebar.desktop-sidebar .alpas-nav-scroll-area::-webkit-scrollbar {
@@ -475,8 +501,8 @@ textarea::placeholder {
 .alpas-sidebar.desktop-sidebar.expanded .alpas-nav-item {
   width: 100% !important;
   height: auto !important;
-  min-height: 36px !important;
-  padding: 6px 12px !important;
+  min-height: 33px !important;
+  padding: 5px 11px !important;
   gap: 10px !important;
   border: 1px solid transparent !important;
   border-radius: 12px !important;
@@ -555,9 +581,9 @@ textarea::placeholder {
 
 @media (min-width: 1024px) {
   .main-area {
-    margin-left: 248px !important;
-    width: calc(100% - 248px) !important;
-    max-width: calc(100% - 248px) !important;
+    margin-left: 256px !important;
+    width: calc(100% - 256px) !important;
+    max-width: calc(100% - 256px) !important;
     padding: 0 !important;
   }
 }
@@ -940,9 +966,9 @@ select:-webkit-autofill {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
-  padding: 11px 96px 11px 24px;
-  background: linear-gradient(90deg, rgba(18, 79, 50, 0.88) 0%, rgba(22, 108, 54, 0.84) 100%);
-  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 10px 24px;
+  background: linear-gradient(90deg, rgba(18, 79, 50, 0.80) 0%, rgba(22, 108, 54, 0.74) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.20);
   color: rgba(255, 255, 255, 0.94);
   font-size: 12px;
   font-weight: 500;
@@ -952,8 +978,8 @@ select:-webkit-autofill {
 
 .desktop-fab-add {
   position: fixed;
-  right: 26px;
-  bottom: 18px;
+  right: 24px;
+  bottom: 56px;
   z-index: 95;
   width: 52px;
   height: 52px;
