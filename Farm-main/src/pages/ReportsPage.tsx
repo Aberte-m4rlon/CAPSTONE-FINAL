@@ -1,388 +1,396 @@
 import { useState, useMemo } from 'react';
+import {
+  BarChart2,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileBarChart,
+  FileText,
+  HeartPulse,
+  Package,
+  Printer,
+  Search,
+  ShoppingCart,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
 import { useFarmData } from '../lib/useFarmData';
-import { FilterToolbar, FilterSelect, FilterSearch, FilterDateRange } from '../components/FilterToolbar';
-import { inventoryStatus } from '../lib/analytics';
-import { Printer, FileBarChart, Download, PawPrint, Pill, Package, DollarSign, AlertTriangle, Clock3 } from 'lucide-react';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
-import { EmptyState } from '../components/ui/EmptyState';
 import { useGateMonitoringHistory } from '../lib/useGateMonitoringHistory';
-import { isAnimalActive } from '../lib/animalLifecycle';
 import { useCameraCountingHistory } from '../lib/useCameraCountingHistory';
+import { isAnimalActive } from '../lib/animalLifecycle';
+import { inventoryStatus } from '../lib/analytics';
+import { GoatIcon } from '../components/layout/GoatIcon';
+import { EmptyState } from '../components/ui/EmptyState';
 
-type ReportType =
+type PrimaryCategory = 'overview' | 'health' | 'sales' | 'inventory';
+type SubReportType =
+  | 'overview'
+  | 'health'
+  | 'sales'
+  | 'inventory'
   | 'animal'
   | 'treatment'
-  | 'breeding'
-  | 'sales'
   | 'vaccination'
-  | 'inventory'
+  | 'breeding'
   | 'ledger'
   | 'gate'
   | 'counting'
   | 'mortality';
 
-const REPORT_LABELS: Record<ReportType, string> = {
-  animal: 'Ulat ng Kambing at Tupa',
-  treatment: 'Ulat sa Gamot at Treatment',
-  breeding: 'Ulat sa Pagpapalahi (Breeding)',
-  sales: 'Ulat ng Pagbebenta (Animal Sales)',
-  vaccination: 'Ulat sa Pagbabakuna',
-  inventory: 'Ulat sa Imbentaryo (Balance)',
-  ledger: 'Talaan ng Paggalaw ng Imbentaryo (Ledger)',
-  gate: 'Ulat sa Camera Monitoring',
+const SUB_REPORT_LABELS: Record<SubReportType, string> = {
+  overview: 'Pangkalahatang Ulat',
+  health: 'Health Report',
+  sales: 'Benta Report',
+  inventory: 'Inventory Report',
+  animal: 'Kambing at Tupa',
+  treatment: 'Gamot at Treatment',
+  vaccination: 'Pagbabakuna',
+  breeding: 'Pagpapalahi (Breeding)',
+  ledger: 'Inventory Ledger',
+  gate: 'Camera Monitoring',
   counting: 'CCTV Counting Sessions',
-  mortality: 'Ulat sa Namatay na Hayop',
+  mortality: 'Namatay na Hayop',
 };
 
-const reportMobileLabel = (key: string) => {
-  const labels: Record<string, string> = {
-    tag_id: 'Animal ID', animal_id: 'Animal ID', eartag_number: 'Eartag', name: 'Pangalan', species: 'Uri', breed: 'Lahi', sex: 'Kasarian', weight: 'Timbang',
-    status: 'Kalagayan', date: 'Petsa', animal: 'Alaga', reasons: 'Dahilan', expected: 'Inaasahang panganganak',
-    notes: 'Tala', gain: 'Dagdag na timbang bawat araw', vaccine: 'Bakuna', nextDue: 'Susunod na bakuna',
-    vet: 'Beterinaryo', category: 'Kategorya', qty: 'Dami', unit: 'Yunit', min: 'Minimum na stock',
-    expiry: 'Petsa ng pag-expire', type: 'Uri', cost: 'Halaga', treatment: 'Gamot o lunas',
-    recommendation: 'Iskedyul', item: 'Gamit', previous_stock: 'Dating stock', new_stock: 'Bagong stock',
-    current_balance: 'Kasalukuyang stock', total_in: 'Kabuuang pumasok', total_consumed: 'Kabuuang nagamit',
-    cost_per_unit: 'Presyo bawat yunit', sold_weight: 'Timbang noong ibenta', selling_price: 'Presyo ng benta',
-    cause: 'Dahilan', cause_details: 'Detalye ng dahilan', symptoms: 'Sintomas bago namatay', previous_health_status: 'Dating kalusugan', previous_treatment: 'Dating gamutan', recorded_by: 'Naitala ni', recorded_at: 'Petsa ng pagtatala',
-    price_per_kg: 'Presyo bawat kilo', buyer: 'Bumibili', amount_received: 'Halagang natanggap',
-    remaining_balance: 'Natitirang bayad', event: 'Kaganapan', identification: 'Pagkilala sa hayop', movement: 'Obserbasyon sa galaw',
-    reference: 'Talaan', gate: 'Gate', session: 'Pagsubaybay', session_expected: 'Inaasahang bilang',
-    camera_crossings: 'Mga tawid sa camera', max_visible_tracks: 'Pinakamaraming hayop na nakita sabay-sabay',
-    required_goats: 'Kinakailangang kambing', entered_goats: 'Nabilang na kambing na pumasok', missing_goats: 'Kulang na kambing',
-    required_sheep: 'Kinakailangang tupa', entered_sheep: 'Nabilang na tupa na pumasok', missing_sheep: 'Kulang na tupa',
-    total_required: 'Kabuuang kailangan', total_entered: 'Kabuuang naibilang', total_missing: 'Kabuuang kulang',
-    entry_event_count: 'Bilang ng entry events', exit_event_count: 'Bilang ng exit events',
-    goat_entry_events: 'Entry events ng kambing', sheep_entry_events: 'Entry events ng tupa', start_time: 'Oras ng pagsisimula', end_time: 'Oras ng pagtatapos',
-  };
-  return labels[key] ?? key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
-};
+const PAGE_SIZE = 12;
+
+function formatShortDate(raw: string): string {
+  if (!raw) return '—';
+  const parsed = new Date(raw.length === 10 ? `${raw}T00:00:00` : raw);
+  if (!Number.isFinite(parsed.getTime())) return raw;
+  return parsed.toLocaleDateString('fil-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatPeso(amount: number): string {
+  return `₱${Math.round(amount).toLocaleString('en-PH')}`;
+}
 
 export function ReportsPage() {
   const farmData = useFarmData();
   const gateHistory = useGateMonitoringHistory();
   const cameraCountingHistory = useCameraCountingHistory();
-  const [reportType, setReportType] = useState<ReportType>('animal');
+
+  const [reportType, setReportType] = useState<SubReportType>('overview');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
 
-  const activeAnimals = farmData.animals.filter(isAnimalActive);
-  const mortalityRecords = farmData.mortalityRecords.filter((record) => !record.corrected_at);
-  const currentMonthKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit' }).format(new Date());
-  const currentYearKey = currentMonthKey.slice(0, 4);
-  const mortalityThisMonth = mortalityRecords.filter((record) => record.date_of_death.slice(0, 7) === currentMonthKey).length;
-  const mortalityThisYear = mortalityRecords.filter((record) => record.date_of_death.slice(0, 4) === currentYearKey).length;
-  const mortalityByCause = Object.entries(mortalityRecords.reduce<Record<string, number>>((counts, record) => {
-    counts[record.cause_of_death] = (counts[record.cause_of_death] || 0) + 1;
-    return counts;
-  }, {})).sort((a, b) => b[1] - a[1]);
-  const mortalityMonthlyTrend = Array.from({ length: 12 }, (_, index) => {
-    const date = new Date();
-    date.setDate(1);
-    date.setMonth(date.getMonth() - (11 - index));
-    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-    return {
-      key: monthKey,
-      label: date.toLocaleDateString('fil-PH', { month: 'short' }),
-      value: mortalityRecords.filter((record) => record.date_of_death.slice(0, 7) === monthKey).length,
-    };
-  });
+  const activeAnimals = useMemo(() => farmData.animals.filter(isAnimalActive), [farmData.animals]);
+  const activeAnimalIds = useMemo(() => new Set(activeAnimals.map((a) => a.id)), [activeAnimals]);
+  const mortalityRecords = useMemo(
+    () => farmData.mortalityRecords.filter((record) => !record.corrected_at),
+    [farmData.mortalityRecords],
+  );
 
-  const inDateRange = (date: string) => {
-    if (dateFrom && date < dateFrom) return false;
-    if (dateTo && date > dateTo) return false;
+  const inDateRange = (date?: string | null) => {
+    const clean = (date || '').slice(0, 10);
+    if (!clean) return !dateFrom && !dateTo;
+    if (dateFrom && clean < dateFrom) return false;
+    if (dateTo && clean > dateTo) return false;
     return true;
   };
 
-  const reportData = useMemo(() => {
-    const animalName = (id: string) => farmData.animals.find((a) => a.id === id)?.name ?? 'Walang Pangalan';
+  // Summary metrics computed strictly from real database records
+  const healthPct = useMemo(() => {
+    if (activeAnimals.length === 0) return 100;
+    const alertAnimalIds = new Set(
+      farmData.healthAlerts
+        .filter((a) => !a.is_resolved && a.severity !== 'info' && activeAnimalIds.has(a.animal_id))
+        .map((a) => a.animal_id),
+    );
+    return Math.max(0, Math.round(((activeAnimals.length - alertAnimalIds.size) / activeAnimals.length) * 100));
+  }, [activeAnimals.length, activeAnimalIds, farmData.healthAlerts]);
 
+  const totalSalesAmount = useMemo(
+    () =>
+      (farmData.sales || [])
+        .filter((s) => inDateRange(s.sale_date))
+        .reduce((sum, s) => sum + Number(s.selling_price || 0), 0),
+    [farmData.sales, dateFrom, dateTo],
+  );
+
+  const totalExpensesAmount = useMemo(() => {
+    const invMap = new Map(farmData.inventory.map((i) => [i.id, i]));
+    const stockInTxs = farmData.inventoryTransactions.filter(
+      (tx) => tx.type === 'STOCK_IN' && inDateRange(tx.created_at),
+    );
+    if (stockInTxs.length > 0) {
+      return stockInTxs.reduce((sum, tx) => {
+        const item = invMap.get(tx.inventory_item_id);
+        return sum + Number(tx.quantity || 0) * Number(item?.cost || 0);
+      }, 0);
+    }
+    return farmData.inventory.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.cost || 0), 0);
+  }, [farmData.inventory, farmData.inventoryTransactions, dateFrom, dateTo]);
+
+  const animalName = (id?: string | null) => {
+    if (!id) return 'Hindi nakatala';
+    return farmData.animals.find((a) => a.id === id)?.name || 'Walang Pangalan';
+  };
+
+  // Unified Pangkalahatang Ulat rows: Petsa | Uri | Detalye | Halaga
+  const overviewRows = useMemo(() => {
+    const invMap = new Map(farmData.inventory.map((i) => [i.id, i]));
+    const rows: Array<{ sortDate: string; Petsa: string; Uri: string; Detalye: string; Halaga: string }> = [];
+
+    (farmData.sales || [])
+      .filter((s) => inDateRange(s.sale_date))
+      .forEach((s) => {
+        const animal = farmData.animals.find((a) => a.id === s.animal_id);
+        const species = animal?.species === 'Sheep' ? 'tupa' : 'kambing';
+        rows.push({
+          sortDate: s.sale_date || '',
+          Petsa: formatShortDate(s.sale_date),
+          Uri: 'Benta',
+          Detalye: `${animal?.name || '1'} ${species}${s.buyer_name ? ` · ${s.buyer_name}` : ''}`,
+          Halaga: formatPeso(Number(s.selling_price || 0)),
+        });
+      });
+
+    farmData.inventoryTransactions
+      .filter((tx) => tx.type === 'STOCK_IN' && inDateRange(tx.created_at))
+      .forEach((tx) => {
+        const item = invMap.get(tx.inventory_item_id);
+        const amount = Number(tx.quantity || 0) * Number(item?.cost || 0);
+        rows.push({
+          sortDate: (tx.created_at || '').slice(0, 10),
+          Petsa: formatShortDate((tx.created_at || '').slice(0, 10)),
+          Uri: 'Gastos',
+          Detalye: `${item?.name || 'Gamit'} (${tx.quantity} ${tx.unit || item?.unit || ''})`.trim(),
+          Halaga: amount > 0 ? formatPeso(amount) : '—',
+        });
+      });
+
+    farmData.treatmentRecords
+      .filter((r) => inDateRange(r.start_date))
+      .forEach((r) => {
+        rows.push({
+          sortDate: r.start_date || '',
+          Petsa: formatShortDate(r.start_date),
+          Uri: 'Kalusugan',
+          Detalye: `${animalName(r.animal_id)} · ${r.medicine_name}`,
+          Halaga: '—',
+        });
+      });
+
+    farmData.vaccinations
+      .filter((v) => inDateRange(v.date_given))
+      .forEach((v) => {
+        rows.push({
+          sortDate: v.date_given || '',
+          Petsa: formatShortDate(v.date_given),
+          Uri: 'Kalusugan',
+          Detalye: `${animalName(v.animal_id)} · Bakuna: ${v.vaccine_name}`,
+          Halaga: '—',
+        });
+      });
+
+    farmData.healthAlerts
+      .filter((a) => inDateRange(a.created_at))
+      .forEach((a) => {
+        rows.push({
+          sortDate: (a.created_at || '').slice(0, 10),
+          Petsa: formatShortDate((a.created_at || '').slice(0, 10)),
+          Uri: 'Kalusugan',
+          Detalye: `${animalName(a.animal_id)} · ${a.message || a.alert_type}`,
+          Halaga: '—',
+        });
+      });
+
+    const q = search.trim().toLowerCase();
+    return rows
+      .filter((r) => !q || `${r.Petsa} ${r.Uri} ${r.Detalye} ${r.Halaga}`.toLowerCase().includes(q))
+      .sort((a, b) => b.sortDate.localeCompare(a.sortDate))
+      .map(({ Petsa, Uri, Detalye, Halaga }) => ({ Petsa, Uri, Detalye, Halaga }));
+  }, [farmData, dateFrom, dateTo, search]);
+
+  const healthRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const rows: Array<{ sortDate: string; Petsa: string; Uri: string; Detalye: string; Halaga: string }> = [];
+
+    farmData.treatmentRecords
+      .filter((r) => inDateRange(r.start_date))
+      .forEach((r) => {
+        rows.push({
+          sortDate: r.start_date || '',
+          Petsa: formatShortDate(r.start_date),
+          Uri: 'Gamutan',
+          Detalye: `${animalName(r.animal_id)} · ${r.medicine_name} (${r.dosage} ${r.unit})`,
+          Halaga: r.status || '—',
+        });
+      });
+
+    farmData.vaccinations
+      .filter((v) => inDateRange(v.date_given))
+      .forEach((v) => {
+        rows.push({
+          sortDate: v.date_given || '',
+          Petsa: formatShortDate(v.date_given),
+          Uri: 'Bakuna',
+          Detalye: `${animalName(v.animal_id)} · ${v.vaccine_name}`,
+          Halaga: v.next_due_date ? `Susunod: ${formatShortDate(v.next_due_date)}` : '—',
+        });
+      });
+
+    mortalityRecords
+      .filter((m) => inDateRange(m.date_of_death))
+      .forEach((m) => {
+        rows.push({
+          sortDate: m.date_of_death || '',
+          Petsa: formatShortDate(m.date_of_death),
+          Uri: 'Namatay',
+          Detalye: `${animalName(m.animal_id)} · ${m.cause_of_death.replace(/_/g, ' ')}`,
+          Halaga: 'NAMATAY NA',
+        });
+      });
+
+    return rows
+      .filter((r) => !q || `${r.Petsa} ${r.Uri} ${r.Detalye} ${r.Halaga}`.toLowerCase().includes(q))
+      .sort((a, b) => b.sortDate.localeCompare(a.sortDate))
+      .map(({ Petsa, Uri, Detalye, Halaga }) => ({ Petsa, Uri, Detalye, Halaga }));
+  }, [farmData.treatmentRecords, farmData.vaccinations, mortalityRecords, dateFrom, dateTo, search]);
+
+  const reportData = useMemo<Array<Record<string, unknown>>>(() => {
+    const q = search.trim().toLowerCase();
     switch (reportType) {
-      case 'animal':
-        return activeAnimals
-          .filter((a) => !search || (a.name ?? '').toLowerCase().includes(search.toLowerCase()) || a.tag_id.toLowerCase().includes(search.toLowerCase()) || String(a.eartag_number ?? '').includes(search.trim()))
-          .map((a) => ({
-            eartag_number: a.eartag_number ?? '—',
-            tag_id: a.tag_id,
-            name: a.name || 'Walang Pangalan',
-            species: a.species === 'Goat' ? 'Kambing' : 'Tupa',
-            breed: a.breed || '—',
-            sex: a.sex === 'Male' ? 'Lalaki' : 'Babae',
-            weight: a.weight_kg ? `${a.weight_kg} kg` : '—',
-            status: a.archived ? 'Archived' : 'Active / Kasalukuyan',
-          }));
-      case 'treatment':
-        return [
-          ...farmData.treatmentRecords
-            .filter((r) => inDateRange(r.start_date))
-            .filter((r) => !search || animalName(r.animal_id).toLowerCase().includes(search.toLowerCase()) || r.medicine_name.toLowerCase().includes(search.toLowerCase()))
-            .map((r) => ({ source_id: r.id, date: r.start_date, animal: animalName(r.animal_id), treatment: `${r.medicine_name} — ${r.dosage} ${r.unit}`, recommendation: `${r.status} · ${r.frequency}`, notes: r.treatment_notes || '—' })),
-          ...farmData.inventoryUsage
-            .filter((r) => inDateRange(r.usage_date.slice(0, 10)))
-            .filter((r) => !search || animalName(r.animal_id || '').toLowerCase().includes(search.toLowerCase()) || (r.notes || '').toLowerCase().includes(search.toLowerCase()))
-            .map((r) => ({ source_id: r.id, date: r.usage_date, animal: animalName(r.animal_id || ''), treatment: r.notes?.match(/Gamot:\s*([^|]+)/i)?.[1]?.trim() || r.reason || 'Gamot mula sa imbentaryo', recommendation: `${r.treatment_status || 'Naibigay'} · ${r.dosage || `${r.quantity_used} ${r.unit}`}`, notes: r.notes || '—' })),
-        ];
-      case 'breeding':
-        return farmData.breedingRecords
-          .filter((r) => inDateRange(r.mating_date))
-          .filter((r) => !search || animalName(r.animal_id).toLowerCase().includes(search.toLowerCase()))
-          .map((r) => ({ date: r.mating_date, animal: animalName(r.animal_id), expected: r.expected_kidding_date, status: r.status, notes: r.notes }));
+      case 'overview':
+        return overviewRows;
+      case 'health':
+        return healthRows;
       case 'sales':
         return (farmData.sales || [])
           .filter((s) => inDateRange(s.sale_date))
-          .filter(
-            (s) =>
-              !search ||
-              animalName(s.animal_id).toLowerCase().includes(search.toLowerCase()) ||
-              (s.buyer_name ?? '').toLowerCase().includes(search.toLowerCase()) ||
-              (s.notes ?? '').toLowerCase().includes(search.toLowerCase())
-          )
+          .filter((s) => !q || `${animalName(s.animal_id)} ${s.buyer_name ?? ''} ${s.notes ?? ''}`.toLowerCase().includes(q))
           .map((s) => {
             const an = farmData.animals.find((a) => a.id === s.animal_id);
             return {
-              date: s.sale_date,
-              eartag_number: an?.eartag_number ?? '—',
-              tag_id: an?.tag_id || '—',
-              animal: an?.name || 'Walang Pangalan',
-              species: an?.species === 'Goat' ? 'Kambing' : an?.species === 'Sheep' ? 'Tupa' : '—',
-              sold_weight: `${s.sold_weight} kg`,
-              selling_price: `₱${s.selling_price.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-              price_per_kg: s.price_per_kg ? `₱${s.price_per_kg.toFixed(2)}/kg` : '—',
-              buyer: s.buyer_name || 'Hindi tinukoy',
-              status: s.payment_status,
-              amount_received: `₱${(s.amount_received || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-              remaining_balance: `₱${(s.remaining_balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-            };
-          });
-      case 'vaccination':
-        return farmData.vaccinations
-          .filter((r) => inDateRange(r.date_given))
-          .filter((r) => !search || animalName(r.animal_id).toLowerCase().includes(search.toLowerCase()) || r.vaccine_name.toLowerCase().includes(search.toLowerCase()))
-          .map((r) => ({ date: r.date_given, animal: animalName(r.animal_id), vaccine: r.vaccine_name, nextDue: r.next_due_date, vet: r.veterinarian }));
-      case 'mortality':
-        return mortalityRecords
-          .filter((record) => inDateRange(record.date_of_death))
-          .filter((record) => {
-            if (!search) return true;
-            const animal = farmData.animals.find((row) => row.id === record.animal_id);
-            const haystack = [animal?.name, animal?.tag_id, animal?.eartag_number, record.cause_of_death, record.cause_details, record.symptoms_before_death]
-              .map((value) => String(value ?? '').toLowerCase());
-            return haystack.some((value) => value.includes(search.toLowerCase().trim()));
-          })
-          .map((record) => {
-            const animal = farmData.animals.find((row) => row.id === record.animal_id);
-            return {
-              date: record.date_of_death,
-              animal: animal?.name || 'Hindi nahanap',
-              animal_id: animal?.tag_id || record.animal_id,
-              eartag_number: animal?.eartag_number ?? '—',
-              species: animal?.species === 'Sheep' ? 'Tupa' : 'Kambing',
-              breed: animal?.breed || '—',
-              cause: record.cause_of_death === 'other'
-                ? `Iba Pa / Other: ${record.cause_details || 'Hindi tinukoy'}`
-                : ({ disease: 'Sakit / Disease', accident: 'Aksidente / Accident', birthing_complication: 'Komplikasyon sa Panganganak / Birthing Complication', unknown: 'Hindi Alam / Unknown' } as Record<string, string>)[record.cause_of_death] ?? 'Hindi Alam / Unknown',
-              cause_details: record.cause_details || '—',
-              symptoms: record.symptoms_before_death || '—',
-              previous_health_status: record.previous_health_status || '—',
-              previous_treatment: record.previous_treatment || '—',
-              recorded_by: record.recorded_by_name || 'Farm user',
-              recorded_at: record.recorded_at,
-              notes: record.notes || '—',
-              status: 'NAMATAY NA',
+              Petsa: formatShortDate(s.sale_date),
+              Uri: s.payment_status || 'Benta',
+              Detalye: `${an?.name || 'Walang Pangalan'} (${s.sold_weight} kg)${s.buyer_name ? ` · ${s.buyer_name}` : ''}`,
+              Halaga: formatPeso(Number(s.selling_price || 0)),
             };
           });
       case 'inventory':
         return farmData.inventory
-          .filter((r) => !search || r.name.toLowerCase().includes(search.toLowerCase()) || (r.category ?? '').toLowerCase().includes(search.toLowerCase()))
-          .map((r) => {
-            const txs = farmData.inventoryTransactions.filter((tx) => tx.inventory_item_id === r.id);
-            const totalIn = txs.filter((tx) => tx.type === 'STOCK_IN' || tx.type === 'RETURN').reduce((s, tx) => s + (tx.quantity || 0), 0);
-            const totalOut = txs.filter((tx) => tx.type === 'CONSUMPTION').reduce((s, tx) => s + (tx.quantity || 0), 0);
-            return {
-              name: r.name,
-              category: r.category,
-              current_balance: `${r.quantity} ${r.unit}`,
-              total_in: `${totalIn} ${r.unit}`,
-              total_consumed: `${totalOut} ${r.unit}`,
-              min: r.minimum_stock ? `${r.minimum_stock} ${r.unit}` : '—',
-              cost_per_unit: r.cost ? `₱${r.cost}` : '—',
-              expiry: r.expiry_date || 'Walang Expiry',
-              status: inventoryStatus(r, farmData.settings?.expiry_warning_days ?? 15).label,
-            };
-          });
+          .filter((r) => !q || `${r.name} ${r.category ?? ''}`.toLowerCase().includes(q))
+          .map((r) => ({
+            Petsa: r.expiry_date ? formatShortDate(r.expiry_date) : 'Walang Expiry',
+            Uri: r.category || 'Imbentaryo',
+            Detalye: `${r.name} · ${r.quantity} ${r.unit} (${inventoryStatus(r, farmData.settings?.expiry_warning_days ?? 15).label})`,
+            Halaga: r.cost ? formatPeso(Number(r.cost) * Number(r.quantity || 0)) : '—',
+          }));
+      case 'animal':
+        return activeAnimals
+          .filter((a) => !q || `${a.name ?? ''} ${a.tag_id} ${a.eartag_number ?? ''}`.toLowerCase().includes(q))
+          .map((a) => ({
+            Petsa: a.date_of_birth ? formatShortDate(a.date_of_birth) : '—',
+            Uri: a.species === 'Sheep' ? 'Tupa' : 'Kambing',
+            Detalye: `${a.name || 'Walang Pangalan'} (${a.tag_id}) · ${a.breed || '—'} · ${a.sex === 'Male' ? 'Lalaki' : 'Babae'}`,
+            Halaga: a.weight_kg ? `${a.weight_kg} kg` : '—',
+          }));
+      case 'treatment':
+        return farmData.treatmentRecords
+          .filter((r) => inDateRange(r.start_date))
+          .filter((r) => !q || `${animalName(r.animal_id)} ${r.medicine_name}`.toLowerCase().includes(q))
+          .map((r) => ({
+            Petsa: formatShortDate(r.start_date),
+            Uri: r.status || 'Gamutan',
+            Detalye: `${animalName(r.animal_id)} · ${r.medicine_name} (${r.dosage} ${r.unit})`,
+            Halaga: r.frequency || '—',
+          }));
+      case 'vaccination':
+        return farmData.vaccinations
+          .filter((r) => inDateRange(r.date_given))
+          .filter((r) => !q || `${animalName(r.animal_id)} ${r.vaccine_name}`.toLowerCase().includes(q))
+          .map((r) => ({
+            Petsa: formatShortDate(r.date_given),
+            Uri: 'Bakuna',
+            Detalye: `${animalName(r.animal_id)} · ${r.vaccine_name}`,
+            Halaga: r.next_due_date ? formatShortDate(r.next_due_date) : '—',
+          }));
+      case 'breeding':
+        return farmData.breedingRecords
+          .filter((r) => inDateRange(r.mating_date))
+          .filter((r) => !q || animalName(r.animal_id).toLowerCase().includes(q))
+          .map((r) => ({
+            Petsa: formatShortDate(r.mating_date),
+            Uri: r.status || 'Pagpapalahi',
+            Detalye: `${animalName(r.animal_id)} · Inaasahan: ${formatShortDate(r.expected_kidding_date || '')}`,
+            Halaga: r.notes || '—',
+          }));
       case 'ledger':
         return farmData.inventoryTransactions
-          .filter((tx) => !tx.created_at || inDateRange(tx.created_at.split('T')[0]))
-          .filter((tx) => {
-            const itemName = farmData.inventory.find((i) => i.id === tx.inventory_item_id)?.name ?? 'Kagamitan';
-            return !search || itemName.toLowerCase().includes(search.toLowerCase()) || (tx.reason ?? '').toLowerCase().includes(search.toLowerCase()) || (tx.notes ?? '').toLowerCase().includes(search.toLowerCase());
-          })
+          .filter((tx) => !tx.created_at || inDateRange(tx.created_at))
           .map((tx) => {
             const item = farmData.inventory.find((i) => i.id === tx.inventory_item_id);
-            const itemName = item?.name ?? 'Kagamitan';
-            const unit = tx.unit || item?.unit || '';
-            const typeLabel =
-              tx.type === 'STOCK_IN'
-                ? 'Pasok (Stock In)'
-                : tx.type === 'CONSUMPTION'
-                ? 'Nagamit (Consumption)'
-                : tx.type === 'ADJUSTMENT_IN' || tx.type === 'ADJUSTMENT_OUT'
-                ? 'Pagwawasto (Adjustment)'
-                : tx.type === 'REMOVAL'
-                ? 'Tinatanggal (Removal)'
-                : tx.type === 'RETURN'
-                ? 'Binalik (Return)'
-                : tx.type;
             return {
-              date: tx.created_at ? tx.created_at.split('T')[0] : '—',
-              item: itemName,
-              type: typeLabel,
-              qty: `${tx.quantity} ${unit}`,
-              previous_stock: `${tx.previous_stock ?? '—'} ${unit}`,
-              new_stock: `${tx.new_stock ?? '—'} ${unit}`,
-              reason: tx.reason || '—',
-              notes: tx.notes || '—',
+              Petsa: tx.created_at ? formatShortDate(tx.created_at.slice(0, 10)) : '—',
+              Uri: tx.type,
+              Detalye: `${item?.name ?? 'Kagamitan'} (${tx.quantity} ${tx.unit || item?.unit || ''})`,
+              Halaga: item?.cost ? formatPeso(Number(item.cost) * Number(tx.quantity || 0)) : '—',
             };
           });
-      case 'gate': {
-        const animalsById = new Map(farmData.animals.map((animal) => [animal.id, animal]));
-        const sessionsById = new Map(gateHistory.sessions.map((session) => [session.id, session]));
-        const crossingsBySession = new Map<string, number>();
-        gateHistory.crossings.forEach((crossing) => crossingsBySession.set(crossing.session_id, (crossingsBySession.get(crossing.session_id) ?? 0) + 1));
-        const matches = (animalId: string, eartagNumber?: string | null) => {
-          const animal = animalsById.get(animalId);
-          const haystack = `${animal?.name ?? ''} ${animal?.tag_id ?? ''} ${animal?.eartag_number ?? ''} ${eartagNumber ?? ''} ${animalId}`.toLowerCase();
-          return !search || haystack.includes(search.toLowerCase());
-        };
-        const eventRows = gateHistory.events
-          .filter((event) => inDateRange(event.created_at.slice(0, 10)))
-          .filter((event) => matches(event.animal_id, event.eartag_number))
-          .map((event) => {
-            const animal = animalsById.get(event.animal_id);
-            return {
-              date: event.created_at,
-              event: event.direction === 'entry' ? 'Pagpasok sa gate' : 'Paglabas sa gate',
-              animal: animal?.name ?? 'Hindi na aktibo sa talaan',
-              eartag_number: event.eartag_number ?? animal?.eartag_number ?? '—',
-              animal_id: animal?.tag_id ?? event.animal_id,
-              gate: event.gate_id,
-              session: event.session_id,
-              session_expected: sessionsById.get(event.session_id)?.expected_count ?? '—',
-              camera_crossings: crossingsBySession.get(event.session_id) ?? 0,
-              max_visible_tracks: sessionsById.get(event.session_id)?.max_visible_tracks ?? 0,
-              species: event.species_detected === 'goat' ? 'Kambing' : 'Tupa',
-              identification: event.eartag_verified ? `Eartag ${event.eartag_number ?? animal?.eartag_number ?? ''} · Na-verify` : event.qr_verified ? 'Legacy QR · Na-verify' : 'Hindi pa na-verify',
-              movement: event.movement_observation === 'slow_approach'
-                ? 'Mabagal na paglapit — tingnan ang hayop'
-                : event.movement_observation === 'prolonged_stop'
-                  ? 'Matagal na paghinto — tingnan ang hayop'
-                  : 'Walang naiulat na kakaibang galaw',
-              reference: event.tracking_id ?? '—',
-              status: sessionsById.get(event.session_id)?.status ?? '—',
-            };
-          });
-        const crossingRows = gateHistory.crossings
-          .filter((crossing) => inDateRange(crossing.created_at.slice(0, 10)))
-          .filter((crossing) => matches(crossing.animal_id ?? crossing.tracking_id, crossing.eartag_number))
-          .map((crossing) => {
-            const animal = crossing.animal_id ? animalsById.get(crossing.animal_id) : undefined;
-            const session = sessionsById.get(crossing.session_id);
-            return {
-              date: crossing.created_at,
-              event: 'Tumawid sa camera',
-              animal: animal?.name ?? (crossing.eartag_number ? `Hindi kilalang eartag ${crossing.eartag_number}` : 'Hindi pa nakikilala'),
-              eartag_number: crossing.eartag_number ?? animal?.eartag_number ?? '—',
-              animal_id: animal?.tag_id ?? crossing.tracking_id,
-              gate: crossing.gate_id,
-              session: crossing.session_id,
-              session_expected: session?.expected_count ?? '—',
-              camera_crossings: crossingsBySession.get(crossing.session_id) ?? 0,
-              max_visible_tracks: session?.max_visible_tracks ?? 0,
-              species: crossing.species_detected === 'goat' ? 'Kambing' : 'Tupa',
-              identification: crossing.eartag_verified ? `Eartag ${crossing.eartag_number ?? animal?.eartag_number ?? ''} · Na-verify` : crossing.qr_verified ? 'Legacy QR · Na-verify' : crossing.eartag_number ? 'Hindi kilalang eartag' : 'Hindi pa nakikilala',
-              movement: crossing.movement_observation === 'slow_approach'
-                ? 'Mabagal na paglapit — tingnan ang hayop'
-                : crossing.movement_observation === 'prolonged_stop'
-                  ? 'Matagal na paghinto — tingnan ang hayop'
-                  : 'Walang naiulat na kakaibang galaw',
-              reference: crossing.tracking_id,
-              status: session?.status ?? '—',
-            };
-          });
-        const alertRows = gateHistory.alerts
-          .filter((alert) => inDateRange(alert.created_at.slice(0, 10)))
-          .filter((alert) => matches(alert.animal_id))
-          .map((alert) => {
-            const animal = animalsById.get(alert.animal_id);
-            const session = sessionsById.get(alert.session_id);
-            return {
-              date: alert.created_at,
-              event: alert.alert_type === 'movement_observation'
-                ? 'Obserbasyon sa galaw'
-                : alert.status === 'resolved' ? 'Na-verify pagkatapos ng rescanning' : 'Hindi pa nakumpirma sa loob',
-              animal: animal?.name ?? 'Hindi na aktibo sa talaan',
-              eartag_number: animal?.eartag_number ?? '—',
-              animal_id: animal?.tag_id ?? alert.animal_id,
-              gate: session?.gate_id ?? '—',
-              session: alert.session_id,
-              session_expected: session?.expected_count ?? '—',
-              camera_crossings: crossingsBySession.get(alert.session_id) ?? 0,
-              max_visible_tracks: session?.max_visible_tracks ?? 0,
-              species: animal?.species === 'Sheep' ? 'Tupa' : 'Kambing',
-              identification: '—',
-              movement: alert.message,
-              reference: 'Alert',
-              status: alert.status,
-            };
-          });
-        return [...eventRows, ...crossingRows, ...alertRows].sort((a, b) => b.date.localeCompare(a.date));
-      }
+      case 'gate':
+        return gateHistory.events
+          .filter((e) => inDateRange(e.created_at))
+          .map((e) => ({
+            Petsa: formatShortDate(e.created_at.slice(0, 10)),
+            Uri: e.direction === 'entry' ? 'Pagpasok' : 'Paglabas',
+            Detalye: `${animalName(e.animal_id)} · Gate ${e.gate_id}`,
+            Halaga: e.eartag_verified ? 'Na-verify' : 'Pending',
+          }));
       case 'counting':
         return cameraCountingHistory.sessions
-          .filter((session) => inDateRange(session.started_at.slice(0, 10)))
-          .filter((session) => !search || session.id.toLowerCase().includes(search.toLowerCase()) || session.status.toLowerCase().includes(search.toLowerCase()))
-          .map((session) => ({
-            date: session.started_at.slice(0, 10),
-            session: session.id,
-            start_time: new Date(session.started_at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila' }),
-            end_time: session.ended_at ? new Date(session.ended_at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila' }) : '—',
-            status: session.status,
-            required_goats: session.required_goats,
-            entered_goats: session.entered_goats,
-            missing_goats: session.missing_goats,
-            required_sheep: session.required_sheep,
-            entered_sheep: session.entered_sheep,
-            missing_sheep: session.missing_sheep,
-            total_required: session.total_required,
-            total_entered: session.total_entered,
-            total_missing: session.total_missing,
-            goat_entry_events: session.goat_entry_events,
-            sheep_entry_events: session.sheep_entry_events,
-            entry_event_count: session.entry_event_count,
-            exit_event_count: session.exit_event_count,
+          .filter((s) => inDateRange(s.started_at))
+          .map((s) => ({
+            Petsa: formatShortDate(s.started_at.slice(0, 10)),
+            Uri: s.status,
+            Detalye: `Pumasok: ${s.total_entered} / ${s.total_required} (Kulang: ${s.total_missing})`,
+            Halaga: `${s.entry_event_count} events`,
+          }));
+      case 'mortality':
+        return mortalityRecords
+          .filter((m) => inDateRange(m.date_of_death))
+          .map((m) => ({
+            Petsa: formatShortDate(m.date_of_death),
+            Uri: m.cause_of_death.replace(/_/g, ' '),
+            Detalye: `${animalName(m.animal_id)} · ${m.symptoms_before_death || m.cause_details || '—'}`,
+            Halaga: 'NAMATAY NA',
           }));
       default:
         return [];
     }
-  }, [reportType, dateFrom, dateTo, search, farmData, activeAnimals, gateHistory.sessions, gateHistory.events, gateHistory.crossings, gateHistory.alerts, cameraCountingHistory.sessions]);
+  }, [
+    reportType,
+    overviewRows,
+    healthRows,
+    farmData,
+    activeAnimals,
+    mortalityRecords,
+    gateHistory.events,
+    cameraCountingHistory.sessions,
+    dateFrom,
+    dateTo,
+    search,
+  ]);
 
-  const selectedCountingSessions = cameraCountingHistory.sessions.filter((session) => inDateRange(session.started_at.slice(0, 10)));
-  const completedCountingSessions = selectedCountingSessions.filter((session) => session.status === 'COMPLETE');
-  const averageCountingMinutes = completedCountingSessions.length
-    ? Math.round(completedCountingSessions.reduce((sum, session) => sum + (Date.parse(session.completed_at || '') - Date.parse(session.started_at)) / 60_000, 0) / completedCountingSessions.length)
-    : null;
+  const totalPages = Math.max(1, Math.ceil(reportData.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedData = reportData.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const headers = reportData.length > 0 ? Object.keys(reportData[0]) : ['Petsa', 'Uri', 'Detalye', 'Halaga'];
 
-  const handlePrint = () => {
-    window.print();
+  const handleSelectCategory = (cat: PrimaryCategory) => {
+    setReportType(cat);
+    setPage(1);
   };
 
   const handleExportCSV = () => {
     if (reportData.length === 0) return;
-    const headers = Object.keys(reportData[0] as Record<string, unknown>);
     const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const rows = reportData.map((r) => headers.map((h) => csvCell((r as Record<string, unknown>)[h])).join(','));
+    const rows = reportData.map((r) => headers.map((h) => csvCell(r[h])).join(','));
     const csv = [headers.map(csvCell).join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -393,352 +401,320 @@ export function ReportsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const headers = reportData.length > 0 ? Object.keys(reportData[0] as Record<string, unknown>) : [];
+  const activePrimary: PrimaryCategory | null =
+    reportType === 'overview' || reportType === 'health' || reportType === 'sales' || reportType === 'inventory'
+      ? reportType
+      : null;
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 800 }}>Mga Ulat</h1>
-          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4 }}>
-            Pangkalahatang ulat at talaan ng bukid para sa pagsusuri at pag-export
-          </p>
+    <div className="reports-page">
+      {/* ── Page Header Card ── */}
+      <section className="reports-hero-card">
+        <div className="reports-hero-title">
+          <BarChart2 size={24} color="#16813F" strokeWidth={2.4} />
+          <div>
+            <h1>Mga Ulat</h1>
+            <p>Tingnan ang mga ulat at estadistika ng iyong bukid.</p>
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Button
-            variant="secondary"
-            onClick={handleExportCSV}
-            disabled={reportData.length === 0}
-            leftIcon={<Download size={16} />}
+
+        <button
+          type="button"
+          className="reports-date-btn"
+          onClick={() => setDatePickerOpen((o) => !o)}
+          aria-expanded={datePickerOpen}
+        >
+          <Calendar size={15} color="#16813F" />
+          <span>
+            {dateFrom || dateTo
+              ? `${dateFrom || '...'} – ${dateTo || '...'}`
+              : 'Piliin ang Petsa'}
+          </span>
+        </button>
+
+        {datePickerOpen && (
+          <div className="reports-date-popover">
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              Mula:
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => { setDateFrom(e.target.value); setPage(1); }}
+                style={{ padding: '5px 9px', borderRadius: 10, border: '1px solid var(--input-border)' }}
+              />
+            </label>
+            <label style={{ fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              Hanggang:
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => { setDateTo(e.target.value); setPage(1); }}
+                style={{ padding: '5px 9px', borderRadius: 10, border: '1px solid var(--input-border)' }}
+              />
+            </label>
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                className="reports-date-btn"
+                onClick={() => { setDateFrom(''); setDateTo(''); setPage(1); }}
+              >
+                I-clear
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* ── 4 Summary Cards ── */}
+      <section className="reports-summary-grid" aria-label="Buod ng mga Ulat">
+        <button
+          type="button"
+          className="reports-stat-card is-green"
+          onClick={() => { setReportType('animal'); setPage(1); }}
+        >
+          <span className="reports-stat-icon">
+            <GoatIcon size={22} color="currentColor" strokeWidth={2.1} />
+          </span>
+          <div className="reports-stat-val">{activeAnimals.length}</div>
+          <div className="reports-stat-lbl">Kabuuang Hayop</div>
+        </button>
+
+        <button
+          type="button"
+          className="reports-stat-card is-green"
+          onClick={() => handleSelectCategory('health')}
+        >
+          <span className="reports-stat-icon">
+            <HeartPulse size={22} strokeWidth={2.2} />
+          </span>
+          <div className="reports-stat-val">{healthPct}%</div>
+          <div className="reports-stat-lbl">Kalusugan</div>
+        </button>
+
+        <button
+          type="button"
+          className="reports-stat-card is-blue"
+          onClick={() => handleSelectCategory('sales')}
+        >
+          <span className="reports-stat-icon">
+            <ShoppingCart size={21} strokeWidth={2.2} />
+          </span>
+          <div className="reports-stat-val">{formatPeso(totalSalesAmount)}</div>
+          <div className="reports-stat-lbl">Kabuuang Benta</div>
+        </button>
+
+        <button
+          type="button"
+          className="reports-stat-card is-purple"
+          onClick={() => handleSelectCategory('inventory')}
+        >
+          <span className="reports-stat-icon">
+            <Wallet size={21} strokeWidth={2.2} />
+          </span>
+          <div className="reports-stat-val">{formatPeso(totalExpensesAmount)}</div>
+          <div className="reports-stat-lbl">Gastos</div>
+        </button>
+      </section>
+
+      {/* ── Report Categories (Mga Uri ng Ulat) ── */}
+      <section className="reports-panel-card" aria-label="Mga Uri ng Ulat">
+        <div className="reports-panel-head">
+          <div className="reports-panel-title">
+            <FileText size={18} color="#16813F" />
+            <span>Mga Uri ng Ulat</span>
+          </div>
+          <select
+            aria-label="Iba pang uri ng ulat"
+            value={reportType}
+            onChange={(e) => { setReportType(e.target.value as SubReportType); setPage(1); }}
+            style={{
+              padding: '5px 10px',
+              borderRadius: 9999,
+              border: '1px solid var(--input-border)',
+              fontSize: 12,
+              fontWeight: 600,
+              background: 'var(--input-bg)',
+            }}
           >
-            I-download (CSV)
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handlePrint}
-            disabled={reportData.length === 0}
-            leftIcon={<Printer size={16} />}
+            {Object.entries(SUB_REPORT_LABELS).map(([k, label]) => (
+              <option key={k} value={k}>{label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="reports-cat-row">
+          <button
+            type="button"
+            className={`reports-cat-pill ${activePrimary === 'overview' ? 'is-active' : ''}`}
+            onClick={() => handleSelectCategory('overview')}
+            title="Pangkalahatang Ulat"
           >
-            I-print
-          </Button>
+            <BarChart2 size={16} />
+            <span>Pangkalahatang Ulat</span>
+          </button>
+          <button
+            type="button"
+            className={`reports-cat-pill ${activePrimary === 'health' ? 'is-active' : ''}`}
+            onClick={() => handleSelectCategory('health')}
+            title="Health Report"
+          >
+            <HeartPulse size={16} />
+            <span>Health Report</span>
+          </button>
+          <button
+            type="button"
+            className={`reports-cat-pill ${activePrimary === 'sales' ? 'is-active' : ''}`}
+            onClick={() => handleSelectCategory('sales')}
+            title="Benta Report"
+          >
+            <ShoppingCart size={16} />
+            <span>Benta Report</span>
+          </button>
+          <button
+            type="button"
+            className={`reports-cat-pill ${activePrimary === 'inventory' ? 'is-active' : ''}`}
+            onClick={() => handleSelectCategory('inventory')}
+            title="Inventory Report"
+          >
+            <Package size={16} />
+            <span>Inventory Report</span>
+          </button>
         </div>
-      </div>
+      </section>
 
-      {/* 3-Column Summary Cards: Animals | Treatment | Inventory */}
-      <div className="mobile-stats-grid-3" style={{ marginBottom: 16 }}>
-        {/* Animals */}
-        <div
-          onClick={() => setReportType('animal')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: reportType === 'animal' ? '2px solid #238B45' : undefined,
-          }}
-        >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Kambing at Tupa
+      {/* ── Main Report Table (Pangunahing Ulat) ── */}
+      <section className="reports-panel-card" aria-label="Pangunahing Ulat">
+        <div className="reports-panel-head">
+          <div className="reports-panel-title">
+            <TrendingUp size={18} color="#16813F" />
+            <span>
+              {activePrimary === 'overview' || !activePrimary
+                ? 'Pangunahing Ulat'
+                : SUB_REPORT_LABELS[reportType]}
             </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <PawPrint size={15} />
-            </div>
           </div>
-          <div>
-            <div className="stat-card-value">
-              {activeAnimals.length}
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+              <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--alpafarm-text-muted)', pointerEvents: 'none' }} />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Salain..."
+                aria-label="Salain ang ulat"
+                style={{
+                  padding: '6px 12px 6px 28px',
+                  borderRadius: 9999,
+                  border: '1px solid var(--input-border)',
+                  fontSize: 12,
+                  width: 140,
+                }}
+              />
             </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Talaan ng kambing at tupa
-            </div>
+
+            <button
+              type="button"
+              className="reports-date-btn"
+              onClick={handleExportCSV}
+              disabled={reportData.length === 0}
+            >
+              <Download size={14} color="#16813F" />
+              <span>I-export</span>
+            </button>
+
+            <button
+              type="button"
+              className="reports-date-btn"
+              onClick={() => window.print()}
+              disabled={reportData.length === 0}
+              aria-label="I-print ang ulat"
+              title="I-print"
+            >
+              <Printer size={14} color="#16813F" />
+            </button>
           </div>
         </div>
 
-        {/* Treatment */}
-        <div
-          onClick={() => setReportType('treatment')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: reportType === 'treatment' ? '2px solid #238B45' : undefined,
-          }}
-        >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Treatment Records (Mga Tala ng Paggamot)
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Pill size={15} />
-            </div>
-          </div>
-          <div>
-            <div className="stat-card-value">
-              {farmData.treatmentRecords.length + farmData.inventoryUsage.length}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Naitalang gamutan at paggamit ng gamot
-            </div>
-          </div>
-        </div>
-
-        {/* Inventory */}
-        <div
-          onClick={() => setReportType('inventory')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: reportType === 'inventory' ? '2px solid #238B45' : undefined,
-          }}
-        >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Imbentaryo
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Package size={15} />
-            </div>
-          </div>
-          <div>
-            <div className="stat-card-value">
-              {farmData.inventory.length}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Talaan ng gamit
-            </div>
-          </div>
-        </div>
-
-        {/* Sales */}
-        <div
-          onClick={() => setReportType('sales')}
-          className="stat-card"
-          style={{
-            cursor: 'pointer',
-            border: reportType === 'sales' ? '2px solid #238B45' : undefined,
-          }}
-        >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Benta ng Kambing at Tupa
-            </span>
-            <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <DollarSign size={15} />
-            </div>
-          </div>
-          <div>
-            <div className="stat-card-value">
-              {(farmData.sales || []).length}
-            </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
-              Naibentang kambing at tupa
-            </div>
-          </div>
-        </div>
-
-        {/* Mortality */}
-        <div
-          onClick={() => setReportType('mortality')}
-          className="stat-card"
-          style={{ cursor: 'pointer', border: reportType === 'mortality' ? '2px solid #b42318' : undefined }}
-        >
-          <div className="alpas-stat-header">
-            <span className="stat-card-label" style={{ fontWeight: 700 }}>Mga Namatay na Hayop</span>
-            <div className="stat-card-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff0ef', color: '#9f2d25' }}><AlertTriangle size={15} /></div>
-          </div>
-          <div>
-            <div className="stat-card-value">{mortalityRecords.length}</div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>Mga aktibong mortality record</div>
-          </div>
-        </div>
-      </div>
-
-      <FilterToolbar>
-        <FilterSelect
-          value={reportType}
-          onChange={(val) => setReportType(val as ReportType)}
-          options={Object.entries(REPORT_LABELS).map(([k, v]) => ({ value: k, label: v }))}
-          ariaLabel="Select Report Type"
-          minWidth={200}
-        />
-        <FilterDateRange
-          fromValue={dateFrom}
-          toValue={dateTo}
-          onFromChange={setDateFrom}
-          onToChange={setDateTo}
-        />
-        <FilterSearch
-          placeholder="Maghanap ng record..."
-          value={search}
-          onChange={setSearch}
-        />
-      </FilterToolbar>
-
-      {reportType === 'counting' && (
-        <>
-          {!cameraCountingHistory.available && (
-            <div role="alert" style={{ margin: '12px 0', padding: 12, borderRadius: 10, background: 'rgba(245, 158, 11, 0.12)', color: 'var(--text)' }}>
-              Hindi pa available ang database counting history. Ilapat ang camera counting migration bago gamitin ang report.
-            </div>
-          )}
-          <div className="mobile-stats-grid-3" style={{ margin: '12px 0' }}>
-            <div className="stat-card"><span className="stat-card-label">Counting sessions</span><strong className="stat-card-value">{cameraCountingHistory.loading ? '—' : selectedCountingSessions.length}</strong></div>
-            <div className="stat-card"><span className="stat-card-label">Complete / Missing</span><strong className="stat-card-value">{completedCountingSessions.length} / {selectedCountingSessions.filter((session) => session.status === 'MISSING').length}</strong></div>
-            <div className="stat-card"><span className="stat-card-label">Average counting period</span><strong className="stat-card-value">{averageCountingMinutes === null ? '—' : `${Math.round(averageCountingMinutes / 60)} hrs`}</strong><Clock3 size={16} /></div>
-            <div className="stat-card"><span className="stat-card-label">Goat entry events</span><strong className="stat-card-value">{selectedCountingSessions.reduce((sum, session) => sum + session.goat_entry_events, 0)}</strong></div>
-            <div className="stat-card"><span className="stat-card-label">Sheep entry events</span><strong className="stat-card-value">{selectedCountingSessions.reduce((sum, session) => sum + session.sheep_entry_events, 0)}</strong></div>
-            <div className="stat-card"><span className="stat-card-label">Total returned / unaccounted</span><strong className="stat-card-value">{selectedCountingSessions.reduce((sum, session) => sum + session.total_entered, 0)} / {selectedCountingSessions.reduce((sum, session) => sum + session.total_missing, 0)}</strong></div>
-          </div>
-        </>
-      )}
-
-      {reportType === 'gate' && !gateHistory.available && (
-        <div role="alert" style={{ margin: '12px 0', padding: 12, borderRadius: 10, background: 'rgba(245, 158, 11, 0.12)', color: 'var(--text)' }}>
-          Hindi mabuksan ang tala mula sa camera sa ngayon. Subukang muli mamaya o humingi ng tulong sa tagapangasiwa.
-        </div>
-      )}
-      {reportType === 'mortality' && (
-        <Card padding="md" style={{ margin: '12px 0', border: '1px solid var(--border, #dce8df)' }}>
-          <h2 style={{ margin: '0 0 14px', fontSize: 16 }}>Buod at buwanang trend ng pagkamatay</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
-            <div><strong style={{ display: 'block', fontSize: 22 }}>{mortalityRecords.length}</strong><span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>Kabuuang tala</span></div>
-            <div><strong style={{ display: 'block', fontSize: 22 }}>{mortalityThisMonth}</strong><span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>Ngayong buwan</span></div>
-            <div><strong style={{ display: 'block', fontSize: 22 }}>{mortalityThisYear}</strong><span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>Ngayong taon</span></div>
-            <div><strong style={{ display: 'block', fontSize: 22 }}>{mortalityRecords.filter((record) => farmData.animals?.find((animal) => animal.id === record.animal_id)?.species === 'Goat').length}</strong><span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>Kambing</span></div>
-            <div><strong style={{ display: 'block', fontSize: 22 }}>{mortalityRecords.filter((record) => farmData.animals?.find((animal) => animal.id === record.animal_id)?.species === 'Sheep').length}</strong><span style={{ color: 'var(--text-secondary)', fontSize: 12 }}>Tupa</span></div>
-          </div>
-          {mortalityByCause.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-            {mortalityByCause.map(([causeKey, count]) => <span key={causeKey} style={{ padding: '6px 10px', border: '1px solid var(--border)', borderRadius: 999, fontSize: 12, color: 'var(--text)' }}>{causeKey.replace(/_/g, ' ')} · {count}</span>)}
-          </div>}
-          <div aria-label="Bilang ng namatay bawat buwan sa nakaraang 12 buwan" style={{ display: 'grid', gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', alignItems: 'end', gap: 5, height: 104, marginTop: 18, borderBottom: '1px solid var(--border)' }}>
-            {mortalityMonthlyTrend.map((month) => {
-              const maximum = Math.max(1, ...mortalityMonthlyTrend.map((item) => item.value));
-              return <div key={month.key} title={`${month.label}: ${month.value}`} style={{ height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'end', alignItems: 'center', gap: 4 }}>
-                <small style={{ fontSize: 10, color: 'var(--text-secondary)' }}>{month.value || ''}</small>
-                <div style={{ width: '100%', maxWidth: 26, height: `${Math.max(4, (month.value / maximum) * 62)}px`, borderRadius: '5px 5px 0 0', background: 'linear-gradient(180deg, #dc7068, #a9362d)' }} />
-                <small style={{ fontSize: 9, color: 'var(--text-secondary)' }}>{month.label}</small>
-              </div>;
-            })}
-          </div>
-          <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>Ang buod ay mula sa hindi naitamang mortality records. Hindi itinuturing na tiyak na sakit ang “Hindi Alam”.</p>
-        </Card>
-      )}
-      {reportType === 'gate' && gateHistory.sessions[0] && (
-        <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', margin: '8px 0 12px' }}>
-          Hanggang 100 pinakabagong session · nagsimula ang huli {new Date(gateHistory.sessions[0].started_at).toLocaleString('fil-PH')} · inaasahan sa huling session: {gateHistory.sessions[0].expected_count}
-        </p>
-      )}
-
-      <Card variant="glass" padding="none">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--border-light, rgba(255,255,255,0.08))' }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 15 }}>{REPORT_LABELS[reportType]}</div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginTop: 2 }}>{reportData.length} talaan</div>
-          </div>
-          <FileBarChart size={20} color="var(--color-text-secondary, #475569)" />
-        </div>
         {reportData.length === 0 ? (
           <EmptyState
-            icon={<FileBarChart size={32} />}
+            icon={<FileBarChart size={30} />}
             title="Walang datos para sa ulat na ito"
-            description="Subukang baguhin ang mga filter o magdagdag ng mga bagong talaan."
+            description="Subukang baguhin ang petsa o filter para makita ang mga talaan."
           />
         ) : (
           <>
-          <div className="report-table-desktop" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-light, rgba(255,255,255,0.08))', color: 'var(--color-text-secondary, #475569)' }}>
-                  {headers.filter((h) => h !== 'source_id').map((h) => {
-                    const colMap: Record<string, string> = {
-                      tag_id: 'Tag ng hayop',
-                      eartag_number: 'Eartag Number',
-                      name: 'Pangalan',
-                      species: 'Species',
-                      breed: 'Breed',
-                      sex: 'Kasarian',
-                      weight: 'Timbang',
-                      status: 'Status',
-                      date: 'Petsa',
-                      animal: 'Kambing / Tupa',
-                      reasons: 'Dahilan',
-                      expected: 'Inaasahang Panganganak',
-                      notes: 'Mga Tala',
-                      change: 'Pagbabago',
-                      gain: 'Arawang Dagdag (kg)',
-                      vaccine: 'Pangalan ng Bakuna',
-                      nextDue: 'Susunod na Iskedyul',
-                      vet: 'Beterinaryo',
-                      category: 'Kategorya',
-                      qty: 'Dami',
-                      unit: 'Yunit',
-                      min: 'Min Stock',
-                      expiry: 'Expiry Date',
-                      type: 'Uri',
-                      cost: 'Halaga',
-                      treatment: 'Gamot / Lunas',
-                      recommendation: 'Dalas / Tagubilin',
-                      item: 'Kagamitan',
-                      previous_stock: 'Dating Stock',
-                      new_stock: 'Bagong Stock',
-                      current_balance: 'Kasalukuyang Stock',
-                      total_in: 'Kabuuang Pumasok',
-                      total_consumed: 'Kabuuang Nagamit',
-                      cost_per_unit: 'Presyo bawat Yunit',
-                      reason: 'Dahilan',
-                      sold_weight: 'Timbang Bago Ibenta',
-                      selling_price: 'Presyo ng Benta',
-                      price_per_kg: 'Presyo / kg',
-                      buyer: 'Bumibili',
-                      amount_received: 'Halagang Natanggap',
-                      remaining_balance: 'Natitirang Balanse',
-                      event: 'Kaganapan',
-                      identification: 'Animal Identification',
-                      movement: 'Obserbasyon sa galaw',
-                      reference: 'Reference',
-                      gate: 'Gate ID',
-                      session: 'Monitoring Session',
-                      session_expected: 'Inaasahan sa Session',
-                      camera_crossings: 'Mga Tawid sa Camera',
-                      max_visible_tracks: 'Pinakamaraming Nakita Sabay',
-                    };
-                    const colName = h === 'source_id' ? '' : colMap[h] || reportMobileLabel(h);
-                    return (
-                      <th key={h} style={{ padding: '12px 16px', fontWeight: 600 }}>{colName}</th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {reportData.map((row, i) => (
-                  <tr key={i} style={{ borderBottom: '1px solid var(--border-light, rgba(255,255,255,0.04))' }}>
-                    {headers.filter((h) => h !== 'source_id').map((h) => {
-                      const val = (row as Record<string, unknown>)[h];
-                      return <td key={h} style={{ padding: '12px 16px' }}>{val === null || val === undefined ? '—' : String(val)}</td>;
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="report-cards-mobile">
-            {reportData.map((row, i) => {
-              const values = row as Record<string, unknown>;
-              const visibleHeaders = headers.filter((key) => key !== 'source_id');
-              const titleKey = visibleHeaders[0];
-              return (
-                <article className="report-mobile-card" key={i}>
-                  <h3>{String(values[titleKey] ?? 'Ulat')}</h3>
-                  <dl>
-                    {visibleHeaders.filter((key) => key !== titleKey).map((key) => (
-                      <div key={key}><dt>{reportMobileLabel(key)}</dt><dd>{values[key] === null || values[key] === undefined || values[key] === '' ? '—' : String(values[key])}</dd></div>
+            <div className="reports-table-wrap">
+              <table className="reports-table">
+                <thead>
+                  <tr>
+                    {headers.map((h) => (
+                      <th key={h} style={h === 'Halaga' ? { textAlign: 'right' } : undefined}>
+                        {h}
+                      </th>
                     ))}
-                  </dl>
-                </article>
-              );
-            })}
-          </div>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedData.map((row, idx) => (
+                    <tr key={idx}>
+                      {headers.map((h) => (
+                        <td
+                          key={h}
+                          style={
+                            h === 'Halaga'
+                              ? { textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }
+                              : h === 'Petsa'
+                              ? { whiteSpace: 'nowrap' }
+                              : undefined
+                          }
+                        >
+                          {row[h] === null || row[h] === undefined || row[h] === '' ? '—' : String(row[h])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {totalPages > 1 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginTop: 10,
+                  fontSize: 12,
+                  color: 'var(--alpafarm-text-secondary)',
+                }}
+              >
+                <span>
+                  Pahina {safePage} ng {totalPages} ({reportData.length} talaan)
+                </span>
+                <div style={{ display: 'inline-flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="reports-date-btn"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="reports-date-btn"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
-      </Card>
+      </section>
     </div>
   );
 }
