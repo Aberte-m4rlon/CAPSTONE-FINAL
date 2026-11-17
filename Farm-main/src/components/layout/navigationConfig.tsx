@@ -3,7 +3,6 @@ import {
   Archive,
   BarChart3,
   Bell,
-  Bot,
   DollarSign,
   Heart,
   HeartCrack,
@@ -52,7 +51,6 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
     { to: '/sales', label: 'Benta', icon: <DollarSign size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/daily-alerts', label: 'Mga Paalala', icon: <Bell size={20} strokeWidth={2.2} />, badgeKey: 'alerts', roles: FARM_ROLES },
     { to: '/reports', label: 'Mga Ulat', icon: <BarChart3 size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
-    { to: '/myai', label: 'Katulong sa Bukid', icon: <Bot size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/activity-log', label: 'Kasaysayan', icon: <History size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
   ];
 
