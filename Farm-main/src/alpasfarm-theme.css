@@ -1564,6 +1564,12 @@ select:-webkit-autofill {
   background: rgba(221, 244, 227, 0.35);
 }
 
+@media (min-width: 768px) and (max-width: 1023px) {
+  .reports-cat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 767px) {
   .reports-hero-card {
     padding: 14px;
@@ -1620,6 +1626,12 @@ select:-webkit-autofill {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .reports-cat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 767px) {
