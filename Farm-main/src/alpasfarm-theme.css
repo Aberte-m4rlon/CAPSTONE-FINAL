@@ -138,6 +138,16 @@
   --toast-bg: var(--alpafarm-surface-raised);
   --toast-text: var(--alpafarm-text);
   --toast-text-secondary: var(--alpafarm-text-secondary);
+
+  /* Global Compact Spacing Standard */
+  --space-page-x: 18px;
+  --space-page-y: 10px;
+  --space-section-gap: 12px;
+  --space-card-pad: 14px;
+  --space-grid-gap: 12px;
+  --space-form-gap: 10px;
+  --space-table-cell-y: 8px;
+  --space-table-cell-x: 12px;
 }
 
 [data-theme="dark"] {
@@ -296,15 +306,15 @@ svg {
 .content {
   flex: 1 0 auto;
   width: 100%;
-  max-width: 1480px;
-  padding: 12px 24px 28px;
+  max-width: 1520px;
+  padding: var(--space-page-y) var(--space-page-x) 20px;
   color: var(--alpafarm-text);
 }
 
 /* Header & Search Pill */
 .topbar-wrapper {
-  padding-inline: 24px;
-  padding-top: 14px;
+  padding-inline: var(--space-page-x);
+  padding-top: 10px;
 }
 
 .topbar {
@@ -1601,6 +1611,106 @@ select:-webkit-autofill {
   .reports-table tbody td {
     padding: 8px 10px;
     font-size: 0.78rem;
+  }
+}
+
+/* ===== SYSTEM-WIDE ZERO WASTED SPACE & UNIFIED COMPACT OVERRIDES ===== */
+.page-header,
+.section-header,
+.animals-header,
+.inv-header,
+.sales-header,
+.breeding-header,
+.treatments-header {
+  margin-bottom: var(--space-section-gap) !important;
+  gap: 10px !important;
+}
+
+.page-header h1,
+.section-header h1,
+.content > div > div > h1 {
+  font-size: clamp(1.2rem, 1.8vw, 1.45rem) !important;
+  line-height: 1.2 !important;
+  margin-bottom: 2px !important;
+}
+
+.kpi-grid,
+.stats-grid,
+.dashboard-stats,
+.mobile-stats-grid-3,
+.inv-kpi-grid,
+.sales-stats-grid {
+  gap: var(--space-grid-gap) !important;
+  margin-bottom: var(--space-section-gap) !important;
+}
+
+.kpi-card,
+.stat-card,
+.sales-stat-card {
+  padding: var(--space-card-pad) 16px !important;
+  min-height: 0 !important;
+}
+
+.filter-toolbar,
+.filter-toolbar-wrapper {
+  margin-bottom: var(--space-section-gap) !important;
+  padding: 10px 14px !important;
+  gap: 8px !important;
+  border-radius: 16px !important;
+}
+
+.data-table th,
+.breeding-table th,
+.data-table td,
+.breeding-table td {
+  padding: var(--space-table-cell-y) var(--space-table-cell-x) !important;
+  font-size: 13px !important;
+}
+
+.modal,
+.alpas-modal {
+  max-height: 90dvh !important;
+}
+
+.modal-header,
+.alpas-modal-header,
+.modal-footer,
+.alpas-modal-footer {
+  padding: 12px 18px !important;
+}
+
+.modal-body,
+.alpas-modal-body {
+  padding: 14px 18px !important;
+  gap: var(--space-form-gap) !important;
+}
+
+.form-group,
+.alpas-form-field {
+  margin-bottom: var(--space-form-gap) !important;
+}
+
+.empty-state {
+  padding: 24px 16px !important;
+}
+
+@media (max-width: 767px) {
+  .content {
+    padding: 8px 12px calc(86px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .topbar-wrapper {
+    padding: 6px 12px 0 !important;
+  }
+
+  .topbar-mobile-search {
+    padding: 6px 12px 2px !important;
+  }
+
+  .kpi-card,
+  .stat-card,
+  .sales-stat-card {
+    padding: 12px !important;
   }
 }
 

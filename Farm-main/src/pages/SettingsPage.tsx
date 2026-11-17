@@ -213,16 +213,16 @@ export function SettingsPage() {
   );
 
   return (
-    <div style={{ maxWidth: 860, margin: '0 auto', width: '100%' }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 800 }}>Mga Setting</h1>
-        <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4 }}>
+    <div style={{ maxWidth: 960, margin: '0 auto', width: '100%' }}>
+      <div style={{ marginBottom: 12 }}>
+        <h1 style={{ fontSize: 21, fontWeight: 800 }}>Mga Setting</h1>
+        <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 2 }}>
           Isaayos ang iyong profile at mga kagustuhan sa bukid.
         </p>
       </div>
 
       {/* ── Profile Section ── */}
-      <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
+      <Card variant="glass" padding="md" style={{ marginBottom: 12 }}>
         <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
           <User size={16} color="var(--color-primary, #238B45)" />
           Account

@@ -208,7 +208,7 @@ export function SuperAdminPage() {
     <div style={{ maxWidth: 1300, margin: '0 auto', width: '100%', minWidth: 0 }}>
 
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-text-primary, #0f172a)', margin: 0 }}>
             <Crown size={22} color="#238B45" /> Super Admin Panel (Buong Kontrol sa Sistema)
@@ -234,10 +234,10 @@ export function SuperAdminPage() {
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 24, background: 'var(--glass-surface)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid var(--glass-border)', borderRadius: 999, padding: 5, width: 'fit-content', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 12, background: 'var(--glass-surface)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid var(--glass-border)', borderRadius: 999, padding: 4, width: 'fit-content', flexWrap: 'wrap' }}>
         {(['dashboard', 'users', 'system'] as Tab[]).map(t => (
           <button key={t} onClick={() => setTab(t)} style={tabStyle(t)}>
-            {t === 'dashboard' ? 'Kalagayan ng Sistema' : t === 'users' ? 'Pamamahala ng mga User' : 'Kalagayan ng Sistema'}
+            {t === 'dashboard' ? 'Kalagayan ng Sistema' : t === 'users' ? 'Pamamahala ng mga User' : 'Katayuan ng Server'}
           </button>
         ))}
       </div>
@@ -245,7 +245,7 @@ export function SuperAdminPage() {
       {/* ── DASHBOARD TAB ── */}
       {tab === 'dashboard' && (
         <>
-          <div className="dashboard-stats stats-grid" style={{ marginBottom: 24 }}>
+          <div className="dashboard-stats stats-grid" style={{ marginBottom: 12 }}>
             <StatCard icon={<Users size={18} />} accentColor="green" value={loading ? '—' : stats.totalUsers} label="Kabuuang mga User" />
             <StatCard icon={<Crown size={18} />} accentColor="green" value={loading ? '—' : stats.superAdmins} label="Super Admins" />
             <StatCard icon={<ShieldCheck size={18} />} accentColor="green" value={loading ? '—' : stats.sysAdmins} label="System Admins" />
@@ -254,7 +254,7 @@ export function SuperAdminPage() {
           </div>
 
           {/* Role distribution */}
-          <Card variant="glass" padding="lg" style={{ marginBottom: 24 }}>
+          <Card variant="glass" padding="md" style={{ marginBottom: 12 }}>
             <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
               <UserCog size={16} color="#238B45" /> Distribusyon ng mga Tungkulin (Roles)
             </div>
