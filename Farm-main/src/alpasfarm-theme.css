@@ -669,10 +669,22 @@ textarea::placeholder {
   background: #FFFFFF !important;
   border-top: 1px solid var(--alpafarm-border) !important;
   box-shadow: 0 -6px 22px rgba(7, 91, 53, 0.08) !important;
-  display: grid !important;
   grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   align-items: center !important;
   padding: 6px 6px max(8px, env(safe-area-inset-bottom, 0px)) !important;
+}
+
+@media (min-width: 768px) {
+  .mobile-bottom-nav,
+  .mobile-bottom-nav-spacer {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .mobile-bottom-nav {
+    display: grid !important;
+  }
 }
 
 [data-theme="dark"] .mobile-bottom-nav {
