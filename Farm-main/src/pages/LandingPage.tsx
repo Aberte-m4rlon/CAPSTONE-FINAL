@@ -52,17 +52,72 @@ export function LandingPage() {
     >
       <style>{`
         @media (max-width: 767px) {
+          .landing-main {
+            padding: 12px 12px 24px !important;
+            gap: 14px !important;
+          }
+          .landing-hero-card {
+            padding: 0 !important;
+            min-height: auto !important;
+            border-radius: 20px !important;
+          }
           .landing-hero-card .dash-hero-content {
-            background: rgba(255, 255, 255, 0.78);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            padding: 16px;
-            border-radius: 18px;
-            border: 1px solid rgba(255, 255, 255, 0.65);
+            max-width: 100% !important;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 251, 245, 0.80) 100%);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            padding: 20px 16px;
+            border-radius: 20px;
           }
           [data-theme="dark"] .landing-hero-card .dash-hero-content {
-            background: rgba(13, 30, 22, 0.78);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: linear-gradient(180deg, rgba(13, 30, 22, 0.88) 0%, rgba(16, 38, 28, 0.80) 100%);
+          }
+          .landing-hero-card h1 {
+            font-size: 1.48rem !important;
+            line-height: 1.16 !important;
+          }
+          .landing-hero-card p {
+            font-size: 0.86rem !important;
+            line-height: 1.45 !important;
+            margin-bottom: 16px !important;
+          }
+          .landing-hero-actions,
+          .landing-cta-actions {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px !important;
+            width: 100%;
+          }
+          .landing-hero-actions button,
+          .landing-cta-actions button {
+            width: 100%;
+            justify-content: center;
+            padding: 10px 12px !important;
+            font-size: 13px !important;
+          }
+          .landing-features-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
+          }
+          .landing-feature-card {
+            padding: 13px !important;
+            gap: 6px !important;
+          }
+          .landing-feature-card strong {
+            font-size: 13.5px !important;
+            line-height: 1.25;
+          }
+          .landing-feature-card span:last-child {
+            font-size: 12px !important;
+            line-height: 1.4 !important;
+          }
+          .landing-footer {
+            flex-direction: column !important;
+            align-items: center !important;
+            text-align: center !important;
+            gap: 6px !important;
+            padding: 14px 16px !important;
+            font-size: 12px !important;
           }
         }
       `}</style>
@@ -260,7 +315,7 @@ export function LandingPage() {
       </header>
 
       {/* ── 2. Main Content ── */}
-      <main style={{ flex: 1, maxWidth: 1180, width: '100%', margin: '0 auto', padding: '18px 16px 32px', display: 'grid', gap: 18 }}>
+      <main className="landing-main" style={{ flex: 1, maxWidth: 1180, width: '100%', margin: '0 auto', padding: '18px 16px 32px', display: 'grid', gap: 18 }}>
         {/* Hero Glass Card */}
         <section
           className="dash-hero-card landing-hero-card"
@@ -297,7 +352,7 @@ export function LandingPage() {
               Pamahalaan ang iyong mga kambing at tupa, AI Health Scanner, Camera sa Gate, bakuna, gamutan, pagpaparami, benta, at mga ulat sa iisang modernong sistema.
             </p>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <div className="landing-hero-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <button
                 type="button"
                 className="dash-hero-cta"
@@ -340,6 +395,7 @@ export function LandingPage() {
           </div>
 
           <div
+            className="landing-features-grid"
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
@@ -370,7 +426,7 @@ export function LandingPage() {
             ].map((feat) => (
               <div
                 key={feat.title}
-                className="alpas-card"
+                className="alpas-card landing-feature-card"
                 style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}
               >
                 <span
@@ -462,7 +518,7 @@ export function LandingPage() {
               Gumawa ng libreng account o mag-sign in para simulan ang pag-manage ng iyong mga alaga.
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="landing-cta-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => navigate('/login?view=signup')}
@@ -484,7 +540,7 @@ export function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="alpas-desktop-footer" style={{ display: 'flex', padding: '12px 24px' }}>
+      <footer className="alpas-desktop-footer landing-footer" style={{ display: 'flex', padding: '12px 24px' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
           <img
             src="/icons/icon-192.png?v=2"
