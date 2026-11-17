@@ -2021,6 +2021,23 @@ select:-webkit-autofill {
     font-size: 11.5px !important;
     justify-content: center;
   }
+
+  .animal-profile-quick-stats {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .animal-profile-tabs {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .animal-profile-tabs button {
+    padding: 7px 6px !important;
+    font-size: 12px !important;
+  }
 }
 
 /* Fix Animal Actions Dropdown Stacking & Clipping */

@@ -867,27 +867,26 @@ export function AnimalProfilePage() {
           onClick={() => navigate('/animals')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 6,
-            background: 'var(--surface)', border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-pill)', padding: '7px 16px',
-            fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)',
-            cursor: 'pointer', marginBottom: 20, transition: 'all 0.2s',
+            background: 'var(--alpafarm-surface)', border: '1px solid var(--alpafarm-border)',
+            borderRadius: 9999, padding: '6px 14px',
+            fontSize: 12.5, fontWeight: 650, color: 'var(--alpafarm-text-secondary)',
+            cursor: 'pointer', marginBottom: 10, transition: 'all 0.2s',
+            backdropFilter: 'blur(12px)',
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text)'; e.currentTarget.style.borderColor = 'var(--color-primary, #238B45)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border)'; }}
         >
-          <ArrowLeft size={15} /> Bumalik sa Kambing at Tupa
+          <ArrowLeft size={14} /> Bumalik sa Kambing at Tupa
         </button>
 
         {/* ── Animal Header (Identity + Record Status) ── */}
         <div style={{
-          background: 'var(--glass-surface)',
-          backdropFilter: 'var(--glass-blur)',
-          WebkitBackdropFilter: 'var(--glass-blur)',
-          border: '1px solid var(--glass-border)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--shadow)',
-          padding: 'clamp(18px, 3vw, 28px)',
-          marginBottom: 16,
+          background: 'var(--alpafarm-surface)',
+          backdropFilter: 'blur(18px) saturate(140%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(140%)',
+          border: '1px solid var(--alpafarm-border)',
+          borderRadius: 20,
+          boxShadow: 'var(--alpafarm-shadow-card)',
+          padding: '16px 18px',
+          marginBottom: 12,
           position: 'relative' as const,
           overflow: showMoreActions ? 'visible' : 'hidden',
           zIndex: showMoreActions ? 40 : undefined,
@@ -961,9 +960,10 @@ export function AnimalProfilePage() {
                 )}
                 {isDeceased && !isSold && <StatusBadge label="NAMATAY NA" color="#9f2d25" bg="rgba(220, 38, 38, .10)" />}
                 {isArchived && !isSold && <span style={{ padding: '4px 12px', borderRadius: 9999, background: '#F1F5F9', color: '#475569', fontSize: 12, fontWeight: 700 }}>Naka-archive</span>}
-                <div className="animal-profile-main-actions">
-                  {!isUnavailable && <ActionBtn icon={<Pencil size={14} />} label="I-edit" onClick={() => setEditOpen(true)} variant="neutral" />}
-                  {!isUnavailable && <ActionBtn icon={<Pill size={14} />} label="Mag-record ng gamutan" onClick={() => setAdministerModalOpen(true)} variant="neutral" />}
+                <div className="animal-profile-main-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                  {!isUnavailable && <ActionBtn icon={<Pencil size={13} />} label="I-edit" onClick={() => setEditOpen(true)} variant="neutral" />}
+                  {!isUnavailable && <ActionBtn icon={<Pill size={13} />} label="Gamutan" onClick={() => setAdministerModalOpen(true)} variant="neutral" />}
+                  {!isUnavailable && <ActionBtn icon={<Stethoscope size={13} />} label="AI Scan" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} variant="green" />}
                   <div className="animal-profile-more-actions" style={{ position: 'relative' }}>
                     <button
                       type="button"
@@ -973,21 +973,19 @@ export function AnimalProfilePage() {
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: 8,
-                        background: showMoreActions ? 'rgba(35, 139, 69, 0.12)' : 'var(--surface)',
-                        color: 'var(--text)',
-                        border: '1px solid var(--border)',
-                        borderRadius: 999,
-                        padding: '8px 12px',
-                        fontSize: 13,
+                        gap: 6,
+                        background: showMoreActions ? 'rgba(22, 163, 74, 0.14)' : 'var(--alpafarm-surface-raised)',
+                        color: 'var(--alpafarm-text)',
+                        border: '1px solid var(--alpafarm-border-strong)',
+                        borderRadius: 9999,
+                        padding: '7px 12px',
+                        fontSize: 12.5,
                         fontWeight: 700,
                         cursor: 'pointer',
-                        boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
-                        transition: 'all 0.2s ease',
                       }}
                     >
-                      <span>Iba pang aksyon</span>
-                      <ChevronDown size={14} style={{ transform: showMoreActions ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+                      <span>Iba pa</span>
+                      <ChevronDown size={13} style={{ transform: showMoreActions ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
                     </button>
                     {showMoreActions && (
                       <div className="animal-profile-more-actions-menu" role="menu" aria-label="Iba pang aksyon">
@@ -1006,16 +1004,16 @@ export function AnimalProfilePage() {
         </div>
 
         {/* ── Tab Navigation ── */}
-        <div className="animal-profile-tabs-wrap">
+        <div className="animal-profile-tabs-wrap" style={{ marginBottom: 12 }}>
           <div style={{
-            display: 'flex', gap: 4, flexWrap: 'wrap', minWidth: 0,
-            background: 'var(--glass-surface)',
-            backdropFilter: 'var(--glass-blur-sm)',
-            WebkitBackdropFilter: 'var(--glass-blur-sm)',
-            border: '1px solid var(--glass-border)',
-            borderRadius: 'var(--radius-pill)',
-            padding: 5,
-            boxShadow: 'var(--shadow-sm)',
+            display: 'inline-flex', gap: 4, flexWrap: 'wrap', maxWidth: '100%',
+            background: 'var(--alpafarm-surface)',
+            backdropFilter: 'blur(16px)',
+            WebkitBackdropFilter: 'blur(16px)',
+            border: '1px solid var(--alpafarm-border)',
+            borderRadius: 9999,
+            padding: 4,
+            boxShadow: 'var(--alpafarm-shadow-soft)',
           }} className="animal-profile-tabs">
             {tabs.map((t) => (
               <button

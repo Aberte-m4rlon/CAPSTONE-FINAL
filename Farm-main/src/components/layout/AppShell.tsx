@@ -63,7 +63,7 @@ export function AppShell({ children }: AppShellProps) {
 
   const pathKey = Object.keys(PAGE_TITLES).find((k) => location.pathname.startsWith(k)) ?? '/dashboard';
   const pageTitle = PAGE_TITLES[pathKey] ?? { title: 'AlpasFarm', subtitle: '' };
-  const pageOwnsTitle = PAGES_WITH_OWN_HEADING.has(pathKey) && !(pathKey === '/animals' && location.pathname !== '/animals');
+  const pageOwnsTitle = PAGES_WITH_OWN_HEADING.has(pathKey);
 
   // ── Badges ──────────────────────────────────────────────────────────────────
   const unreadNotifs = unreadCount;
