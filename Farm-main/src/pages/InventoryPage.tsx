@@ -739,7 +739,52 @@ export function InventoryPage() {
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="inv-page-root" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <style>{`
+        .gen-inv-grid {
+          display: grid !important;
+          grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+          gap: 12px !important;
+        }
+        @media (max-width: 1199px) {
+          .gen-inv-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+          }
+        }
+        @media (max-width: 767px) {
+          .inv-page-root .dashboard-stats.stats-grid.gen-inv-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+          }
+          .inv-page-root .gen-inv-grid > .kpi-card {
+            padding: 12px !important;
+            min-width: 0 !important;
+          }
+          .inv-page-root .gen-inv-grid > .kpi-card:last-child {
+            grid-column: 1 / -1 !important;
+          }
+          .gen-inv-grid .kpi-top {
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            gap: 6px !important;
+          }
+          .gen-inv-grid .kpi-delta {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            line-height: 1.3 !important;
+          }
+          .inv-tabs-bar {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            width: 100% !important;
+          }
+          .inv-tabs-bar > button {
+            justify-content: center !important;
+            width: 100% !important;
+          }
+        }
+      `}</style>
       {/* ── Page Header ── */}
       <header className="alerts-header-card" style={{ marginBottom: 0 }}>
         <div>
@@ -786,7 +831,7 @@ export function InventoryPage() {
               <div className="kpi-icon green">
                 <Layers size={18} />
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary, #176B35)' }}>Kabuuang Kambing at Tupa</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Alagang Hayop</span>
             </div>
             <div className="kpi-value">{livestockMetrics.total}</div>
             <div className="kpi-label">Kambing at Tupa</div>
@@ -801,7 +846,7 @@ export function InventoryPage() {
               <div className="kpi-icon red">
                 <Pill size={18} />
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary, #176B35)' }}>Health Supplies</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Gamot at Bakuna</span>
             </div>
             <div className="kpi-value">{healthSuppliesStats.itemCount} <span style={{ fontSize: 14 }}>uri</span></div>
             <div className="kpi-label">Kalusugan at Gamot</div>
@@ -816,12 +861,12 @@ export function InventoryPage() {
               <div className="kpi-icon blue">
                 <Package size={18} />
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary, #176B35)' }}>Pangunahing Pangangailangan</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Suplay</span>
             </div>
             <div className="kpi-value">{equipmentToolsStats.suppliesCount} <span style={{ fontSize: 14 }}>uri</span></div>
             <div className="kpi-label">Suplay para sa Alaga</div>
             <div className="kpi-delta up">
-              Mga kailangang suplay para sa kambing at tupa
+              Mga kailangang suplay
             </div>
           </div>
 
@@ -831,12 +876,12 @@ export function InventoryPage() {
               <div className="kpi-icon blue">
                 <Wrench size={18} />
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary, #176B35)' }}>Equipment</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Kagamitan</span>
             </div>
             <div className="kpi-value">{equipmentToolsStats.equipCount + equipmentToolsStats.toolsCount} <span style={{ fontSize: 14 }}>gamit</span></div>
-            <div className="kpi-label">Farm Equipment</div>
+            <div className="kpi-label">Gamit sa Bukid</div>
             <div className="kpi-delta up">
-              {equipmentToolsStats.equipCount} equipment · {equipmentToolsStats.toolsCount} tools
+              {equipmentToolsStats.equipCount} kagamitan · {equipmentToolsStats.toolsCount} tools
             </div>
           </div>
 
@@ -846,7 +891,7 @@ export function InventoryPage() {
               <div className="kpi-icon red" style={{ background: 'rgba(239, 68, 68, 0.12)', color: '#EF4444' }}>
                 <AlertTriangle size={18} />
               </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#EF4444' }}>Low Stock</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#EF4444' }}>Paubos na Stock</span>
             </div>
             <div className="kpi-value" style={{ color: summary.lowStock > 0 ? '#EF4444' : undefined }}>
               {summary.lowStock} <span style={{ fontSize: 14 }}>item</span>
@@ -974,13 +1019,19 @@ export function InventoryPage() {
 
       {/* ── Category Quick Filter Tabs ── */}
       <div
+        className="inv-tabs-bar"
         style={{
-          display: 'flex',
-          gap: 8,
+          display: 'inline-flex',
+          gap: 6,
           flexWrap: 'wrap',
-          overflow: 'visible',
-          paddingBottom: 4,
-          borderBottom: '1px solid var(--color-border, #E2E8F0)',
+          padding: 5,
+          borderRadius: 14,
+          background: 'var(--alpafarm-surface-raised)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          border: '1px solid var(--alpafarm-border)',
+          width: 'fit-content',
+          maxWidth: '100%',
         }}
       >
         {[
@@ -993,20 +1044,17 @@ export function InventoryPage() {
             key={tab.key}
             type="button"
             onClick={() => setActiveTab(tab.key as typeof activeTab)}
+            className={activeTab === tab.key ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
               padding: '8px 14px',
-              borderRadius: 8,
+              borderRadius: 10,
               fontSize: 13,
               fontWeight: 700,
               cursor: 'pointer',
               whiteSpace: 'nowrap',
-              border: activeTab === tab.key ? '1px solid var(--color-primary, #238B45)' : '1px solid transparent',
-              background: activeTab === tab.key ? '#EAF6ED' : 'transparent',
-              color: activeTab === tab.key ? 'var(--color-primary, #238B45)' : 'var(--color-text-secondary, #64748B)',
-              transition: 'all 0.15s ease',
             }}
           >
             {tab.icon}
