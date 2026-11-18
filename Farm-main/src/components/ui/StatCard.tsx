@@ -69,9 +69,9 @@ export function StatCard({
     switch (effectiveStatus) {
       case 'primary':
         return {
-          iconBg: '#EAF6ED',
-          iconColor: '#238B45',
-          badgeBorder: 'rgba(35, 139, 69, 0.16)',
+          iconBg: 'rgba(34, 197, 94, 0.16)',
+          iconColor: 'var(--alpafarm-primary, #22C55E)',
+          badgeBorder: 'rgba(34, 197, 94, 0.24)',
         };
       case 'danger':
         return {
@@ -87,22 +87,22 @@ export function StatCard({
         };
       case 'success':
         return {
-          iconBg: '#EAF6ED',
-          iconColor: '#238B45',
-          badgeBorder: 'rgba(35, 139, 69, 0.16)',
+          iconBg: 'rgba(34, 197, 94, 0.16)',
+          iconColor: 'var(--alpafarm-primary, #22C55E)',
+          badgeBorder: 'rgba(34, 197, 94, 0.24)',
         };
       case 'info':
         return {
-          iconBg: '#EAF6ED',
-          iconColor: '#238B45',
-          badgeBorder: 'rgba(35, 139, 69, 0.16)',
+          iconBg: 'rgba(34, 197, 94, 0.16)',
+          iconColor: 'var(--alpafarm-primary, #22C55E)',
+          badgeBorder: 'rgba(34, 197, 94, 0.24)',
         };
       case 'default':
       default:
         return {
-          iconBg: '#EAF6ED',
-          iconColor: '#238B45',
-          badgeBorder: 'rgba(35, 139, 69, 0.16)',
+          iconBg: 'rgba(34, 197, 94, 0.16)',
+          iconColor: 'var(--alpafarm-primary, #22C55E)',
+          badgeBorder: 'rgba(34, 197, 94, 0.24)',
         };
     }
   };
