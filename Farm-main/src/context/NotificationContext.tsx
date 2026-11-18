@@ -280,10 +280,21 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         });
       }
 
+      const typeFallback = (() => {
+        const t = String(notification.type || '').toLowerCase();
+        if (t.includes('vacc')) return '/vaccinations';
+        if (t.includes('treat') || t.includes('gamot')) return '/treatments';
+        if (t.includes('breed')) return '/breeding';
+        if (t.includes('inv') || t.includes('stock') || t.includes('expir')) return '/inventory';
+        if (t.includes('health') || t.includes('screen')) return '/health-screening';
+        if (t.includes('sale')) return '/sales';
+        return '/daily-alerts';
+      })();
+
       const targetUrl =
         notification.action_url ||
         notification.link ||
-        (notification.animal_id ? `/animals/${notification.animal_id}` : null);
+        (notification.animal_id ? `/animals/${notification.animal_id}` : typeFallback);
 
       if (targetUrl && navigate) {
         navigate(targetUrl);

@@ -35,7 +35,9 @@ export function DailyAlertsPage() {
     unreadCount,
     loading: notificationsLoading,
     handleNotificationClick,
+    markAsRead,
     markAllAsRead,
+    deleteNotification,
     syncAlerts,
   } = useNotifications();
 
@@ -125,13 +127,16 @@ export function DailyAlertsPage() {
     }
   };
 
+  const handleMarkAllRead = async () => {
+    await syncAlerts(rawAlerts);
+    await markAllAsRead();
+  };
+
   const handleAlertClick = (alert: (typeof alertsWithReadState)[0]) => {
     if (alert.matchingNotif) {
       handleNotificationClick(alert.matchingNotif, navigate);
-    } else {
-      if (alert.link) {
-        navigate(alert.link);
-      }
+    } else if (alert.link) {
+      navigate(alert.link);
     }
   };
 
@@ -197,8 +202,8 @@ export function DailyAlertsPage() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={markAllAsRead}
-              disabled={unreadCount === 0}
+              onClick={() => void handleMarkAllRead()}
+              disabled={unreadCount === 0 && alertsWithReadState.every((a) => a.isRead)}
               leftIcon={<CheckCircle2 size={14} />}
             >
               Nabasa Lahat
@@ -400,18 +405,68 @@ export function DailyAlertsPage() {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 12,
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 10,
                         fontSize: 11.5,
                         color: 'var(--color-text-secondary, #94a3b8)',
-                        marginTop: 6,
+                        marginTop: 8,
                       }}
                     >
-                      <span>Takdang Petsa: {alert.dueLabel}</span>
-                      {alert.link && (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--color-primary, #43A047)', fontWeight: 600 }}>
-                          Aksyonan ang paalala <ArrowRight size={12} />
-                        </span>
-                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                        <span>Takdang Petsa: {alert.dueLabel}</span>
+                        {alert.link && (
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--color-primary, #43A047)', fontWeight: 600 }}>
+                            Aksyonan ang paalala <ArrowRight size={12} />
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        {isUnread && alert.matchingNotif && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void markAsRead(alert.matchingNotif!.id);
+                              toast('Minarkahan bilang nabasa.', 'success');
+                            }}
+                            style={{
+                              padding: '4px 9px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(35, 139, 69, 0.35)',
+                              background: 'rgba(35, 139, 69, 0.1)',
+                              color: '#15803d',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Nabasa na
+                          </button>
+                        )}
+                        {alert.matchingNotif && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void deleteNotification(alert.matchingNotif!.id);
+                              toast('Binura ang paalala.', 'info');
+                            }}
+                            style={{
+                              padding: '4px 9px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(239, 68, 68, 0.3)',
+                              background: 'rgba(239, 68, 68, 0.08)',
+                              color: '#dc2626',
+                              fontSize: 11,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Burahin
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -21,13 +21,14 @@ export async function sendPushNotifications(alerts: DailyAlert[]): Promise<void>
     }
   }
 
-  // Filter to critical and warning only (not spammy)
-  const urgentAlerts = alerts.filter((a) => a.priority === 'Critical' || a.priority === 'Warning').slice(0, 5);
+  // Filter to critical and warning first, or fall back to top alerts so "Ipadala" always notifies
+  const urgentAlerts = alerts.filter((a) => a.priority === 'Critical' || a.priority === 'Warning');
+  const toSend = (urgentAlerts.length > 0 ? urgentAlerts : alerts).slice(0, 5);
 
-  urgentAlerts.forEach((alert) => {
+  toSend.forEach((alert) => {
     const options: NotificationOptions = {
-      icon: '/icon-192.png', // Would need favicon in public/
-      badge: '/badge-72.png',
+      icon: '/icons/icon-192.png?v=3',
+      badge: '/icons/favicon-32.png?v=3',
       tag: `daily-alert-${alert.id}`,
       requireInteraction: alert.priority === 'Critical',
       body: alert.description,

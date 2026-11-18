@@ -66,7 +66,10 @@ export function AppHeader({
     notifications,
     unreadCount,
     handleNotificationClick,
+    markAsRead,
     markAllAsRead,
+    deleteNotification,
+    clearAll,
   } = useNotifications();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -349,20 +352,35 @@ export function AppHeader({
                     {unreadCount > 0 ? 'May bagong paalala' : 'Walang bagong paalala'}
                   </span>
                 </div>
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      markAllAsRead();
-                    }}
-                    style={{ fontSize: 11, padding: '4px 10px', display: 'flex', alignItems: 'center', gap: 4, borderRadius: 8 }}
-                  >
-                    <CheckCircle2 size={13} />
-                    I-marka bilang nabasa
-                  </button>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void markAllAsRead();
+                      }}
+                      style={{ fontSize: 11, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4, borderRadius: 8 }}
+                    >
+                      <CheckCircle2 size={13} />
+                      Nabasa lahat
+                    </button>
+                  )}
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn-ghost btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void clearAll();
+                      }}
+                      style={{ fontSize: 11, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4, borderRadius: 8, color: '#dc2626' }}
+                    >
+                      Burahin
+                    </button>
+                  )}
+                </div>
               </div>
               <div style={{ maxHeight: 360, overflowY: 'auto' }}>
                 {notifications.length === 0 && (
@@ -373,8 +391,9 @@ export function AppHeader({
                 {notifications.slice(0, 10).map((n) => {
                   const isUnread = !n.read && !n.is_read;
                   return (
-                    <button
-                      type="button"
+                    <div
+                      role="button"
+                      tabIndex={0}
                       key={n.id}
                       className={`pd-item notif-dropdown-item ${isUnread ? 'notif-item-unread' : 'notif-item-read'}`}
                       style={{
@@ -411,18 +430,50 @@ export function AppHeader({
                           {n.type}
                         </span>
                         {isUnread && (
-                          <span
-                            className="notif-unread-dot"
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: '50%',
-                              background: '#238B45',
-                              flexShrink: 0,
-                              marginLeft: 'auto',
+                          <button
+                            type="button"
+                            title="I-marka bilang nabasa"
+                            aria-label="I-marka bilang nabasa"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void markAsRead(n.id);
                             }}
-                          />
+                            style={{
+                              marginLeft: 'auto',
+                              background: 'rgba(35, 139, 69, 0.12)',
+                              color: '#15803d',
+                              border: 'none',
+                              borderRadius: 6,
+                              padding: '2px 6px',
+                              fontSize: 10,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Nabasa
+                          </button>
                         )}
+                        <button
+                          type="button"
+                          title="Burahin"
+                          aria-label="Burahin ang paalala"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void deleteNotification(n.id);
+                          }}
+                          style={{
+                            marginLeft: isUnread ? 4 : 'auto',
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'var(--color-text-secondary, #64748b)',
+                            padding: 2,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
                       </div>
                       <span
                         style={{
@@ -449,7 +500,7 @@ export function AppHeader({
                           {n.description || n.message}
                         </span>
                       )}
-                    </button>
+                    </div>
                   );
                 })}
               </div>
