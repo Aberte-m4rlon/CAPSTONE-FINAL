@@ -118,13 +118,13 @@ export function StatCard({
     >
       <div className="alpas-stat-header">
         <div className="alpas-stat-info">
-          <span className="alpas-stat-title" style={{ color: '#176B35', fontWeight: 700 }}>
+          <span className="alpas-stat-title" style={{ color: 'var(--alpafarm-text-secondary, #176B35)', fontWeight: 700 }}>
             {displayTitle}
           </span>
           {loading ? (
             <div className="alpas-stat-loading" />
           ) : (
-            <div className="alpas-stat-value" style={{ color: '#238B45', fontWeight: 900 }}>
+            <div className="alpas-stat-value" style={{ color: 'var(--alpafarm-primary, #238B45)', fontWeight: 900 }}>
               {value}
             </div>
           )}
