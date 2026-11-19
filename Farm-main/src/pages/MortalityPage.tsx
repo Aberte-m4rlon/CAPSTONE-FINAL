@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, CalendarDays, RotateCcw } from 'lucide-react';
-import type { MortalityCause, MortalityRecord } from '../types';
+import { AlertTriangle, CalendarDays, Plus, RotateCcw } from 'lucide-react';
+import type { Animal, MortalityCause, MortalityRecord } from '../types';
 import { useFarmData } from '../lib/useFarmData';
 import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { formatDate } from '../lib/analytics';
+import { isAnimalActive } from '../lib/animalLifecycle';
 import { useToast } from '../components/ui/Toast';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FilterDateRange, FilterSearch, FilterSelect, FilterToolbar } from '../components/FilterToolbar';
-import { FormField, Textarea } from '../components/ui/Input';
+import { FormField, Select, Textarea } from '../components/ui/Input';
 import { ConfirmDialog, Modal, ModalBody, ModalFooter, ModalHeader } from '../components/ui/Modal';
+import { MortalityRecordModal } from '../components/domain/animals/MortalityRecordModal';
 import './MortalityPage.css';
 
 const CAUSE_LABELS: Record<MortalityCause, string> = {
@@ -30,7 +32,7 @@ interface MortalityListItem {
 
 export function MortalityPage() {
   const farmData = useFarmData();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -42,6 +44,12 @@ export function MortalityPage() {
   const [correctionReason, setCorrectionReason] = useState('');
   const [confirmCorrection, setConfirmCorrection] = useState(false);
   const [correcting, setCorrecting] = useState(false);
+  const [selectAnimalOpen, setSelectAnimalOpen] = useState(false);
+  const [selectedAnimalId, setSelectedAnimalId] = useState('');
+  const [recordAnimal, setRecordAnimal] = useState<Animal | null>(null);
+
+  const activeAnimals = useMemo(() => farmData.animals.filter(isAnimalActive), [farmData.animals]);
+  const canCorrectAny = role === 'super_admin' || role === 'system_admin';
 
   const activeRecords = useMemo(() => farmData.mortalityRecords.filter((record) => !record.corrected_at), [farmData.mortalityRecords]);
   const records = useMemo<MortalityListItem[]>(() => {
@@ -108,6 +116,16 @@ export function MortalityPage() {
           <h1>Mga Namatay na Hayop</h1>
           <p>Mga naitalang kambing at tupa. Nananatili ang buong kasaysayan ng bawat hayop.</p>
         </div>
+        <Button
+          variant="primary"
+          leftIcon={<Plus size={16} />}
+          onClick={() => {
+            setSelectedAnimalId(activeAnimals[0]?.id ?? '');
+            setSelectAnimalOpen(true);
+          }}
+        >
+          Magtala ng Namatay
+        </Button>
       </header>
 
       <section className="mortality-summary" aria-label="Kabuuang tala ng namatay na hayop">
@@ -147,7 +165,7 @@ export function MortalityPage() {
                       <td>{item.record.recorded_by_name || 'Farm user'}<small>{formatDate(item.record.recorded_at)}</small></td>
                       <td className="mortality-row-actions">
                         {item.animal && <Button size="sm" variant="outline" onClick={() => navigate(`/animals/${item.animal!.id}`)}>Profile</Button>}
-                        {user?.id === item.record.user_id && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
+                        {(user?.id === item.record.user_id || canCorrectAny) && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
                       </td>
                     </tr>
                   ))}
@@ -171,7 +189,7 @@ export function MortalityPage() {
                   </div>
                   <div className="mortality-mobile-actions">
                     {item.animal && <Button size="sm" variant="outline" onClick={() => navigate(`/animals/${item.animal!.id}`)}>Tingnan Profile</Button>}
-                    {user?.id === item.record.user_id && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
+                    {(user?.id === item.record.user_id || canCorrectAny) && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
                   </div>
                 </article>
               ))}
@@ -205,6 +223,53 @@ export function MortalityPage() {
         onCancel={() => setConfirmCorrection(false)}
         onConfirm={saveCorrection}
       />
+
+      {/* ── Animal Selector Modal before MortalityRecordModal ── */}
+      <Modal open={selectAnimalOpen} onClose={() => setSelectAnimalOpen(false)} size="sm">
+        <ModalHeader title="Magtala ng Namatay na Hayop" subtitle="Piliin ang aktibong kambing o tupa na itatala." onClose={() => setSelectAnimalOpen(false)} />
+        <ModalBody>
+          {activeAnimals.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--secondary-text, #58786B)', fontSize: 13.5 }}>
+              Walang aktibong kambing o tupa na maaaring itala.
+            </p>
+          ) : (
+            <FormField label="Piliin ang Alaga" required>
+              <Select
+                value={selectedAnimalId}
+                onChange={(e) => setSelectedAnimalId(e.target.value)}
+                options={activeAnimals.map((a) => ({
+                  value: a.id,
+                  label: `${a.name} (${a.tag_id}${a.eartag_number != null ? ` · Eartag ${a.eartag_number}` : ''}) — ${a.species === 'Sheep' ? 'Tupa' : 'Kambing'}`,
+                }))}
+              />
+            </FormField>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button variant="secondary" onClick={() => setSelectAnimalOpen(false)}>Kanselahin</Button>
+          <Button
+            variant="primary"
+            disabled={!selectedAnimalId || activeAnimals.length === 0}
+            onClick={() => {
+              const target = activeAnimals.find((a) => a.id === selectedAnimalId);
+              if (target) {
+                setSelectAnimalOpen(false);
+                setRecordAnimal(target);
+              }
+            }}
+          >
+            Magpatuloy
+          </Button>
+        </ModalFooter>
+      </Modal>
+
+      {recordAnimal && (
+        <MortalityRecordModal
+          animal={recordAnimal}
+          open={Boolean(recordAnimal)}
+          onClose={() => setRecordAnimal(null)}
+        />
+      )}
     </main>
   );
 }
