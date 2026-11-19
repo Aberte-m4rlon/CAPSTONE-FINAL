@@ -109,6 +109,7 @@ export function AppShell({ children }: AppShellProps) {
           subtitle={pageTitle.subtitle}
           showPageTitle={!pageOwnsTitle}
           onOpenMobileNav={() => setMobileSidebarOpen(true)}
+          onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
           user={user}
           role={role}
           signOut={signOut}
@@ -124,19 +125,16 @@ export function AppShell({ children }: AppShellProps) {
 
         {/* Desktop Footer */}
         <footer className="alpas-desktop-footer">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <img
-              src="/icons/icon-192.png?v=3"
-              alt="ALPAS FARM"
-              style={{ width: 22, height: 22, borderRadius: 6, objectFit: 'contain', display: 'block' }}
-            />
+          <span className="alpas-footer-left">
+            <Leaf size={16} color="#12A849" strokeWidth={2.3} />
             <strong>ALPASFARM</strong>
-            <span style={{ opacity: 0.7 }}>|</span>
+            <span className="alpas-footer-sep">|</span>
             <span>Smart Livestock Management System</span>
           </span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <span className="alpas-footer-right">
+            <span className="alpas-footer-dot" aria-hidden="true" />
             <span>Mas Ligtas na Bukid. Mas Masaganang Bukas.</span>
-            <Leaf size={14} color="#86EFAC" />
+            <Leaf size={16} color="#12A849" strokeWidth={2.3} />
           </span>
         </footer>
       </div>

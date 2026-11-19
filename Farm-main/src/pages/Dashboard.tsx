@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Activity,
   AlertTriangle,
-  BarChart2,
-  Check,
   CheckCircle2,
   ChevronRight,
+  Clock,
+  HeartPulse,
+  Leaf,
+  LineChart,
+  Sprout,
   Syringe,
+  TrendingUp,
 } from 'lucide-react';
 import { useFarmData } from '../lib/useFarmData';
 import { useGateMonitoringSummary } from '../lib/useGateMonitoringSummary';
@@ -17,24 +20,18 @@ import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { GoatIcon } from '../components/layout/GoatIcon';
 import { isAnimalActive } from '../lib/animalLifecycle';
 
-function SheepHeadIcon({ size = 24, color = 'currentColor' }: { size?: number; color?: string }) {
+function GoatSilhouetteDeco() {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke={color}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M7 9.5c-1.8-.3-3.2-1.4-3.5-3 .9-.6 2.1-.6 3.2-.2C7.4 4.9 9.5 4 12 4s4.6.9 5.3 2.3c1.1-.4 2.3-.4 3.2.2-.3 1.6-1.7 2.7-3.5 3" />
-      <path d="M7.5 10.5c-.4 2.5.4 5.2 2 6.8.7.7 1.6 1.2 2.5 1.2s1.8-.5 2.5-1.2c1.6-1.6 2.4-4.3 2-6.8" />
-      <circle cx="9.8" cy="12" r="0.6" fill={color} />
-      <circle cx="14.2" cy="12" r="0.6" fill={color} />
-      <path d="M10.8 15.2l1.2.8 1.2-.8" />
+    <svg className="dash-card-deco-silhouette" viewBox="0 0 120 96" fill="currentColor" aria-hidden="true">
+      <path d="M90 22c4-6 10-9 14-8-2 4-5 8-9 11 4 2 8 6 9 11-4 1-9 0-12-3-2 7-4 14-4 22l2 26h-8l-2-22H48l-3 22h-8l3-26c-4-4-7-10-8-18-3 1-6 1-8-1 2-5 6-9 11-11 6-6 15-8 26-7 10 1 18 0 24-5 2-2 4-3 5-5z" />
+    </svg>
+  );
+}
+
+function SheepSilhouetteDeco() {
+  return (
+    <svg className="dash-card-deco-silhouette" viewBox="0 0 120 96" fill="currentColor" aria-hidden="true">
+      <path d="M36 28c4-7 13-11 23-10 8-4 19-3 26 4 8 2 14 9 14 18 0 8-5 15-12 18v23h-8V62H55v19h-8V61c-8-2-14-8-16-16-5-1-9-5-9-10 0-5 5-9 10-9 1 1 2 2 4 2z" />
     </svg>
   );
 }
@@ -68,13 +65,6 @@ export function Dashboard() {
     ...openGateAlerts.filter((alert) => alert.alert_type === 'movement_observation').map((alert) => alert.animal_id),
   ]);
 
-  const dueSoonCount = activeAnimals.filter(
-    (animal) => animal.vaccination_status === 'Due Soon' || animal.vaccination_status === 'Overdue',
-  ).length;
-  const noVaccineCount = activeAnimals.filter(
-    (animal) => !animal.vaccination_status || animal.vaccination_status === 'None',
-  ).length;
-
   if (farmData.loading) {
     return (
       <div className="farmer-dashboard-loading">
@@ -88,7 +78,9 @@ export function Dashboard() {
       <main className="dash-page">
         <section className="dash-hero-card">
           <div className="dash-hero-content">
-            <h1>Kalagayan ng Bukid</h1>
+            <h1>
+              Kalagayan <span>ng Bukid</span>
+            </h1>
             <p>Tingnan ang katayuan at mga kailangang asikasuhin para sa iyong mga alaga.</p>
           </div>
         </section>
@@ -106,74 +98,91 @@ export function Dashboard() {
     );
   }
 
-  const healthHeadline = attentionAnimalIds.size === 0 ? 'Maayos' : 'Suriin';
-  const healthDetail =
-    attentionAnimalIds.size === 0
-      ? 'Walang kailangang ingatan'
-      : `${attentionAnimalIds.size} kailangang suriin`;
+  const needsCheck = attentionAnimalIds.size > 0;
+  const healthHeadline = needsCheck ? 'Suriin' : 'Maayos';
+  const healthDetail = needsCheck
+    ? `${attentionAnimalIds.size} kailangang suriin`
+    : 'Walang kailangang suriin';
 
   return (
     <main className="dash-page">
-      {/* ── Hero Glass Panel ── */}
+      {/* ── Hero Banner matching Reference Image ── */}
       <section className="dash-hero-card">
         <div className="dash-hero-content">
-          <h1>Kalagayan ng Bukid</h1>
+          <h1>
+            Kalagayan <span>ng Bukid</span>
+            <Sprout size={26} className="dash-hero-sprout" aria-hidden="true" />
+          </h1>
           <p>Tingnan ang katayuan at mga kailangang asikasuhin para sa iyong mga alaga.</p>
           <button
             type="button"
             className="dash-hero-cta"
             onClick={() => navigate('/animals')}
           >
+            <Leaf size={16} strokeWidth={2.4} />
             <span>Kambing at Tupa</span>
-            <ChevronRight size={16} strokeWidth={2.5} />
+            <ChevronRight size={16} strokeWidth={2.6} />
           </button>
         </div>
       </section>
 
-      {/* ── 2-Column Statistics Grid ── */}
+      {/* ── 5 Statistics Cards Grid (2x2 + Full-Width 5th Card) ── */}
       <section className="dash-stats-grid" aria-label="Buod ng Bukid">
-        {/* Card 1: Total Livestock */}
+        {/* Card 1: Livestock Count */}
         <button
           type="button"
           className="dash-stat-card is-green"
           onClick={() => navigate('/animals')}
         >
           <span className="dash-stat-icon">
-            <GoatIcon size={26} color="currentColor" strokeWidth={2} />
+            <GoatIcon size={28} color="currentColor" strokeWidth={2} />
           </span>
           <div className="dash-stat-body">
             <div className="dash-stat-value">{activeAnimals.length}</div>
             <div className="dash-stat-label">Mga alaga sa bukid</div>
             <div className="dash-stat-sub">
-              <BarChart2 size={13} />
+              <TrendingUp size={14} strokeWidth={2.4} />
               <span>Kambing at Tupa</span>
             </div>
           </div>
+          {/* Decorative Ascending Bars */}
+          <svg className="dash-card-deco-bars" viewBox="0 0 96 64" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="42" width="10" height="22" rx="4" />
+            <rect x="24" y="34" width="10" height="30" rx="4" />
+            <rect x="42" y="25" width="10" height="39" rx="4" />
+            <rect x="60" y="16" width="10" height="48" rx="4" />
+            <rect x="78" y="6" width="10" height="58" rx="4" />
+          </svg>
+          <span className="dash-card-arrow" aria-hidden="true">
+            <ChevronRight size={14} strokeWidth={2.8} />
+          </span>
         </button>
 
         {/* Card 2: Health Status */}
         <button
           type="button"
-          className="dash-stat-card is-green"
+          className="dash-stat-card is-orange"
           onClick={() => navigate('/health-screening')}
         >
-          <span
-            className={`dash-health-check ${attentionAnimalIds.size > 0 ? 'is-warn' : ''}`}
-            aria-hidden="true"
-          >
-            {attentionAnimalIds.size === 0 ? <Check size={14} strokeWidth={3} /> : <AlertTriangle size={13} />}
-          </span>
           <span className="dash-stat-icon">
-            <AlertTriangle size={24} strokeWidth={2.1} />
+            <AlertTriangle size={26} strokeWidth={2.2} />
           </span>
           <div className="dash-stat-body">
             <div className="dash-stat-value">{healthHeadline}</div>
             <div className="dash-stat-label">Kalusugan</div>
-            <div className="dash-stat-sub">
-              <CheckCircle2 size={14} color={attentionAnimalIds.size === 0 ? '#16813F' : '#D97706'} />
+            <div className="dash-stat-sub is-orange-sub">
+              {needsCheck ? <Clock size={14} strokeWidth={2.3} /> : <CheckCircle2 size={14} strokeWidth={2.3} />}
               <span>{healthDetail}</span>
             </div>
           </div>
+          {/* Decorative Medical Cross */}
+          <svg className="dash-card-deco-cross" viewBox="0 0 80 80" fill="currentColor" aria-hidden="true">
+            <rect x="28" y="8" width="24" height="64" rx="6" />
+            <rect x="8" y="28" width="64" height="24" rx="6" />
+          </svg>
+          <span className="dash-card-arrow" aria-hidden="true">
+            <ChevronRight size={14} strokeWidth={2.8} />
+          </span>
         </button>
 
         {/* Card 3: Deceased Goats */}
@@ -183,86 +192,61 @@ export function Dashboard() {
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
-            <GoatIcon size={25} color="currentColor" strokeWidth={2} />
+            <HeartPulse size={26} strokeWidth={2.2} />
           </span>
           <div className="dash-stat-body">
             <div className="dash-stat-value">{deceasedGoats}</div>
             <div className="dash-stat-label">Namatay na Kambing</div>
           </div>
+          <GoatSilhouetteDeco />
+          <span className="dash-card-arrow" aria-hidden="true">
+            <ChevronRight size={14} strokeWidth={2.8} />
+          </span>
         </button>
 
         {/* Card 4: Deceased Sheep */}
         <button
           type="button"
-          className="dash-stat-card is-pink"
+          className="dash-stat-card is-purple"
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
-            <SheepHeadIcon size={25} color="currentColor" />
+            <Syringe size={25} strokeWidth={2.2} />
           </span>
           <div className="dash-stat-body">
             <div className="dash-stat-value">{deceasedSheep}</div>
             <div className="dash-stat-label">Namatay na Tupa</div>
           </div>
+          <SheepSilhouetteDeco />
+          <span className="dash-card-arrow" aria-hidden="true">
+            <ChevronRight size={14} strokeWidth={2.8} />
+          </span>
         </button>
 
-        {/* Card 5: Total Mortality (Full-Width) */}
+        {/* Card 5: Total Deaths (Full-Width) */}
         <button
           type="button"
-          className="dash-stat-card is-lavender"
+          className="dash-stat-card is-blue"
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
-            <Activity size={24} strokeWidth={2.2} />
+            <LineChart size={26} strokeWidth={2.2} />
           </span>
           <div className="dash-stat-body">
             <div className="dash-stat-value">{currentMortalityRecords.length}</div>
             <div className="dash-stat-label">Kabuuang namatay</div>
           </div>
-          <ChevronRight size={20} style={{ color: 'var(--alpafarm-text-secondary)', flexShrink: 0 }} />
+          {/* Decorative Flowing Wave */}
+          <svg className="dash-card-deco-wave" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true">
+            <path
+              d="M0 68C95 36 165 82 260 54C355 26 430 14 520 42C560 54 585 40 600 28V90H0V68Z"
+              fill="currentColor"
+            />
+          </svg>
+          <span className="dash-card-arrow" aria-hidden="true">
+            <ChevronRight size={14} strokeWidth={2.8} />
+          </span>
         </button>
-      </section>
-
-      {/* ── Vaccination Glass Panel ── */}
-      <section className="dash-vaccine-card" aria-label="Katayuan ng Bakuna">
-        <div className="dash-vaccine-header">
-          <Syringe size={20} color="#16813F" strokeWidth={2.2} />
-          <span>Katayuan ng Bakuna</span>
-        </div>
-
-        <div className="dash-vaccine-row">
-          <span className="dash-vaccine-label">
-            <span className="dash-vaccine-dot is-orange" />
-            <span>
-              Malapit nang bakunahan{dueSoonCount > 0 ? ` (${dueSoonCount})` : ''}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="dash-vaccine-pill"
-            onClick={() => navigate('/vaccinations')}
-          >
-            <span>Kailangang tingnan</span>
-            <ChevronRight size={14} strokeWidth={2.5} />
-          </button>
-        </div>
-
-        <div className="dash-vaccine-row">
-          <span className="dash-vaccine-label">
-            <span className="dash-vaccine-dot is-green" />
-            <span>
-              Walang tala ng bakuna{noVaccineCount > 0 ? ` (${noVaccineCount})` : ''}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="dash-vaccine-pill"
-            onClick={() => navigate('/vaccinations')}
-          >
-            <span>Kailangang tingnan</span>
-            <ChevronRight size={14} strokeWidth={2.5} />
-          </button>
-        </div>
       </section>
     </main>
   );

@@ -1,4 +1,4 @@
-import { X, ShieldCheck, Headphones, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { X, ShieldCheck, UserCircle2, Leaf } from 'lucide-react';
 import { AlpasLogo } from './AlpasLogo';
 import { GoatIcon } from './GoatIcon';
 import { SidebarItem } from './SidebarItem';
@@ -46,93 +46,44 @@ export function AppSidebar({
       ? 'Farm Worker'
       : 'Super Admin';
 
-  // Desktop and tablet sidebar stays expanded (or collapsible via toggle).
+  // Desktop and tablet sidebar stays expanded (or collapsible via topbar toggle).
   if (!isMobile) {
     return (
       <aside
         className={`alpas-sidebar desktop-sidebar ${collapsed ? 'is-collapsed' : 'expanded'}`}
         aria-label="Main Navigation"
       >
+        {/* Subtle organic leaf wave watermark matching reference image */}
+        <svg
+          className="alpas-sidebar-watermark"
+          viewBox="0 0 280 260"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M280 80C215 110 175 165 165 260H280V80Z"
+            fill="rgba(39, 196, 91, 0.10)"
+          />
+          <path
+            d="M280 155C235 170 205 205 198 260H280V155Z"
+            fill="rgba(255, 255, 255, 0.05)"
+          />
+        </svg>
+
         <div className="alpas-sidebar-inner">
-          {/* ── Top: White ALPAS FARM Brand Header + Collapse Toggle ── */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '4px 6px 12px',
-              borderBottom: '1px solid rgba(255, 255, 255, 0.16)',
-              marginBottom: '4px',
-              textAlign: 'center',
-              gap: '6px',
-              position: 'relative',
-            }}
-          >
-            {onToggleCollapse && (
-              <button
-                type="button"
-                onClick={onToggleCollapse}
-                aria-label={collapsed ? 'Palawakin ang sidebar' : 'Paliitin ang sidebar'}
-                title={collapsed ? 'Palawakin' : 'Paliitin'}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  right: 0,
-                  width: 26,
-                  height: 26,
-                  borderRadius: 8,
-                  border: '1px solid rgba(255, 255, 255, 0.22)',
-                  background: 'rgba(255, 255, 255, 0.10)',
-                  color: '#FFFFFF',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
-              >
-                {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
-              </button>
-            )}
-            <div
-              style={{
-                width: collapsed ? '40px' : '50px',
-                height: collapsed ? '40px' : '50px',
-                borderRadius: '9999px',
-                background: 'rgba(255, 255, 255, 0.96)',
-                border: '2px solid rgba(255, 255, 255, 0.85)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 6px 16px rgba(5, 71, 41, 0.24)',
-                overflow: 'hidden',
-              }}
-            >
-              <GoatIcon size={collapsed ? 22 : 28} color="#075B35" strokeWidth={2.1} />
+          {/* ── Top: ALPAS FARM Brand Header (Goat + Leaf Emblem) ── */}
+          <div className="alpas-sidebar-brand-block">
+            <div className="alpas-sidebar-emblem" aria-hidden="true">
+              <GoatIcon size={collapsed ? 30 : 42} color="#FFFFFF" strokeWidth={1.9} />
+              {!collapsed && (
+                <span className="alpas-sidebar-emblem-leaf">
+                  <Leaf size={18} color="#27C45B" fill="#27C45B" strokeWidth={1.8} />
+                </span>
+              )}
             </div>
             <div className="sidebar-brand-text">
-              <div
-                style={{
-                  color: '#FFFFFF',
-                  fontSize: '16px',
-                  fontWeight: 800,
-                  letterSpacing: '0.06em',
-                  lineHeight: 1.15,
-                }}
-              >
-                ALPAS FARM
-              </div>
-              <div
-                style={{
-                  color: 'rgba(220, 252, 231, 0.88)',
-                  fontSize: '10.5px',
-                  fontWeight: 500,
-                  letterSpacing: '0.02em',
-                  marginTop: '2px',
-                }}
-              >
-                Livestock Management System
-              </div>
+              <div className="alpas-sidebar-brand-title">ALPAS FARM</div>
+              <div className="alpas-sidebar-brand-sub">Livestock Management System</div>
             </div>
           </div>
 
@@ -151,6 +102,7 @@ export function AppSidebar({
                     label={item.label}
                     icon={item.icon}
                     badge={badgeCount}
+                    compact={collapsed}
                     onClick={onClose}
                   />
                 );
@@ -162,33 +114,12 @@ export function AppSidebar({
           <div className="alpas-sidebar-footer">
             <button
               type="button"
+              className="alpas-sidebar-support-btn"
               onClick={onOpenSupport}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '9px',
-                padding: '10px 12px',
-                borderRadius: '14px',
-                border: '1px solid rgba(255, 255, 255, 0.24)',
-                background: 'rgba(255, 255, 255, 0.10)',
-                color: '#FFFFFF',
-                fontSize: '12.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                textAlign: 'left',
-                transition: 'background-color 0.18s ease',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.18)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'rgba(255, 255, 255, 0.10)';
-              }}
+              title="Makipag-ugnay sa Admin"
             >
-              <Headphones size={18} style={{ flexShrink: 0 }} />
-              <span className="sidebar-support-label" style={{ lineHeight: 1.2 }}>Makipag-ugnay sa Admin</span>
+              <UserCircle2 size={19} style={{ flexShrink: 0 }} />
+              <span className="sidebar-support-label">Makipag-ugnay sa Admin</span>
             </button>
           </div>
         </div>

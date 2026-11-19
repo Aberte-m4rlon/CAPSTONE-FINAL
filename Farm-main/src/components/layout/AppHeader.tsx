@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
+  Menu,
+  ChevronDown,
   Moon,
   Sun,
   Search,
@@ -36,6 +38,7 @@ export interface AppHeaderProps {
   subtitle?: string;
   showPageTitle?: boolean;
   onOpenMobileNav?: () => void;
+  onToggleSidebar?: () => void;
   user: any;
   role: string | null;
   signOut: () => Promise<void>;
@@ -52,6 +55,7 @@ export function AppHeader({
   subtitle,
   showPageTitle = true,
   onOpenMobileNav,
+  onToggleSidebar,
   user,
   role,
   signOut,
@@ -258,9 +262,26 @@ export function AppHeader({
   return (
     <div className="topbar-wrapper">
       <header className="topbar">
-        {/* ── 1. Logo Section (Desktop Brand with Divider / Mobile Brand) ── */}
+        {/* ── 0. Desktop Sidebar Toggle / Mobile Drawer Trigger ── */}
+        <button
+          type="button"
+          className="topbar-icon-btn topbar-menu-btn"
+          onClick={() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 768) {
+              onOpenMobileNav?.();
+            } else {
+              onToggleSidebar?.();
+            }
+          }}
+          aria-label="Buksan o isara ang menu"
+          title="Menu"
+        >
+          <Menu size={19} strokeWidth={2.2} />
+        </button>
+
+        {/* ── 1. Logo Section (Mobile Brand) ── */}
         <div className="logo-section">
-          {/* Mobile Header Branding: Official ALPASFARM Logo (Compact, Vertically Centered, No hamburger menu) */}
+          {/* Mobile Header Branding: Official ALPASFARM Logo */}
           <div
             className="topbar-mobile-brand"
             onClick={() => navigate(role === 'super_admin' ? '/super-admin' : '/dashboard')}
@@ -310,19 +331,8 @@ export function AppHeader({
           {renderSearchDropdown()}
         </div>
 
-        {/* ── 4. Actions Section: Theme, Notifications, Profile ── */}
+        {/* ── 4. Actions Section: Notifications | Profile Pill ── */}
         <div className="actions-section topbar-right">
-        {/* Dark Mode Toggle */}
-        <button
-          type="button"
-          className="topbar-icon-btn theme-toggle-btn"
-          onClick={toggleTheme}
-          aria-label={darkMode ? 'Lumipat sa light mode' : 'Lumipat sa dark mode'}
-          title={darkMode ? 'Light mode' : 'Dark mode'}
-        >
-          {darkMode ? <Sun size={19} /> : <Moon size={19} />}
-        </button>
-
         {/* Notifications Dropdown */}
         <div ref={notifRef} style={{ position: 'relative' }}>
           <button
@@ -337,9 +347,7 @@ export function AppHeader({
           >
             <Bell size={19} />
             {unreadCount > 0 && (
-              <span className="notif-badge" aria-hidden="true">
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
+              <span className="notif-badge-dot" aria-hidden="true" />
             )}
           </button>
 
@@ -528,25 +536,31 @@ export function AppHeader({
           )}
         </div>
 
+        <span className="topbar-divider" aria-hidden="true" />
+
         {/* User Profile Menu */}
         <div className="profile-menu" ref={profileRef}>
-          <div
-            className="profile-avatar"
+          <button
+            type="button"
+            className="profile-pill-btn"
             onClick={() => setProfileOpen(!profileOpen)}
-            role="button"
             aria-label="User profile"
+            aria-expanded={profileOpen}
             title={user?.user_metadata?.full_name || user?.email || 'User Profile'}
           >
-            {avatarUrl ? (
-              <img
-                src={avatarUrl}
-                alt="avatar"
-                style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
-              />
-            ) : (
-              <span>{initials}</span>
-            )}
-          </div>
+            <span className="profile-avatar">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt="avatar"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                />
+              ) : (
+                <span>{initials}</span>
+              )}
+            </span>
+            <ChevronDown size={15} strokeWidth={2.3} className="profile-pill-chevron" />
+          </button>
 
           {profileOpen && (
             <div className="profile-dropdown">
@@ -564,6 +578,16 @@ export function AppHeader({
               >
                 <User size={16} />
                 <span>Aking Profile</span>
+              </button>
+              <button
+                type="button"
+                className="pd-item"
+                onClick={() => {
+                  toggleTheme();
+                }}
+              >
+                {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+                <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
               </button>
               <button
                 type="button"
