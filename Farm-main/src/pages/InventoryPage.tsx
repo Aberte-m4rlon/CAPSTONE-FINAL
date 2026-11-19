@@ -1353,19 +1353,15 @@ export function InventoryPage() {
             />
           ) : (
             <>
-            <div className="table-wrap inventory-table-desktop">
-              <table className="data-table">
+            <div className="table-wrap inventory-table-desktop" style={{ overflowX: 'auto' }}>
+              <table className="data-table" style={{ width: '100%', tableLayout: 'auto' }}>
                 <thead>
                   <tr>
                     <th>Gamit</th>
-                    <th>Kategorya</th>
-                    <th>Kasalukuyang Stock</th>
-                    <th>Nagamit Ngayong Buwan</th>
-                    <th>Minimum</th>
+                    <th>Stock</th>
                     <th>Status</th>
-                    <th>Tinatayang Halaga</th>
-                    <th>Petsa ng pag-expire</th>
-                    <th>Mga Aksyon</th>
+                    <th>Halaga / Expire</th>
+                    <th style={{ textAlign: 'right' }}>Mga Aksyon</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1375,31 +1371,33 @@ export function InventoryPage() {
                     const value = Number(i.quantity) * (Number(i.cost) || 0);
                     return (
                       <tr key={i.id}>
-                        <td>
-                          <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--color-text-primary, #0F172A)' }}>
-                            {i.name}
+                        <td style={{ minWidth: 160 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--alpafarm-text, #0F172A)' }}>
+                              {i.name}
+                            </span>
+                            <span
+                              className="badge"
+                              style={{
+                                background: 'var(--alpafarm-surface-soft, #F1F5F9)',
+                                border: '1px solid var(--alpafarm-border, #E2E8F0)',
+                                color: 'var(--alpafarm-text-secondary, #475569)',
+                                fontSize: 10,
+                                padding: '2px 7px',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {i.category}
+                            </span>
                           </div>
                           {i.supplier && (
-                            <div style={{ fontSize: 11, color: 'var(--color-text-secondary, #64748B)' }}>
+                            <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary, #64748B)', marginTop: 2 }}>
                               {i.supplier}
                             </div>
                           )}
                         </td>
-                        <td>
-                          <span
-                            className="badge"
-                            style={{
-                              background: 'var(--color-surface-elevated, #F8FAFC)',
-                              border: '1px solid var(--color-border, #E2E8F0)',
-                              color: 'var(--color-text-secondary, #475569)',
-                              fontSize: 11,
-                            }}
-                          >
-                            {i.category}
-                          </span>
-                        </td>
-                        <td>
-                          <span
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <div
                             style={{
                               fontWeight: 800,
                               fontSize: 14,
@@ -1408,21 +1406,17 @@ export function InventoryPage() {
                                   ? '#EF4444'
                                   : Number(i.quantity) <= Number(i.minimum_stock)
                                   ? '#F59E0B'
-                                  : 'var(--color-text-primary, #0F172A)',
+                                  : 'var(--alpafarm-text, #0F172A)',
                             }}
                           >
                             {Number(i.quantity).toFixed(Number.isInteger(Number(i.quantity)) ? 0 : 1)} {i.unit}
-                          </span>
+                          </div>
+                          <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary, #64748B)', marginTop: 2 }}>
+                            Min: {i.minimum_stock} {i.unit}
+                            {tots.totalConsumed > 0 ? ` · Nagamit: ${tots.totalConsumed.toFixed(Number.isInteger(tots.totalConsumed) ? 0 : 1)} ${i.unit}` : ''}
+                          </div>
                         </td>
-                        <td style={{ fontSize: 12, color: tots.totalConsumed > 0 ? '#EF4444' : 'var(--color-text-secondary, #64748B)' }}>
-                          {tots.totalConsumed > 0
-                            ? `${tots.totalConsumed.toFixed(Number.isInteger(tots.totalConsumed) ? 0 : 1)} ${i.unit}`
-                            : '—'}
-                        </td>
-                        <td style={{ fontSize: 12, color: 'var(--color-text-secondary, #64748B)' }}>
-                          {i.minimum_stock} {i.unit}
-                        </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <span
                             className={`badge badge-${
                               s.color === 'green'
@@ -1433,70 +1427,55 @@ export function InventoryPage() {
                                 ? 'red'
                                 : 'gray'
                             }`}
+                            style={{ whiteSpace: 'nowrap' }}
                           >
                             {farmerInventoryStatus(s)}
                           </span>
                         </td>
-                        <td style={{ fontSize: 12, fontWeight: 700 }}>
-                          {value > 0 ? `₱${value.toLocaleString('en-PH', { maximumFractionDigits: 0 })}` : '—'}
-                        </td>
-                        <td style={{ fontSize: 12, color: 'var(--color-text-secondary, #64748B)' }}>
-                          {formatDate(i.expiry_date)}
+                        <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--alpafarm-text, #0F172A)' }}>
+                            {value > 0 ? `₱${value.toLocaleString('en-PH', { maximumFractionDigits: 0 })}` : '—'}
+                          </div>
+                          {i.expiry_date && (
+                            <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary, #64748B)', marginTop: 2 }}>
+                              Exp: {formatDate(i.expiry_date)}
+                            </div>
+                          )}
                         </td>
                         <td>
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => openConsume(i)}
-                              title="Itala ang nagamit (Gamitin)"
-                              style={{ color: '#EF4444' }}
-                            >
-                              <TrendingDown size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => openStockIn(i)}
-                              title="Dagdagan ang stock"
-                              style={{ color: '#16A34A' }}
-                            >
-                              <TrendingUp size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => openRemove(i)}
-                              title="Tapon / Bawas (Spoilage)"
-                              style={{ color: '#F59E0B' }}
-                            >
-                              <PackageX size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => openHistory(i)}
-                              title="Kasaysayan ng stock"
-                            >
-                              <History size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => openEdit(i)}
-                              title="I-edit"
-                            >
-                              <Pencil size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => setConfirmDelete(i)}
-                              style={{ color: '#EF4444' }}
-                              title="I-archive"
-                            >
-                              <Archive size={14} />
-                            </button>
+                          <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 5 }}>
+                            {[
+                              { fn: () => openConsume(i), title: 'Itala ang nagamit (Gamitin)', color: '#EF4444', bg: 'rgba(239,68,68,0.1)', icon: <TrendingDown size={15} /> },
+                              { fn: () => openStockIn(i), title: 'Dagdagan ang stock', color: '#16A34A', bg: 'rgba(22,163,74,0.12)', icon: <TrendingUp size={15} /> },
+                              { fn: () => openRemove(i), title: 'Tapon / Bawas (Spoilage)', color: '#D97706', bg: 'rgba(245,158,11,0.12)', icon: <PackageX size={15} /> },
+                              { fn: () => openHistory(i), title: 'Kasaysayan ng stock', color: 'var(--alpafarm-text, #334155)', bg: 'var(--alpafarm-surface-soft, rgba(15,23,42,0.06))', icon: <History size={15} /> },
+                              { fn: () => openEdit(i), title: 'I-edit', color: 'var(--alpafarm-text, #334155)', bg: 'var(--alpafarm-surface-soft, rgba(15,23,42,0.06))', icon: <Pencil size={15} /> },
+                              { fn: () => setConfirmDelete(i), title: 'I-archive', color: '#EF4444', bg: 'rgba(239,68,68,0.1)', icon: <Archive size={15} /> },
+                            ].map((act, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={act.fn}
+                                title={act.title}
+                                aria-label={act.title}
+                                style={{
+                                  width: 30,
+                                  height: 30,
+                                  padding: 0,
+                                  border: 'none',
+                                  borderRadius: 8,
+                                  background: act.bg,
+                                  color: act.color,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {act.icon}
+                              </button>
+                            ))}
                           </div>
                         </td>
                       </tr>
