@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export interface UserSessionPayload {
   sub: string; // user id
@@ -108,5 +108,90 @@ export function verifyJwtToken(token: string): UserSessionPayload | null {
     return payload;
   } catch {
     return null;
+  }
+}
+
+const CAPTCHA_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const USED_CAPTCHA_NONCES = new Map<string, number>();
+
+function pruneUsedCaptchas(nowSec: number): void {
+  if (USED_CAPTCHA_NONCES.size < 2000) return;
+  for (const [nonce, exp] of USED_CAPTCHA_NONCES) {
+    if (exp < nowSec) USED_CAPTCHA_NONCES.delete(nonce);
+  }
+}
+
+/**
+ * Generate a stateless HMAC-signed SVG CAPTCHA challenge (5-minute TTL).
+ */
+export function generateCaptchaChallenge(): { captchaToken: string; svg: string } {
+  const code = Array.from({ length: 5 }, () => CAPTCHA_ALPHABET[randomInt(0, CAPTCHA_ALPHABET.length)]).join('');
+  const nonce = randomBytes(12).toString('hex');
+  const exp = Math.floor(Date.now() / 1000) + 5 * 60;
+  const answerHash = createHash('sha256').update(`${nonce}:${code}`).digest('hex');
+
+  const payload = Buffer.from(JSON.stringify({ nonce, hash: answerHash, exp })).toString('base64url');
+  const sig = createHmac('sha256', getJwtSecret()).update(payload).digest('base64url');
+  const captchaToken = `${payload}.${sig}`;
+
+  const charsSvg = code
+    .split('')
+    .map((ch, i) => {
+      const x = 18 + i * 28 + randomInt(-2, 3);
+      const y = 32 + randomInt(-4, 5);
+      const rot = randomInt(-16, 17);
+      return `<text x="${x}" y="${y}" transform="rotate(${rot} ${x} ${y})" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#08783F">${ch}</text>`;
+    })
+    .join('');
+
+  const linesSvg = Array.from({ length: 4 }, () => {
+    const x1 = randomInt(4, 30);
+    const y1 = randomInt(6, 42);
+    const x2 = randomInt(120, 158);
+    const y2 = randomInt(6, 42);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(8,120,63,0.28)" stroke-width="1.5" />`;
+  }).join('');
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="164" height="46" viewBox="0 0 164 46"><rect width="164" height="46" rx="12" fill="#F0FDF4"/>${linesSvg}${charsSvg}</svg>`;
+  return { captchaToken, svg };
+}
+
+/**
+ * Verify and consume a signed CAPTCHA token against the user's answer.
+ */
+export function verifyCaptchaChallenge(captchaToken: unknown, userAnswer: unknown): boolean {
+  try {
+    if (typeof captchaToken !== 'string' || typeof userAnswer !== 'string') return false;
+    const parts = captchaToken.split('.');
+    if (parts.length !== 2) return false;
+    const [payloadB64, sig] = parts;
+
+    const expectedSig = createHmac('sha256', getJwtSecret()).update(payloadB64).digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return false;
+
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+      nonce?: string;
+      hash?: string;
+      exp?: number;
+    };
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!parsed.nonce || !parsed.hash || !parsed.exp || parsed.exp < nowSec) return false;
+
+    pruneUsedCaptchas(nowSec);
+    if (USED_CAPTCHA_NONCES.has(parsed.nonce)) return false;
+
+    const normalized = userAnswer.trim().toUpperCase().replace(/\s+/g, '');
+    if (!normalized) return false;
+    const actualHash = createHash('sha256').update(`${parsed.nonce}:${normalized}`).digest('hex');
+    const aBuf = Buffer.from(actualHash, 'hex');
+    const bBuf = Buffer.from(parsed.hash, 'hex');
+    if (aBuf.length !== bBuf.length || !timingSafeEqual(aBuf, bBuf)) return false;
+
+    USED_CAPTCHA_NONCES.set(parsed.nonce, parsed.exp);
+    return true;
+  } catch {
+    return false;
   }
 }

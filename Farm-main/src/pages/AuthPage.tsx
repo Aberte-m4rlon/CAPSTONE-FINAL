@@ -5,6 +5,7 @@ import { useToast } from '../components/ui/Toast';
 import { AlpasFarmLogo } from '../components/common/AlpasFarmLogo';
 import { HelpSupportModal } from '../components/auth/HelpSupportModal';
 import { PrivacyTermsModal } from '../components/auth/PrivacyTermsModal';
+import { SecurityCaptcha, verifyCaptchaOnServer, type CaptchaValue } from '../components/auth/SecurityCaptcha';
 import {
   Eye, EyeOff, User, Lock, ArrowRight, AlertCircle,
   Mail, CheckCircle2, UserPlus, LogIn, ArrowLeft
@@ -137,6 +138,8 @@ export function AuthPage() {
   const [suShowPw, setSuShowPw] = useState(false);
   const [suShowConfirmPw, setSuShowConfirmPw] = useState(false);
   const [suTerms, setSuTerms] = useState(false);
+  const [captcha, setCaptcha] = useState<CaptchaValue>({ token: '', answer: '' });
+  const [captchaRefreshKey, setCaptchaRefreshKey] = useState(0);
 
   const pwStr = passwordStrength(suPassword);
 
@@ -154,6 +157,7 @@ export function AuthPage() {
   const switchView = (v: View) => {
     setView(v);
     setError(null);
+    setCaptchaRefreshKey((k) => k + 1);
     if (v === 'signup') {
       window.history.replaceState(null, '', '/register');
     } else if (v === 'forgot') {
@@ -211,14 +215,26 @@ export function AuthPage() {
       setError('Pakilagay ang iyong password.');
       return;
     }
+    if (!captcha.answer.trim()) {
+      setError('Pakilagay ang Security CAPTCHA code.');
+      return;
+    }
 
     setError(null);
     setLoading(true);
+    const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
+    if (captchaErr) {
+      setLoading(false);
+      setError(captchaErr);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
     const { error: err } = await signIn(email, siPassword);
     setLoading(false);
 
     if (err) {
       setError(err);
+      setCaptchaRefreshKey((k) => k + 1);
       return;
     }
 
@@ -252,14 +268,26 @@ export function AuthPage() {
       setError('Pakilagay ang wastong email address.');
       return;
     }
+    if (!captcha.answer.trim()) {
+      setError('Pakilagay ang Security CAPTCHA code.');
+      return;
+    }
 
     setError(null);
     setLoading(true);
+    const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
+    if (captchaErr) {
+      setLoading(false);
+      setError(captchaErr);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
     const res = await resetPassword(email);
     setLoading(false);
 
     if (res.error) {
       setError(res.error);
+      setCaptchaRefreshKey((k) => k + 1);
       return;
     }
 
@@ -282,8 +310,16 @@ export function AuthPage() {
     if (suPassword.length < 8) { setError('Ang password ay dapat may hindi bababa sa 8 karakter.'); return; }
     if (suPassword !== suConfirmPw) { setError('Hindi magkatugma ang kumpirmasyon ng password.'); return; }
     if (!suTerms) { setError('Dapat sumang-ayon sa Mga Tuntunin at Patakaran sa Privacy upang gumawa ng account.'); return; }
+    if (!captcha.answer.trim()) { setError('Pakilagay ang Security CAPTCHA code.'); return; }
 
     setLoading(true);
+    const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
+    if (captchaErr) {
+      setLoading(false);
+      setError(captchaErr);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
     const { error: err } = await signUp({
       email,
       password: suPassword,
@@ -293,6 +329,7 @@ export function AuthPage() {
 
     if (err) {
       setError(err);
+      setCaptchaRefreshKey((k) => k + 1);
       return;
     }
 
@@ -487,6 +524,8 @@ export function AuthPage() {
                   }}
                 />
               </Field>
+
+              <SecurityCaptcha refreshKey={captchaRefreshKey} disabled={loading} onChange={setCaptcha} />
 
               <button
                 type="submit"
@@ -850,6 +889,8 @@ export function AuthPage() {
                   </button>
                 </div>
               </div>
+
+              <SecurityCaptcha refreshKey={captchaRefreshKey} disabled={loading} onChange={setCaptcha} />
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {/* Primary Pill Button */}
@@ -1285,6 +1326,8 @@ export function AuthPage() {
                   </button>.
                 </span>
               </label>
+
+              <SecurityCaptcha refreshKey={captchaRefreshKey} disabled={loading} onChange={setCaptcha} />
 
               {/* Pill Submit Button */}
               <button

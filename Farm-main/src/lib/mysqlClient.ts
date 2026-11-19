@@ -307,12 +307,18 @@ export const mysqlAuth = {
     return { data: { user: session.user }, error: null };
   },
 
-  async signInWithPassword({ email, password }: { email: string; password: string }): Promise<{ data: { user: any; session: any }; error: any }> {
+  async signInWithPassword({ email, password, options }: { email: string; password: string; options?: any }): Promise<{ data: { user: any; session: any }; error: any }> {
     try {
       const response = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'login', email, password }),
+        body: JSON.stringify({
+          action: 'login',
+          email,
+          password,
+          captchaToken: options?.captchaToken,
+          captchaAnswer: options?.captchaAnswer,
+        }),
       });
 
       const body = await response.json();
@@ -346,6 +352,8 @@ export const mysqlAuth = {
           password,
           fullName: options?.data?.full_name || options?.data?.fullName,
           phone: options?.data?.phone,
+          captchaToken: options?.captchaToken,
+          captchaAnswer: options?.captchaAnswer,
         }),
       });
 
