@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { AlertCircle, CalendarDays, Heart, ShieldCheck } from 'lucide-react';
-import { AlpasFarmLogo } from '../components/common/AlpasFarmLogo';
+import {
+  AlertCircle,
+  CalendarDays,
+  Dna,
+  Heart,
+  Leaf,
+  Palette,
+  PawPrint,
+  QrCode,
+  ShieldCheck,
+  Tag,
+} from 'lucide-react';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 
 interface PublicAnimalData {
@@ -84,73 +94,336 @@ export function PublicAnimalPage() {
     return () => controller.abort();
   }, [token]);
 
+  const statusKey = String(animal?.current_status ?? '').trim().toLowerCase();
+  const isDeceased = statusKey === 'deceased';
+  const isSold = statusKey === 'sold';
+  const statusPalette = isDeceased
+    ? { bg: 'rgba(255, 235, 238, 0.90)', color: '#E53945', border: 'rgba(229, 57, 69, 0.28)' }
+    : isSold
+    ? { bg: 'rgba(227, 242, 253, 0.90)', color: '#1976D2', border: 'rgba(33, 150, 243, 0.28)' }
+    : { bg: 'rgba(232, 248, 232, 0.92)', color: '#08783F', border: 'rgba(8, 120, 63, 0.24)' };
+
   return (
-    <main style={{ minHeight: '100vh', padding: '24px 16px 40px', background: 'transparent', color: 'var(--alpafarm-text, #24372C)' }}>
-      <div style={{ width: '100%', maxWidth: 560, margin: '0 auto' }}>
-        <header style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-          <AlpasFarmLogo size="sm" variant="emblem" style={{ width: 34, height: 34 }} />
-          <strong style={{ letterSpacing: '.06em', color: '#16813F' }}>ALPASFARM</strong>
+    <main
+      style={{
+        minHeight: '100dvh',
+        padding: '20px 14px 36px',
+        background: 'transparent',
+        color: 'var(--primary-text, #123E2C)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 640, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* ── Floating Glass Brand Header ── */}
+        <header
+          className="glass-medium"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            padding: '10px 16px',
+            borderRadius: 20,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <img
+              src="/icons/icon-192.png?v=3"
+              alt="ALPAS FARM"
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 11,
+                objectFit: 'cover',
+                border: '1px solid rgba(255, 255, 255, 0.85)',
+                boxShadow: '0 4px 12px rgba(0, 60, 35, 0.14)',
+                flexShrink: 0,
+              }}
+            />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '0.04em', color: '#004B32', lineHeight: 1.1 }}>
+                ALPAS FARM
+              </div>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--secondary-text, #58786B)' }}>
+                Digital Livestock Passport
+              </div>
+            </div>
+          </div>
+
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 11px',
+              borderRadius: 9999,
+              background: 'rgba(232, 248, 232, 0.88)',
+              border: '1px solid rgba(8, 120, 63, 0.22)',
+              color: '#08783F',
+              fontSize: 11.5,
+              fontWeight: 700,
+              flexShrink: 0,
+            }}
+          >
+            <QrCode size={13} />
+            <span>QR Verified</span>
+          </span>
         </header>
 
         {loading ? (
-          <section aria-live="polite" style={{ minHeight: 240, display: 'grid', placeItems: 'center', background: 'var(--glass-surface-elevated, rgba(255,255,255,0.82))', backdropFilter: 'blur(18px)', borderRadius: 20, border: '1px solid var(--alpafarm-border, rgba(255,255,255,0.82))' }}>
-            <LoadingSpinner />
+          <section
+            aria-live="polite"
+            className="glass-medium"
+            style={{
+              minHeight: 260,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: 26,
+            }}
+          >
+            <LoadingSpinner text="Kinukuha ang impormasyon ng alaga..." />
           </section>
         ) : error ? (
-          <section role="alert" style={{ padding: 28, textAlign: 'center', background: 'var(--glass-surface-elevated, rgba(255,255,255,0.82))', backdropFilter: 'blur(18px)', borderRadius: 20, border: '1px solid var(--alpafarm-border, rgba(255,255,255,0.82))' }}>
-            <AlertCircle size={36} color="#b42318" style={{ margin: '0 auto 12px' }} />
-            <h1 style={{ margin: '0 0 8px', fontSize: 21 }}>Hindi mabuksan ang profile</h1>
-            <p style={{ margin: 0, color: '#59665d', lineHeight: 1.55 }}>{error}</p>
+          <section
+            role="alert"
+            className="glass-strong"
+            style={{
+              padding: '32px 24px',
+              textAlign: 'center',
+              borderRadius: 26,
+            }}
+          >
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: '9999px',
+                background: 'rgba(255, 235, 238, 0.90)',
+                color: '#E53945',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <AlertCircle size={28} />
+            </div>
+            <h1 style={{ margin: '0 0 8px', fontSize: 21, fontWeight: 800, color: 'var(--primary-text, #123E2C)' }}>
+              Hindi mabuksan ang profile
+            </h1>
+            <p style={{ margin: 0, color: 'var(--secondary-text, #58786B)', lineHeight: 1.55, fontSize: 14 }}>
+              {error}
+            </p>
           </section>
         ) : animal ? (
-          <article style={{ overflow: 'hidden', background: 'var(--glass-surface-elevated, rgba(255,255,255,0.84))', backdropFilter: 'blur(18px)', borderRadius: 22, border: '1px solid var(--alpafarm-border, rgba(255,255,255,0.82))', boxShadow: '0 14px 36px rgba(18, 79, 50, .14)' }}>
-            {animal.photo_url ? (
-              <img src={animal.photo_url} alt={`${speciesLabel(animal.species)} na si ${animal.name}`} style={{ width: '100%', maxHeight: 330, objectFit: 'cover', display: 'block', background: '#edf3ef' }} />
-            ) : (
-              <div aria-hidden="true" style={{ height: 130, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg,#e5f1e8,#f5f8f6)', color: '#176b39', fontSize: 18, fontWeight: 700 }}>
-                {speciesLabel(animal.species)}
-              </div>
-            )}
-            <div style={{ padding: '22px clamp(18px,5vw,30px) 28px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#176b39', fontSize: 13, fontWeight: 700 }}>
-                <ShieldCheck size={17} /> Pampublikong profile ng hayop
-              </div>
-              <h1 style={{ margin: '9px 0 4px', fontSize: 'clamp(25px,7vw,34px)', lineHeight: 1.15 }}>{animal.name}</h1>
-              <p style={{ margin: 0, color: '#5f6b63' }}>{speciesLabel(animal.species)} · Eartag {animal.tag_id}</p>
+          <article
+            className="glass-medium"
+            style={{
+              overflow: 'hidden',
+              borderRadius: 28,
+            }}
+          >
+            {/* ── Top Scenic / Photo Header ── */}
+            <div
+              style={{
+                position: 'relative',
+                minHeight: animal.photo_url ? 230 : 148,
+                backgroundImage: animal.photo_url
+                  ? `linear-gradient(180deg, rgba(0, 40, 24, 0.08) 0%, rgba(18, 62, 44, 0.58) 100%), url(${animal.photo_url})`
+                  : `linear-gradient(135deg, rgba(232, 248, 232, 0.52) 0%, rgba(189, 232, 255, 0.35) 100%), url('/hero-pasture.jpg')`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                display: 'flex',
+                alignItems: 'flex-end',
+                padding: '18px clamp(18px, 4vw, 28px)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', minWidth: 0 }}>
+                <div
+                  style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 20,
+                    background: 'linear-gradient(135deg, #08783F 0%, #19B957 100%)',
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 28,
+                    fontWeight: 800,
+                    border: '2px solid rgba(255, 255, 255, 0.85)',
+                    boxShadow: '0 10px 24px rgba(0, 48, 28, 0.25)',
+                    flexShrink: 0,
+                  }}
+                >
+                  {animal.name[0]?.toUpperCase() || 'A'}
+                </div>
 
-              <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(135px,1fr))', gap: 10, margin: '22px 0 0' }}>
-                <div style={{ padding: 14, background: '#f5f8f6', borderRadius: 13 }}>
-                  <dt style={{ color: '#66736a', fontSize: 12 }}>Lahi</dt>
-                  <dd style={{ margin: '5px 0 0', fontWeight: 650 }}>{animal.breed || 'Walang tala'}</dd>
+                <div
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    background: 'rgba(255, 255, 255, 0.78)',
+                    backdropFilter: 'blur(14px)',
+                    WebkitBackdropFilter: 'blur(14px)',
+                    border: '1px solid rgba(255, 255, 255, 0.85)',
+                    borderRadius: 18,
+                    padding: '10px 14px',
+                    boxShadow: '0 8px 20px rgba(0, 60, 35, 0.12)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <h1
+                      style={{
+                        margin: 0,
+                        fontSize: 'clamp(1.25rem, 4vw, 1.65rem)',
+                        fontWeight: 800,
+                        color: '#123E2C',
+                        lineHeight: 1.15,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {animal.name}
+                    </h1>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '3px 10px',
+                        borderRadius: 9999,
+                        background: statusPalette.bg,
+                        color: statusPalette.color,
+                        border: `1px solid ${statusPalette.border}`,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: statusPalette.color }} />
+                      {statusLabel(animal.current_status)}
+                    </span>
+                  </div>
+                  <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 650, color: '#58786B', display: 'flex', flexWrap: 'wrap', gap: '4px 8px' }}>
+                    <span style={{ color: '#08783F', fontWeight: 700 }}>Eartag {animal.tag_id}</span>
+                    <span>•</span>
+                    <span>{speciesLabel(animal.species)}</span>
+                  </div>
                 </div>
-                <div style={{ padding: 14, background: '#f5f8f6', borderRadius: 13 }}>
-                  <dt style={{ color: '#66736a', fontSize: 12 }}>Kasarian</dt>
-                  <dd style={{ margin: '5px 0 0', fontWeight: 650 }}>{sexLabel(animal.sex)}</dd>
+              </div>
+            </div>
+
+            {/* ── Body: Frosted Detail Cards ── */}
+            <div style={{ padding: '20px clamp(16px, 4vw, 26px) 24px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#08783F', fontSize: 12.5, fontWeight: 700, marginBottom: 14 }}>
+                <ShieldCheck size={16} />
+                <span>Pampublikong Profile ng Hayop</span>
+              </div>
+
+              <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 10, margin: 0 }}>
+                <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#E8F8E8', color: '#08783F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <PawPrint size={18} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Uri</dt>
+                    <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{speciesLabel(animal.species)}</dd>
+                  </div>
                 </div>
-                <div style={{ padding: 14, background: '#f5f8f6', borderRadius: 13 }}>
-                  <dt style={{ color: '#66736a', fontSize: 12 }}>Kasalukuyang katayuan</dt>
-                  <dd style={{ margin: '5px 0 0', fontWeight: 750, color: String(animal.current_status ?? '').toLowerCase() === 'deceased' ? '#9f2d25' : undefined }}>{statusLabel(animal.current_status)}</dd>
+
+                <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#E3F2FD', color: '#2196F3', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Dna size={18} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Lahi</dt>
+                    <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{animal.breed || 'Walang tala'}</dd>
+                  </div>
                 </div>
+
+                <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#F3E8FF', color: '#8054E8', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Tag size={17} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Kasarian</dt>
+                    <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{sexLabel(animal.sex)}</dd>
+                  </div>
+                </div>
+
                 {animal.date_of_birth && (
-                  <div style={{ padding: 14, background: '#f5f8f6', borderRadius: 13 }}>
-                    <dt style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#66736a', fontSize: 12 }}><CalendarDays size={14} /> Petsa ng kapanganakan</dt>
-                    <dd style={{ margin: '5px 0 0', fontWeight: 650 }}>{formatDate(animal.date_of_birth)}</dd>
+                  <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#FFF3E0', color: '#F57C00', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <CalendarDays size={17} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Kapanganakan</dt>
+                      <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 13.5 }}>{formatDate(animal.date_of_birth)}</dd>
+                    </div>
                   </div>
                 )}
+
                 {/female|inahin|babae/i.test(animal.sex) && (
-                  <div style={{ padding: 14, background: '#f5f8f6', borderRadius: 13 }}>
-                    <dt style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#66736a', fontSize: 12 }}><Heart size={14} /> Bilang ng panganganak</dt>
-                    <dd style={{ margin: '5px 0 0', fontWeight: 650 }}>{animal.birth_count}</dd>
+                  <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#FFEBEE', color: '#E53945', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Heart size={17} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Panganganak</dt>
+                      <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{animal.birth_count} beses</dd>
+                    </div>
                   </div>
                 )}
               </dl>
-              {animal.color_markings && <p style={{ margin: '16px 0 0', color: '#59665d', fontSize: 14 }}>Kulay / marka: {animal.color_markings}</p>}
+
+              {animal.color_markings && (
+                <div
+                  className="glass-light"
+                  style={{
+                    marginTop: 10,
+                    padding: '12px 15px',
+                    borderRadius: 16,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    fontSize: 13.5,
+                    color: 'var(--primary-text, #123E2C)',
+                  }}
+                >
+                  <Palette size={16} color="#08783F" style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong style={{ color: 'var(--secondary-text, #58786B)', fontWeight: 600 }}>Kulay / Marka: </strong>
+                    {animal.color_markings}
+                  </span>
+                </div>
+              )}
             </div>
           </article>
         ) : null}
 
-        <footer style={{ marginTop: 18, textAlign: 'center', color: '#738077', fontSize: 12 }}>
-          Ipinapakita lamang ang impormasyong itinakdang pampubliko ng may-ari.
+        {/* ── Frosted Footer ── */}
+        <footer
+          className="glass-light"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 18,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+            fontSize: 12,
+            color: 'var(--secondary-text, #58786B)',
+          }}
+        >
+          <span>Ipinapakita lamang ang impormasyong itinakdang pampubliko ng may-ari.</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600, color: '#08783F' }}>
+            <Leaf size={13} />
+            <span>ALPASFARM</span>
+          </span>
         </footer>
       </div>
     </main>
