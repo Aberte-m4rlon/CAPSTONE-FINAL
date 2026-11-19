@@ -25,7 +25,7 @@ from runtime_lock import GatewayProcessLock
 
 
 ROOT = Path(__file__).resolve().parent
-load_dotenv(os.getenv("CAMERA_GATEWAY_ENV_FILE", str(ROOT / ".env")))
+load_dotenv(os.getenv("CAMERA_GATEWAY_ENV_FILE", str(ROOT / ".env")), override=True)
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
 
 def configure_logging() -> None:
