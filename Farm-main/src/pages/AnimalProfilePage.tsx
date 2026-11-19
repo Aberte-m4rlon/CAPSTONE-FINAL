@@ -17,12 +17,15 @@ import {
 import { Line } from 'react-chartjs-2';
 import {
   ArrowLeft,
+  ArrowRight,
+  BarChart2,
   CheckCircle2,
   QrCode,
   Camera,
   Pencil,
   Archive,
   Plus,
+  PawPrint,
   Heart,
   Scale,
   Syringe,
@@ -170,24 +173,19 @@ function GlassCard({
 }: { children: React.ReactNode; style?: React.CSSProperties; gridSpan?: number }) {
   return (
     <div style={{
-      background: 'var(--glass-surface)',
-      backdropFilter: 'var(--glass-blur)',
-      WebkitBackdropFilter: 'var(--glass-blur)',
+      background: 'var(--glass-white)',
+      backdropFilter: 'blur(18px) saturate(140%)',
+      WebkitBackdropFilter: 'blur(18px) saturate(140%)',
       border: '1px solid var(--glass-border)',
-      borderRadius: 'var(--radius)',
-      boxShadow: 'var(--shadow)',
-      padding: '20px 22px',
+      borderRadius: 24,
+      boxShadow: '0 8px 28px rgba(0, 60, 35, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.72)',
+      padding: '20px 24px',
       position: 'relative' as const,
       overflow: 'hidden',
       minWidth: 0,
       gridColumn: gridSpan ? `span ${gridSpan}` : undefined,
       ...style,
     }}>
-      {/* Specular highlight */}
-      <div style={{
-        position: 'absolute', top: 0, left: 0, right: 0, height: 1,
-        background: 'var(--glass-border-specular)', pointerEvents: 'none',
-      }} />
       {children}
     </div>
   );
@@ -844,10 +842,10 @@ export function AnimalProfilePage() {
 
   // Keep the animal profile focused; group secondary history inside Records.
   const tabs = [
-    { key: 'overview', label: 'Overview' },
-    { key: 'camera', label: 'Camera' },
-    { key: 'health', label: 'Health' },
-    { key: 'records', label: 'Records' },
+    { key: 'overview', label: 'Overview', icon: BarChart2 },
+    { key: 'camera', label: 'Camera', icon: Camera },
+    { key: 'health', label: 'Health', icon: Heart },
+    { key: 'records', label: 'Records', icon: History },
   ] as const;
 
 
@@ -865,83 +863,55 @@ export function AnimalProfilePage() {
         {/* ── Back button ── */}
         <button
           onClick={() => navigate('/animals')}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            background: 'var(--alpafarm-surface)', border: '1px solid var(--alpafarm-border)',
-            borderRadius: 9999, padding: '6px 14px',
-            fontSize: 12.5, fontWeight: 650, color: 'var(--alpafarm-text-secondary)',
-            cursor: 'pointer', marginBottom: 10, transition: 'all 0.2s',
-            backdropFilter: 'blur(12px)',
-          }}
+          className="ap-back-pill"
         >
           <ArrowLeft size={14} /> Bumalik sa Kambing at Tupa
         </button>
 
-        {/* ── Animal Header (Identity + Record Status) ── */}
-        <div style={{
-          background: 'var(--alpafarm-surface)',
-          backdropFilter: 'blur(18px) saturate(140%)',
-          WebkitBackdropFilter: 'blur(18px) saturate(140%)',
-          border: '1px solid var(--alpafarm-border)',
-          borderRadius: 20,
-          boxShadow: 'var(--alpafarm-shadow-card)',
-          padding: '16px 18px',
-          marginBottom: 12,
-          position: 'relative' as const,
-          overflow: showMoreActions ? 'visible' : 'hidden',
-          zIndex: showMoreActions ? 40 : undefined,
-        }}>
-          {/* Specular top line */}
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1, background: 'var(--glass-border-specular)' }} />
+        {/* ── Animal Profile Hero (Reference Glass + Pasture Mask) ── */}
+        <div
+          className="ap-hero-glass"
+          style={{
+            overflow: showMoreActions ? 'visible' : 'hidden',
+            zIndex: showMoreActions ? 40 : undefined,
+          }}
+        >
+          {/* Blended Pasture Image on Right */}
+          <div className="ap-hero-pasture-bg" aria-hidden="true" />
 
-          <div style={{
-            display: 'flex', alignItems: 'flex-start', gap: 'clamp(14px,2.5vw,24px)',
-            flexWrap: 'wrap' as const, width: '100%', minWidth: 0,
-          }}>
+          <div className="ap-hero-inner">
             {/* Animal photo, falling back to an initial only when no photo is saved */}
             {animal.photo_url ? (
               <img
                 src={animal.photo_url}
                 alt={`${animal.name} (${animal.tag_id})`}
-                style={{ width: 'clamp(64px,10vw,96px)', height: 'clamp(64px,10vw,96px)', borderRadius: 16, objectFit: 'cover', flexShrink: 0, border: '1px solid var(--border)', background: 'var(--surface)' }}
+                className="ap-hero-avatar-img"
                 onError={(event) => { event.currentTarget.style.display = 'none'; }}
               />
             ) : (
-              <div style={{
-                width: 'clamp(64px,10vw,96px)', height: 'clamp(64px,10vw,96px)',
-                borderRadius: 16,
-                background: 'linear-gradient(135deg, #238B45, #176B35)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: 'clamp(22px,4vw,28px)', fontWeight: 900, color: '#fff',
-                boxShadow: '0 8px 24px rgba(35,139,69,0.25)',
-                flexShrink: 0, border: '1px solid rgba(255,255,255,0.25)', letterSpacing: '-1px',
-              }}>
+              <div className="ap-hero-avatar-fallback">
                 {animal.name[0]?.toUpperCase()}
               </div>
             )}
 
             {/* Info block */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h1 style={{
-                fontSize: 'clamp(22px,3.5vw,32px)', fontWeight: 900, color: 'var(--text)',
-                letterSpacing: '-0.7px', margin: '0 0 4px', lineHeight: 1.1,
-                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' as const,
-              }}>
+            <div style={{ flex: 1, minWidth: 0, position: 'relative', zIndex: 2 }}>
+              <h1 className="ap-hero-title">
                 {animal.name}
               </h1>
-              <div style={{ fontSize: 13, color: 'var(--text-secondary)', fontWeight: 600, marginBottom: 8, display: 'flex', flexWrap: 'wrap' as const, gap: '4px 8px', alignItems: 'center' }}>
-                <span style={{ color: 'var(--color-primary, #238B45)', fontWeight: 700 }}>Eartag {animal.eartag_number ?? '—'}</span>
+              <div className="ap-hero-meta">
+                <span style={{ color: '#08783F', fontWeight: 700 }}>Eartag {animal.eartag_number ?? '—'}</span>
                 <span style={{ opacity: 0.4 }}>•</span>
                 <span>{animal.species === 'Goat' ? 'Kambing' : 'Tupa'}</span>
                 <span style={{ opacity: 0.4 }}>•</span>
                 <span>{animal.sex === 'Female' ? 'Babae' : 'Lalaki'}</span>
                 <span style={{ opacity: 0.4 }}>•</span>
-                <span>{ageLabel(animal.date_of_birth)}</span>
+                <span>{animal.breed || ageLabel(animal.date_of_birth)}</span>
               </div>
 
-              {/* Status + actions row */}
-              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' as const, gap: 10, marginTop: 4 }}>
-                {!isUnavailable && <StatusBadge label="Aktibo" color="#176B35" bg="rgba(35,139,69,0.12)" />}
+              {/* Status row */}
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' as const, gap: 8, marginTop: 8 }}>
+                {!isUnavailable && <StatusBadge label="Aktibo" color="#08783F" bg="rgba(232, 248, 232, 0.90)" />}
                 {isSold && (
                   <span style={{
                     display: 'inline-flex',
@@ -949,94 +919,82 @@ export function AnimalProfilePage() {
                     gap: 5,
                     padding: '4px 12px',
                     borderRadius: '9999px',
-                    background: '#EAF6ED',
-                    color: '#238B45',
-                    border: '1px solid #C7E9C0',
+                    background: 'rgba(232, 248, 232, 0.90)',
+                    color: '#08783F',
+                    border: '1px solid rgba(8, 120, 63, 0.25)',
                     fontWeight: 700,
                     fontSize: 13,
                   }}>
                     <CheckCircle2 size={14} /> Nabenta
                   </span>
                 )}
-                {isDeceased && !isSold && <StatusBadge label="NAMATAY NA" color="#9f2d25" bg="rgba(220, 38, 38, .10)" />}
-                {isArchived && !isSold && <span style={{ padding: '4px 12px', borderRadius: 9999, background: '#F1F5F9', color: '#475569', fontSize: 12, fontWeight: 700 }}>Naka-archive</span>}
-                <div className="animal-profile-main-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                  {!isUnavailable && <ActionBtn icon={<Pencil size={13} />} label="I-edit" onClick={() => setEditOpen(true)} variant="neutral" />}
-                  {!isUnavailable && <ActionBtn icon={<Pill size={13} />} label="Gamutan" onClick={() => setAdministerModalOpen(true)} variant="neutral" />}
-                  {!isUnavailable && <ActionBtn icon={<Stethoscope size={13} />} label="AI Scan" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} variant="green" />}
-                  <div className="animal-profile-more-actions" style={{ position: 'relative' }}>
-                    <button
-                      type="button"
-                      onClick={() => setShowMoreActions((open) => !open)}
-                      aria-expanded={showMoreActions}
-                      aria-haspopup="menu"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        background: showMoreActions ? 'rgba(22, 163, 74, 0.14)' : 'var(--alpafarm-surface-raised)',
-                        color: 'var(--alpafarm-text)',
-                        border: '1px solid var(--alpafarm-border-strong)',
-                        borderRadius: 9999,
-                        padding: '7px 12px',
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <span>Iba pa</span>
-                      <ChevronDown size={13} style={{ transform: showMoreActions ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
-                    </button>
-                    {showMoreActions && (
-                      <div className="animal-profile-more-actions-menu" role="menu" aria-label="Iba pang aksyon">
-                        {!isArchived && <ActionBtn icon={<QrCode size={14} />} label="QR code" onClick={() => { setAnimalQRModalOpen(true); setShowMoreActions(false); }} variant="neutral" />}
-                        {!isUnavailable && <ActionBtn icon={<Archive size={14} />} label="I-archive" onClick={() => { setConfirmDelete(true); setShowMoreActions(false); }} variant="neutral" />}
-                        {isAnimalActive(animal) && animal.user_id === user?.id && <ActionBtn icon={<AlertTriangle size={14} />} label="I-record bilang Namatay" onClick={() => { setMortalityModalOpen(true); setShowMoreActions(false); }} variant="neutral" />}
-                        {isArchived && !isSold && <ActionBtn icon={<RotateCcw size={14} />} label="Ibalik sa bukid" onClick={() => { void handleRestore(); setShowMoreActions(false); }} variant="green" />}
-                        <ActionBtn icon={<Info size={14} />} label="Magtanong sa AI" onClick={() => { askAssistantAboutAnimal(); setShowMoreActions(false); }} variant="neutral" />
-                      </div>
-                    )}
-                  </div>
+                {isDeceased && !isSold && <StatusBadge label="NAMATAY NA" color="#E53945" bg="rgba(255, 235, 238, 0.90)" />}
+                {isArchived && !isSold && <span style={{ padding: '4px 12px', borderRadius: 9999, background: 'rgba(255,255,255,0.72)', color: '#58786B', fontSize: 12, fontWeight: 700 }}>Naka-archive</span>}
+              </div>
+
+              {/* Actions row */}
+              <div className="animal-profile-main-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+                {!isUnavailable && <ActionBtn icon={<Pencil size={13} />} label="I-edit" onClick={() => setEditOpen(true)} variant="neutral" />}
+                {!isUnavailable && <ActionBtn icon={<Pill size={13} />} label="Gamutan" onClick={() => setAdministerModalOpen(true)} variant="neutral" />}
+                {!isUnavailable && <ActionBtn icon={<Stethoscope size={13} />} label="AI Scan" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} variant="green" />}
+                <div className="animal-profile-more-actions" style={{ position: 'relative' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowMoreActions((open) => !open)}
+                    aria-expanded={showMoreActions}
+                    aria-haspopup="menu"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      background: showMoreActions ? 'rgba(25, 185, 87, 0.16)' : 'rgba(255, 255, 255, 0.72)',
+                      color: 'var(--primary-text, #123E2C)',
+                      border: '1px solid rgba(255, 255, 255, 0.85)',
+                      borderRadius: 9999,
+                      padding: '7px 14px',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                      boxShadow: '0 4px 12px rgba(0, 60, 35, 0.06)',
+                    }}
+                  >
+                    <span>Iba pa</span>
+                    <ChevronDown size={13} style={{ transform: showMoreActions ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
+                  </button>
+                  {showMoreActions && (
+                    <div className="animal-profile-more-actions-menu glass-dropdown" role="menu" aria-label="Iba pang aksyon">
+                      {!isArchived && <ActionBtn icon={<QrCode size={14} />} label="QR code" onClick={() => { setAnimalQRModalOpen(true); setShowMoreActions(false); }} variant="neutral" />}
+                      {!isUnavailable && <ActionBtn icon={<Archive size={14} />} label="I-archive" onClick={() => { setConfirmDelete(true); setShowMoreActions(false); }} variant="neutral" />}
+                      {isAnimalActive(animal) && animal.user_id === user?.id && <ActionBtn icon={<AlertTriangle size={14} />} label="I-record bilang Namatay" onClick={() => { setMortalityModalOpen(true); setShowMoreActions(false); }} variant="neutral" />}
+                      {isArchived && !isSold && <ActionBtn icon={<RotateCcw size={14} />} label="Ibalik sa bukid" onClick={() => { void handleRestore(); setShowMoreActions(false); }} variant="green" />}
+                      <ActionBtn icon={<Info size={14} />} label="Magtanong sa AI" onClick={() => { askAssistantAboutAnimal(); setShowMoreActions(false); }} variant="neutral" />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* ── Tab Navigation ── */}
-        <div className="animal-profile-tabs-wrap" style={{ marginBottom: 12 }}>
-          <div style={{
-            display: 'inline-flex', gap: 4, flexWrap: 'wrap', maxWidth: '100%',
-            background: 'var(--alpafarm-surface)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-            border: '1px solid var(--alpafarm-border)',
-            borderRadius: 9999,
-            padding: 4,
-            boxShadow: 'var(--alpafarm-shadow-soft)',
-          }} className="animal-profile-tabs">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                  padding: '8px 18px', borderRadius: 'var(--radius-pill)',
-                  fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap' as const,
-                  cursor: 'pointer', border: 'none', transition: 'all 0.2s ease',
-                  background: tab === t.key
-                    ? 'linear-gradient(135deg, #238B45, #176B35)'
-                    : 'transparent',
-                  color: tab === t.key ? '#fff' : 'var(--text-secondary)',
-                  boxShadow: tab === t.key ? '0 4px 14px rgba(35,139,69,0.35)' : 'none',
-                  letterSpacing: tab === t.key ? '0.2px' : '0',
-                }}
-                onMouseEnter={(e) => { if (tab !== t.key) e.currentTarget.style.background = 'var(--surface-hover)'; e.currentTarget.style.color = 'var(--text)'; }}
-                onMouseLeave={(e) => { if (tab !== t.key) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-secondary)'; } }}
-              >
-                {t.label}
-              </button>
-            ))}
+        {/* ── Floating Glass Tab Navigation ── */}
+        <div className="animal-profile-tabs-wrap" style={{ marginBottom: 14 }}>
+          <div className="animal-profile-tabs ap-tabs-glass">
+            {tabs.map((t) => {
+              const TabIcon = t.icon;
+              const isActive = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  onClick={() => setTab(t.key)}
+                  className={`ap-tab-pill ${isActive ? 'is-active' : ''}`}
+                >
+                  <TabIcon size={15} strokeWidth={2.2} />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -1044,50 +1002,144 @@ export function AnimalProfilePage() {
 
         {/* 1. KALAGAYAN NG ALAGA */}
         {tab === 'overview' && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 18, width: '100%', minWidth: 0 }} className="ap-grid">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16, width: '100%', minWidth: 0 }} className="ap-grid">
             {animalMortalityHistory.length > 0 && (
-              <GlassCard gridSpan={3} style={{ borderColor: 'rgba(220, 38, 38, .35)' }}>
+              <GlassCard gridSpan={3} style={{ borderColor: 'rgba(255, 255, 255, 0.78)' }}>
                 <CardTitle icon={AlertTriangle} title="Kasaysayan ng Pagkamatay" />
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
-                  {animalMortalityHistory.map((record) => (
-                    <Fragment key={record.id}>
-                      <StatRow label="Katayuan" value={record.corrected_at ? 'Itinama ang status' : 'NAMATAY NA'} />
-                      <StatRow label="Petsa ng pagkamatay" value={formatDate(record.date_of_death)} />
-                      <StatRow label="Dahilan" value={{ disease: 'Sakit / Disease', accident: 'Aksidente / Accident', birthing_complication: 'Panganganak / Birthing Complication', unknown: 'Hindi Alam / Unknown', other: record.cause_details || 'Iba Pa / Other' }[record.cause_of_death]} />
-                      <StatRow label="Naitala ni" value={record.recorded_by_name || 'Farm user'} />
-                      <StatRow label="Petsa ng pagtatala" value={formatCameraHistoryTime(record.recorded_at)} />
-                      {record.estimated_time && <StatRow label="Tinatayang oras" value={record.estimated_time.slice(0, 5)} />}
-                      {record.previous_health_status && <div style={{ gridColumn: '1 / -1' }}><StatRow label="Dating kalagayan ng kalusugan" value={record.previous_health_status} /></div>}
-                      {record.previous_treatment && <div style={{ gridColumn: '1 / -1' }}><StatRow label="Dating gamutan" value={record.previous_treatment} /></div>}
-                      {record.symptoms_before_death && <div style={{ gridColumn: '1 / -1' }}><StatRow label="Sintomas bago namatay" value={record.symptoms_before_death} /></div>}
-                      {record.notes && <div style={{ gridColumn: '1 / -1' }}><StatRow label="Karagdagang tala" value={record.notes} /></div>}
-                      {record.corrected_at && <div style={{ gridColumn: '1 / -1' }}><StatRow label="Paliwanag sa pagwawasto" value={record.correction_reason || 'Walang paliwanag'} /></div>}
-                    </Fragment>
-                  ))}
-                </div>
-                <p style={{ margin: '12px 0 0', color: 'var(--text-secondary)', fontSize: 12 }}>Nananatiling makikita ang dating health, treatment, breeding, birth, timbang, camera, at sales history ng hayop.</p>
+                {animalMortalityHistory.map((record) => (
+                  <div key={record.id} className="ap-death-record-block">
+                    <div className="ap-death-grid">
+                      <div className="ap-death-cell">
+                        <span className="ap-death-label">Katayuan</span>
+                        <span className={`ap-death-status-val ${record.corrected_at ? 'is-corrected' : 'is-dead'}`}>
+                          {record.corrected_at ? 'Itinama ang status' : 'NAMATAY NA'}
+                        </span>
+                      </div>
+                      <div className="ap-death-cell">
+                        <span className="ap-death-label">Petsa ng pagkamatay</span>
+                        <span className="ap-death-val">{formatDate(record.date_of_death)}</span>
+                      </div>
+                      <div className="ap-death-cell">
+                        <span className="ap-death-label">Dahilan</span>
+                        <span className="ap-death-val">
+                          {{ disease: 'Sakit / Disease', accident: 'Aksidente / Accident', birthing_complication: 'Panganganak / Birthing Complication', unknown: 'Hindi Alam / Unknown', other: record.cause_details || 'Iba Pa / Other' }[record.cause_of_death]}
+                        </span>
+                      </div>
+                      <div className="ap-death-cell">
+                        <span className="ap-death-label">Naitala ni</span>
+                        <span className="ap-death-val">{record.recorded_by_name || 'Farm user'}</span>
+                      </div>
+                      <div className="ap-death-cell">
+                        <span className="ap-death-label">Petsa ng pagtatala</span>
+                        <span className="ap-death-val">{formatCameraHistoryTime(record.recorded_at)}</span>
+                      </div>
+                      {record.estimated_time && (
+                        <div className="ap-death-cell">
+                          <span className="ap-death-label">Tinatayang oras</span>
+                          <span className="ap-death-val">{record.estimated_time.slice(0, 5)}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {(record.previous_health_status || record.previous_treatment || record.symptoms_before_death || record.notes || record.corrected_at) && (
+                      <div className="ap-death-notes">
+                        {record.corrected_at && (
+                          <div className="ap-death-note-row">
+                            <span className="ap-death-label">Paliwanag sa pagwawasto</span>
+                            <span className="ap-death-badge-green">{record.correction_reason || 'Walang paliwanag'}</span>
+                          </div>
+                        )}
+                        {record.previous_health_status && (
+                          <div className="ap-death-note-row">
+                            <span className="ap-death-label">Dating kalagayan ng kalusugan</span>
+                            <span className="ap-death-val">{record.previous_health_status}</span>
+                          </div>
+                        )}
+                        {record.previous_treatment && (
+                          <div className="ap-death-note-row">
+                            <span className="ap-death-label">Dating gamutan</span>
+                            <span className="ap-death-val">{record.previous_treatment}</span>
+                          </div>
+                        )}
+                        {record.symptoms_before_death && (
+                          <div className="ap-death-note-row">
+                            <span className="ap-death-label">Sintomas bago namatay</span>
+                            <span className="ap-death-val">{record.symptoms_before_death}</span>
+                          </div>
+                        )}
+                        {record.notes && (
+                          <div className="ap-death-note-row">
+                            <span className="ap-death-label">Paliwanag sa pagkawala / Tala</span>
+                            <span className="ap-death-val">{record.notes}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                <p style={{ margin: '12px 0 0', color: 'var(--secondary-text, #58786B)', fontSize: 12.5 }}>
+                  Nananatiling makikita ang dating health, treatment, breeding, birth, timbang, camera, at sales history ng hayop.
+                </p>
               </GlassCard>
             )}
+
             <GlassCard gridSpan={3}>
-              <CardTitle icon={Activity} title="Mabilis na buod" />
-              <div className="animal-profile-quick-stats">
-                <StatRow variant="tile" label="Kalagayan" value={activeReminders.length || animalHealthAlerts.some((alert) => !alert.is_resolved) ? 'May paalala' : 'Walang paalala'} />
-                <StatRow variant="tile" label="Timbang" value={latestWeight ? `${latestWeight} kg` : 'Wala'} />
-                <StatRow variant="tile" label="Huling nakita" value={formatFarmerLastSeen(cameraLastSeenAt)} />
+              <CardTitle icon={Activity} title="Mabilis na Buod" />
+              <div className="ap-quick-grid">
+                <button type="button" className="ap-quick-card" onClick={() => setTab('health')}>
+                  <span className="ap-quick-icon is-green">
+                    <PawPrint size={20} strokeWidth={2.2} />
+                  </span>
+                  <div className="ap-quick-body">
+                    <span className="ap-quick-label">Kalagayan</span>
+                    <span className="ap-quick-value">
+                      {!isUnavailable
+                        ? (activeReminders.length || animalHealthAlerts.some((alert) => !alert.is_resolved) ? 'May paalala' : 'Aktibo')
+                        : isSold
+                        ? 'Nabenta'
+                        : isDeceased
+                        ? 'Namatay'
+                        : 'Naka-archive'}
+                    </span>
+                  </div>
+                  <ArrowRight size={16} className="ap-quick-arrow" aria-hidden="true" />
+                </button>
+
+                <button type="button" className="ap-quick-card" onClick={() => setTab('records')}>
+                  <span className="ap-quick-icon is-mint">
+                    <Scale size={20} strokeWidth={2.2} />
+                  </span>
+                  <div className="ap-quick-body">
+                    <span className="ap-quick-label">Timbang</span>
+                    <span className="ap-quick-value">{latestWeight ? `${latestWeight} kg` : 'Wala'}</span>
+                  </div>
+                  <ArrowRight size={16} className="ap-quick-arrow" aria-hidden="true" />
+                </button>
+
+                <button type="button" className="ap-quick-card" onClick={() => setTab('camera')}>
+                  <span className="ap-quick-icon is-blue">
+                    <Plus size={20} strokeWidth={2.4} />
+                  </span>
+                  <div className="ap-quick-body">
+                    <span className="ap-quick-label">Huling nakita</span>
+                    <span className="ap-quick-value">{formatFarmerLastSeen(cameraLastSeenAt)}</span>
+                  </div>
+                  <ArrowRight size={16} className="ap-quick-arrow" aria-hidden="true" />
+                </button>
               </div>
               {(activeReminders.length > 0 || animalHealthAlerts.some((alert) => !alert.is_resolved)) && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: '12px 14px', borderRadius: 12, background: 'var(--surface-hover)', color: 'var(--text)', fontSize: 13, lineHeight: 1.5 }}>
-                  <Bell size={16} style={{ color: '#B7791F', flexShrink: 0, marginTop: 1 }} />
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: '12px 14px', borderRadius: 14, background: 'rgba(255, 243, 224, 0.72)', border: '1px solid rgba(245, 124, 0, 0.22)', color: 'var(--primary-text, #123E2C)', fontSize: 13, lineHeight: 1.5 }}>
+                  <Bell size={16} style={{ color: '#F57C00', flexShrink: 0, marginTop: 1 }} />
                   <div style={{ minWidth: 0 }}>
                     <strong>{activeReminders[0] || 'May paalala sa kalusugan'}</strong>
-                    {activeReminders.length > 1 && <span style={{ color: 'var(--text-secondary)' }}> · at {activeReminders.length - 1} pang paalala</span>}
-                    <button type="button" onClick={() => setTab('health')} style={{ display: 'block', padding: 0, marginTop: 4, border: 0, background: 'transparent', color: 'var(--color-primary, #238B45)', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>Tingnan ang kalusugan at mga tala</button>
+                    {activeReminders.length > 1 && <span style={{ color: 'var(--secondary-text, #58786B)' }}> · at {activeReminders.length - 1} pang paalala</span>}
+                    <button type="button" onClick={() => setTab('health')} style={{ display: 'block', padding: 0, marginTop: 4, border: 0, background: 'transparent', color: '#08783F', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>Tingnan ang kalusugan at mga tala</button>
                   </div>
                 </div>
               )}
               {latestHealthRecord?.notes?.trim() && (
-                <p style={{ margin: '12px 0 0', color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
-                  <strong style={{ color: 'var(--text)' }}>Huling obserbasyon:</strong> {latestHealthRecord.notes.trim().length > 180 ? `${latestHealthRecord.notes.trim().slice(0, 180)}…` : latestHealthRecord.notes.trim()}
+                <p style={{ margin: '12px 0 0', color: 'var(--secondary-text, #58786B)', fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+                  <strong style={{ color: 'var(--primary-text, #123E2C)' }}>Huling obserbasyon:</strong> {latestHealthRecord.notes.trim().length > 180 ? `${latestHealthRecord.notes.trim().slice(0, 180)}…` : latestHealthRecord.notes.trim()}
                 </p>
               )}
             </GlassCard>

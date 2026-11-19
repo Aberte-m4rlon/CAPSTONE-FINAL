@@ -3048,6 +3048,391 @@ select:-webkit-autofill {
   border-radius: 14px;
 }
 
+/* ══════════════════════════════════════════════════════════════════════════════
+   ANIMAL DETAILS PAGE — PREMIUM GLASSMORPHISM & REFERENCE LAYOUT
+   ══════════════════════════════════════════════════════════════════════════════ */
+.ap-back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--glass-white);
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  padding: 7px 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--secondary-text, #58786B);
+  cursor: pointer;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 14px rgba(0, 60, 35, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.ap-back-pill:hover {
+  transform: translateY(-1px);
+  background: var(--glass-strong);
+  color: var(--primary-green, #08783F);
+}
+
+.ap-hero-glass {
+  position: relative;
+  min-height: 220px;
+  border-radius: 26px;
+  background: var(--glass-white);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 10px 32px rgba(0, 60, 35, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  padding: 26px 28px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+}
+
+[data-theme="dark"] .ap-hero-glass {
+  background: rgba(16, 34, 23, 0.78);
+  border-color: rgba(132, 204, 152, 0.24);
+}
+
+.ap-hero-pasture-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 58%;
+  background-image: url('/hero-pasture.jpg');
+  background-size: cover;
+  background-position: right 60%;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.45) 36%, rgba(0, 0, 0, 0.94) 68%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.45) 36%, rgba(0, 0, 0, 0.94) 68%, #000 100%);
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 0 26px 26px 0;
+}
+
+.ap-hero-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.5vw, 24px);
+  width: 100%;
+  min-width: 0;
+}
+
+.ap-hero-avatar-img,
+.ap-hero-avatar-fallback {
+  width: 108px;
+  height: 108px;
+  border-radius: 22px;
+  flex-shrink: 0;
+}
+
+.ap-hero-avatar-img {
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 10px 26px rgba(0, 60, 35, 0.18);
+}
+
+.ap-hero-avatar-fallback {
+  background: linear-gradient(135deg, #08783F 0%, #19B957 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  font-weight: 800;
+  color: #FFFFFF;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 26px rgba(8, 120, 63, 0.28);
+}
+
+.ap-hero-title {
+  margin: 0 0 6px;
+  font-size: clamp(1.55rem, 2.8vw, 2.15rem);
+  font-weight: 800;
+  color: var(--alpafarm-text);
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.ap-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--alpafarm-text-secondary);
+}
+
+.ap-tabs-glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--glass-white);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--glass-border);
+  border-radius: 9999px;
+  padding: 5px;
+  box-shadow: 0 6px 20px rgba(0, 60, 35, 0.08);
+}
+
+.ap-tabs-glass::-webkit-scrollbar {
+  display: none;
+}
+
+.ap-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--alpafarm-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ap-tab-pill:hover {
+  background: rgba(25, 185, 87, 0.12);
+}
+
+.ap-tab-pill.is-active {
+  background: linear-gradient(135deg, #08783F 0%, #19B957 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(8, 120, 63, 0.28);
+}
+
+/* Death History Grid */
+.ap-death-record-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ap-death-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="dark"] .ap-death-grid {
+  background: rgba(16, 34, 23, 0.54);
+  border-color: rgba(132, 204, 152, 0.20);
+}
+
+.ap-death-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ap-death-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--alpafarm-text-secondary);
+}
+
+.ap-death-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--alpafarm-text);
+  overflow-wrap: anywhere;
+}
+
+.ap-death-status-val {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ap-death-status-val.is-corrected {
+  color: #08783F;
+}
+
+.ap-death-status-val.is-dead {
+  color: #E53945;
+}
+
+.ap-death-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(8, 120, 63, 0.12);
+}
+
+.ap-death-note-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ap-death-badge-green {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: rgba(232, 248, 232, 0.92);
+  color: #08783F;
+  font-size: 12.5px;
+  font-weight: 700;
+  border: 1px solid rgba(8, 120, 63, 0.22);
+}
+
+/* Quick Summary 3-Card Grid (Mabilis na Buod) */
+.ap-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ap-quick-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.80);
+  box-shadow: 0 6px 18px rgba(0, 60, 35, 0.06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.ap-quick-card:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.80);
+  box-shadow: 0 10px 24px rgba(0, 60, 35, 0.10);
+}
+
+[data-theme="dark"] .ap-quick-card {
+  background: rgba(20, 44, 30, 0.72);
+  border-color: rgba(132, 204, 152, 0.22);
+}
+
+.ap-quick-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ap-quick-icon.is-green {
+  background: #C8F0D2;
+  color: #08783F;
+}
+
+.ap-quick-icon.is-mint {
+  background: #D1FAE5;
+  color: #047857;
+}
+
+.ap-quick-icon.is-blue {
+  background: #BDE8FF;
+  color: #0284C7;
+}
+
+.ap-quick-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ap-quick-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--alpafarm-text-secondary);
+}
+
+.ap-quick-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--alpafarm-text);
+  overflow-wrap: anywhere;
+}
+
+.ap-quick-arrow {
+  color: var(--alpafarm-text-secondary);
+  flex-shrink: 0;
+}
+
+@media (max-width: 1023px) {
+  .ap-death-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ap-hero-pasture-bg {
+    width: 46%;
+    opacity: 0.72;
+  }
+}
+
+@media (max-width: 767px) {
+  .ap-hero-glass {
+    padding: 18px 16px;
+    min-height: auto;
+    border-radius: 22px;
+  }
+
+  .ap-hero-pasture-bg {
+    width: 100%;
+    height: 120px;
+    top: auto;
+    opacity: 0.28;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 100%);
+    border-radius: 0 0 22px 22px;
+  }
+
+  .ap-hero-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .ap-hero-avatar-img,
+  .ap-hero-avatar-fallback {
+    width: 76px;
+    height: 76px;
+    border-radius: 18px;
+    font-size: 28px;
+  }
+
+  .ap-death-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ap-quick-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
