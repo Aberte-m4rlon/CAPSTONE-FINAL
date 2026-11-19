@@ -857,7 +857,6 @@ export function AnimalProfilePage() {
   // Keep the animal profile focused; group secondary history inside Records.
   const tabs = [
     { key: 'overview', label: 'Overview', icon: BarChart2 },
-    { key: 'camera', label: 'Camera', icon: Camera },
     { key: 'health', label: 'Health', icon: Heart },
     { key: 'records', label: 'Records', icon: History },
   ] as const;
@@ -951,42 +950,6 @@ export function AnimalProfilePage() {
                 {!isUnavailable && <ActionBtn icon={<Pencil size={13} />} label="I-edit" onClick={() => setEditOpen(true)} variant="neutral" />}
                 {!isUnavailable && <ActionBtn icon={<Pill size={13} />} label="Gamutan" onClick={() => setAdministerModalOpen(true)} variant="neutral" />}
                 {!isUnavailable && <ActionBtn icon={<Stethoscope size={13} />} label="AI Scan" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} variant="green" />}
-                <div className="animal-profile-more-actions" style={{ position: 'relative' }}>
-                  <button
-                    type="button"
-                    onClick={() => setShowMoreActions((open) => !open)}
-                    aria-expanded={showMoreActions}
-                    aria-haspopup="menu"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      background: showMoreActions ? 'rgba(25, 185, 87, 0.16)' : 'rgba(255, 255, 255, 0.72)',
-                      color: 'var(--primary-text, #123E2C)',
-                      border: '1px solid rgba(255, 255, 255, 0.85)',
-                      borderRadius: 9999,
-                      padding: '7px 14px',
-                      fontSize: 13,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      backdropFilter: 'blur(12px)',
-                      WebkitBackdropFilter: 'blur(12px)',
-                      boxShadow: '0 4px 12px rgba(0, 60, 35, 0.06)',
-                    }}
-                  >
-                    <span>Iba pa</span>
-                    <ChevronDown size={13} style={{ transform: showMoreActions ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />
-                  </button>
-                  {showMoreActions && (
-                    <div className="animal-profile-more-actions-menu glass-dropdown" role="menu" aria-label="Iba pang aksyon">
-                      {!isArchived && <ActionBtn icon={<QrCode size={14} />} label="QR code" onClick={() => { setAnimalQRModalOpen(true); setShowMoreActions(false); }} variant="neutral" />}
-                      {!isUnavailable && <ActionBtn icon={<Archive size={14} />} label="I-archive" onClick={() => { setConfirmDelete(true); setShowMoreActions(false); }} variant="neutral" />}
-                      {isAnimalActive(animal) && animal.user_id === user?.id && <ActionBtn icon={<AlertTriangle size={14} />} label="I-record bilang Namatay" onClick={() => { setMortalityModalOpen(true); setShowMoreActions(false); }} variant="neutral" />}
-                      {isArchived && !isSold && <ActionBtn icon={<RotateCcw size={14} />} label="Ibalik sa bukid" onClick={() => { void handleRestore(); setShowMoreActions(false); }} variant="green" />}
-                      <ActionBtn icon={<Info size={14} />} label="Magtanong sa AI" onClick={() => { askAssistantAboutAnimal(); setShowMoreActions(false); }} variant="neutral" />
-                    </div>
-                  )}
-                </div>
               </div>
             </div>
 
@@ -1157,7 +1120,7 @@ export function AnimalProfilePage() {
                   <ArrowRight size={16} className="ap-quick-arrow" aria-hidden="true" />
                 </button>
 
-                <button type="button" className="ap-quick-card" onClick={() => setTab('camera')}>
+                <button type="button" className="ap-quick-card" onClick={() => navigate('/livestock-monitoring')}>
                   <span className="ap-quick-icon is-blue">
                     <Plus size={20} strokeWidth={2.4} />
                   </span>
