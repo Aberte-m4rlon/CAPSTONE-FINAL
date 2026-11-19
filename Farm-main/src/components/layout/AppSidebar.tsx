@@ -1,6 +1,5 @@
-import { X, ShieldCheck, UserCircle2, Leaf } from 'lucide-react';
+import { X, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { AlpasLogo } from './AlpasLogo';
-import { GoatIcon } from './GoatIcon';
 import { SidebarItem } from './SidebarItem';
 import { AICloudLauncher } from './AICloudLauncher';
 import { getNavItemsForRole } from './navigationConfig';
@@ -71,15 +70,22 @@ export function AppSidebar({
         </svg>
 
         <div className="alpas-sidebar-inner">
-          {/* ── Top: ALPAS FARM Brand Header (Goat + Leaf Emblem) ── */}
+          {/* ── Top: ALPAS FARM Brand Header (Official App Icon Logo) ── */}
           <div className="alpas-sidebar-brand-block">
-            <div className="alpas-sidebar-emblem" aria-hidden="true">
-              <GoatIcon size={collapsed ? 30 : 42} color="#FFFFFF" strokeWidth={1.9} />
-              {!collapsed && (
-                <span className="alpas-sidebar-emblem-leaf">
-                  <Leaf size={18} color="#27C45B" fill="#27C45B" strokeWidth={1.8} />
-                </span>
-              )}
+            <div className="alpas-sidebar-emblem">
+              <img
+                src="/icons/icon-192.png?v=3"
+                alt="ALPAS FARM"
+                style={{
+                  width: collapsed ? 38 : 54,
+                  height: collapsed ? 38 : 54,
+                  borderRadius: collapsed ? 11 : 15,
+                  objectFit: 'cover',
+                  display: 'block',
+                  boxShadow: '0 8px 20px rgba(0, 0, 0, 0.24)',
+                  border: '1.5px solid rgba(255, 255, 255, 0.35)',
+                }}
+              />
             </div>
             <div className="sidebar-brand-text">
               <div className="alpas-sidebar-brand-title">ALPAS FARM</div>
