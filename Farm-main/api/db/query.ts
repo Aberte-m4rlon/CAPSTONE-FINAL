@@ -2,10 +2,10 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { randomUUID } from 'node:crypto';
 import { dbQuery, dbExecute } from '../_lib/mysqlPool';
 import { verifyJwtToken } from '../_lib/mysqlAuth';
+import { applyApiCors } from '../_lib/cors';
 
-// Tables allowed for querying
+// Tables allowed for querying (users table intentionally excluded to protect password hashes)
 const ALLOWED_TABLES = new Set([
-  'users',
   'profiles',
   'animals',
   'health_records',
@@ -65,33 +65,50 @@ function parseAuth(req: VercelRequest): { userId: string; role: string } | null 
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // CORS
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  applyApiCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, apikey');
+  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
-  const table = (req.query.table as string || '').toLowerCase();
-  if (!table || !ALLOWED_TABLES.has(table)) {
-    return res.status(400).json({ error: `Table '${table}' is not supported or not allowed.` });
+  const user = parseAuth(req);
+  if (!user) {
+    return res.status(401).json({ error: 'Unauthorized. Mag-sign in muli upang magpatuloy.' });
   }
 
-  const user = parseAuth(req);
-  const isSuperAdmin = user?.role === 'super_admin';
+  const table = (req.query.table as string || '').toLowerCase();
+  if (!table || !ALLOWED_TABLES.has(table)) {
+    return res.status(400).json({ error: 'Table is not supported or not allowed.' });
+  }
+
+  const isSuperAdmin = user.role === 'super_admin';
+  const isAdmin = isSuperAdmin || user.role === 'system_admin';
 
   try {
     switch (req.method) {
       case 'GET': {
         const selectCols = (req.query.select as string) || '*';
-        const limit = parseInt(req.query.limit as string || '200', 10);
-        const offset = parseInt(req.query.offset as string || '0', 10);
+        const rawLimit = parseInt(req.query.limit as string || '200', 10);
+        const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 1000) : 200;
+        const rawOffset = parseInt(req.query.offset as string || '0', 10);
+        const offset = Number.isFinite(rawOffset) ? Math.max(rawOffset, 0) : 0;
         const orderBy = (req.query.order as string) || '';
 
         let whereClauses: string[] = [];
         let params: any[] = [];
+
+        if (table === 'profiles' && !isAdmin) {
+          whereClauses.push('id = ?');
+          params.push(user.userId);
+        }
+
+        if (table === 'activity_logs' && !isAdmin) {
+          whereClauses.push('user_id = ?');
+          params.push(user.userId);
+        }
 
         // RLS enforcement for tables with user_id
         const userScopedTables = [
@@ -100,10 +117,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           'vaccinations', 'inventory', 'inventory_transactions', 'inventory_usage',
           'camera_health_screenings', 'animal_sales', 'mortality_records',
           'notifications', 'recommendations', 'gate_sessions', 'gate_devices',
-          'vet_training_samples',
+          'vet_training_samples', 'settings', 'notification_preferences',
         ];
 
-        if (user && !isSuperAdmin && userScopedTables.includes(table)) {
+        if (!isSuperAdmin && userScopedTables.includes(table)) {
           whereClauses.push('user_id = ?');
           params.push(user.userId);
         }
@@ -168,18 +185,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       case 'POST': {
+        if (table === 'profiles' && !isSuperAdmin) {
+          return res.status(403).json({ error: 'Forbidden: cannot create profiles directly.' });
+        }
         const body = req.body;
         if (!body) return res.status(400).json({ error: 'Missing request body' });
 
         const isArray = Array.isArray(body);
         const records = isArray ? body : [body];
+        if (records.length > 200) {
+          return res.status(400).json({ error: 'Too many records in a single batch.' });
+        }
         const insertedRows = [];
 
         for (const record of records) {
           const rowData = { ...record };
           if (!rowData.id) rowData.id = randomUUID();
-          if (user && !rowData.user_id && table !== 'users' && table !== 'profiles') {
-            rowData.user_id = user.userId;
+          if (table !== 'profiles') {
+            if (!isSuperAdmin || !rowData.user_id) {
+              rowData.user_id = user.userId;
+            }
           }
 
           // Convert JSON objects / arrays to string for MySQL JSON column
@@ -189,12 +214,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
           }
 
-          const columns = Object.keys(rowData).map((c) => `\`${c}\``);
+          const columns = Object.keys(rowData).map((c) => mysqlSafeIdent(c));
           const placeholders = Object.keys(rowData).map(() => '?');
           const values = Object.values(rowData);
 
           const sql = `INSERT INTO \`${table}\` (${columns.join(', ')}) VALUES (${placeholders.join(', ')})
-                       ON DUPLICATE KEY UPDATE ${Object.keys(rowData).map((c) => `\`${c}\`=VALUES(\`${c}\`)`).join(', ')}`;
+                       ON DUPLICATE KEY UPDATE ${Object.keys(rowData).map((c) => `${mysqlSafeIdent(c)}=VALUES(${mysqlSafeIdent(c)})`).join(', ')}`;
 
           await dbExecute(sql, values);
           insertedRows.push(rowData);
@@ -204,6 +229,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       case 'PATCH': {
+        if (table === 'activity_logs') {
+          return res.status(403).json({ error: 'Audit logs cannot be modified.' });
+        }
         const body = req.body;
         if (!body) return res.status(400).json({ error: 'Missing request body' });
 
@@ -213,12 +241,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Collect filters from query
         for (const [key, val] of Object.entries(req.query)) {
           if (!['table', 'select', 'limit', 'offset', 'order', 'filter'].includes(key)) {
-            whereClauses.push(`\`${key}\` = ?`);
+            whereClauses.push(`${mysqlSafeIdent(key)} = ?`);
             params.push(val);
           }
         }
 
-        if (user && !isSuperAdmin && table !== 'profiles') {
+        if (table === 'profiles' && !isSuperAdmin) {
+          whereClauses.push('`id` = ?');
+          params.push(user.userId);
+        } else if (!isSuperAdmin) {
           whereClauses.push('`user_id` = ?');
           params.push(user.userId);
         }
@@ -228,13 +259,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         const updateData = { ...body };
+        // Prevent mass-assignment privilege escalation on profiles
+        if (table === 'profiles' && !isSuperAdmin) {
+          delete updateData.role;
+          delete updateData.is_active;
+          delete updateData.id;
+        }
+        if (!isSuperAdmin) {
+          delete updateData.user_id;
+        }
+
         for (const [k, v] of Object.entries(updateData)) {
           if (v !== null && typeof v === 'object' && !(v instanceof Date)) {
             updateData[k] = JSON.stringify(v);
           }
         }
 
-        const setClauses = Object.keys(updateData).map((c) => `\`${c}\` = ?`);
+        const updateKeys = Object.keys(updateData);
+        if (!updateKeys.length) {
+          return res.status(400).json({ error: 'No permitted fields provided for update.' });
+        }
+
+        const setClauses = updateKeys.map((c) => `${mysqlSafeIdent(c)} = ?`);
         const setValues = Object.values(updateData);
 
         const sql = `UPDATE \`${table}\` SET ${setClauses.join(', ')} WHERE ${whereClauses.join(' AND ')}`;
@@ -244,17 +290,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       case 'DELETE': {
+        if (table === 'activity_logs' || (table === 'profiles' && !isSuperAdmin)) {
+          return res.status(403).json({ error: 'Forbidden: cannot delete protected records.' });
+        }
         let whereClauses: string[] = [];
         let params: any[] = [];
 
         for (const [key, val] of Object.entries(req.query)) {
           if (!['table', 'select', 'limit', 'offset', 'order', 'filter'].includes(key)) {
-            whereClauses.push(`\`${key}\` = ?`);
+            whereClauses.push(`${mysqlSafeIdent(key)} = ?`);
             params.push(val);
           }
         }
 
-        if (user && !isSuperAdmin && table !== 'profiles') {
+        if (!isSuperAdmin && table !== 'profiles') {
           whereClauses.push('`user_id` = ?');
           params.push(user.userId);
         }
@@ -274,7 +323,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   } catch (error: any) {
     console.error(`[api/db/query] Error on table ${table}:`, error);
-    return res.status(500).json({ error: error.message || 'Database error occurred' });
+    return res.status(500).json({ error: 'Database request could not be completed.' });
   }
 }
 

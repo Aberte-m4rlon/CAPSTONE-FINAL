@@ -2,46 +2,85 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { randomUUID } from 'node:crypto';
 import { dbQuery, dbExecute } from '../_lib/mysqlPool';
 import { hashPassword, verifyPassword, generateJwtToken, verifyJwtToken } from '../_lib/mysqlAuth';
+import { applyApiCors } from '../_lib/cors';
+import { checkRateLimit } from '../_lib/rateLimit';
+
+function getClientIp(req: VercelRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const first = Array.isArray(fwd) ? fwd[0] : (typeof fwd === 'string' ? fwd.split(',')[0] : '');
+  return (first || req.socket?.remoteAddress || 'unknown').trim();
+}
+
+function isStrongPassword(password: string): boolean {
+  return password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password);
+}
+
+async function logAuthEvent(userId: string | null, action: string, details: Record<string, unknown>) {
+  try {
+    await dbExecute(
+      `INSERT INTO activity_logs (id, user_id, action, table_name, record_id, details)
+       VALUES (?, ?, ?, 'users', ?, ?)`,
+      [randomUUID(), userId, action, userId, JSON.stringify(details)],
+    );
+  } catch {
+    // Non-blocking audit log fallback
+  }
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  applyApiCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, apikey');
+  res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
   const action = (req.query.action as string || req.body?.action || '').toLowerCase();
+  const clientIp = getClientIp(req);
 
   try {
     switch (action) {
       case 'login': {
         const { email, password } = req.body || {};
-        if (!email || !password) {
+        if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
           return res.status(400).json({ error: 'Email and password are required.' });
+        }
+
+        const cleanEmail = email.trim().toLowerCase();
+        const ipRl = checkRateLimit(`auth:login:ip:${clientIp}`, 15, 5 * 60_000);
+        const emailRl = checkRateLimit(`auth:login:email:${cleanEmail}`, 10, 5 * 60_000);
+        if (!ipRl.allowed || !emailRl.allowed) {
+          const retry = Math.max(ipRl.retryAfterSeconds, emailRl.retryAfterSeconds);
+          res.setHeader('Retry-After', String(retry));
+          return res.status(429).json({ error: 'Masyadong maraming pagsubok mag-login. Maghintay muna bago subukan muli.' });
         }
 
         const users = await dbQuery(
           `SELECT id, email, password_hash, role, full_name, is_active FROM users WHERE email = ?`,
-          [email.trim().toLowerCase()],
+          [cleanEmail],
         );
 
         if (!users.length) {
+          await logAuthEvent(null, 'auth_login_failed', { email: cleanEmail, ip: clientIp, reason: 'not_found' });
           return res.status(401).json({ error: 'Maling email o password.' });
         }
 
         const user = users[0];
         if (!user.is_active) {
+          await logAuthEvent(user.id, 'auth_login_failed', { ip: clientIp, reason: 'inactive' });
           return res.status(403).json({ error: 'Ang account na ito ay hindi aktibo.' });
         }
 
         const valid = verifyPassword(password, user.password_hash);
         if (!valid) {
+          await logAuthEvent(user.id, 'auth_login_failed', { ip: clientIp, reason: 'bad_password' });
           return res.status(401).json({ error: 'Maling email o password.' });
         }
 
         const token = generateJwtToken(user);
+        await logAuthEvent(user.id, 'auth_login_success', { ip: clientIp, role: user.role });
         return res.status(200).json({
           access_token: token,
           token_type: 'bearer',
@@ -58,9 +97,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       case 'signup': {
-        const { email, password, fullName, phone, role } = req.body || {};
-        if (!email || !password) {
+        const signupRl = checkRateLimit(`auth:signup:ip:${clientIp}`, 5, 15 * 60_000);
+        if (!signupRl.allowed) {
+          res.setHeader('Retry-After', String(signupRl.retryAfterSeconds));
+          return res.status(429).json({ error: 'Masyadong maraming signup requests. Subukan muli mamaya.' });
+        }
+
+        const { email, password, fullName, phone } = req.body || {};
+        if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
           return res.status(400).json({ error: 'Email at password ay kailangan.' });
+        }
+        if (!isStrongPassword(password)) {
+          return res.status(400).json({ error: 'Ang password ay dapat hindi bababa sa 8 karakter at may letra at numero.' });
         }
 
         const cleanEmail = email.trim().toLowerCase();
@@ -71,7 +119,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const userId = randomUUID();
         const hashedPassword = hashPassword(password);
-        const userRole = role === 'super_admin' ? 'super_admin' : (role === 'system_admin' ? 'system_admin' : 'farm_manager');
+        // Never trust client-supplied role on public signup; always start as farm_manager.
+        const userRole = 'farm_manager';
 
         await dbExecute(
           `INSERT INTO users (id, email, password_hash, role, full_name, phone, is_active)
