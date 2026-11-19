@@ -2591,7 +2591,8 @@ select:-webkit-autofill {
 @media (max-width: 767px) {
   .alpas-sidebar.desktop-sidebar,
   .alpas-desktop-footer,
-  .desktop-fab-add {
+  .desktop-fab-add,
+  .topbar-menu-btn {
     display: none !important;
   }
 
@@ -3445,16 +3446,16 @@ select:-webkit-autofill {
 
 @media (max-width: 767px) {
   .ap-hero-glass {
-    padding: 18px 16px;
+    padding: 16px;
     min-height: auto;
     border-radius: 22px;
   }
 
   .ap-hero-pasture-bg {
     width: 100%;
-    height: 120px;
+    height: 110px;
     top: auto;
-    opacity: 0.28;
+    opacity: 0.24;
     -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 100%);
     mask-image: linear-gradient(180deg, transparent 0%, #000 100%);
     border-radius: 0 0 22px 22px;
@@ -3463,15 +3464,49 @@ select:-webkit-autofill {
   .ap-hero-inner {
     flex-direction: column;
     align-items: flex-start;
-    gap: 14px;
+    gap: 12px;
   }
 
   .ap-hero-avatar-img,
   .ap-hero-avatar-fallback {
-    width: 76px;
-    height: 76px;
-    border-radius: 18px;
-    font-size: 28px;
+    width: 66px;
+    height: 66px;
+    border-radius: 16px;
+    font-size: 26px;
+  }
+
+  .ap-hero-title,
+  .ap-hero-meta {
+    padding-right: 92px;
+  }
+
+  .ap-hero-title {
+    font-size: 1.35rem;
+  }
+
+  .ap-hero-qr-box {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin-left: 0;
+    padding: 6px;
+    border-radius: 15px;
+    gap: 4px;
+  }
+
+  .ap-hero-qr-frame {
+    width: 68px;
+    height: 68px;
+    border-radius: 10px;
+  }
+
+  .ap-hero-qr-frame canvas {
+    width: 64px !important;
+    height: 64px !important;
+  }
+
+  .ap-hero-qr-caption {
+    font-size: 10px;
   }
 
   .ap-death-grid {
@@ -3480,11 +3515,6 @@ select:-webkit-autofill {
 
   .ap-quick-grid {
     grid-template-columns: 1fr;
-  }
-
-  .ap-hero-qr-box {
-    margin-left: 0;
-    align-self: flex-start;
   }
 }
 
