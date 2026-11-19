@@ -3374,7 +3374,7 @@ select:-webkit-autofill {
   font-size: 1.05rem;
   font-weight: 800;
   color: var(--alpafarm-text);
-  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
 .ap-quick-arrow {
@@ -3385,6 +3385,10 @@ select:-webkit-autofill {
 @media (max-width: 1023px) {
   .ap-death-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ap-quick-grid {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   }
 
   .ap-hero-pasture-bg {
