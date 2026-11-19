@@ -3,52 +3,67 @@
 :root {
   color-scheme: light;
 
-  /* Modern Agricultural SaaS Palette (Reference Spec) */
-  --alpafarm-primary: #004D32;
-  --alpafarm-secondary: #006B43;
-  --alpafarm-primary-button: #12A849;
-  --alpafarm-primary-strong: #004D32;
-  --alpafarm-primary-bright: #27C45B;
-  --alpafarm-primary-soft: #E7F8E9;
-  --alpafarm-leaf: #12A849;
-  --alpafarm-sage: #E7F8E9;
-  --alpafarm-mint: #F4FBF6;
+  /* Complete System-Wide Glassmorphism Design System */
+  --primary-green: #08783F;
+  --dark-green: #004B32;
+  --emerald-green: #008C4A;
+  --accent-green: #19B957;
+  --light-green: #E8F8E8;
+  --sky-blue: #BDE8FF;
+  --glass-white: rgba(255, 255, 255, 0.68);
+  --glass-light: rgba(255, 255, 255, 0.48);
+  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --primary-text: #123E2C;
+  --secondary-text: #58786B;
 
-  --alpafarm-background: #EAF6FC;
-  --alpafarm-surface: rgba(255, 255, 255, 0.86);
-  --alpafarm-surface-raised: rgba(255, 255, 255, 0.96);
-  --alpafarm-surface-soft: rgba(242, 250, 246, 0.80);
-  --alpafarm-border: rgba(255, 255, 255, 0.90);
-  --alpafarm-border-strong: rgba(0, 77, 50, 0.22);
+  --alpafarm-primary: #08783F;
+  --alpafarm-secondary: #008C4A;
+  --alpafarm-primary-button: #19B957;
+  --alpafarm-primary-strong: #004B32;
+  --alpafarm-primary-bright: #19B957;
+  --alpafarm-primary-soft: rgba(232, 248, 232, 0.82);
+  --alpafarm-leaf: #19B957;
+  --alpafarm-sage: rgba(232, 248, 232, 0.72);
+  --alpafarm-mint: rgba(244, 251, 246, 0.65);
 
-  --alpafarm-text: #102F26;
-  --alpafarm-text-secondary: #58746A;
-  --alpafarm-text-muted: #6C867C;
+  --alpafarm-background: #BDE8FF;
+  --alpafarm-surface: rgba(255, 255, 255, 0.65);
+  --alpafarm-surface-raised: rgba(255, 255, 255, 0.82);
+  --alpafarm-surface-soft: rgba(255, 255, 255, 0.48);
+  --alpafarm-border: rgba(255, 255, 255, 0.75);
+  --alpafarm-border-strong: rgba(8, 120, 63, 0.24);
+  --surface: var(--alpafarm-surface);
+  --border: var(--alpafarm-border);
+
+  --alpafarm-text: #123E2C;
+  --alpafarm-text-secondary: #58786B;
+  --alpafarm-text-muted: #648276;
   --alpafarm-text-disabled: #9EB3A7;
 
-  --alpafarm-success: #12A849;
-  --alpafarm-success-button: #12A849;
-  --alpafarm-success-soft: #E7F8E9;
+  --alpafarm-success: #19B957;
+  --alpafarm-success-button: #19B957;
+  --alpafarm-success-soft: rgba(232, 248, 232, 0.86);
   --alpafarm-warning: #F57C00;
   --alpafarm-warning-button: #F57C00;
-  --alpafarm-warning-soft: #FFF3E0;
+  --alpafarm-warning-soft: rgba(255, 243, 224, 0.86);
   --alpafarm-danger: #E53945;
   --alpafarm-danger-button: #E53945;
-  --alpafarm-danger-soft: #FFEBEE;
+  --alpafarm-danger-soft: rgba(255, 235, 238, 0.86);
   --alpafarm-purple: #8054E8;
   --alpafarm-blue: #2196F3;
   --alpafarm-info: #2196F3;
-  --alpafarm-info-soft: #E3F2FD;
-  --alpafarm-focus: rgba(18, 168, 73, 0.24);
+  --alpafarm-info-soft: rgba(227, 242, 253, 0.86);
+  --alpafarm-focus: rgba(25, 185, 87, 0.24);
 
-  --alpafarm-sidebar: linear-gradient(180deg, #006B43 0%, #004D32 54%, #003925 100%);
-  --alpafarm-active-nav: linear-gradient(90deg, #12A849 0%, #27C45B 100%);
+  --alpafarm-sidebar: linear-gradient(180deg, rgba(0, 140, 74, 0.84) 0%, rgba(0, 75, 50, 0.90) 56%, rgba(0, 56, 36, 0.94) 100%);
+  --alpafarm-active-nav: linear-gradient(90deg, rgba(25, 185, 87, 0.92) 0%, rgba(39, 196, 91, 0.92) 100%);
   --alpafarm-active-nav-text: #FFFFFF;
 
-  --alpafarm-shadow-soft: 0 4px 14px rgba(16, 47, 38, 0.05);
-  --alpafarm-shadow-card: 0 8px 26px rgba(16, 47, 38, 0.06);
-  --alpafarm-shadow-raised: 0 14px 34px rgba(16, 47, 38, 0.10);
-  --alpafarm-shadow-modal: 0 24px 64px rgba(16, 47, 38, 0.18);
+  --alpafarm-shadow-soft: 0 4px 16px rgba(0, 60, 35, 0.06);
+  --alpafarm-shadow-card: 0 8px 28px rgba(0, 60, 35, 0.10);
+  --alpafarm-shadow-raised: 0 14px 36px rgba(0, 60, 35, 0.14);
+  --alpafarm-shadow-modal: 0 24px 64px rgba(0, 48, 28, 0.22);
 
   /* Compatibility aliases consumed across existing CSS & TSX */
   --color-primary: var(--alpafarm-primary);
@@ -533,21 +548,22 @@ textarea::placeholder {
   background: var(--alpafarm-primary-soft);
 }
 
-/* Desktop Dark Green Sidebar (Reference Image Spec) */
+/* Desktop Floating Frosted Emerald-Green Glass Sidebar */
 .alpas-sidebar.desktop-sidebar {
-  width: 266px !important;
-  min-width: 266px !important;
-  max-width: 266px !important;
-  left: 0 !important;
-  top: 0 !important;
-  height: 100dvh !important;
-  max-height: 100dvh !important;
+  width: 264px !important;
+  min-width: 264px !important;
+  max-width: 264px !important;
+  left: 12px !important;
+  top: 12px !important;
+  height: calc(100dvh - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
   padding: 18px 14px 14px !important;
-  border: none !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
-  border-radius: 0 24px 24px 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  border-radius: 26px !important;
   background: var(--alpafarm-sidebar) !important;
-  box-shadow: 10px 0 34px rgba(0, 40, 24, 0.18) !important;
+  box-shadow: 0 16px 40px rgba(0, 48, 28, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
+  backdrop-filter: blur(22px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(145%) !important;
   overflow: hidden !important;
 }
 
@@ -788,25 +804,25 @@ textarea::placeholder {
 
 @media (min-width: 1024px) {
   .main-area {
-    margin-left: 266px !important;
-    width: calc(100% - 266px) !important;
-    max-width: calc(100% - 266px) !important;
+    margin-left: 280px !important;
+    width: calc(100% - 280px) !important;
+    max-width: calc(100% - 280px) !important;
     padding: 0 !important;
-    transition: margin-left 0.2s ease, width 0.2s ease, max-width 0.2s ease;
+    transition: margin-left 0.22s ease, width 0.22s ease, max-width 0.22s ease;
   }
 
   .app-layout.sidebar-collapsed .main-area {
-    margin-left: 74px !important;
-    width: calc(100% - 74px) !important;
-    max-width: calc(100% - 74px) !important;
+    margin-left: 92px !important;
+    width: calc(100% - 92px) !important;
+    max-width: calc(100% - 92px) !important;
   }
 }
 
 @media (min-width: 1560px) {
   .main-area {
-    margin-left: 274px !important;
-    width: calc(100% - 274px) !important;
-    max-width: calc(100% - 274px) !important;
+    margin-left: 290px !important;
+    width: calc(100% - 290px) !important;
+    max-width: calc(100% - 290px) !important;
   }
 }
 
@@ -821,9 +837,9 @@ textarea::placeholder {
   }
 
   .main-area {
-    margin-left: 224px !important;
-    width: calc(100% - 224px) !important;
-    max-width: calc(100% - 224px) !important;
+    margin-left: 240px !important;
+    width: calc(100% - 240px) !important;
+    max-width: calc(100% - 240px) !important;
     padding: 0 !important;
   }
 
@@ -2830,6 +2846,206 @@ select:-webkit-autofill {
   .inv-kpi-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   GLOBAL GLASSMORPHISM UTILITY & SYSTEM-WIDE OVERRIDE LAYER
+   ══════════════════════════════════════════════════════════════════════════════ */
+.glass,
+.glass-card,
+.glass-panel {
+  background: var(--glass-white);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 8px 28px rgba(0, 60, 35, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  border-radius: 24px;
+}
+
+.glass-light {
+  background: var(--glass-light);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 4px 18px rgba(0, 60, 35, 0.06);
+  border-radius: 20px;
+}
+
+.glass-medium {
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 8px 28px rgba(0, 60, 35, 0.10);
+  border-radius: 24px;
+}
+
+.glass-strong,
+.glass-modal,
+.glass-dropdown {
+  background: var(--glass-strong);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 16px 42px rgba(0, 48, 28, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  border-radius: 24px;
+}
+
+.glass-dark {
+  background: rgba(0, 56, 36, 0.82);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  border-radius: 24px;
+}
+
+.glass-green,
+.glass-sidebar {
+  background: var(--alpafarm-sidebar);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+.glass-navbar {
+  background: rgba(255, 255, 255, 0.60);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 24px;
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.68) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(8, 120, 63, 0.18) !important;
+  border-radius: 14px !important;
+}
+
+/* Dashboard Frosted Glass Cards & Hero Transparency */
+.dash-hero-card {
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 34px rgba(0, 60, 35, 0.10);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.dash-stat-card.is-green {
+  background: linear-gradient(135deg, rgba(232, 248, 232, 0.76) 0%, rgba(255, 255, 255, 0.62) 100%);
+}
+
+.dash-stat-card.is-orange {
+  background: linear-gradient(135deg, rgba(255, 243, 224, 0.78) 0%, rgba(255, 255, 255, 0.64) 100%);
+}
+
+.dash-stat-card.is-pink {
+  background: linear-gradient(135deg, rgba(255, 235, 238, 0.78) 0%, rgba(255, 255, 255, 0.64) 100%);
+}
+
+.dash-stat-card.is-purple {
+  background: linear-gradient(135deg, rgba(243, 232, 255, 0.78) 0%, rgba(255, 255, 255, 0.64) 100%);
+}
+
+.dash-stat-card.is-blue,
+.dash-stat-card.is-lavender {
+  background: linear-gradient(135deg, rgba(227, 242, 253, 0.78) 0%, rgba(255, 255, 255, 0.66) 100%);
+}
+
+/* Enforce Frosted Glass Across All Module Pages (Gate, Health, Breeding, Mortality, Reports, Admin, Settings) */
+.gate-card,
+.gate-controls,
+.gate-panel,
+.gate-status-card,
+.gate-summary-tile,
+.gate-ml-diagnostics,
+.gate-qr-card,
+.gate-history-card,
+.vet-assessment-card,
+.breeding-due-center,
+.mortality-mobile-card,
+.hs-card,
+.hs-panel,
+.hs-result-card,
+.hs-history-item,
+.settings-card,
+.admin-card,
+.report-panel,
+.activity-item-card,
+.empty-state,
+.alpas-empty-state {
+  background: var(--glass-white) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--alpafarm-shadow-card) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+}
+
+[data-theme="dark"] .gate-card,
+[data-theme="dark"] .gate-controls,
+[data-theme="dark"] .gate-panel,
+[data-theme="dark"] .gate-status-card,
+[data-theme="dark"] .gate-summary-tile,
+[data-theme="dark"] .gate-ml-diagnostics,
+[data-theme="dark"] .gate-qr-card,
+[data-theme="dark"] .gate-history-card,
+[data-theme="dark"] .vet-assessment-card,
+[data-theme="dark"] .breeding-due-center,
+[data-theme="dark"] .mortality-mobile-card,
+[data-theme="dark"] .hs-card,
+[data-theme="dark"] .hs-panel,
+[data-theme="dark"] .hs-result-card,
+[data-theme="dark"] .hs-history-item,
+[data-theme="dark"] .settings-card,
+[data-theme="dark"] .admin-card,
+[data-theme="dark"] .report-panel,
+[data-theme="dark"] .activity-item-card,
+[data-theme="dark"] .empty-state,
+[data-theme="dark"] .alpas-empty-state {
+  background: rgba(16, 34, 23, 0.74) !important;
+  border-color: rgba(132, 204, 152, 0.22) !important;
+}
+
+/* Modal Backdrop Blur */
+.modal-overlay,
+.alpas-modal-overlay,
+.modal-backdrop {
+  background: rgba(0, 32, 20, 0.42) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+
+/* Frosted Tabs & Pill Navigation */
+.tabs,
+.tab-bar,
+.inv-tabs,
+.filter-tabs {
+  background: rgba(255, 255, 255, 0.50);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 18px;
+  padding: 5px;
+}
+
+[data-theme="dark"] .tabs,
+[data-theme="dark"] .tab-bar,
+[data-theme="dark"] .inv-tabs,
+[data-theme="dark"] .filter-tabs {
+  background: rgba(16, 34, 23, 0.64);
+  border-color: rgba(132, 204, 152, 0.20);
+}
+
+/* Frosted Skeleton Loaders */
+.skeleton,
+.alpas-skeleton {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.45) 25%, rgba(255, 255, 255, 0.78) 50%, rgba(255, 255, 255, 0.45) 75%) !important;
+  background-size: 200% 100% !important;
+  border-radius: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {
