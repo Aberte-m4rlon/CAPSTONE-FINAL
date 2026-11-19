@@ -1,6 +1,8 @@
 import { Fragment, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import QRCode from 'qrcode';
 import { useFarmData } from '../lib/useFarmData';
+import { buildAnimalQrPayload } from '../lib/animalQr';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toast';
 import { useAuth } from '../lib/auth';
@@ -21,6 +23,7 @@ import {
   BarChart2,
   CheckCircle2,
   QrCode,
+  ExternalLink,
   Camera,
   Pencil,
   Archive,
@@ -318,6 +321,18 @@ export function AnimalProfilePage() {
   useEffect(() => () => photoAnalysisAbortRef.current?.abort(), []);
 
   const animal = farmData.animals.find((a) => a.id === id);
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const qrPayload = useMemo(() => (animal ? buildAnimalQrPayload(animal) : ''), [animal]);
+  const qrPublicEnabled = animal?.public_profile_enabled !== false;
+
+  useEffect(() => {
+    if (!qrCanvasRef.current || !animal || !qrPayload || !qrPublicEnabled || tab !== 'overview') return;
+    void QRCode.toCanvas(qrCanvasRef.current, qrPayload, {
+      width: 112,
+      margin: 1,
+      color: { dark: '#004B32', light: '#ffffff' },
+    });
+  }, [animal, qrPayload, qrPublicEnabled, tab]);
 
   const animalHealth = useMemo(() => farmData.healthRecords.filter((r) => r.animal_id === id), [farmData.healthRecords, id]);
   const animalHealthCases = useMemo(() => farmData.healthCases.filter((r) => r.animal_id === id), [farmData.healthCases, id]);
@@ -1143,6 +1158,90 @@ export function AnimalProfilePage() {
                 </p>
               )}
             </GlassCard>
+
+            {/* ── Visible QR Code Passport Card ── */}
+            {!isArchived && (
+              <GlassCard gridSpan={3}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 18 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', minWidth: 0, flex: '1 1 280px' }}>
+                    <div
+                      onClick={() => setAnimalQRModalOpen(true)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAnimalQRModalOpen(true); } }}
+                      title="I-click para palakihin, i-download, o i-print ang QR Code"
+                      style={{
+                        width: 124,
+                        height: 124,
+                        borderRadius: 18,
+                        background: '#FFFFFF',
+                        border: '1px solid rgba(8, 120, 63, 0.20)',
+                        boxShadow: '0 8px 22px rgba(0, 60, 35, 0.10)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        cursor: 'pointer',
+                        padding: 6,
+                      }}
+                    >
+                      {qrPublicEnabled ? (
+                        <canvas ref={qrCanvasRef} style={{ width: 112, height: 112, display: 'block', borderRadius: 10 }} />
+                      ) : (
+                        <div style={{ textAlign: 'center', color: 'var(--secondary-text, #58786B)', fontSize: 11, fontWeight: 700, padding: 8 }}>
+                          <QrCode size={28} color="#58786B" style={{ margin: '0 auto 4px', display: 'block' }} />
+                          Naka-off ang Public QR
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                        <span style={{ width: 28, height: 28, borderRadius: 9, background: 'rgba(25, 185, 87, 0.14)', color: '#08783F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <QrCode size={16} />
+                        </span>
+                        <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--primary-text, #123E2C)' }}>
+                          Opisyal na QR Code ng Alaga
+                        </span>
+                      </div>
+                      <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--secondary-text, #58786B)', lineHeight: 1.45 }}>
+                        {qrPublicEnabled
+                          ? `I-scan gamit ang phone camera para makita agad ang pampublikong profile ni ${animal.name} (${animal.tag_id}).`
+                          : 'Naka-disable ang pampublikong QR profile. I-on ito sa QR Card modal para magamit.'}
+                      </p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                        <Button size="sm" variant="primary" leftIcon={<QrCode size={14} />} onClick={() => setAnimalQRModalOpen(true)}>
+                          I-print / I-download QR
+                        </Button>
+                        {qrPublicEnabled && qrPayload && (
+                          <a
+                            href={qrPayload}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              padding: '7px 14px',
+                              borderRadius: 9999,
+                              background: 'rgba(255, 255, 255, 0.72)',
+                              border: '1px solid rgba(8, 120, 63, 0.22)',
+                              color: '#08783F',
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              textDecoration: 'none',
+                            }}
+                          >
+                            <ExternalLink size={13} />
+                            <span>Buksan ang Public Info</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </GlassCard>
+            )}
 
             {isSold && (
               <GlassCard gridSpan={3} style={{ border: '1px solid #C7E9C0', background: 'linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%)' }}>
