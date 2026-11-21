@@ -18,7 +18,10 @@ import {
   Check,
   ArrowRight,
   ArrowLeft,
+  Printer,
+  Download,
 } from 'lucide-react';
+import { printSaleReceipt, downloadSaleReceiptPdf } from '../lib/saleReceipt';
 import { useAuth } from '../lib/auth';
 import { useFarmData } from '../lib/useFarmData';
 import {
@@ -741,14 +744,27 @@ export function SalesPage() {
                           })}
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setSelectedSaleDetail(sale)}
-                            style={{ fontSize: '12px', padding: '4px 10px', height: '30px' }}
-                          >
-                            Tingnan
-                          </Button>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => printSaleReceipt(sale)}
+                              leftIcon={<Printer size={13} />}
+                              title="I-print ang Resibo"
+                              aria-label="I-print ang Resibo"
+                              style={{ fontSize: '12px', padding: '4px 10px', height: '30px' }}
+                            >
+                              I-print
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setSelectedSaleDetail(sale)}
+                              style={{ fontSize: '12px', padding: '4px 10px', height: '30px' }}
+                            >
+                              Tingnan
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1693,7 +1709,23 @@ export function SalesPage() {
             </div>
           </ModalBody>
           <ModalFooter>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, width: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <Button
+                  variant="secondary"
+                  leftIcon={<Download size={15} />}
+                  onClick={() => downloadSaleReceiptPdf(selectedSaleDetail)}
+                >
+                  I-download PDF
+                </Button>
+                <Button
+                  variant="primary"
+                  leftIcon={<Printer size={15} />}
+                  onClick={() => printSaleReceipt(selectedSaleDetail)}
+                >
+                  I-print ang Resibo
+                </Button>
+              </div>
               <Button
                 variant="secondary"
                 onClick={() => setSelectedSaleDetail(null)}
