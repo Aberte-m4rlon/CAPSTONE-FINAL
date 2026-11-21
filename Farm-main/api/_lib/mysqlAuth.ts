@@ -195,3 +195,75 @@ export function verifyCaptchaChallenge(captchaToken: unknown, userAnswer: unknow
     return false;
   }
 }
+
+/**
+ * Issue a short-lived single-use proof token after CAPTCHA verification succeeds.
+ */
+export function generateCaptchaProof(): string {
+  const nonce = randomBytes(12).toString('hex');
+  const exp = Math.floor(Date.now() / 1000) + 2 * 60;
+  const payload = Buffer.from(JSON.stringify({ nonce, exp, type: 'captcha_proof' })).toString('base64url');
+  const sig = createHmac('sha256', getJwtSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+/**
+ * Verify and consume a single-use CAPTCHA proof token.
+ */
+export function verifyCaptchaProof(proof: unknown): boolean {
+  try {
+    if (typeof proof !== 'string') return false;
+    const parts = proof.split('.');
+    if (parts.length !== 2) return false;
+    const [payloadB64, sig] = parts;
+
+    const expectedSig = createHmac('sha256', getJwtSecret()).update(payloadB64).digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return false;
+
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+      nonce?: string;
+      exp?: number;
+      type?: string;
+    };
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (parsed.type !== 'captcha_proof' || !parsed.nonce || !parsed.exp || parsed.exp < nowSec) return false;
+
+    pruneUsedCaptchas(nowSec);
+    if (USED_CAPTCHA_NONCES.has(parsed.nonce)) return false;
+    USED_CAPTCHA_NONCES.set(parsed.nonce, parsed.exp);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Verify a Cloudflare Turnstile token against siteverify API.
+ */
+export async function verifyTurnstileToken(token: unknown, remoteIp?: string): Promise<boolean> {
+  const secret = (process.env.TURNSTILE_SECRET_KEY || '').trim();
+  if (!secret || typeof token !== 'string' || !token.trim()) return false;
+
+  try {
+    const form = new URLSearchParams({
+      secret,
+      response: token.trim(),
+    });
+    if (remoteIp && remoteIp !== 'unknown') {
+      form.set('remoteip', remoteIp);
+    }
+
+    const resp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+    });
+    if (!resp.ok) return false;
+    const data = (await resp.json()) as { success?: boolean };
+    return Boolean(data?.success);
+  } catch {
+    return false;
+  }
+}

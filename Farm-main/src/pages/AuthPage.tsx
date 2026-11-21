@@ -216,7 +216,7 @@ export function AuthPage() {
       return;
     }
     if (!captcha.answer.trim()) {
-      setError('Pakilagay ang Security CAPTCHA code.');
+      setError('Pakikumpleto ang Security CAPTCHA verification.');
       return;
     }
 
@@ -269,7 +269,7 @@ export function AuthPage() {
       return;
     }
     if (!captcha.answer.trim()) {
-      setError('Pakilagay ang Security CAPTCHA code.');
+      setError('Pakikumpleto ang Security CAPTCHA verification.');
       return;
     }
 
@@ -310,7 +310,7 @@ export function AuthPage() {
     if (suPassword.length < 8) { setError('Ang password ay dapat may hindi bababa sa 8 karakter.'); return; }
     if (suPassword !== suConfirmPw) { setError('Hindi magkatugma ang kumpirmasyon ng password.'); return; }
     if (!suTerms) { setError('Dapat sumang-ayon sa Mga Tuntunin at Patakaran sa Privacy upang gumawa ng account.'); return; }
-    if (!captcha.answer.trim()) { setError('Pakilagay ang Security CAPTCHA code.'); return; }
+    if (!captcha.answer.trim()) { setError('Pakikumpleto ang Security CAPTCHA verification.'); return; }
 
     setLoading(true);
     const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);

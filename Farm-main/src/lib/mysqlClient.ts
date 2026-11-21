@@ -295,6 +295,18 @@ function notifyAuthChange(event: string, session: AuthSession | null) {
   });
 }
 
+let pendingCaptchaProof: string | null = null;
+
+export function setPendingCaptchaProof(proof: string | null) {
+  pendingCaptchaProof = proof;
+}
+
+export function consumePendingCaptchaProof(): string | null {
+  const proof = pendingCaptchaProof;
+  pendingCaptchaProof = null;
+  return proof;
+}
+
 export const mysqlAuth = {
   async getSession(): Promise<{ data: { session: AuthSession | null }; error: null }> {
     const session = getStoredSession();
@@ -309,6 +321,7 @@ export const mysqlAuth = {
 
   async signInWithPassword({ email, password, options }: { email: string; password: string; options?: any }): Promise<{ data: { user: any; session: any }; error: any }> {
     try {
+      const captchaProof = options?.captchaProof || consumePendingCaptchaProof();
       const response = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -316,6 +329,8 @@ export const mysqlAuth = {
           action: 'login',
           email,
           password,
+          captchaProof,
+          turnstileToken: options?.turnstileToken,
           captchaToken: options?.captchaToken,
           captchaAnswer: options?.captchaAnswer,
         }),
@@ -343,6 +358,7 @@ export const mysqlAuth = {
 
   async signUp({ email, password, options }: { email: string; password: string; options?: any }): Promise<{ data: { user: any; session: any }; error: any }> {
     try {
+      const captchaProof = options?.captchaProof || consumePendingCaptchaProof();
       const response = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -352,6 +368,8 @@ export const mysqlAuth = {
           password,
           fullName: options?.data?.full_name || options?.data?.fullName,
           phone: options?.data?.phone,
+          captchaProof,
+          turnstileToken: options?.turnstileToken,
           captchaToken: options?.captchaToken,
           captchaAnswer: options?.captchaAnswer,
         }),

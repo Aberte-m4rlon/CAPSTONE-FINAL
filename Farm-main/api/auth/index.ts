@@ -8,7 +8,21 @@ import {
   verifyJwtToken,
   generateCaptchaChallenge,
   verifyCaptchaChallenge,
+  generateCaptchaProof,
+  verifyCaptchaProof,
+  verifyTurnstileToken,
 } from '../_lib/mysqlAuth';
+
+async function verifyAuthCaptcha(body: Record<string, unknown> | undefined, clientIp: string): Promise<boolean> {
+  if (!body) return false;
+  if (verifyCaptchaProof(body.captchaProof)) return true;
+
+  const hasTurnstileSecret = Boolean((process.env.TURNSTILE_SECRET_KEY || '').trim());
+  if (hasTurnstileSecret) {
+    return verifyTurnstileToken(body.turnstileToken ?? body.captchaToken, clientIp);
+  }
+  return verifyCaptchaChallenge(body.captchaToken, body.captchaAnswer);
+}
 import { applyApiCors } from '../_lib/cors';
 import { checkRateLimit } from '../_lib/rateLimit';
 
@@ -60,15 +74,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       case 'verify-captcha': {
-        const { captchaToken, captchaAnswer } = req.body || {};
-        if (!verifyCaptchaChallenge(captchaToken, captchaAnswer)) {
-          return res.status(400).json({ error: 'Mali o nag-expire ang CAPTCHA. Pakisubukan muli.' });
+        const ok = await verifyAuthCaptcha(req.body as Record<string, unknown>, clientIp);
+        if (!ok) {
+          return res.status(400).json({ error: 'Hindi na-verify ang Cloudflare Turnstile / CAPTCHA. Pakisubukan muli.' });
         }
-        return res.status(200).json({ verified: true });
+        return res.status(200).json({ verified: true, captchaProof: generateCaptchaProof() });
       }
 
       case 'login': {
-        const { email, password, captchaToken, captchaAnswer } = req.body || {};
+        const { email, password } = req.body || {};
         if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
           return res.status(400).json({ error: 'Email and password are required.' });
         }
@@ -82,7 +96,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(429).json({ error: 'Masyadong maraming pagsubok mag-login. Maghintay muna bago subukan muli.' });
         }
 
-        if (!verifyCaptchaChallenge(captchaToken, captchaAnswer)) {
+        if (!(await verifyAuthCaptcha(req.body as Record<string, unknown>, clientIp))) {
           return res.status(400).json({ error: 'Mali o nag-expire ang CAPTCHA. Pakisubukan muli.' });
         }
 
@@ -132,8 +146,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           return res.status(429).json({ error: 'Masyadong maraming signup requests. Subukan muli mamaya.' });
         }
 
-        const { email, password, fullName, phone, captchaToken, captchaAnswer } = req.body || {};
-        if (!verifyCaptchaChallenge(captchaToken, captchaAnswer)) {
+        const { email, password, fullName, phone } = req.body || {};
+        if (!(await verifyAuthCaptcha(req.body as Record<string, unknown>, clientIp))) {
           return res.status(400).json({ error: 'Mali o nag-expire ang CAPTCHA. Pakisubukan muli.' });
         }
         if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
