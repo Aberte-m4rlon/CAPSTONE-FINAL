@@ -710,6 +710,11 @@ export function HealthScreeningPage() {
         setMovementPhaseStatus('2/5 · Kinukumpirma kung Kambing o Tupa ang hayop…');
         updateStageState(2, 'running', `Sinusuri ang ${clearSamples.length} sample frames (threshold ${Math.round(confidenceThreshold * 100)}%)…`);
 
+        const activeProfile = selectedAnimalRef.current;
+        const liveExpectedSpecies: 'goat' | 'sheep' | undefined = activeProfile
+          ? (String(activeProfile.species || '').toLowerCase().includes('sheep') ? 'sheep' : 'goat')
+          : undefined;
+
         const ctrl = new AbortController();
         const timer = window.setTimeout(() => ctrl.abort(), 14_000);
         let res: Response;
@@ -723,6 +728,8 @@ export function HealthScreeningPage() {
             signal: ctrl.signal,
             body: JSON.stringify({
               stage: 'species_confirmation',
+              animalId: activeProfile?.id || undefined,
+              expectedSpecies: liveExpectedSpecies,
               frames: clearSamples,
               confidenceThreshold,
               scanMethod: 'live_camera',
@@ -746,6 +753,17 @@ export function HealthScreeningPage() {
         const data = await res.json();
         const sp = String(data.species || 'unknown');
         const conf = typeof data.confidence === 'number' ? data.confidence : 0;
+
+        if (data.speciesMismatch || (liveExpectedSpecies && (sp === 'goat' || sp === 'sheep') && sp !== liveExpectedSpecies)) {
+          const expLabel = liveExpectedSpecies === 'sheep' ? 'Tupa' : 'Kambing';
+          const detLabel = sp === 'sheep' ? 'Tupa' : 'Kambing';
+          const mismatchMsg = data.message || `Hindi tugma: ${expLabel} ang napiling alaga${activeProfile?.name ? ` (${activeProfile.name})` : ''}, ngunit ${detLabel} ang nakikita sa camera.`;
+          setConfirmedSpecies(null);
+          updateStageState(2, 'insufficient_evidence', mismatchMsg, true);
+          setScannerRuntimeState('Waiting for animal');
+          setMovementPhaseStatus(mismatchMsg);
+          return;
+        }
 
         if (sp === 'unsupported') {
           setConfirmedSpecies(null);
@@ -1271,6 +1289,11 @@ export function HealthScreeningPage() {
             ? resolveMatchingAnimalId(confirmedSpecies)
             : selectedAnimalIdRef.current || undefined;
 
+      const activeProfile = selectedAnimalRef.current;
+      const selectedExpectedSpecies: 'goat' | 'sheep' | undefined = activeProfile
+        ? (String(activeProfile.species || '').toLowerCase().includes('sheep') ? 'sheep' : 'goat')
+        : undefined;
+
       const ctrl = new AbortController();
       const timeoutId = window.setTimeout(() => ctrl.abort(), 45_000);
       let res: Response;
@@ -1284,6 +1307,7 @@ export function HealthScreeningPage() {
           signal: ctrl.signal,
           body: JSON.stringify({
             animalId: effectiveAnimalId,
+            expectedSpecies: selectedExpectedSpecies,
             image: payload.image,
             initialPhoto: payload.initialPhoto,
             additionalPhotos: payload.additionalPhotos,
@@ -1327,6 +1351,26 @@ export function HealthScreeningPage() {
       const rawSpecies = data.detected_species || data.species || confirmedSpecies;
       const normSpecies: 'goat' | 'sheep' | 'unsupported' | 'unknown' =
         rawSpecies === 'sheep' ? 'sheep' : rawSpecies === 'goat' ? 'goat' : rawSpecies === 'unsupported' ? 'unsupported' : 'unknown';
+
+      if (
+        data.species_mismatch ||
+        (selectedExpectedSpecies && (normSpecies === 'goat' || normSpecies === 'sheep') && normSpecies !== selectedExpectedSpecies)
+      ) {
+        const expLabel = selectedExpectedSpecies === 'sheep' ? 'Tupa' : 'Kambing';
+        const detLabel = normSpecies === 'sheep' ? 'Tupa' : 'Kambing';
+        const mismatchMsg =
+          data.concern ||
+          `Hindi tugma ang hayop! ${expLabel} ang napiling alaga${activeProfile?.name ? ` (${activeProfile.name})` : ''}, ngunit ${detLabel} ang nakita. Paki-scan lamang ang tamang ${expLabel}.`;
+        setAssessment(null);
+        setSavedRecordId('');
+        setConfirmationVideoMode(false);
+        setScannerRuntimeState('Insufficient evidence');
+        setScannerErrorText(mismatchMsg);
+        setMovementPhaseStatus(mismatchMsg);
+        updateStageState(isInitialPhoto ? 4 : 5, 'insufficient_evidence', mismatchMsg);
+        toast(mismatchMsg, 'error');
+        return;
+      }
 
       const reqEv: GuidedEvidenceRequest[] = Array.isArray(data.required_evidence) ? data.required_evidence : [];
       const matchingProfile =

@@ -768,7 +768,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
 
     let animal: any = null;
-    let expectedSpecies: 'goat' | 'sheep' | null = null;
+    const rawExpected = String((body as { expectedSpecies?: unknown })?.expectedSpecies || '').toLowerCase();
+    let expectedSpecies: 'goat' | 'sheep' | null = rawExpected === 'sheep'
+      ? 'sheep'
+      : rawExpected === 'goat'
+        ? 'goat'
+        : null;
     let previousHistoryText = '';
 
     const supabaseClient = (supabaseUrl && (serviceRoleKey || anonKey))
@@ -795,8 +800,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       if (!animalRows.length) {
         try {
           animalRows = await dbQuery(
-            'SELECT id, name, species, archived, tag_id, eartag_number FROM animals WHERE id = ? AND user_id = ?',
-            [animalId, userId],
+            'SELECT id, name, species, archived, tag_id, eartag_number FROM animals WHERE id = ?',
+            [animalId],
           );
         } catch {}
       }
@@ -858,21 +863,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const visionProviders: Array<{ provider: VisionProvider; apiKey: string; model: string }> = [];
 
     if (geminiApiKey) {
-      const rawGeminiModel = process.env.GEMINI_VISION_MODEL?.trim() || 'gemini-3.5-flash-lite';
-      const validGeminiModel =
-        rawGeminiModel.includes('3.6') || rawGeminiModel.includes('2.5') || rawGeminiModel.includes('3.8')
-          ? 'gemini-3.5-flash-lite'
-          : rawGeminiModel;
-      visionProviders.push({
-        provider: 'gemini',
-        apiKey: geminiApiKey,
-        model: validGeminiModel,
-      });
-      if (validGeminiModel !== 'gemini-3.1-flash-lite') {
+      const rawGeminiModel = process.env.GEMINI_VISION_MODEL?.trim() || '';
+      const candidateModels: string[] = [];
+      if (rawGeminiModel && !rawGeminiModel.includes('3.6') && !rawGeminiModel.includes('3.8')) {
+        candidateModels.push(rawGeminiModel);
+      }
+      for (const fallback of ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']) {
+        if (!candidateModels.includes(fallback)) {
+          candidateModels.push(fallback);
+        }
+      }
+      for (const model of candidateModels) {
         visionProviders.push({
           provider: 'gemini',
           apiKey: geminiApiKey,
-          model: 'gemini-3.1-flash-lite',
+          model,
         });
       }
     }
@@ -945,6 +950,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         }
 
         if (goatHits >= requiredConsistent && goatHits > sheepHits && bestGoatConf >= singleFrameMinConf) {
+          if (expectedSpecies && expectedSpecies !== 'goat') {
+            res.status(200).json({
+              stage: 'species_confirmation',
+              confirmed: false,
+              speciesMismatch: true,
+              species: 'goat',
+              detectedSpecies: 'goat',
+              expectedSpecies,
+              confidence: Number(bestGoatConf.toFixed(3)),
+              consistentFrames: 0,
+              totalFrames: checkFrames.length,
+              source: 'yolo',
+              message: `Hindi tugma ang hayop: Tupa ang napiling alaga${animal?.name ? ` (${animal.name})` : ''}, ngunit Kambing ang nakikita. Paki-scan lamang ang tamang Tupa.`,
+            });
+            return;
+          }
           res.status(200).json({
             stage: 'species_confirmation',
             confirmed: true,
@@ -959,6 +980,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           return;
         }
         if (sheepHits >= requiredConsistent && sheepHits > goatHits && bestSheepConf >= singleFrameMinConf) {
+          if (expectedSpecies && expectedSpecies !== 'sheep') {
+            res.status(200).json({
+              stage: 'species_confirmation',
+              confirmed: false,
+              speciesMismatch: true,
+              species: 'sheep',
+              detectedSpecies: 'sheep',
+              expectedSpecies,
+              confidence: Number(bestSheepConf.toFixed(3)),
+              consistentFrames: 0,
+              totalFrames: checkFrames.length,
+              source: 'yolo',
+              message: `Hindi tugma ang hayop: Kambing ang napiling alaga${animal?.name ? ` (${animal.name})` : ''}, ngunit Tupa ang nakikita. Paki-scan lamang ang tamang Kambing.`,
+            });
+            return;
+          }
           res.status(200).json({
             stage: 'species_confirmation',
             confirmed: true,
@@ -1022,6 +1059,24 @@ Return ONLY valid JSON: {"animal_visible":bool,"human_detected":bool,"species":"
               return;
             }
             if (spRes.animal_visible === true && (vSp === 'goat' || vSp === 'sheep') && vConf >= singleFrameMinConf) {
+              if (expectedSpecies && vSp !== expectedSpecies) {
+                const expLabel = expectedSpecies === 'sheep' ? 'Tupa' : 'Kambing';
+                const detLabel = vSp === 'sheep' ? 'Tupa' : 'Kambing';
+                res.status(200).json({
+                  stage: 'species_confirmation',
+                  confirmed: false,
+                  speciesMismatch: true,
+                  species: vSp,
+                  detectedSpecies: vSp,
+                  expectedSpecies,
+                  confidence: Number(vConf.toFixed(3)),
+                  consistentFrames: 0,
+                  totalFrames: checkFrames.length,
+                  source: `vision:${provider.provider}`,
+                  message: `Hindi tugma ang hayop: ${expLabel} ang napiling alaga${animal?.name ? ` (${animal.name})` : ''}, ngunit ${detLabel} ang nakikita. Paki-scan lamang ang tamang ${expLabel}.`,
+                });
+                return;
+              }
               res.status(200).json({
                 stage: 'species_confirmation',
                 confirmed: true,
@@ -1556,6 +1611,45 @@ Return ONLY valid JSON:
           : animalVisible && expectedSpecies
             ? expectedSpecies
             : 'unknown';
+
+    if (expectedSpecies && (detectedSpecies === 'goat' || detectedSpecies === 'sheep') && detectedSpecies !== expectedSpecies) {
+      const expLabel = expectedSpecies === 'sheep' ? 'Tupa' : 'Kambing';
+      const detLabel = detectedSpecies === 'sheep' ? 'Tupa' : 'Kambing';
+      const mismatchMsg = `Hindi tugma ang uri ng hayop: ${expLabel} ang napiling alaga${animal?.name ? ` (${animal.name})` : ''}, ngunit ${detLabel} ang nakita. Paki-scan lamang ang tamang ${expLabel}.`;
+      res.status(200).json({
+        animal_visible: false,
+        species_mismatch: true,
+        expected_species: expectedSpecies,
+        species: detectedSpecies,
+        detected_species: detectedSpecies,
+        goat_detected: detectedSpecies === 'goat',
+        status: 'healthy',
+        risk_level: 'NORMAL',
+        evidence_quality: 'insufficient',
+        assessment_status: 'MORE EVIDENCE NEEDED',
+        concern: mismatchMsg,
+        insufficient_evidence_message: mismatchMsg,
+        possible_condition: `Hindi tugma: ${expLabel} ang napiling alaga`,
+        possible_conditions: [],
+        possible_conditions_detailed: [],
+        affected_area: null,
+        recommendation: `Iharap ang tamang ${expLabel}${animal?.name ? ` (${animal.name})` : ''} sa camera o mag-upload ng larawan ng ${expLabel}.`,
+        observed_symptoms: [],
+        frame_observations: [],
+        temporal_consistency: null,
+        vet_examination_recommended: 'no',
+        recommended_next_actions: [`Siguraduhing ${expLabel} ang nakikita sa kuha.`],
+        follow_up_instructions: mismatchMsg,
+        follow_up_date: null,
+        requires_video_confirmation: false,
+        required_checks: [],
+        required_evidence: [],
+        is_final_assessment: false,
+        scan_method: scanMethod,
+        analysis_model: 'alpasfarm-species-guard',
+      });
+      return;
+    }
 
     if (!animalVisible || detectedSpecies === 'unknown' || detectedSpecies === 'unsupported') {
       const isUnsupported = detectedSpecies === 'unsupported';
