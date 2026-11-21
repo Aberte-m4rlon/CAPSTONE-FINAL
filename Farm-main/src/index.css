@@ -5485,9 +5485,23 @@ div[id*="qr"] canvas {
     flex: 1 1 auto;
     justify-content: center;
   }
+  .breeding-stats-grid .stat-card {
+    padding: 10px 9px !important;
+  }
+  .breeding-stats-grid .alpas-stat-header {
+    gap: 4px !important;
+  }
+  .breeding-stats-grid .stat-card-icon {
+    width: 22px !important;
+    height: 22px !important;
+  }
+  .breeding-stats-grid .stat-card-icon svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
   .breeding-stats-grid .stat-card-label {
-    font-size: 9.5px !important;
-    letter-spacing: 0.01em !important;
+    font-size: 8.8px !important;
+    letter-spacing: 0 !important;
     white-space: nowrap !important;
   }
   .breeding-card {
