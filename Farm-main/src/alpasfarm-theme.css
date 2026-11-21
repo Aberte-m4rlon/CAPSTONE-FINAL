@@ -194,6 +194,14 @@
   --alpafarm-text-muted: #93B09A;
   --alpafarm-text-disabled: #657D6B;
 
+  --glass-white: rgba(16, 34, 23, 0.78);
+  --glass-light: rgba(20, 42, 28, 0.62);
+  --glass-strong: rgba(22, 44, 30, 0.90);
+  --glass-border: rgba(132, 204, 152, 0.22);
+  --primary-text: #EDF7EE;
+  --secondary-text: #BDD3C2;
+  --text: #EDF7EE;
+
   --alpafarm-success: #5CE083;
   --alpafarm-success-button: #21A34A;
   --alpafarm-success-soft: rgba(33, 163, 74, 0.22);
@@ -3186,6 +3194,16 @@ select:-webkit-autofill {
   -webkit-backdrop-filter: blur(14px);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+[data-theme="dark"] .ap-hero-qr-box {
+  background: rgba(16, 34, 23, 0.86);
+  border-color: rgba(132, 204, 152, 0.28);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.40);
+}
+
+[data-theme="dark"] .ap-hero-qr-caption {
+  color: #6EE78F;
 }
 
 .ap-hero-qr-box:hover {

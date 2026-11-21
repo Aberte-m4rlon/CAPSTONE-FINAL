@@ -180,7 +180,7 @@ function GlassCard({
       WebkitBackdropFilter: 'blur(18px) saturate(140%)',
       border: '1px solid var(--glass-border)',
       borderRadius: 24,
-      boxShadow: '0 8px 28px rgba(0, 60, 35, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.72)',
+      boxShadow: 'var(--alpafarm-shadow-card, 0 8px 28px rgba(0, 60, 35, 0.10))',
       padding: '20px 24px',
       position: 'relative' as const,
       overflow: 'hidden',
@@ -913,7 +913,7 @@ export function AnimalProfilePage() {
                 {animal.name}
               </h1>
               <div className="ap-hero-meta">
-                <span style={{ color: '#08783F', fontWeight: 700 }}>Eartag {animal.eartag_number ?? '—'}</span>
+                <span style={{ color: 'var(--alpafarm-primary-strong, #08783F)', fontWeight: 700 }}>Eartag {animal.eartag_number ?? '—'}</span>
                 <span style={{ opacity: 0.4 }}>•</span>
                 <span>{animal.species === 'Goat' ? 'Kambing' : 'Tupa'}</span>
                 <span style={{ opacity: 0.4 }}>•</span>
@@ -924,7 +924,7 @@ export function AnimalProfilePage() {
 
               {/* Status row */}
               <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' as const, gap: 8, marginTop: 8 }}>
-                {!isUnavailable && <StatusBadge label="Aktibo" color="#08783F" bg="rgba(232, 248, 232, 0.90)" />}
+                {!isUnavailable && <StatusBadge label="Aktibo" color="var(--alpafarm-primary-strong, #08783F)" bg="var(--alpafarm-primary-soft, rgba(232, 248, 232, 0.90))" />}
                 {isSold && (
                   <span style={{
                     display: 'inline-flex',
@@ -932,17 +932,17 @@ export function AnimalProfilePage() {
                     gap: 5,
                     padding: '4px 12px',
                     borderRadius: '9999px',
-                    background: 'rgba(232, 248, 232, 0.90)',
-                    color: '#08783F',
-                    border: '1px solid rgba(8, 120, 63, 0.25)',
+                    background: 'var(--alpafarm-primary-soft, rgba(232, 248, 232, 0.90))',
+                    color: 'var(--alpafarm-primary-strong, #08783F)',
+                    border: '1px solid var(--alpafarm-border-strong, rgba(8, 120, 63, 0.25))',
                     fontWeight: 700,
                     fontSize: 13,
                   }}>
                     <CheckCircle2 size={14} /> Nabenta
                   </span>
                 )}
-                {isDeceased && !isSold && <StatusBadge label="NAMATAY NA" color="#E53945" bg="rgba(255, 235, 238, 0.90)" />}
-                {isArchived && !isSold && <span style={{ padding: '4px 12px', borderRadius: 9999, background: 'rgba(255,255,255,0.72)', color: '#58786B', fontSize: 12, fontWeight: 700 }}>Naka-archive</span>}
+                {isDeceased && !isSold && <StatusBadge label="NAMATAY NA" color="var(--alpafarm-danger, #E53945)" bg="var(--alpafarm-danger-soft, rgba(255, 235, 238, 0.90))" />}
+                {isArchived && !isSold && <span style={{ padding: '4px 12px', borderRadius: 9999, background: 'var(--glass-strong)', color: 'var(--secondary-text, #58786B)', fontSize: 12, fontWeight: 700 }}>Naka-archive</span>}
               </div>
 
               {/* Actions row */}
@@ -1132,12 +1132,12 @@ export function AnimalProfilePage() {
                 </button>
               </div>
               {(activeReminders.length > 0 || animalHealthAlerts.some((alert) => !alert.is_resolved)) && (
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: '12px 14px', borderRadius: 14, background: 'rgba(255, 243, 224, 0.72)', border: '1px solid rgba(245, 124, 0, 0.22)', color: 'var(--primary-text, #123E2C)', fontSize: 13, lineHeight: 1.5 }}>
-                  <Bell size={16} style={{ color: '#F57C00', flexShrink: 0, marginTop: 1 }} />
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: '12px 14px', borderRadius: 14, background: 'var(--alpafarm-warning-soft, rgba(255, 243, 224, 0.72))', border: '1px solid rgba(245, 124, 0, 0.28)', color: 'var(--primary-text, #123E2C)', fontSize: 13, lineHeight: 1.5 }}>
+                  <Bell size={16} style={{ color: 'var(--alpafarm-warning, #F57C00)', flexShrink: 0, marginTop: 1 }} />
                   <div style={{ minWidth: 0 }}>
                     <strong>{activeReminders[0] || 'May paalala sa kalusugan'}</strong>
                     {activeReminders.length > 1 && <span style={{ color: 'var(--secondary-text, #58786B)' }}> · at {activeReminders.length - 1} pang paalala</span>}
-                    <button type="button" onClick={() => setTab('health')} style={{ display: 'block', padding: 0, marginTop: 4, border: 0, background: 'transparent', color: '#08783F', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>Tingnan ang kalusugan at mga tala</button>
+                    <button type="button" onClick={() => setTab('health')} style={{ display: 'block', padding: 0, marginTop: 4, border: 0, background: 'transparent', color: 'var(--alpafarm-primary-strong, #08783F)', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>Tingnan ang kalusugan at mga tala</button>
                   </div>
                 </div>
               )}
@@ -1149,7 +1149,7 @@ export function AnimalProfilePage() {
             </GlassCard>
 
             {isSold && (
-              <GlassCard gridSpan={3} style={{ border: '1px solid #C7E9C0', background: 'linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%)' }}>
+              <GlassCard gridSpan={3} style={{ border: '1px solid var(--alpafarm-border-strong, #C7E9C0)', background: 'var(--glass-white)' }}>
                 <CardTitle icon={DollarSign} title="Nabenta" />
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
                   <StatRow label="Presyo" value={`₱${(animalSale?.selling_price || 0).toLocaleString('en-US')}`} />

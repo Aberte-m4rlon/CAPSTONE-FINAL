@@ -5468,6 +5468,20 @@ div[id*="qr"] canvas {
   box-shadow: none !important;
 }
 
+[data-theme="dark"] .breeding-readiness-card,
+[data-theme="dark"] .breeding-table-wrapper,
+[data-theme="dark"] .breeding-card {
+  background: rgba(16, 34, 23, 0.78) !important;
+  border-color: rgba(132, 204, 152, 0.22) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34) !important;
+}
+
+[data-theme="dark"] .breeding-empty-inline .empty-state-card,
+[data-theme="dark"] .breeding-empty-inline > div {
+  background: rgba(16, 34, 23, 0.48) !important;
+  border-color: rgba(132, 204, 152, 0.22) !important;
+}
+
 /* Desktop & global stat header alignment */
 .alpas-stat-header {
   display: flex;

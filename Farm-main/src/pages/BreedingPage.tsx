@@ -672,10 +672,10 @@ export function BreedingPage() {
       {/* Page Header */}
       <div className="breeding-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 800, color: '#123E2C', letterSpacing: '-0.02em' }}>
+          <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 800, color: 'var(--color-text-primary, #123E2C)', letterSpacing: '-0.02em' }}>
             Pagpaparami ng Kambing at Tupa
           </h1>
-          <p style={{ margin: '4px 0 0', color: '#58786B', fontSize: '14px', fontWeight: 500 }}>
+          <p style={{ margin: '4px 0 0', color: 'var(--color-text-secondary, #58786B)', fontSize: '14px', fontWeight: 500 }}>
             {farmData.breedingRecords.length} kabuuang records · {readyFemales.length} inahing handa · {readyMales.length} barakong handa
           </p>
         </div>
