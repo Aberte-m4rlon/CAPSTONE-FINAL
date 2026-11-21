@@ -670,18 +670,18 @@ export function BreedingPage() {
   return (
     <div className="breeding-page-container">
       {/* Page Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+      <div className="breeding-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 800, color: 'var(--color-text-primary, #0F172A)', letterSpacing: '-0.02em' }}>
-            Breeding ng Kambing at Tupa
+          <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 800, color: '#123E2C', letterSpacing: '-0.02em' }}>
+            Pagpaparami ng Kambing at Tupa
           </h1>
-          <p style={{ margin: '4px 0 0', color: 'var(--color-text-secondary, #475569)', fontSize: '14px' }}>
-            {farmData.breedingRecords.length} kabuuang records sa breeding ng kambing at tupa · {readyFemales.length} inahing handa · {readyMales.length} barakong handa
+          <p style={{ margin: '4px 0 0', color: '#58786B', fontSize: '14px', fontWeight: 500 }}>
+            {farmData.breedingRecords.length} kabuuang records · {readyFemales.length} inahing handa · {readyMales.length} barakong handa
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div className="breeding-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <Button variant="secondary" onClick={() => openRegisterOffspring()} leftIcon={<Baby size={16} />}>
-            Magrehistro ng Bagong Silang
+            Bagong Silang
           </Button>
           <Button
             variant="primary"
@@ -690,25 +690,25 @@ export function BreedingPage() {
             leftIcon={<Plus size={16} />}
             title={readyFemales.length === 0 ? 'Walang inahing kambing o tupa na handa sa mating sa kasalukuyan' : 'Magdagdag ng Record ng Breeding'}
           >
-            Magdagdag ng Record ng Breeding
+            Bagong Breeding Record
           </Button>
         </div>
       </div>
 
       {/* 3-Column Summary Cards: Pregnant | Mating | Expected Kidding */}
-      <div className="mobile-stats-grid-3">
+      <div className="mobile-stats-grid-3 breeding-stats-grid">
         {/* Pregnant */}
         <div
           onClick={() => setFStatus(fStatus === 'Pregnant' ? 'All' : 'Pregnant')}
           className="stat-card"
           style={{
             cursor: 'pointer',
-            border: fStatus === 'Pregnant' ? '2px solid #238B45' : undefined,
+            border: fStatus === 'Pregnant' ? '2px solid #08783F' : undefined,
           }}
         >
           <div className="alpas-stat-header">
             <span className="stat-card-label" style={{ fontWeight: 700 }}>
-              Buntis (Pregnant)
+              Buntis
             </span>
             <div className="stat-card-icon green" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Baby size={15} />
@@ -718,7 +718,7 @@ export function BreedingPage() {
             <div className="stat-card-value">
               {breedingStats.pregnant}
             </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
+            <div className="alpas-stat-footer" style={{ color: '#58786B' }}>
               Inahing buntis
             </div>
           </div>
@@ -730,7 +730,7 @@ export function BreedingPage() {
           className="stat-card"
           style={{
             cursor: 'pointer',
-            border: fStatus === 'Mated' ? '2px solid #238B45' : undefined,
+            border: fStatus === 'Mated' ? '2px solid #08783F' : undefined,
           }}
         >
           <div className="alpas-stat-header">
@@ -745,7 +745,7 @@ export function BreedingPage() {
             <div className="stat-card-value">
               {breedingStats.mating}
             </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
+            <div className="alpas-stat-footer" style={{ color: '#58786B' }}>
               Handa / Naka-mate
             </div>
           </div>
@@ -753,10 +753,9 @@ export function BreedingPage() {
 
         {/* Expected Kidding */}
         <div
+          onClick={() => setFStatus(fStatus === 'Pregnant' ? 'All' : 'Pregnant')}
           className="stat-card"
-          style={{
-            background: 'var(--color-surface, rgba(255, 255, 255, 0.05))',
-          }}
+          style={{ cursor: 'pointer' }}
         >
           <div className="alpas-stat-header">
             <span className="stat-card-label" style={{ fontWeight: 700 }}>
@@ -770,7 +769,7 @@ export function BreedingPage() {
             <div className="stat-card-value">
               {breedingStats.expectedKidding}
             </div>
-            <div className="alpas-stat-footer" style={{ color: 'var(--color-text-muted)' }}>
+            <div className="alpas-stat-footer" style={{ color: '#58786B' }}>
               Expected kidding
             </div>
           </div>
@@ -852,11 +851,13 @@ export function BreedingPage() {
         {/* Tab 1: Ready Females */}
         {readinessTab === 'females' && (
           readyFemales.length === 0 ? (
-            <EmptyState
-              icon={<Icons.Heart size={28} />}
-              title="Walang inahing kambing o tupa na handa sa mating ngayon"
-              description="Kailangan maabot ng inahin ang tamang edad at timbang para makapag-mate."
-            />
+            <div className="breeding-empty-inline">
+              <EmptyState
+                icon={<Icons.Heart size={28} />}
+                title="Walang inahing kambing o tupa na handa sa mating ngayon"
+                description="Kailangan maabot ng inahin ang tamang edad at timbang para makapag-mate."
+              />
+            </div>
           ) : (
             <div className="readiness-cards-grid">
               {readyFemales.map((animal) => {
@@ -866,7 +867,12 @@ export function BreedingPage() {
                 const { StatusIcon, ReasonIcon } = cardData;
 
                 return (
-                  <div key={animal.id} className={`animal-readiness-card ${cardData.cardClass}`}>
+                  <div
+                    key={animal.id}
+                    className={`animal-readiness-card ${cardData.cardClass}`}
+                    onClick={() => navigate(`/animals/${animal.id}`)}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <div className="readiness-card-header">
                       <div className="readiness-animal-info">
                         <div className="readiness-name-row">
@@ -912,11 +918,13 @@ export function BreedingPage() {
         {/* Tab 2: Ready Sires */}
         {readinessTab === 'males' && (
           readyMales.length === 0 ? (
-            <EmptyState
-              icon={<Icons.Heart size={28} />}
-              title="Walang lalaking barako na handa ngayon"
-              description="Kailangan maabot ng barako ang tamang edad at timbang para magamit sa pagpapalahi."
-            />
+            <div className="breeding-empty-inline">
+              <EmptyState
+                icon={<Icons.Heart size={28} />}
+                title="Walang lalaking barako na handa ngayon"
+                description="Kailangan maabot ng barako ang tamang edad at timbang para magamit sa pagpapalahi."
+              />
+            </div>
           ) : (
             <div className="readiness-cards-grid">
               {readyMales.map((animal) => {
@@ -926,7 +934,12 @@ export function BreedingPage() {
                 const { StatusIcon, ReasonIcon } = cardData;
 
                 return (
-                  <div key={animal.id} className={`animal-readiness-card ${cardData.cardClass}`}>
+                  <div
+                    key={animal.id}
+                    className={`animal-readiness-card ${cardData.cardClass}`}
+                    onClick={() => navigate(`/animals/${animal.id}`)}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <div className="readiness-card-header">
                       <div className="readiness-animal-info">
                         <div className="readiness-name-row">
@@ -972,11 +985,13 @@ export function BreedingPage() {
         {/* Tab 3: Not Yet Ready Animals */}
         {readinessTab === 'not_ready' && (
           (notReadyFemales.length === 0 && notReadyMales.length === 0) ? (
-            <EmptyState
-              icon={<CheckCircle2 size={28} color="#2E7D32" />}
-              title="Lahat ng aktibong kambing at tupa ay handa sa pagpapalahi"
-              description="Walang alaga na kasalukuyang pinipigilan ng edad, timbang, o pagbubuntis."
-            />
+            <div className="breeding-empty-inline">
+              <EmptyState
+                icon={<CheckCircle2 size={28} color="#2E7D32" />}
+                title="Lahat ng aktibong kambing at tupa ay handa sa pagpapalahi"
+                description="Walang alaga na kasalukuyang pinipigilan ng edad, timbang, o pagbubuntis."
+              />
+            </div>
           ) : (
             <div className="readiness-cards-grid">
               {[...notReadyFemales, ...notReadyMales].map((animal) => {
@@ -987,7 +1002,12 @@ export function BreedingPage() {
                 const { StatusIcon, ReasonIcon } = cardData;
 
                 return (
-                  <div key={animal.id} className={`animal-readiness-card ${cardData.cardClass}`}>
+                  <div
+                    key={animal.id}
+                    className={`animal-readiness-card ${cardData.cardClass}`}
+                    onClick={() => navigate(`/animals/${animal.id}`)}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <div className="readiness-card-header">
                       <div className="readiness-animal-info">
                         <div className="readiness-name-row">
