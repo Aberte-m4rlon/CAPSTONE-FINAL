@@ -258,8 +258,40 @@ interface CollectedEvidenceItem {
   frames?: Array<{ image: string; timestampSec: number }>;
 }
 
+async function compressImageFileToDataUrl(file: File, maxWidth = 1280, quality = 0.86): Promise<string> {
+  const rawUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Hindi mabasa ang napiling larawan.'));
+    reader.readAsDataURL(file);
+  });
+
+  if (!file.type.startsWith('image/')) return rawUrl;
+
+  return new Promise<string>((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(rawUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(rawUrl);
+    img.src = rawUrl;
+  });
+}
+
 export function HealthScreeningPage() {
-  const { user, session } = useAuth();
+  const { user, session, role } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -1239,38 +1271,52 @@ export function HealthScreeningPage() {
             ? resolveMatchingAnimalId(confirmedSpecies)
             : selectedAnimalIdRef.current || undefined;
 
-      const res = await fetch('/api/health/screen', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-        },
-        body: JSON.stringify({
-          animalId: effectiveAnimalId,
-          image: payload.image,
-          initialPhoto: payload.initialPhoto,
-          additionalPhotos: payload.additionalPhotos,
-          frames: payload.frames,
-          scanMethod: payload.scanMethod,
-          stage: payload.stage || 'initial_photo_assessment',
-          videoDurationSec: payload.videoDurationSec,
-          submissionSignature: payload.submissionSignature,
-          evidenceCollected: payload.evidenceCollected,
-          initialAssessment: payload.initialAssessment
-            ? {
-                riskLevel: payload.initialAssessment.riskLevel,
-                concern: payload.initialAssessment.explanation,
-                initialObservations: payload.initialAssessment.initialObservations,
-                observedSymptoms: payload.initialAssessment.observedSymptoms,
-                possibleConditions: payload.initialAssessment.possibleConditions,
-              }
-            : undefined,
-        }),
-      });
+      const ctrl = new AbortController();
+      const timeoutId = window.setTimeout(() => ctrl.abort(), 45_000);
+      let res: Response;
+      try {
+        res = await fetch('/api/health/screen', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+          },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            animalId: effectiveAnimalId,
+            image: payload.image,
+            initialPhoto: payload.initialPhoto,
+            additionalPhotos: payload.additionalPhotos,
+            frames: payload.frames,
+            scanMethod: payload.scanMethod,
+            stage: payload.stage || 'initial_photo_assessment',
+            videoDurationSec: payload.videoDurationSec,
+            submissionSignature: payload.submissionSignature,
+            evidenceCollected: payload.evidenceCollected,
+            initialAssessment: payload.initialAssessment
+              ? {
+                  riskLevel: payload.initialAssessment.riskLevel,
+                  concern: payload.initialAssessment.explanation,
+                  initialObservations: payload.initialAssessment.initialObservations,
+                  observedSymptoms: payload.initialAssessment.observedSymptoms,
+                  possibleConditions: payload.initialAssessment.possibleConditions,
+                }
+              : undefined,
+          }),
+        });
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
 
       setScannerRuntimeState('Generating final assessment');
       setManualProgress(85);
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new Error(res.ok ? 'Hindi valid ang sagot ng AI server.' : `Server error (HTTP ${res.status}). Subukan muli.`);
+      }
       void t0;
       if (!res.ok) throw new Error(data.error || 'Hindi natapos ang scan.');
 
@@ -1386,8 +1432,9 @@ export function HealthScreeningPage() {
   ) => {
     if (!assessToSave || !user) return;
 
-    // Enforce user ownership + matching Kambing/Tupa profile before saving
-    const isOwner = targetAnimal && targetAnimal.user_id === user.id;
+    // Enforce user ownership (or admin/legacy unassigned record) + matching Kambing/Tupa profile before saving
+    const isAdmin = String(role || '').includes('admin');
+    const isOwner = Boolean(targetAnimal && (isAdmin || !targetAnimal.user_id || targetAnimal.user_id === user.id));
     const speciesMatchesProfile = (() => {
       if (!targetAnimal) return false;
       if (assessToSave.species !== 'goat' && assessToSave.species !== 'sheep') return true;
@@ -1923,10 +1970,9 @@ export function HealthScreeningPage() {
                     accept="image/*"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
+                      e.target.value = '';
                       if (!file) return;
-                      const reader = new FileReader();
-                      reader.onload = (ev) => {
-                        const url = ev.target?.result as string;
+                      void compressImageFileToDataUrl(file).then((url) => {
                         hasAutoCapturedRef.current = true;
                         setLiveScanActive(false);
                         setInitialCapturedPhoto(url);
@@ -1936,8 +1982,9 @@ export function HealthScreeningPage() {
                           scanMethod: 'photo_upload',
                           stage: 'initial_photo_assessment',
                         });
-                      };
-                      reader.readAsDataURL(file);
+                      }).catch((err) => {
+                        toast(err instanceof Error ? err.message : 'Hindi mabasa ang larawan.', 'error');
+                      });
                     }}
                     hidden
                   />
@@ -2119,13 +2166,13 @@ export function HealthScreeningPage() {
                                 accept="image/*"
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
+                                  e.target.value = '';
                                   if (!file) return;
-                                  const reader = new FileReader();
-                                  reader.onload = (ev) => {
-                                    const url = ev.target?.result as string;
+                                  void compressImageFileToDataUrl(file).then((url) => {
                                     if (url) setPendingPhotoUrl(url);
-                                  };
-                                  reader.readAsDataURL(file);
+                                  }).catch((err) => {
+                                    toast(err instanceof Error ? err.message : 'Hindi mabasa ang larawan.', 'error');
+                                  });
                                 }}
                                 hidden
                               />
