@@ -247,6 +247,12 @@ export function AnimalsPage() {
     if (!form.name.trim()) e.name = form.species === 'Sheep' ? 'Kailangan ang pangalan ng tupa.' : 'Kailangan ang pangalan ng kambing.';
     if (!form.species) e.species = 'Kailangan piliin ang species.';
     if (!form.sex) e.sex = 'Kailangan piliin ang kasarian.';
+    const todayIso = new Date().toISOString().split('T')[0];
+    if (!form.date_of_birth) {
+      e.date_of_birth = 'Kailangan ilagay ang petsa ng kapanganakan (birthday) ng hayop.';
+    } else if (form.date_of_birth > todayIso) {
+      e.date_of_birth = 'Hindi maaaring nasa hinaharap ang petsa ng kapanganakan.';
+    }
     const trimmedWeight = form.weight_kg !== '' && form.weight_kg !== null && form.weight_kg !== undefined ? String(form.weight_kg).trim() : '';
     if (trimmedWeight !== '') {
       const w = Number(trimmedWeight);
@@ -793,17 +799,22 @@ export function AnimalsPage() {
               </FormField>
             </div>
 
+            <FormField label="Petsa ng kapanganakan (Birthday)" required error={errors.date_of_birth}>
+              <Input
+                type="date"
+                required
+                max={new Date().toISOString().split('T')[0]}
+                value={form.date_of_birth}
+                onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
+              />
+            </FormField>
+
             <details className="farmer-form-more">
               <summary>Iba pang detalye (opsyonal)</summary>
               <div className="farmer-form-more-content">
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                  <FormField label="Petsa ng kapanganakan">
-                    <Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} />
-                  </FormField>
-                  <FormField label="Timbang (kg)" helperText="Maaaring laktawan kung hindi pa natitimbang." error={errors.weight_kg}>
-                    <Input type="number" step="0.1" min="0" value={form.weight_kg} onChange={(e) => setForm({ ...form, weight_kg: e.target.value })} placeholder="Hal. 35.5" />
-                  </FormField>
-                </div>
+                <FormField label="Timbang (kg)" helperText="Maaaring laktawan kung hindi pa natitimbang." error={errors.weight_kg}>
+                  <Input type="number" step="0.1" min="0" value={form.weight_kg} onChange={(e) => setForm({ ...form, weight_kg: e.target.value })} placeholder="Hal. 35.5" />
+                </FormField>
                 <FormField label="Tala">
                   <textarea className="form-textarea" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Iba pang impormasyong nais itala..." style={{ minHeight: 80 }} />
                 </FormField>

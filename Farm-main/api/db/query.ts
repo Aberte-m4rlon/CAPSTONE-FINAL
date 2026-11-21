@@ -64,6 +64,47 @@ function parseAuth(req: VercelRequest): { userId: string; role: string } | null 
   return { userId: payload.sub, role: payload.role };
 }
 
+const AUDITED_TABLES = new Set([
+  'animals',
+  'breeding_records',
+  'animal_sales',
+  'vaccinations',
+  'treatment_records',
+  'deworming_records',
+  'inventory',
+  'inventory_transactions',
+  'inventory_usage',
+  'camera_health_screenings',
+  'health_records',
+  'health_cases',
+  'mortality_records',
+  'weight_records',
+  'settings',
+  'notification_preferences',
+  'profiles',
+  'gate_sessions',
+  'gate_devices',
+]);
+
+async function recordUserActivity(
+  userId: string,
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  details: Record<string, unknown>,
+): Promise<void> {
+  if (!AUDITED_TABLES.has(entityType)) return;
+  try {
+    await dbExecute(
+      `INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [randomUUID(), userId, action, entityType, entityId, JSON.stringify(details)],
+    );
+  } catch {
+    // Non-blocking audit log
+  }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyApiCors(req, res);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
@@ -177,6 +218,62 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
         const orderSql = orderBy ? `ORDER BY ${sanitizeOrder(orderBy)}` : '';
+
+        if (table === 'activity_logs') {
+          const actWhereSql = whereClauses.map((w) => w.replace(/\b(user_id|created_at|action|entity_type|entity_id)\b/g, 'al.$1')).join(' AND ');
+          const actOrderSql = orderBy ? `ORDER BY ${sanitizeOrder(orderBy).replace(/`([a-zA-Z0-9_]+)`/g, 'al.`$1`')}` : 'ORDER BY al.`created_at` DESC';
+          const actSql = `SELECT al.id, al.user_id, al.action, al.entity_type, al.entity_id, al.details, al.created_at, u.full_name AS actor_full_name, u.email AS actor_email FROM \`activity_logs\` al LEFT JOIN \`users\` u ON u.id = al.user_id ${actWhereSql ? `WHERE ${actWhereSql}` : ''} ${actOrderSql} LIMIT ? OFFSET ?`;
+          params.push(limit, offset);
+          const rawRows = await dbQuery(actSql, params);
+          const moduleMap: Record<string, string> = {
+            animals: 'Animals',
+            breeding_records: 'Breeding',
+            animal_sales: 'Sales',
+            vaccinations: 'Vaccination',
+            treatment_records: 'Treatment',
+            deworming_records: 'Treatment',
+            inventory: 'Inventory',
+            inventory_transactions: 'Inventory',
+            inventory_usage: 'Inventory',
+            camera_health_screenings: 'Health',
+            health_records: 'Health',
+            health_cases: 'Health',
+            health_alerts: 'Alerts',
+            weight_records: 'Weight',
+            mortality_records: 'Animals',
+            settings: 'Settings',
+            notification_preferences: 'Settings',
+            users: 'Authentication',
+            profiles: 'Users',
+            gate_sessions: 'Camera',
+            gate_devices: 'Camera',
+          };
+          const enriched = rawRows.map((row: any) => {
+            let parsedDetails: Record<string, any> | null = null;
+            if (typeof row.details === 'string') {
+              try { parsedDetails = JSON.parse(row.details); } catch { parsedDetails = null; }
+            } else if (row.details && typeof row.details === 'object') {
+              parsedDetails = row.details;
+            }
+            const actorName = row.actor_full_name || row.actor_email || (row.user_id === 'system' ? 'Sistema' : null);
+            const entityName = parsedDetails?.entity_name || parsedDetails?.name || parsedDetails?.animal_name || parsedDetails?.tag_id || parsedDetails?.email || row.entity_id || null;
+            const status = parsedDetails?.status === 'failure' || row.action === 'auth_login_failed' ? 'failure' : 'success';
+            return {
+              id: row.id,
+              actor_id: row.user_id,
+              actor_name: actorName,
+              created_at: row.created_at,
+              module: parsedDetails?.module || moduleMap[String(row.entity_type || '').toLowerCase()] || 'System',
+              action: row.action,
+              entity_id: row.entity_id,
+              entity_name: entityName,
+              status,
+              details: parsedDetails,
+            };
+          });
+          return res.status(200).json(enriched);
+        }
+
         const sql = `SELECT ${sanitizeSelect(selectCols)} FROM \`${table}\` ${whereSql} ${orderSql} LIMIT ? OFFSET ?`;
         params.push(limit, offset);
 
@@ -223,6 +320,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
           await dbExecute(sql, values);
           insertedRows.push(rowData);
+        }
+
+        for (const r of insertedRows) {
+          const name = r.name || r.animal_name || r.vaccine_name || r.medication_name || r.item_name || r.tag_id || null;
+          void recordUserActivity(user.userId, 'created', table, r.id ? String(r.id) : null, {
+            entity_name: name,
+            tag_id: r.tag_id ?? undefined,
+            eartag_number: r.eartag_number ?? undefined,
+            species: r.species ?? undefined,
+            status: 'success',
+          });
         }
 
         return res.status(201).json(isArray ? insertedRows : insertedRows[0]);
@@ -286,6 +394,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const sql = `UPDATE \`${table}\` SET ${setClauses.join(', ')} WHERE ${whereClauses.join(' AND ')}`;
         const result = await dbExecute(sql, [...setValues, ...params]);
 
+        if (result.affectedRows > 0) {
+          const patchAction = updateData.archived === true
+            ? 'archived'
+            : updateData.archived === false
+              ? 'restored'
+              : 'updated';
+          const entityId = typeof req.query.id === 'string' ? req.query.id : null;
+          const entityName = updateData.name || updateData.animal_name || updateData.tag_id || null;
+          void recordUserActivity(user.userId, patchAction, table, entityId, {
+            entity_name: entityName,
+            eartag_number: updateData.eartag_number ?? undefined,
+            fields: updateKeys,
+            status: 'success',
+          });
+        }
+
         return res.status(200).json({ affectedRows: result.affectedRows });
       }
 
@@ -314,6 +438,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
         const sql = `DELETE FROM \`${table}\` WHERE ${whereClauses.join(' AND ')}`;
         const result = await dbExecute(sql, params);
+
+        if (result.affectedRows > 0) {
+          const entityId = typeof req.query.id === 'string' ? req.query.id : null;
+          void recordUserActivity(user.userId, 'deleted', table, entityId, { status: 'success' });
+        }
 
         return res.status(200).json({ affectedRows: result.affectedRows });
       }

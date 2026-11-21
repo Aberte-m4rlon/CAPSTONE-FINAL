@@ -39,9 +39,9 @@ function isStrongPassword(password: string): boolean {
 async function logAuthEvent(userId: string | null, action: string, details: Record<string, unknown>) {
   try {
     await dbExecute(
-      `INSERT INTO activity_logs (id, user_id, action, table_name, record_id, details)
+      `INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details)
        VALUES (?, ?, ?, 'users', ?, ?)`,
-      [randomUUID(), userId, action, userId, JSON.stringify(details)],
+      [randomUUID(), userId || 'system', action, userId, JSON.stringify(details)],
     );
   } catch {
     // Non-blocking audit log fallback
