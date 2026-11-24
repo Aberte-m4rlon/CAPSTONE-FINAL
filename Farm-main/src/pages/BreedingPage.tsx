@@ -17,7 +17,7 @@ import { Icons } from '../lib/icons';
 import {
   Plus,
   Pencil,
-  Archive,
+  Trash2,
   Baby,
   CheckCircle2,
   Tag,
@@ -1280,10 +1280,10 @@ export function BreedingPage() {
                             type="button"
                             className="breeding-action-btn archive"
                             onClick={() => setConfirmDelete(b)}
-                            title="I-archive ang Record"
-                            aria-label="I-archive ang Record"
+                            title="Burahin ang Record"
+                            aria-label="Burahin ang Record"
                           >
-                            <Archive size={15} />
+                            <Trash2 size={15} />
                           </button>
                         </div>
                       </td>
@@ -1400,10 +1400,10 @@ export function BreedingPage() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setConfirmDelete(b)}
-                    leftIcon={<Archive size={15} color="#DC2626" />}
+                    leftIcon={<Trash2 size={15} color="#DC2626" />}
                     style={{ minHeight: 40, border: '1px solid rgba(239, 68, 68, 0.2)', color: '#DC2626' }}
                   >
-                    I-archive
+                    Burahin
                   </Button>
                 </div>
               </div>
@@ -1733,9 +1733,9 @@ export function BreedingPage() {
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         open={Boolean(confirmDelete)}
-        title="I-archive ang record ng breeding?"
-        message="Mananatili ang tala ng breeding sa history at maaari itong ibalik mula sa Archived Records."
-        confirmLabel="I-archive"
+        title="Burahin ang record ng breeding?"
+        message="Mapupunta ito sa Mga Itinagong Tala (Archive) at maaari pang ibalik o burahin nang tuluyan doon."
+        confirmLabel="Burahin"
         cancelLabel="Huwag Muna"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(null)}

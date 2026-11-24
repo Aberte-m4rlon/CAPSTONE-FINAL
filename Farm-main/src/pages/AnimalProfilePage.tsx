@@ -25,7 +25,7 @@ import {
   QrCode,
   Camera,
   Pencil,
-  Archive,
+  Trash2,
   Plus,
   PawPrint,
   Heart,
@@ -2088,9 +2088,9 @@ export function AnimalProfilePage() {
       {/* ── Confirm Delete ── */}
       <ConfirmDialog
         open={confirmDelete}
-        title="I-archive ang alaga?"
-        message={`Itatago si ${animal.name} (${animal.tag_id}) sa active herd. Mananatili ang mga tala nito at maaari itong ibalik mula sa Archived Records.`}
-        confirmLabel="I-archive"
+        title="Burahin ang alaga?"
+        message={`Mapupunta si ${animal.name} (${animal.tag_id}) sa Mga Itinagong Tala (Archive) at maaari pang ibalik o burahin nang tuluyan doon.`}
+        confirmLabel="Burahin"
         cancelLabel="Huwag Muna"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}

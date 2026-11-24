@@ -14,7 +14,7 @@ import { FilterSearch, FilterPill } from '../components/FilterToolbar';
 import {
   Plus,
   Pencil,
-  Archive,
+  Trash2,
   Syringe,
   Clock,
   AlertTriangle,
@@ -424,11 +424,11 @@ export function VaccinationsPage() {
       }
       const { error } = await deleteQuery;
       if (error) throw error;
-      toast('In-archive ang record ng bakuna. Maaari itong ibalik mula sa Archived Records.', 'success');
+      toast('Binura ang record ng bakuna at inilipat sa Archive (Mga Itinagong Tala).', 'success');
       setConfirmDelete(null);
       farmData.refresh();
     } catch {
-      toast('Hindi ma-archive ang record ng bakuna.', 'error');
+      toast('Hindi mabura ang record ng bakuna.', 'error');
     }
   };
 
@@ -961,8 +961,8 @@ export function VaccinationsPage() {
                             type="button"
                             className="btn btn-ghost btn-sm"
                             onClick={() => setConfirmDelete(v)}
-                            title="I-archive ang Record"
-                            aria-label="I-archive ang Record"
+                            title="Burahin ang Record"
+                            aria-label="Burahin ang Record"
                             style={{
                               padding: '6px 10px',
                               borderRadius: 8,
@@ -971,7 +971,7 @@ export function VaccinationsPage() {
                               color: '#FF3B30',
                             }}
                           >
-                            <Archive size={14} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -1004,7 +1004,7 @@ export function VaccinationsPage() {
                       <Button variant="primary" size="sm" onClick={() => openComplete(v)} leftIcon={<CheckCircle2 size={14} />}>Nabakunahan na</Button>
                     )}
                     <Button variant="secondary" size="sm" onClick={() => openEdit(v)} leftIcon={<Pencil size={14} />}>I-edit</Button>
-                    <Button variant="danger" size="sm" onClick={() => setConfirmDelete(v)} leftIcon={<Archive size={14} />}>I-archive</Button>
+                    <Button variant="danger" size="sm" onClick={() => setConfirmDelete(v)} leftIcon={<Trash2 size={14} />}>Burahin</Button>
                   </div>
                 </article>
               );
@@ -1232,9 +1232,9 @@ export function VaccinationsPage() {
       {/* ── Confirm Deletion Dialog ────────────────────────────────── */}
       <ConfirmDialog
         open={!!confirmDelete}
-        title="I-archive ang record ng bakuna?"
-        message="Mananatili ang record ng bakuna sa history at maaari itong ibalik mula sa Archived Records."
-        confirmLabel="I-archive"
+        title="Burahin ang record ng bakuna?"
+        message="Mapupunta ang record na ito sa Mga Itinagong Tala (Archive) at maaari pang ibalik o burahin nang tuluyan doon."
+        confirmLabel="Burahin"
         cancelLabel="Huwag Muna"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(null)}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, AlertTriangle, RefreshCw, RotateCcw, Search } from 'lucide-react';
+import { Archive, AlertTriangle, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react';
 import { FilterSelect, FilterToolbar } from '../components/FilterToolbar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { ConfirmDialog } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { useToast } from '../components/ui/Toast';
@@ -51,6 +52,8 @@ export function ArchivedRecordsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmPermanentDelete, setConfirmPermanentDelete] = useState<ArchivedRecord | null>(null);
   const [search, setSearch] = useState('');
   const [tableFilter, setTableFilter] = useState('All');
   const [reloadKey, setReloadKey] = useState(0);
@@ -126,6 +129,25 @@ export function ArchivedRecordsPage() {
     }
   };
 
+  const permanentDeleteRecord = async () => {
+    const record = confirmPermanentDelete;
+    if (!user || !record || deletingId) return;
+    setDeletingId(record.id);
+    try {
+      let query = (supabase.from(record.table as any) as any).delete().eq('id', record.id);
+      if (!isSuperAdmin) query = query.eq('user_id', user.id);
+      const { error } = await query;
+      if (error) throw error;
+      toast('Binura nang tuluyan ang record.', 'success');
+      setRecords((current) => current.filter((entry) => entry.id !== record.id || entry.table !== record.table));
+      setConfirmPermanentDelete(null);
+    } catch {
+      toast('Hindi mabura nang tuluyan ang record dahil maaaring ginagamit pa ito sa ibang tala.', 'danger');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   if (loading) return <LoadingSpinner fullScreen text="Ikinakarga ang mga naka-archive..." />;
 
   return (
@@ -151,9 +173,9 @@ export function ArchivedRecordsPage() {
       <Card variant="glass" padding="none">
         {loadError ? <EmptyState icon={<Archive size={32} />} title="Hindi mabuksan ang archive" description="Pakisubukan muli o humingi ng tulong sa tagapangasiwa." /> : filtered.length === 0 ? <EmptyState icon={<Archive size={32} />} title="Walang naka-archive" description="Kapag nag-archive ka ng record, makikita at maibabalik mo ito rito." /> : (
           <>
-          <div className="archive-table-desktop" style={{ overflowX: 'auto' }}>
+          <div className="archive-table-desktop" style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 330px)', overflowY: 'auto' }}>
             <table className="data-table" style={{ minWidth: 780 }}>
-              <thead><tr><th>Record</th><th>Uri</th><th>Petsa ng Archive</th><th>In-archive ni</th><th>Dahilan</th><th>Katayuan</th><th>Aksyon</th></tr></thead>
+              <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--alpafarm-surface, #ffffff)' }}><tr><th>Record</th><th>Uri</th><th>Petsa ng Pagbura</th><th>Binura ni</th><th>Dahilan</th><th>Katayuan</th><th>Aksyon</th></tr></thead>
               <tbody>{filtered.map((record) => <tr key={`${record.table}-${record.id}`}>
                 <td style={{ fontWeight: 700 }}>{record.name}</td>
                 <td>{record.label}</td>
@@ -161,11 +183,16 @@ export function ArchivedRecordsPage() {
                 <td>{record.archived_by === user?.id ? 'Ikaw' : record.archived_by ? 'Tagapangasiwa' : 'Awtomatiko'}</td>
                 <td>{record.archive_reason || '—'}</td>
                 <td><Badge variant="warning" size="sm">Naka-archive</Badge></td>
-                <td><Button variant="secondary" size="sm" disabled={!!restoringId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button></td>
+                <td>
+                  <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+                    <Button variant="secondary" size="sm" disabled={!!restoringId || !!deletingId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button>
+                    <Button variant="danger" size="sm" disabled={!!restoringId || !!deletingId} loading={deletingId === record.id} onClick={() => setConfirmPermanentDelete(record)} leftIcon={<Trash2 size={14} />}>Burahin nang Tuluyan</Button>
+                  </div>
+                </td>
               </tr>)}</tbody>
             </table>
           </div>
-          <div className="archive-cards-mobile">
+          <div className="archive-cards-mobile" style={{ maxHeight: 'calc(100dvh - 340px)', overflowY: 'auto', paddingRight: 4 }}>
             {filtered.map((record) => (
               <article className="archive-mobile-card" key={`${record.table}-${record.id}`}>
                 <div className="archive-mobile-card-heading">
@@ -175,9 +202,12 @@ export function ArchivedRecordsPage() {
                 <div className="archive-mobile-card-details">
                   <span>{record.label} · {new Date(record.archived_at).toLocaleDateString('fil-PH', { dateStyle: 'medium' })}</span>
                   <span>{record.archive_reason || 'Walang nakatalang dahilan'}</span>
-                  <span>In-archive ni: {record.archived_by === user?.id ? 'Ikaw' : record.archived_by ? 'Tagapangasiwa' : 'Awtomatiko'}</span>
+                  <span>Binura ni: {record.archived_by === user?.id ? 'Ikaw' : record.archived_by ? 'Tagapangasiwa' : 'Awtomatiko'}</span>
                 </div>
-                <Button variant="secondary" size="sm" disabled={!!restoringId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <Button variant="secondary" size="sm" disabled={!!restoringId || !!deletingId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button>
+                  <Button variant="danger" size="sm" disabled={!!restoringId || !!deletingId} loading={deletingId === record.id} onClick={() => setConfirmPermanentDelete(record)} leftIcon={<Trash2 size={14} />}>Burahin nang Tuluyan</Button>
+                </div>
               </article>
             ))}
           </div>
@@ -185,6 +215,17 @@ export function ArchivedRecordsPage() {
         )}
       </Card>
       <div style={{ marginTop: 10, fontSize: 11, color: 'var(--color-text-secondary, #64748B)' }}>{filtered.length} naka-archive na record</div>
+
+      <ConfirmDialog
+        open={!!confirmPermanentDelete}
+        title="Burahin nang tuluyan?"
+        message={`Sigurado ka bang buburahin nang tuluyan ang "${confirmPermanentDelete?.name ?? ''}"? Hindi na ito maibabalik pa.`}
+        confirmLabel="Burahin nang Tuluyan"
+        cancelLabel="Kanselahin"
+        loading={!!deletingId}
+        onConfirm={() => { void permanentDeleteRecord(); }}
+        onCancel={() => { if (!deletingId) setConfirmPermanentDelete(null); }}
+      />
     </div>
   );
 }

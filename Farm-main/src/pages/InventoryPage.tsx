@@ -15,7 +15,7 @@ import { GoatIcon } from '../components/layout/GoatIcon';
 import {
   Plus,
   Pencil,
-  Archive,
+  Trash2,
   History,
   TrendingDown,
   TrendingUp,
@@ -1296,7 +1296,7 @@ export function InventoryPage() {
                               { fn: () => openRemove(i), title: 'Tapon / Bawas (Spoilage)', color: '#D97706', bg: 'rgba(245,158,11,0.12)', icon: <PackageX size={15} /> },
                               { fn: () => openHistory(i), title: 'Kasaysayan ng stock', color: 'var(--alpafarm-text, #334155)', bg: 'var(--alpafarm-surface-soft, rgba(15,23,42,0.06))', icon: <History size={15} /> },
                               { fn: () => openEdit(i), title: 'I-edit', color: 'var(--alpafarm-text, #334155)', bg: 'var(--alpafarm-surface-soft, rgba(15,23,42,0.06))', icon: <Pencil size={15} /> },
-                              { fn: () => setConfirmDelete(i), title: 'I-archive', color: '#EF4444', bg: 'rgba(239,68,68,0.1)', icon: <Archive size={15} /> },
+                              { fn: () => setConfirmDelete(i), title: 'Burahin', color: '#EF4444', bg: 'rgba(239,68,68,0.1)', icon: <Trash2 size={15} /> },
                             ].map((act, idx) => (
                               <button
                                 key={idx}
@@ -1360,7 +1360,7 @@ export function InventoryPage() {
                           <button onClick={() => openRemove(i)}><PackageX size={15} /> Itala ang tapon o bawas</button>
                           <button onClick={() => openHistory(i)}><History size={15} /> Tingnan ang kasaysayan</button>
                           <button onClick={() => openEdit(i)}><Pencil size={15} /> I-edit</button>
-                          <button onClick={() => setConfirmDelete(i)}><Archive size={15} /> I-archive</button>
+                          <button onClick={() => setConfirmDelete(i)}><Trash2 size={15} /> Burahin</button>
                         </div>
                       </details>
                     </div>
@@ -1921,9 +1921,9 @@ export function InventoryPage() {
 
       <ConfirmDialog
         open={!!confirmDelete}
-        title="I-archive ang item?"
-        message={`Itatago ang ${confirmDelete?.name} sa active inventory. Mananatili ang mga stock transaction at maaari itong ibalik mula sa Archived Records.`}
-        confirmLabel="I-archive"
+        title="Burahin ang item?"
+        message={`Mapupunta ang ${confirmDelete?.name} sa Mga Itinagong Tala (Archive) at maaari pang ibalik o burahin nang tuluyan doon.`}
+        confirmLabel="Burahin"
         cancelLabel="Huwag Muna"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(null)}

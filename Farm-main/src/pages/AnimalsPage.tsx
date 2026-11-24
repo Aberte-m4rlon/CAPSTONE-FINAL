@@ -13,7 +13,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ComboBox } from '../components/ComboBox';
 import { FilterToolbar, FilterSearch, FilterSelect } from '../components/FilterToolbar';
 import { Icons } from '../lib/icons';
-import { Plus, Pencil, Eye, Archive, RotateCcw, QrCode, Download, Printer, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreVertical } from 'lucide-react';
+import { Plus, Pencil, Eye, Trash2, RotateCcw, QrCode, Download, Printer, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreVertical } from 'lucide-react';
 import { GoatIcon } from '../components/layout/GoatIcon';
 import { ageLabel } from '../lib/analytics';
 import { getBreedsForSpecies } from '../lib/farmDefaults';
@@ -639,7 +639,7 @@ export function AnimalsPage() {
                             <div className="animal-actions-menu-items">
                               <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>
                               <button onClick={() => generateQR(a)}><QrCode size={15} /> QR code</button>
-                              <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Archive size={15} />} {a.archived ? 'Ibalik' : 'I-archive'}</button>
+                              <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Trash2 size={15} />} {a.archived ? 'Ibalik' : 'Burahin'}</button>
                             </div>
                           </details>
                         </div>
@@ -686,7 +686,7 @@ export function AnimalsPage() {
                         <div className="animal-actions-menu-items">
                           <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>
                           <button onClick={() => generateQR(a)}><QrCode size={15} /> QR code</button>
-                          <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Archive size={15} />} {a.archived ? 'Ibalik' : 'I-archive'}</button>
+                          <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Trash2 size={15} />} {a.archived ? 'Ibalik' : 'Burahin'}</button>
                         </div>
                       </details>
                     </div>
@@ -867,9 +867,9 @@ export function AnimalsPage() {
       {/* Delete Confirmation */}
       <ConfirmDialog
         open={!!confirmDelete}
-        title="I-archive ang alaga?"
-        message={`Hindi muna mabubura si ${confirmDelete?.name} (${confirmDelete?.tag_id}). Itatago ito sa active herd at maaari itong ibalik mula sa Archived Records.`}
-        confirmLabel="I-archive"
+        title="Burahin ang alaga?"
+        message={`Mapupunta si ${confirmDelete?.name} (${confirmDelete?.tag_id}) sa Mga Itinagong Tala (Archive) at maaari pang ibalik o burahin nang tuluyan doon.`}
+        confirmLabel="Burahin"
         cancelLabel="Huwag Muna"
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(null)}
