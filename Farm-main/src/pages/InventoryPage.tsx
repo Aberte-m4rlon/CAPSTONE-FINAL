@@ -279,14 +279,17 @@ export function InventoryPage() {
         c === 'equipment' ||
         c === 'tools' ||
         c === 'supplies' ||
+        c === 'supply' ||
         c.includes('equip') ||
-        c.includes('tool') ||
-        c.includes('suppl')
+        c.includes('tool')
       );
     });
     const equipCount = items.filter((i) => (i.category || '').toLowerCase().includes('equip')).length;
     const toolsCount = items.filter((i) => (i.category || '').toLowerCase().includes('tool')).length;
-    const suppliesCount = items.filter((i) => (i.category || '').toLowerCase().includes('suppl')).length;
+    const suppliesCount = items.filter((i) => {
+      const c = (i.category || '').toLowerCase();
+      return c === 'supplies' || c === 'supply';
+    }).length;
     const totalUnits = items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
     return {
       itemCount: items.length,

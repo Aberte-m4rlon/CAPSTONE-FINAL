@@ -470,7 +470,7 @@ export function ReportsPage() {
         <button
           type="button"
           className="reports-stat-card is-green"
-          onClick={() => { setReportType('animal'); setPage(1); }}
+          onClick={() => handleSelectCategory('overview')}
         >
           <span className="reports-stat-icon">
             <GoatIcon size={22} color="currentColor" strokeWidth={2.1} />
@@ -493,7 +493,7 @@ export function ReportsPage() {
 
         <button
           type="button"
-          className="reports-stat-card is-blue"
+          className="reports-stat-card is-green"
           onClick={() => handleSelectCategory('sales')}
         >
           <span className="reports-stat-icon">
@@ -505,7 +505,7 @@ export function ReportsPage() {
 
         <button
           type="button"
-          className="reports-stat-card is-purple"
+          className="reports-stat-card is-green"
           onClick={() => handleSelectCategory('inventory')}
         >
           <span className="reports-stat-icon">

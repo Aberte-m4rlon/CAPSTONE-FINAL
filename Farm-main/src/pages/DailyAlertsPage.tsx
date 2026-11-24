@@ -85,6 +85,7 @@ export function DailyAlertsPage() {
   const filteredAlerts = useMemo(() => {
     if (priorityFilter === 'All') return alertsWithReadState;
     if (priorityFilter === 'Unread') return alertsWithReadState.filter((a) => !a.isRead);
+    if (priorityFilter === 'Urgent') return alertsWithReadState.filter((a) => a.priority === 'Critical' || a.priority === 'Warning');
     return alertsWithReadState.filter((a) => a.priority === priorityFilter);
   }, [alertsWithReadState, priorityFilter]);
 
@@ -157,7 +158,7 @@ export function DailyAlertsPage() {
       case 'health':
         return <HeartPulse size={18} color="#EF4444" />;
       case 'expiry':
-        return <AlertTriangle size={18} color="#F59E0B" />;
+        return <AlertTriangle size={18} color="#EF4444" />;
       case 'vaccination':
       case 'vaccine':
         return <Syringe size={18} color="#238B45" />;
@@ -271,8 +272,8 @@ export function DailyAlertsPage() {
 
         <button
           type="button"
-          onClick={() => setPriorityFilter(priorityFilter === 'Critical' ? 'All' : 'Critical')}
-          className={`animals-kpi-card ${priorityFilter === 'Critical' ? 'is-selected' : ''}`}
+          onClick={() => setPriorityFilter(priorityFilter === 'Urgent' ? 'All' : 'Urgent')}
+          className={`animals-kpi-card ${priorityFilter === 'Urgent' ? 'is-selected' : ''}`}
         >
           <span className="animals-kpi-icon" style={{ background: '#FEE2E2', color: '#DC2626' }}>
             <AlertTriangle size={20} />
