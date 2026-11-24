@@ -335,6 +335,8 @@ export function LivestockMonitoringPage() {
   const [showFarmEndCountConfirm, setShowFarmEndCountConfirm] = useState(false);
   const [farmCompletionPopup, setFarmCompletionPopup] = useState<CameraCountingSession | null>(null);
   const [farmHistoryTab, setFarmHistoryTab] = useState<'active' | 'archived'>('active');
+  const [gateMobileTab, setGateMobileTab] = useState<'camera' | 'history'>('camera');
+  const [gateHistorySectionTab, setGateHistorySectionTab] = useState<'sessions' | 'crossings'>('sessions');
   const [farmHistorySearch, setFarmHistorySearch] = useState('');
   const [farmHistoryPageSize, setFarmHistoryPageSize] = useState(8);
   const [farmArchiveTarget, setFarmArchiveTarget] = useState<CameraCountingSession | null>(null);
@@ -3091,7 +3093,33 @@ export function LivestockMonitoringPage() {
         {pageError && <div className="gate-farmer-error" role="alert">{pageError}</div>}
         {farmCountingError && <div className="gate-farmer-error" role="alert">{farmCountingError}</div>}
 
-        <section className="gate-cctv-workspace" aria-label="Live CCTV at bilang ng mga hayop">
+        <div className="breeding-main-tabs gate-mobile-tabs" role="tablist" aria-label="Camera gate sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={gateMobileTab === 'camera'}
+            className={`breeding-main-tab ${gateMobileTab === 'camera' ? 'is-active' : ''}`}
+            onClick={() => setGateMobileTab('camera')}
+          >
+            Live Camera
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={gateMobileTab === 'history'}
+            className={`breeding-main-tab ${gateMobileTab === 'history' ? 'is-active' : ''}`}
+            onClick={() => setGateMobileTab('history')}
+          >
+            Bilangan &amp; Kasaysayan
+            {(displayedFarmSessions.length + (farmCountingOverview?.events?.length ?? 0)) > 0 && (
+              <span className="breeding-main-tab-badge">
+                {displayedFarmSessions.length + (farmCountingOverview?.events?.length ?? 0)}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <section className="gate-cctv-workspace" data-mobile-tab={gateMobileTab} aria-label="Live CCTV at bilang ng mga hayop">
           <Card className="gate-farmer-camera-section gate-cctv-camera-panel">
             <div className="gate-video-frame gate-farmer-video-frame" ref={cameraFrameRef}>
               <div id={SCANNER_ID} className={cameraState === 'off' || cameraState === 'error' ? 'gate-video-hidden' : 'gate-video-mounted'}>
@@ -3505,111 +3533,136 @@ export function LivestockMonitoringPage() {
             </div>
 
             <div className="gate-counting-history">
-              <strong>Session history</strong>
-              <div className="gate-counting-history-tools">
-                <div role="group" aria-label="Session history type">
-                  <button type="button" aria-pressed={farmHistoryTab === 'active'} onClick={() => { setFarmHistoryTab('active'); setFarmHistoryPageSize(8); }}>
-                    Session History
-                  </button>
-                  <button type="button" aria-pressed={farmHistoryTab === 'archived'} onClick={() => { setFarmHistoryTab('archived'); setFarmHistoryPageSize(8); }}>
-                    Archived Sessions
-                  </button>
-                </div>
-                <label className="gate-counting-history-search">
-                  <Search size={15} aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label="Search sessions"
-                    value={farmHistorySearch}
-                    onChange={(event) => { setFarmHistorySearch(event.target.value); setFarmHistoryPageSize(8); }}
-                    placeholder="Search date, status, or ID"
-                  />
-                </label>
+              <div className="gate-history-section-tabs" role="tablist" aria-label="Counting history sections">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={gateHistorySectionTab === 'sessions'}
+                  className={gateHistorySectionTab === 'sessions' ? 'is-active' : ''}
+                  onClick={() => setGateHistorySectionTab('sessions')}
+                >
+                  Session history
+                  {displayedFarmSessions.length > 0 && <span className="gate-history-tab-count">{displayedFarmSessions.length}</span>}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={gateHistorySectionTab === 'crossings'}
+                  className={gateHistorySectionTab === 'crossings' ? 'is-active' : ''}
+                  onClick={() => setGateHistorySectionTab('crossings')}
+                >
+                  Crossing history
+                  {(farmCountingOverview?.events?.length ?? 0) > 0 && (
+                    <span className="gate-history-tab-count">{farmCountingOverview?.events?.length ?? 0}</span>
+                  )}
+                </button>
               </div>
-              {displayedFarmSessions.length ? (
-                <>
-                <ul>{displayedFarmSessions.map((session) => (
-                  <li key={session.id}>
-                    <div className="gate-counting-history-record">
-                      <div>
-                        <span>{new Date(session.started_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })} · {session.status}</span>
-                        <strong>{session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total} / {session.required_total} returned</strong>
-                        <small>{Math.max(0, session.required_total - (session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total))} remaining
-                          {(session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)
-                            ? ` · deadline ${new Date((session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)!).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`
-                            : ''}
-                          {farmHistoryTab === 'archived' && session.archived_at
-                            ? ` · archived ${new Date(session.archived_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}`
-                            : ''}
-                        </small>
-                        <small className="gate-counting-recording-status">
-                          CCTV: {session.recording?.status === 'SAVED' || session.recording?.status === 'AVAILABLE'
-                            ? 'Saved'
-                            : session.recording?.status === 'RECORDING'
-                              ? 'Recording'
-                              : session.recording?.status === 'PAUSED_DUE_TO_CAMERA_DISCONNECTION'
-                                ? 'Interrupted'
-                                : session.recording?.status === 'FAILED' || session.recording?.status === 'UNAVAILABLE'
-                                  ? 'Failed'
-                                  : session.recording?.status === 'FINALIZING'
-                                    ? 'Processing'
-                                    : session.recording?.status === 'STARTING'
-                                      ? 'Starting'
-                                      : 'No recording available'}
-                        </small>
-                      </div>
-                      <div className="gate-counting-history-actions">
-                        {(session.recording?.status === 'SAVED' || session.recording?.status === 'AVAILABLE') && (
-                          <button type="button" onClick={() => { setSelectedFarmSessionId(session.id); setFarmDetailsOpen(true); }}>
-                            <Video size={14} aria-hidden="true" /> View Recording
-                          </button>
-                        )}
-                        <button type="button" onClick={() => { setSelectedFarmSessionId(session.id); setFarmDetailsOpen(true); }}>
-                          <Eye size={14} aria-hidden="true" /> View Details
-                        </button>
-                        {canEditFarmGateSettings && session.status !== 'ONGOING' && (
-                          <button
-                            type="button"
-                            onClick={() => farmHistoryTab === 'archived'
-                              ? void handleArchiveFarmSession(session, false)
-                              : setFarmArchiveTarget(session)}
-                            disabled={farmCountingSaving}
-                          >
-                            {farmHistoryTab === 'archived'
-                              ? <><ArchiveRestore size={14} aria-hidden="true" /> Restore</>
-                              : <><Archive size={14} aria-hidden="true" /> Archive</>}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                ))}</ul>
-                {visibleFarmSessions.length > displayedFarmSessions.length && (
-                  <Button variant="outline" size="sm" onClick={() => setFarmHistoryPageSize((size) => size + 8)}>
-                    Load more sessions
-                  </Button>
-                )}
-                </>
-              ) : <small>{farmHistorySearch ? 'No sessions match your search.' : farmHistoryTab === 'archived' ? 'Wala pang archived sessions.' : 'Wala pang na-save na counting session.'}</small>}
-            </div>
 
-            <div className="gate-counting-history">
-              <strong>Crossing history</strong>
-              {farmCountingOverview?.events?.length ? (
-                <ul>{farmCountingOverview.events.slice(0, 10).map((event) => (
-                  <li key={event.id}>
-                    <span>{event.direction === 'entry' ? '↓ Pumasok' : '↑ Lumabas'} · {event.animal_type}</span>
-                    <small>{new Date(event.detected_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · tracking {event.tracking_id}</small>
-                    {event.occupancy_anomaly_reason && (
-                      <small className="is-warning">
-                        {event.occupancy_anomaly_reason === 'exit_at_zero_occupancy'
-                          ? 'Occupancy was not reduced: it was already zero.'
-                          : 'Entry pushed occupancy above the expected total.'}
-                      </small>
+              {gateHistorySectionTab === 'sessions' ? (
+                <>
+                  <div className="gate-counting-history-tools">
+                    <div role="group" aria-label="Session history type">
+                      <button type="button" aria-pressed={farmHistoryTab === 'active'} onClick={() => { setFarmHistoryTab('active'); setFarmHistoryPageSize(8); }}>
+                        Session History
+                      </button>
+                      <button type="button" aria-pressed={farmHistoryTab === 'archived'} onClick={() => { setFarmHistoryTab('archived'); setFarmHistoryPageSize(8); }}>
+                        Archived Sessions
+                      </button>
+                    </div>
+                    <label className="gate-counting-history-search">
+                      <Search size={15} aria-hidden="true" />
+                      <input
+                        type="search"
+                        aria-label="Search sessions"
+                        value={farmHistorySearch}
+                        onChange={(event) => { setFarmHistorySearch(event.target.value); setFarmHistoryPageSize(8); }}
+                        placeholder="Search date, status, or ID"
+                      />
+                    </label>
+                  </div>
+                  {displayedFarmSessions.length ? (
+                    <>
+                    <ul className="gate-history-scroll-list">{displayedFarmSessions.map((session) => (
+                      <li key={session.id}>
+                        <div className="gate-counting-history-record">
+                          <div>
+                            <span>{new Date(session.started_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })} · {session.status}</span>
+                            <strong>{session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total} / {session.required_total} returned</strong>
+                            <small>{Math.max(0, session.required_total - (session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total))} remaining
+                              {(session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)
+                                ? ` · deadline ${new Date((session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)!).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`
+                                : ''}
+                              {farmHistoryTab === 'archived' && session.archived_at
+                                ? ` · archived ${new Date(session.archived_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}`
+                                : ''}
+                            </small>
+                            <small className="gate-counting-recording-status">
+                              CCTV: {session.recording?.status === 'SAVED' || session.recording?.status === 'AVAILABLE'
+                                ? 'Saved'
+                                : session.recording?.status === 'RECORDING'
+                                  ? 'Recording'
+                                  : session.recording?.status === 'PAUSED_DUE_TO_CAMERA_DISCONNECTION'
+                                    ? 'Interrupted'
+                                    : session.recording?.status === 'FAILED' || session.recording?.status === 'UNAVAILABLE'
+                                      ? 'Failed'
+                                      : session.recording?.status === 'FINALIZING'
+                                        ? 'Processing'
+                                        : session.recording?.status === 'STARTING'
+                                          ? 'Starting'
+                                          : 'No recording available'}
+                            </small>
+                          </div>
+                          <div className="gate-counting-history-actions">
+                            {(session.recording?.status === 'SAVED' || session.recording?.status === 'AVAILABLE') && (
+                              <button type="button" onClick={() => { setSelectedFarmSessionId(session.id); setFarmDetailsOpen(true); }}>
+                                <Video size={14} aria-hidden="true" /> View Recording
+                              </button>
+                            )}
+                            <button type="button" onClick={() => { setSelectedFarmSessionId(session.id); setFarmDetailsOpen(true); }}>
+                              <Eye size={14} aria-hidden="true" /> View Details
+                            </button>
+                            {canEditFarmGateSettings && session.status !== 'ONGOING' && (
+                              <button
+                                type="button"
+                                onClick={() => farmHistoryTab === 'archived'
+                                  ? void handleArchiveFarmSession(session, false)
+                                  : setFarmArchiveTarget(session)}
+                                disabled={farmCountingSaving}
+                              >
+                                {farmHistoryTab === 'archived'
+                                  ? <><ArchiveRestore size={14} aria-hidden="true" /> Restore</>
+                                  : <><Archive size={14} aria-hidden="true" /> Archive</>}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </li>
+                    ))}</ul>
+                    {visibleFarmSessions.length > displayedFarmSessions.length && (
+                      <Button variant="outline" size="sm" onClick={() => setFarmHistoryPageSize((size) => size + 8)}>
+                        Load more sessions
+                      </Button>
                     )}
-                  </li>
-                ))}</ul>
-              ) : <small>Wala pang naitalang tawid sa session na ito.</small>}
+                    </>
+                  ) : <small>{farmHistorySearch ? 'No sessions match your search.' : farmHistoryTab === 'archived' ? 'Wala pang archived sessions.' : 'Wala pang na-save na counting session.'}</small>}
+                </>
+              ) : (
+                farmCountingOverview?.events?.length ? (
+                  <ul className="gate-history-scroll-list">{farmCountingOverview.events.slice(0, 20).map((event) => (
+                    <li key={event.id} className="gate-crossing-item">
+                      <span>{event.direction === 'entry' ? '↓ Pumasok' : '↑ Lumabas'} · {event.animal_type}</span>
+                      <small>{new Date(event.detected_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · tracking {event.tracking_id}</small>
+                      {event.occupancy_anomaly_reason && (
+                        <small className="is-warning">
+                          {event.occupancy_anomaly_reason === 'exit_at_zero_occupancy'
+                            ? 'Occupancy was not reduced: it was already zero.'
+                            : 'Entry pushed occupancy above the expected total.'}
+                        </small>
+                      )}
+                    </li>
+                  ))}</ul>
+                ) : <small>Wala pang naitalang tawid sa session na ito.</small>
+              )}
             </div>
 
             {isAdminRole(role) && (

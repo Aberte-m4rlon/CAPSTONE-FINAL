@@ -1511,3 +1511,101 @@ html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #8a
     font-size: 20px !important;
   }
 }
+
+/* Compact Camera Gate tabs + internal scroll lists */
+.gate-mobile-tabs {
+  display: none;
+  margin-bottom: 0;
+}
+
+.gate-history-section-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  padding: 3px;
+  border: 1px solid var(--gate-border);
+  border-radius: 10px;
+  background: var(--alpafarm-surface-soft);
+}
+
+.gate-history-section-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--gate-muted);
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.gate-history-section-tabs button.is-active {
+  background: var(--alpafarm-surface);
+  color: var(--alpafarm-primary-strong);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+}
+
+.gate-history-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--alpafarm-primary-soft);
+  color: var(--alpafarm-primary-strong);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.gate-history-scroll-list {
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px !important;
+}
+
+.gate-crossing-item {
+  display: grid;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid var(--gate-border);
+  border-radius: 9px;
+  background: var(--alpafarm-surface-soft);
+}
+
+.gate-crossing-item span {
+  color: var(--gate-ink);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.gate-crossing-item small {
+  color: var(--gate-muted);
+  font-size: 9px;
+}
+
+@media (max-width: 900px) {
+  .gate-mobile-tabs {
+    display: flex;
+  }
+  .gate-cctv-workspace[data-mobile-tab="camera"] .gate-cctv-summary-panel,
+  .gate-cctv-workspace[data-mobile-tab="history"] .gate-cctv-camera-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .gate-cctv-camera-panel .gate-farmer-video-frame {
+    max-height: min(44svh, 340px);
+  }
+  .gate-history-scroll-list {
+    max-height: 280px;
+  }
+}
