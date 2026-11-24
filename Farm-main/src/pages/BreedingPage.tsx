@@ -801,7 +801,7 @@ export function BreedingPage() {
           onClick={() => setMainTab('records')}
           className={`breeding-main-tab ${mainTab === 'records' ? 'active' : ''}`}
         >
-          <span>Talaan ng Pagpapalahi</span>
+          <span>Mga Rekord</span>
           <span className="breeding-main-tab-badge">{farmData.breedingRecords.length}</span>
         </button>
         <button
@@ -811,7 +811,7 @@ export function BreedingPage() {
           onClick={() => setMainTab('readiness')}
           className={`breeding-main-tab ${mainTab === 'readiness' ? 'active' : ''}`}
         >
-          <span>Kahandaan sa Pagpapalahi</span>
+          <span>Kahandaan</span>
           <span className="breeding-main-tab-badge">{readyFemales.length + readyMales.length}</span>
         </button>
       </div>
