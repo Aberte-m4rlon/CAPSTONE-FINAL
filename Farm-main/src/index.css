@@ -4353,21 +4353,21 @@ input[type="time"] {
 }
 
 .breeding-table th {
-  padding: 16px 20px;
+  padding: 15px 20px;
   font-weight: 800;
-  color: var(--color-text-secondary, #64748B);
+  color: #123E2C;
   font-size: 11.5px;
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  background: var(--color-surface-elevated, #F8FAF8);
-  border-bottom: 1px solid var(--color-border, #E2E8F0);
+  background: rgba(232, 248, 232, 0.58);
+  border-bottom: 1px solid rgba(8, 120, 63, 0.14);
   white-space: nowrap;
 }
 
 [data-theme="dark"] .breeding-table th {
-  background: #1D2B22;
-  color: #9EAF9F;
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background: rgba(22, 48, 32, 0.72);
+  color: #BDD3C2;
+  border-bottom-color: rgba(132, 204, 152, 0.18);
 }
 
 .breeding-table td {
@@ -5500,21 +5500,21 @@ div[id*="qr"] canvas {
     justify-content: center;
   }
   .breeding-stats-grid .stat-card {
-    padding: 10px 9px !important;
+    padding: 10px 8px !important;
   }
   .breeding-stats-grid .alpas-stat-header {
-    gap: 4px !important;
+    gap: 2px !important;
   }
   .breeding-stats-grid .stat-card-icon {
-    width: 22px !important;
-    height: 22px !important;
+    width: 20px !important;
+    height: 20px !important;
   }
   .breeding-stats-grid .stat-card-icon svg {
-    width: 12px !important;
-    height: 12px !important;
+    width: 11px !important;
+    height: 11px !important;
   }
   .breeding-stats-grid .stat-card-label {
-    font-size: 8.8px !important;
+    font-size: 8px !important;
     letter-spacing: 0 !important;
     white-space: nowrap !important;
   }
@@ -5575,25 +5575,27 @@ div[id*="qr"] canvas {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  background: var(--color-surface-elevated, #F1F5F9);
+  background: rgba(232, 248, 232, 0.62);
+  border: 1px solid rgba(8, 120, 63, 0.14);
   padding: 4px;
-  border-radius: var(--radius-md, 12px);
+  border-radius: 9999px;
   box-sizing: border-box;
   flex-shrink: 0;
 }
 
 [data-theme="dark"] .readiness-tabs-nav {
-  background: #1D2B22;
+  background: rgba(16, 34, 23, 0.72);
+  border-color: rgba(132, 204, 152, 0.22);
 }
 
 .readiness-tab-btn {
   border: none;
   background: transparent;
-  color: var(--color-text-secondary, #64748B);
+  color: var(--color-text-secondary, #58786B);
   font-weight: 600;
   font-size: 12.5px;
-  padding: 7px 12px;
-  border-radius: 9px;
+  padding: 7px 14px;
+  border-radius: 9999px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -5606,16 +5608,21 @@ div[id*="qr"] canvas {
 }
 
 .readiness-tab-btn.active {
-  background: var(--color-surface, #FFFFFF);
-  color: #2E7D32;
+  background: linear-gradient(135deg, #08783F 0%, #19B957 100%);
+  color: #FFFFFF;
   font-weight: 700;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px rgba(8, 120, 63, 0.24);
+}
+
+.readiness-tab-btn.active .readiness-tab-count {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
 }
 
 [data-theme="dark"] .readiness-tab-btn.active {
-  background: #273A2E;
-  color: #4ADE80;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  background: linear-gradient(135deg, #178043 0%, #21A34A 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 .readiness-tab-count {
@@ -5787,8 +5794,8 @@ div[id*="qr"] canvas {
 }
 
 [data-theme="dark"] .readiness-tag-badge {
-  background: rgba(255, 106, 0, 0.15);
-  color: #FF8A33;
+  background: rgba(33, 163, 74, 0.20);
+  color: #6EE78F;
 }
 
 /* Card Meta (Breed • Age) */
