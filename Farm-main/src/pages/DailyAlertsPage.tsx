@@ -313,7 +313,7 @@ export function DailyAlertsPage() {
             description="Maayos at ligtas ang kalagayan ng bukid sa kasalukuyan."
           />
         ) : (
-          <div style={{ padding: '6px 16px' }}>
+          <div style={{ padding: '6px 16px', maxHeight: '58vh', overflowY: 'auto' }}>
             {visibleAlerts.map((alert, idx) => {
               const isUnread = !alert.isRead;
 

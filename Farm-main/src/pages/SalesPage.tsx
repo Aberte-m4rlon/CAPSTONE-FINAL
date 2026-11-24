@@ -46,6 +46,7 @@ export function SalesPage() {
   const navigate = useNavigate();
 
   // Modal states
+  const [salesTab, setSalesTab] = useState<'history' | 'analytics'>('history');
   const [isSellModalOpen, setIsSellModalOpen] = useState(false);
   const [selectedSaleDetail, setSelectedSaleDetail] = useState<AnimalSale | null>(null);
 
@@ -405,6 +406,29 @@ export function SalesPage() {
         </div>
       )}
 
+      <div className="breeding-main-tabs" role="tablist" aria-label="Seksyon ng Benta">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={salesTab === 'history'}
+          onClick={() => setSalesTab('history')}
+          className={`breeding-main-tab ${salesTab === 'history' ? 'active' : ''}`}
+        >
+          <span>Mga Rekord</span>
+          <span className="breeding-main-tab-badge">{filteredSales.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={salesTab === 'analytics'}
+          onClick={() => setSalesTab('analytics')}
+          className={`breeding-main-tab ${salesTab === 'analytics' ? 'active' : ''}`}
+        >
+          <span>Analytics</span>
+        </button>
+      </div>
+
+      {salesTab === 'analytics' && (
       <section className="sales-analytics" aria-labelledby="sales-analytics-title">
         <div className="sales-analytics-heading">
           <div>
@@ -463,7 +487,10 @@ export function SalesPage() {
           </div>
         </div>
       </section>
+      )}
 
+      {salesTab === 'history' && (
+        <>
       {/* ── 6. Search + Filter Section ── */}
       <Card variant="default" padding="sm">
         <CardContent>
@@ -857,6 +884,8 @@ export function SalesPage() {
           )}
         </CardContent>
       </Card>
+        </>
+      )}
 
       {/* ── 9. SELLING FORM MODAL (+ Magbenta ng Kambing o Tupa) ── */}
       <Modal

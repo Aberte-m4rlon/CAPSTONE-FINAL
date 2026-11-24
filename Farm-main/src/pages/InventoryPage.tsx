@@ -130,7 +130,7 @@ export function InventoryPage() {
   );
 
   // Active view tab: 'all' | 'livestock' | 'health' | 'equipment'
-  const [activeTab, setActiveTab] = useState<'all' | 'livestock' | 'health' | 'equipment'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'livestock' | 'health' | 'equipment' | 'financials'>('all');
   const [showAnimalsRoster, setShowAnimalsRoster] = useState(false);
 
   // ── Add/Edit modal ──
@@ -1039,6 +1039,7 @@ export function InventoryPage() {
           { key: 'livestock', label: `Kambing at Tupa (${livestockMetrics.total})`, icon: <PawPrint size={15} /> },
           { key: 'health', label: 'Gamot', icon: <Pill size={15} /> },
           { key: 'equipment', label: 'Kagamitan', icon: <Wrench size={15} /> },
+          { key: 'financials', label: 'Gastos', icon: <DollarSign size={15} /> },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -1066,7 +1067,7 @@ export function InventoryPage() {
       {/* ══════════════════════════════════════════════════════════════════════════
           SECTION 2: FARM STOCKS & RESOURCES (Gamot, Kagamitan, Supplies)
           ══════════════════════════════════════════════════════════════════════════ */}
-      {(activeTab === 'all' || activeTab !== 'livestock') && (
+      {(activeTab === 'all' || activeTab === 'health' || activeTab === 'equipment') && (
         <div className="card" style={{ padding: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
             <div>
@@ -1306,7 +1307,7 @@ export function InventoryPage() {
       {/* ══════════════════════════════════════════════════════════════════════════
           SECTION 3: INVENTORY FINANCIALS & USAGE (Gastos at Paggamit)
           ══════════════════════════════════════════════════════════════════════════ */}
-      {(activeTab === 'all' || activeTab !== 'livestock') && (
+      {activeTab === 'financials' && (
         <div className="card" style={{ padding: 18 }}>
           <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
             <DollarSign size={16} color="#238B45" />
