@@ -841,7 +841,7 @@ export function InventoryPage() {
           </div>
 
           {/* 2. Health Supplies */}
-          <div className="kpi-card" onClick={() => setActiveTab('health')} style={{ cursor: 'pointer' }}>
+          <div className="kpi-card" onClick={() => { setActiveTab('health'); setFCategory('All'); setFStatus('All'); }} style={{ cursor: 'pointer' }}>
             <div className="kpi-top">
               <div className="kpi-icon green">
                 <Pill size={18} />
@@ -856,7 +856,7 @@ export function InventoryPage() {
           </div>
 
           {/* 4. Farm Supplies */}
-          <div className="kpi-card" onClick={() => setActiveTab('equipment')} style={{ cursor: 'pointer' }}>
+          <div className="kpi-card" onClick={() => { setActiveTab('equipment'); setFCategory('Supplies'); setFStatus('All'); }} style={{ cursor: 'pointer' }}>
             <div className="kpi-top">
               <div className="kpi-icon blue">
                 <Package size={18} />
@@ -871,7 +871,7 @@ export function InventoryPage() {
           </div>
 
           {/* 5. Equipment */}
-          <div className="kpi-card" onClick={() => setActiveTab('equipment')} style={{ cursor: 'pointer' }}>
+          <div className="kpi-card" onClick={() => { setActiveTab('equipment'); setFCategory('All'); setFStatus('All'); }} style={{ cursor: 'pointer' }}>
             <div className="kpi-top">
               <div className="kpi-icon blue">
                 <Wrench size={18} />
@@ -886,7 +886,7 @@ export function InventoryPage() {
           </div>
 
           {/* 6. Low Stock */}
-          <div className="kpi-card" onClick={() => setFStatus('Low Stock')} style={{ cursor: 'pointer' }}>
+          <div className="kpi-card" onClick={() => { setActiveTab('all'); setFCategory('All'); setFStatus('Low Stock'); }} style={{ cursor: 'pointer' }}>
             <div className="kpi-top">
               <div className="kpi-icon red" style={{ background: 'rgba(239, 68, 68, 0.12)', color: '#EF4444' }}>
                 <AlertTriangle size={18} />

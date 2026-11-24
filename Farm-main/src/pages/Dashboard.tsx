@@ -45,12 +45,18 @@ export function Dashboard() {
     () => farmData.animals.filter(isAnimalActive),
     [farmData.animals],
   );
-  const currentMortalityRecords = farmData.mortalityRecords.filter((record) => !record.corrected_at);
+  const animalById = useMemo(
+    () => new Map(farmData.animals.map((animal) => [animal.id, animal])),
+    [farmData.animals],
+  );
+  const currentMortalityRecords = farmData.mortalityRecords.filter(
+    (record) => !record.corrected_at && animalById.has(record.animal_id),
+  );
   const deceasedGoats = currentMortalityRecords.filter(
-    (record) => farmData.animals?.find((animal) => animal.id === record.animal_id)?.species === 'Goat',
+    (record) => (animalById.get(record.animal_id)?.species || '').toLowerCase() === 'goat',
   ).length;
   const deceasedSheep = currentMortalityRecords.filter(
-    (record) => farmData.animals?.find((animal) => animal.id === record.animal_id)?.species === 'Sheep',
+    (record) => (animalById.get(record.animal_id)?.species || '').toLowerCase() === 'sheep',
   ).length;
 
   const activeAnimalIds = new Set(activeAnimals.map((animal) => animal.id));
@@ -161,7 +167,7 @@ export function Dashboard() {
         {/* Card 2: Health Status */}
         <button
           type="button"
-          className="dash-stat-card is-orange"
+          className={`dash-stat-card ${needsCheck ? 'is-pink' : 'is-green'}`}
           onClick={() => navigate('/health-screening')}
         >
           <span className="dash-stat-icon">
@@ -170,7 +176,7 @@ export function Dashboard() {
           <div className="dash-stat-body">
             <div className="dash-stat-value">{healthHeadline}</div>
             <div className="dash-stat-label">Kalusugan</div>
-            <div className="dash-stat-sub is-orange-sub">
+            <div className="dash-stat-sub">
               {needsCheck ? <Clock size={14} strokeWidth={2.3} /> : <CheckCircle2 size={14} strokeWidth={2.3} />}
               <span>{healthDetail}</span>
             </div>
@@ -188,7 +194,7 @@ export function Dashboard() {
         {/* Card 3: Deceased Goats */}
         <button
           type="button"
-          className="dash-stat-card is-pink"
+          className={`dash-stat-card ${deceasedGoats > 0 ? 'is-pink' : 'is-green'}`}
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
@@ -207,7 +213,7 @@ export function Dashboard() {
         {/* Card 4: Deceased Sheep */}
         <button
           type="button"
-          className="dash-stat-card is-purple"
+          className={`dash-stat-card ${deceasedSheep > 0 ? 'is-pink' : 'is-green'}`}
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
@@ -226,7 +232,7 @@ export function Dashboard() {
         {/* Card 5: Total Deaths (Full-Width) */}
         <button
           type="button"
-          className="dash-stat-card is-blue"
+          className={`dash-stat-card ${currentMortalityRecords.length > 0 ? 'is-pink' : 'is-green'}`}
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">

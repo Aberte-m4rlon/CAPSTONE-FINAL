@@ -715,7 +715,10 @@ export function BreedingPage() {
       <div className="mobile-stats-grid-3 breeding-stats-grid">
         {/* Pregnant */}
         <div
-          onClick={() => setFStatus(fStatus === 'Pregnant' ? 'All' : 'Pregnant')}
+          onClick={() => {
+            setMainTab('records');
+            setFStatus(fStatus === 'Pregnant' ? 'All' : 'Pregnant');
+          }}
           className="stat-card"
           style={{
             cursor: 'pointer',
@@ -742,7 +745,16 @@ export function BreedingPage() {
 
         {/* Mating */}
         <div
-          onClick={() => setFStatus(fStatus === 'Mated' ? 'All' : 'Mated')}
+          onClick={() => {
+            const hasMatedRecords = farmData.breedingRecords.some((r) => (r.status as string) === 'Mated' || r.status === 'Planned');
+            if (hasMatedRecords) {
+              setMainTab('records');
+              setFStatus(fStatus === 'Mated' ? 'All' : 'Mated');
+            } else {
+              setMainTab('readiness');
+              setReadinessTab('females');
+            }
+          }}
           className="stat-card"
           style={{
             cursor: 'pointer',
@@ -769,7 +781,10 @@ export function BreedingPage() {
 
         {/* Expected Kidding */}
         <div
-          onClick={() => setFStatus(fStatus === 'Pregnant' ? 'All' : 'Pregnant')}
+          onClick={() => {
+            setMainTab('records');
+            setFStatus(fStatus === 'Pregnant' ? 'All' : 'Pregnant');
+          }}
           className="stat-card"
           style={{ cursor: 'pointer' }}
         >

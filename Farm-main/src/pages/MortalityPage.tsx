@@ -51,24 +51,31 @@ export function MortalityPage() {
   const activeAnimals = useMemo(() => farmData.animals.filter(isAnimalActive), [farmData.animals]);
   const canCorrectAny = role === 'super_admin' || role === 'system_admin';
 
-  const activeRecords = useMemo(() => farmData.mortalityRecords.filter((record) => !record.corrected_at), [farmData.mortalityRecords]);
+  const animalById = useMemo(
+    () => new Map(farmData.animals.map((animal) => [animal.id, animal])),
+    [farmData.animals],
+  );
+  const activeRecords = useMemo(
+    () => farmData.mortalityRecords.filter((record) => !record.corrected_at && animalById.has(record.animal_id)),
+    [farmData.mortalityRecords, animalById],
+  );
   const records = useMemo<MortalityListItem[]>(() => {
     const normalizedSearch = search.trim().toLowerCase();
     return activeRecords
-      .map((record) => ({ record, animal: farmData.animals.find((animal) => animal.id === record.animal_id) }))
-      .filter(({ animal }) => !species || species === 'All' || animal?.species === species)
+      .map((record) => ({ record, animal: animalById.get(record.animal_id) }))
+      .filter(({ animal }) => !species || species === 'All' || (animal?.species || '').toLowerCase() === species.toLowerCase())
       .filter(({ record }) => !cause || cause === 'All' || record.cause_of_death === cause)
       .filter(({ record }) => (!dateFrom || record.date_of_death >= dateFrom) && (!dateTo || record.date_of_death <= dateTo))
-      .filter(({ animal, record }) => !normalizedSearch || [
+      .filter(({ animal }) => !normalizedSearch || [
         animal?.name,
         animal?.tag_id,
         animal?.eartag_number === null || animal?.eartag_number === undefined ? '' : String(animal.eartag_number),
       ].some((value) => String(value ?? '').toLowerCase().includes(normalizedSearch)))
       .sort((a, b) => b.record.date_of_death.localeCompare(a.record.date_of_death));
-  }, [activeRecords, farmData.animals, search, species, cause, dateFrom, dateTo]);
+  }, [activeRecords, animalById, search, species, cause, dateFrom, dateTo]);
 
-  const deceasedGoats = activeRecords.filter((record) => farmData.animals?.find((animal) => animal.id === record.animal_id)?.species === 'Goat').length;
-  const deceasedSheep = activeRecords.filter((record) => farmData.animals?.find((animal) => animal.id === record.animal_id)?.species === 'Sheep').length;
+  const deceasedGoats = activeRecords.filter((record) => (animalById.get(record.animal_id)?.species || '').toLowerCase() === 'goat').length;
+  const deceasedSheep = activeRecords.filter((record) => (animalById.get(record.animal_id)?.species || '').toLowerCase() === 'sheep').length;
 
   const openCorrection = (item: MortalityListItem) => {
     setCorrectionTarget(item);
