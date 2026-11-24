@@ -5447,6 +5447,80 @@ div[id*="qr"] canvas {
 /* ═════════════════════════════════════════════════════════════════════
    BREEDING READINESS CENTER — RESPONSIVE DESIGN SYSTEM (ALPASFARM)
    ═════════════════════════════════════════════════════════════════════ */
+.breeding-main-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 6px 20px rgba(0, 60, 35, 0.08);
+  width: fit-content;
+  max-width: 100%;
+}
+
+[data-theme="dark"] .breeding-main-tabs {
+  background: rgba(16, 34, 23, 0.78);
+  border-color: rgba(132, 204, 152, 0.22);
+}
+
+.breeding-main-tab {
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary, #58786B);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.breeding-main-tab.active {
+  background: linear-gradient(135deg, #08783F 0%, #19B957 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(8, 120, 63, 0.26);
+}
+
+.breeding-main-tab-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(8, 120, 63, 0.12);
+  color: #08783F;
+}
+
+.breeding-main-tab.active .breeding-main-tab-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .breeding-main-tab-badge {
+  background: rgba(110, 231, 143, 0.16);
+  color: #6EE78F;
+}
+
+@media (max-width: 640px) {
+  .breeding-main-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .breeding-main-tab {
+    justify-content: center;
+    padding: 8px 8px;
+    font-size: 12px;
+  }
+}
+
 .breeding-readiness-card {
   background: rgba(255, 255, 255, 0.65);
   backdrop-filter: blur(18px);

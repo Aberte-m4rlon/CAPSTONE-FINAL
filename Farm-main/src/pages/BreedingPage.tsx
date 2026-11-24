@@ -155,6 +155,7 @@ export function BreedingPage() {
   const [confirmDelete, setConfirmDelete] = useState<BreedingRecord | null>(null);
   const [fStatus, setFStatus] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [mainTab, setMainTab] = useState<'records' | 'readiness'>('records');
   const [readinessTab, setReadinessTab] = useState<'females' | 'males' | 'not_ready'>('females');
   const [showAllDue, setShowAllDue] = useState(false);
   const [showAllReadiness, setShowAllReadiness] = useState(false);
@@ -791,7 +792,31 @@ export function BreedingPage() {
         </div>
       </div>
 
-      {dueBreedingRecords.length > 0 && (
+      {/* Main View Tabs: Breeding Records | Readiness */}
+      <div className="breeding-main-tabs" role="tablist" aria-label="Seksyon ng Pagpaparami">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === 'records'}
+          onClick={() => setMainTab('records')}
+          className={`breeding-main-tab ${mainTab === 'records' ? 'active' : ''}`}
+        >
+          <span>Talaan ng Pagpapalahi</span>
+          <span className="breeding-main-tab-badge">{farmData.breedingRecords.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mainTab === 'readiness'}
+          onClick={() => setMainTab('readiness')}
+          className={`breeding-main-tab ${mainTab === 'readiness' ? 'active' : ''}`}
+        >
+          <span>Kahandaan sa Pagpapalahi</span>
+          <span className="breeding-main-tab-badge">{readyFemales.length + readyMales.length}</span>
+        </button>
+      </div>
+
+      {mainTab === 'records' && dueBreedingRecords.length > 0 && (
         <section className="breeding-due-list" aria-labelledby="breeding-due-title">
           <div className="breeding-due-list-heading">
             <div>
@@ -834,6 +859,7 @@ export function BreedingPage() {
       )}
 
       {/* Breeding Readiness Center */}
+      {mainTab === 'readiness' && (
       <div className="breeding-readiness-card">
         <div className="readiness-header-row">
           <div className="readiness-title-group">
@@ -1103,7 +1129,10 @@ export function BreedingPage() {
           )
         )}
       </div>
+      )}
 
+      {mainTab === 'records' && (
+        <>
       {/* Filter Toolbar with Search & Status Filter */}
       <FilterToolbar>
         <FilterSearch
@@ -1367,6 +1396,8 @@ export function BreedingPage() {
           })
         )}
       </div>
+        </>
+      )}
 
       {/* Breeding Record Modal */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} size="md">
