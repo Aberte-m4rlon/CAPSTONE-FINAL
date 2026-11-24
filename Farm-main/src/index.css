@@ -9009,3 +9009,76 @@ button.alpas-btn-icon.alpas-btn-sm {
 .alpas-sidebar.mobile-drawer .alpas-nav-badge-expanded {
   margin-left: auto !important;
 }
+
+/* Global compact scroll containers & mobile KPIs so users don't scroll endlessly */
+.desktop-sales-table,
+.mortality-table-wrap,
+.animals-table-wrap {
+  max-height: calc(100vh - 370px);
+  overflow-y: auto;
+}
+
+.desktop-sales-table thead th,
+.mortality-table-wrap thead th,
+.animals-table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--alpafarm-surface, #ffffff);
+}
+
+.breeding-list {
+  max-height: calc(100vh - 380px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+@media (max-width: 767px) {
+  .stats-grid .kpi-card,
+  .dashboard-stats .kpi-card {
+    padding: 10px 12px !important;
+    min-height: 0 !important;
+  }
+  .stats-grid .kpi-card .kpi-top,
+  .dashboard-stats .kpi-card .kpi-top {
+    margin-bottom: 4px !important;
+  }
+  .stats-grid .kpi-card .kpi-icon,
+  .dashboard-stats .kpi-card .kpi-icon {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  .stats-grid .kpi-card .kpi-value,
+  .dashboard-stats .kpi-card .kpi-value {
+    font-size: 18px !important;
+    line-height: 1.15 !important;
+  }
+  .stats-grid .kpi-card .kpi-label,
+  .dashboard-stats .kpi-card .kpi-label {
+    font-size: 10px !important;
+  }
+  .stats-grid .kpi-card .kpi-delta,
+  .dashboard-stats .kpi-card .kpi-delta {
+    display: none !important;
+  }
+  .sales-stats-grid {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 8px !important;
+    padding-bottom: 4px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sales-stats-grid > * {
+    flex: 0 0 148px !important;
+    padding: 9px 11px !important;
+    min-height: 0 !important;
+  }
+  .mobile-sales-cards,
+  .mortality-mobile-list,
+  .breeding-list {
+    max-height: calc(100dvh - 360px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+}

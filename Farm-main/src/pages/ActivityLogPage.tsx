@@ -252,9 +252,9 @@ export function ActivityLogPage() {
       <Card variant="glass" padding="none">
         {loadError ? <EmptyState icon={<Activity size={32} />} title="Hindi mabuksan ang talaan" description="Pakisubukan muli o humingi ng tulong sa tagapangasiwa." /> : visible.length === 0 ? <EmptyState icon={<Activity size={32} />} title="Wala pang naitalang gawain" description="Lalabas dito ang mga kamakailang pagbabago sa bukid." /> : (
           <>
-          <div className="activity-table-desktop" style={{ overflowX: 'auto' }}>
+          <div className="activity-table-desktop" style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 330px)', overflowY: 'auto' }}>
             <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
-              <thead><tr style={{ borderBottom: '1px solid var(--border-light)', color: 'var(--color-text-secondary, #475569)' }}><th style={{ padding: '12px 16px' }}>Petsa / Oras</th><th style={{ padding: '12px 16px' }}>Gumawa</th><th style={{ padding: '12px 16px' }}>Gawain</th><th style={{ padding: '12px 16px' }}>Bahagi</th><th style={{ padding: '12px 16px' }}>Tala</th><th style={{ padding: '12px 16px' }}>Resulta</th></tr></thead>
+              <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--alpafarm-surface, #ffffff)' }}><tr style={{ borderBottom: '1px solid var(--border-light)', color: 'var(--color-text-secondary, #475569)' }}><th style={{ padding: '12px 16px' }}>Petsa / Oras</th><th style={{ padding: '12px 16px' }}>Gumawa</th><th style={{ padding: '12px 16px' }}>Gawain</th><th style={{ padding: '12px 16px' }}>Bahagi</th><th style={{ padding: '12px 16px' }}>Tala</th><th style={{ padding: '12px 16px' }}>Resulta</th></tr></thead>
               <tbody>{visible.map((record) => {
                 const category = CATEGORY_LABELS[record.module] || record.module;
                 const color = CATEGORY_COLORS[record.module] || '#64748B';
@@ -263,7 +263,7 @@ export function ActivityLogPage() {
               })}</tbody>
             </table>
           </div>
-          <div className="activity-cards-mobile">
+          <div className="activity-cards-mobile" style={{ maxHeight: 'calc(100dvh - 340px)', overflowY: 'auto', padding: '10px' }}>
             {visible.map((record) => {
               const category = CATEGORY_LABELS[record.module] || record.module;
               const Icon = CATEGORY_ICONS[record.module] || Activity;

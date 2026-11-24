@@ -907,25 +907,91 @@ export function InventoryPage() {
       <style>{`
         .gen-inv-grid {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 12px;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .gen-inv-grid .kpi-card {
+          padding: 10px 12px;
+        }
+        .gen-inv-grid .kpi-top {
+          margin-bottom: 4px;
+        }
+        .gen-inv-grid .kpi-value {
+          font-size: 22px;
+          line-height: 1.15;
+        }
+        .gen-inv-grid .kpi-delta {
+          font-size: 11px;
+          margin-top: 2px;
+        }
+        .inventory-table-desktop {
+          max-height: calc(100vh - 380px);
+          min-height: 200px;
+          overflow-y: auto;
+        }
+        .inventory-table-desktop thead th {
+          position: sticky;
+          top: 0;
+          z-index: 2;
+          background: var(--alpafarm-surface, #ffffff);
+        }
+        .inventory-mobile-cards {
+          max-height: calc(100dvh - 340px);
+          overflow-y: auto;
+          padding-right: 4px;
         }
         @media (max-width: 1024px) {
-          .gen-inv-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-            gap: 10px !important;
-          }
-        }
-        @media (max-width: 767px) {
           .gen-inv-grid {
             grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
             gap: 8px !important;
           }
         }
-        @media (max-width: 480px) {
+        @media (max-width: 767px) {
           .gen-inv-grid {
-            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            gap: 8px !important;
+            padding-bottom: 4px !important;
+            -webkit-overflow-scrolling: touch;
+          }
+          .gen-inv-grid .kpi-card {
+            flex: 0 0 138px !important;
+            padding: 8px 10px !important;
+            min-height: 0 !important;
+          }
+          .gen-inv-grid .kpi-top {
+            flex-direction: row !important;
+            align-items: center !important;
             gap: 6px !important;
+            margin-bottom: 4px !important;
+          }
+          .gen-inv-grid .kpi-icon {
+            width: 24px !important;
+            height: 24px !important;
+            flex-shrink: 0 !important;
+          }
+          .gen-inv-grid .kpi-value {
+            font-size: 17px !important;
+            line-height: 1.1 !important;
+          }
+          .gen-inv-grid .kpi-label {
+            font-size: 10px !important;
+            white-space: nowrap !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+          }
+          .gen-inv-grid .kpi-delta {
+            display: none !important;
+          }
+          .inv-tabs-bar {
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            width: 100% !important;
+            -webkit-overflow-scrolling: touch;
+          }
+          .inventory-mobile-cards {
+            max-height: calc(100dvh - 320px);
           }
         }
       `}</style>

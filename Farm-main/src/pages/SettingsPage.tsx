@@ -48,6 +48,7 @@ export function SettingsPage() {
   };
 
   // Owner & Public Profile contact & privacy state
+  const [settingsTab, setSettingsTab] = useState<'account' | 'farm' | 'notifications' | 'cctv' | 'advanced'>('account');
   const [ownerName, setOwnerName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [farmLocation, setFarmLocation] = useState('');
@@ -221,7 +222,28 @@ export function SettingsPage() {
         </p>
       </div>
 
+      <div className="breeding-main-tabs" role="tablist" aria-label="Mga seksyon ng setting" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
+        <button type="button" role="tab" aria-selected={settingsTab === 'account'} className={`breeding-main-tab ${settingsTab === 'account' ? 'active' : ''}`} onClick={() => setSettingsTab('account')}>
+          Account
+        </button>
+        <button type="button" role="tab" aria-selected={settingsTab === 'farm'} className={`breeding-main-tab ${settingsTab === 'farm' ? 'active' : ''}`} onClick={() => setSettingsTab('farm')}>
+          Bukid &amp; QR
+        </button>
+        <button type="button" role="tab" aria-selected={settingsTab === 'notifications'} className={`breeding-main-tab ${settingsTab === 'notifications' ? 'active' : ''}`} onClick={() => setSettingsTab('notifications')}>
+          Mga Paalala
+        </button>
+        {canManageCameraCounting && (
+          <button type="button" role="tab" aria-selected={settingsTab === 'cctv'} className={`breeding-main-tab ${settingsTab === 'cctv' ? 'active' : ''}`} onClick={() => setSettingsTab('cctv')}>
+            CCTV Gate
+          </button>
+        )}
+        <button type="button" role="tab" aria-selected={settingsTab === 'advanced'} className={`breeding-main-tab ${settingsTab === 'advanced' ? 'active' : ''}`} onClick={() => setSettingsTab('advanced')}>
+          Pag-aanak &amp; Target
+        </button>
+      </div>
+
       {/* ── Profile Section ── */}
+      {settingsTab === 'account' && (
       <Card variant="glass" padding="md" style={{ marginBottom: 12 }}>
         <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
           <User size={16} color="var(--color-primary, #238B45)" />
@@ -285,8 +307,10 @@ export function SettingsPage() {
           </Button>
         </div>
       </Card>
+      )}
 
       {/* ── Impormasyon ng Bukid at Pampublikong Profile ── */}
+      {settingsTab === 'farm' && (
       <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 4 }}>
           <Building2 size={16} color="var(--color-primary, #238B45)" />
@@ -349,9 +373,15 @@ export function SettingsPage() {
           </div>
           </div>
         </details>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+          <Button variant="primary" onClick={handleSave} loading={saving}>
+            I-save ang mga Setting
+          </Button>
+        </div>
       </Card>
+      )}
 
-      {canManageCameraCounting && (
+      {settingsTab === 'cctv' && canManageCameraCounting && (
         <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 4 }}>
             <Camera size={16} color="var(--color-primary, #238B45)" />
@@ -445,12 +475,13 @@ export function SettingsPage() {
       )}
 
       {/* ── MGA KAGUSTUHAN SA NOTIFICATION (IN-APP, SMS, EMAIL) ── */}
-      <NotificationPreferencesCard contactPhone={contactNumber} />
+      {settingsTab === 'notifications' && (
+        <NotificationPreferencesCard contactPhone={contactNumber} />
+      )}
 
-      <details className="farmer-settings-more">
-        <summary>Iba pang setting ng bukid</summary>
-        <div className="farmer-settings-more-content">
-          <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
+      {settingsTab === 'advanced' && (
+        <>
+          <Card variant="glass" padding="lg" style={{ marginBottom: 16 }}>
             <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Pag-aanak</div>
             <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 14 }}>
               Baguhin lamang kung iba ang karaniwang iskedyul ng inyong bukid.
@@ -462,7 +493,7 @@ export function SettingsPage() {
             </div>
           </Card>
 
-          <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
+          <Card variant="glass" padding="lg" style={{ marginBottom: 16 }}>
             <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Mga paalala at target</div>
             <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 14 }}>
               Ang mga halagang ito ang ginagamit para sa mga paalala at pagtatantya.
@@ -473,14 +504,14 @@ export function SettingsPage() {
               {numField('Paalala sa bakuna bago ang takdang araw', 'vaccine_due_days')}
             </div>
           </Card>
-        </div>
-      </details>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 30 }}>
-        <Button variant="primary" onClick={handleSave} loading={saving}>
-          I-save ang mga Setting
-        </Button>
-      </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
+            <Button variant="primary" onClick={handleSave} loading={saving}>
+              I-save ang mga Setting
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
