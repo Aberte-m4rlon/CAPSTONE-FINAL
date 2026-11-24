@@ -365,16 +365,12 @@ export function BreedingPage() {
 
     if (!form.animal_id) {
       e.animal_id = 'Pumili ng inahing kambing o tupa (Dam).';
-    } else if (!editing && selectedFemaleAssessment && selectedFemaleAssessment.recommendation !== 'Ready') {
-      e.animal_id = `Hindi pa handa sa mating ang inahing ito: ${selectedFemaleAssessment.reasons.join(', ')}`;
+    } else if (!editing && selectedFemale?.breeding_status === 'Pregnant') {
+      e.animal_id = 'Ang napiling inahin ay kasalukuyang buntis na.';
     }
 
-    if (form.partner_id) {
-      if (form.partner_id === form.animal_id) {
-        e.partner_id = 'Hindi maaaring pareho ang lalaki at babae.';
-      } else if (!editing && selectedMaleAssessment && selectedMaleAssessment.recommendation !== 'Ready') {
-        e.partner_id = `Hindi pa handa sa mating ang napiling barako: ${selectedMaleAssessment.reasons.join(', ')}`;
-      }
+    if (form.partner_id && form.partner_id === form.animal_id) {
+      e.partner_id = 'Hindi maaaring pareho ang lalaki at babae.';
     }
 
     if (!form.mating_date) {
@@ -686,9 +682,9 @@ export function BreedingPage() {
           <Button
             variant="primary"
             onClick={() => openAdd()}
-            disabled={readyFemales.length === 0}
+            disabled={readyFemales.length + notReadyFemales.length === 0}
             leftIcon={<Plus size={16} />}
-            title={readyFemales.length === 0 ? 'Walang inahing kambing o tupa na handa sa mating sa kasalukuyan' : 'Magdagdag ng Record ng Breeding'}
+            title={readyFemales.length + notReadyFemales.length === 0 ? 'Walang aktibong inahing kambing o tupa sa bukid' : 'Magdagdag ng Record ng Breeding'}
           >
             Bagong Breeding Record
           </Button>
@@ -1343,14 +1339,15 @@ export function BreedingPage() {
                       label: `[Handa] ${a.name} (${a.tag_id}) — Handa ${age ? `(${age} buwan, ${a.weight_kg ?? '?'} kg)` : ''}`,
                     };
                   }),
-                  // Not Ready Females (Disabled)
+                  // Not Ready Females (Selectable with advisory except already pregnant)
                   ...notReadyFemales.map((a) => {
                     const assessment = femaleAssessments.get(a.id);
                     const reason = assessment?.reasons[0] || 'Hindi Pa Handa';
+                    const isAlreadyPregnant = a.breeding_status === 'Pregnant' && a.id !== editing?.animal_id;
                     return {
                       value: a.id,
-                      label: `[Hindi Handa] ${a.name} (${a.tag_id}) — [${reason}]`,
-                      disabled: true,
+                      label: `[${isAlreadyPregnant ? 'Buntis na' : 'Paalala'}] ${a.name} (${a.tag_id}) — ${reason}`,
+                      disabled: isAlreadyPregnant,
                     };
                   }),
                 ]}
@@ -1406,7 +1403,7 @@ export function BreedingPage() {
                         label: `[Handa] ${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} ${age ? `(${age} buwan, ${a.weight_kg ?? '?'} kg)` : ''}`,
                       };
                     }),
-                  // Not Ready Males (Disabled)
+                  // Not Ready Males (Selectable with advisory)
                   ...notReadyMales
                     .filter((a) => !selectedFemale || a.species === selectedFemale.species)
                     .map((a) => {
@@ -1414,8 +1411,7 @@ export function BreedingPage() {
                       const reason = assessment?.reasons[0] || 'Hindi Pa Handa';
                       return {
                         value: a.id,
-                        label: `[Hindi Handa] ${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} [${reason}]`,
-                        disabled: true,
+                        label: `[Paalala] ${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} [${reason}]`,
                       };
                     }),
                 ]}
