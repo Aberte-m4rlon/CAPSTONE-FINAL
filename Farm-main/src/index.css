@@ -5653,12 +5653,18 @@ div[id*="qr"] canvas {
 /* Readiness Cards Grid */
 .readiness-cards-grid {
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)) !important;
-  gap: 14px !important;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)) !important;
+  gap: 12px !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
   margin-top: 4px !important;
+}
+
+.readiness-cards-grid.is-expanded {
+  max-height: 430px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 /* Individual Animal Card */
@@ -5670,8 +5676,8 @@ div[id*="qr"] canvas {
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 10px !important;
-  padding: 16px !important;
+  gap: 7px !important;
+  padding: 13px 15px !important;
   border-radius: var(--radius-lg, 16px) !important;
   background: var(--color-surface-elevated, #FAFAFA);
   border: 1px solid var(--color-border, #E2E8F0);
