@@ -3098,7 +3098,7 @@ export function LivestockMonitoringPage() {
             type="button"
             role="tab"
             aria-selected={gateMobileTab === 'camera'}
-            className={`breeding-main-tab ${gateMobileTab === 'camera' ? 'is-active' : ''}`}
+            className={`breeding-main-tab ${gateMobileTab === 'camera' ? 'active' : ''}`}
             onClick={() => setGateMobileTab('camera')}
           >
             Live Camera
@@ -3107,7 +3107,7 @@ export function LivestockMonitoringPage() {
             type="button"
             role="tab"
             aria-selected={gateMobileTab === 'history'}
-            className={`breeding-main-tab ${gateMobileTab === 'history' ? 'is-active' : ''}`}
+            className={`breeding-main-tab ${gateMobileTab === 'history' ? 'active' : ''}`}
             onClick={() => setGateMobileTab('history')}
           >
             Bilangan &amp; Kasaysayan
