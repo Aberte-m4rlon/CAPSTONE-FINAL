@@ -35,10 +35,10 @@ const CATEGORY_LABELS: Record<ActivityCategory, string> = {
   Authentication: 'Pagpasok sa account', Users: 'Mga miyembro', Settings: 'Mga Setting', System: 'Sistema',
 };
 const CATEGORY_COLORS: Record<ActivityCategory, string> = {
-  Animals: '#238B45', Health: '#176B35', Treatment: '#B45309', Weight: '#238B45',
-  Breeding: '#7C3AED', Vaccination: '#0284C7', Feed: '#A16207', Milk: '#0D9488',
-  Inventory: '#238B45', Sales: '#176B35', Camera: '#4F46E5', Alerts: '#C2410C',
-  Authentication: '#475569', Users: '#9333EA', Settings: '#64748B', System: '#64748B',
+  Animals: '#238B45', Health: '#176B35', Treatment: '#238B45', Weight: '#238B45',
+  Breeding: '#238B45', Vaccination: '#176B35', Feed: '#238B45', Milk: '#238B45',
+  Inventory: '#238B45', Sales: '#176B35', Camera: '#238B45', Alerts: '#DC2626',
+  Authentication: '#475569', Users: '#475569', Settings: '#64748B', System: '#64748B',
 };
 const CATEGORY_ICONS = {
   Animals: PawPrint, Health: HeartPulse, Treatment: Pill, Weight: Scale, Breeding: Heart,

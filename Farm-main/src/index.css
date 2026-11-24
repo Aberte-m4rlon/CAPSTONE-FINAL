@@ -1289,9 +1289,9 @@ select:-webkit-autofill:focus {
 
 .kpi-icon.orange,
 .stat-card-icon.orange { 
-  background: rgba(245, 158, 11, 0.10);
-  border: 1px solid rgba(245, 158, 11, 0.24);
-  color: #D97706;
+  background: #EAF6ED;
+  border: 1px solid rgba(35, 139, 69, 0.20);
+  color: #238B45;
 }
 
 .kpi-icon.red,
@@ -1330,9 +1330,9 @@ select:-webkit-autofill:focus {
 
 [data-theme="dark"] .kpi-icon.orange,
 [data-theme="dark"] .stat-card-icon.orange {
-  background: rgba(245, 158, 11, 0.20);
-  border-color: rgba(245, 158, 11, 0.40);
-  color: #FBBF24;
+  background: rgba(35, 139, 69, 0.22);
+  border-color: rgba(67, 160, 71, 0.40);
+  color: #81C784;
 }
 
 [data-theme="dark"] .kpi-icon.red,
@@ -8988,25 +8988,41 @@ button.alpas-btn-icon.alpas-btn-sm {
   transform: none !important;
 }
 
-/* Keep status markers small; farmers do not need to decode raw notification totals. */
+/* Notification dots & number badges use Alert Red in our 3-color system (Green / Neutral / Red). */
 .mobile-nav-badge,
-.more-menu-badge,
 .topbar-icon-btn .notif-badge,
-.alpas-sidebar.desktop-sidebar .alpas-nav-badge-collapsed,
-.alpas-sidebar.desktop-sidebar .alpas-nav-badge,
-.alpas-sidebar.mobile-drawer .alpas-nav-badge-expanded {
+.alpas-sidebar.desktop-sidebar .alpas-nav-badge-collapsed {
   box-sizing: border-box !important;
-  min-width: 8px !important;
-  width: 8px !important;
-  height: 8px !important;
+  min-width: 9px !important;
+  width: 9px !important;
+  height: 9px !important;
   padding: 0 !important;
   border-radius: 50% !important;
+  background: #EF4444 !important;
+  color: #FFFFFF !important;
   font-size: 0 !important;
   line-height: 0 !important;
   overflow: hidden !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9) !important;
 }
 
+.more-menu-badge,
+.alpas-sidebar.desktop-sidebar .alpas-nav-badge,
+.alpas-sidebar.desktop-sidebar .alpas-nav-badge-expanded,
 .alpas-sidebar.mobile-drawer .alpas-nav-badge-expanded {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 19px !important;
+  height: 19px !important;
+  padding: 0 6px !important;
+  border-radius: 999px !important;
+  background: #EF4444 !important;
+  color: #FFFFFF !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
   margin-left: auto !important;
 }
 

@@ -843,7 +843,7 @@ export function InventoryPage() {
           {/* 2. Health Supplies */}
           <div className="kpi-card" onClick={() => setActiveTab('health')} style={{ cursor: 'pointer' }}>
             <div className="kpi-top">
-              <div className="kpi-icon red">
+              <div className="kpi-icon green">
                 <Pill size={18} />
               </div>
               <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Gamot at Bakuna</span>
@@ -1138,7 +1138,7 @@ export function InventoryPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Package size={20} color="#F59E0B" />
+                <Package size={20} color="#238B45" />
                 <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--color-text-primary, #0F172A)' }}>
                   Imbentaryo ng mga Gamit at Supplies (Farm Stocks & Resources)
                 </h3>
