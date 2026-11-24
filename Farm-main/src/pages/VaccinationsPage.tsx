@@ -319,16 +319,28 @@ export function VaccinationsPage() {
     }
   };
 
-  const upToDate = activeAnimals.filter((a) => a.vaccination_status === 'Up to Date').length;
-  const dueSoon = activeAnimals.filter((a) => a.vaccination_status === 'Due Soon').length;
-  const overdue = activeAnimals.filter((a) => a.vaccination_status === 'Overdue').length;
+  const vaccineDueDays = farmData.settings?.vaccine_due_days ?? 30;
+  const { upToDate, dueSoon, overdue, noDueDate } = useMemo(() => {
+    let ok = 0;
+    let soon = 0;
+    let late = 0;
+    let none = 0;
+    for (const r of farmData.vaccinations) {
+      const s = vaccinationStatusFromDue(r.next_due_date, vaccineDueDays);
+      if (s === 'Up to Date') ok += 1;
+      else if (s === 'Due Soon') soon += 1;
+      else if (s === 'Overdue') late += 1;
+      else none += 1;
+    }
+    return { upToDate: ok, dueSoon: soon, overdue: late, noDueDate: none };
+  }, [farmData.vaccinations, vaccineDueDays]);
 
   const filterTabs = [
     { id: 'All', label: 'Lahat ng Records', count: farmData.vaccinations.length },
     { id: 'Up to Date', label: 'Up to Date', count: upToDate },
     { id: 'Due Soon', label: 'Due Soon', count: dueSoon },
     { id: 'Overdue', label: 'Lampas sa Schedule (Overdue)', count: overdue },
-    { id: 'No Due Date', label: 'Walang Due Date', count: null },
+    { id: 'No Due Date', label: 'Walang Due Date', count: noDueDate },
   ];
 
   return (
