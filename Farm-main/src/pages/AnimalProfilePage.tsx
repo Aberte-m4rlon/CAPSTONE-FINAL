@@ -715,17 +715,28 @@ export function AnimalProfilePage() {
         if (animal.user_id !== user.id) {
           throw new Error('Ang may-ari lamang ng hayop ang maaaring magpalit ng profile photo.');
         }
-        uploadedPhotoPath = `${user.id}/${animal.id}/${crypto.randomUUID()}.jpg`;
-        const { error: uploadError } = await supabase.storage
-          .from('animal-profile-photos')
-          .upload(uploadedPhotoPath, await (await fetch(profilePhoto)).blob(), {
-            contentType: 'image/jpeg',
-            cacheControl: '0',
-            upsert: true,
-          });
-        if (uploadError) throw uploadError;
-        const { data: publicPhoto } = supabase.storage.from('animal-profile-photos').getPublicUrl(uploadedPhotoPath);
-        photoUrl = `${publicPhoto.publicUrl}?v=${Date.now()}`;
+        const { data: sessionData } = await supabase.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (!accessToken) {
+          throw new Error('Hindi valid ang session. Mag-sign in muli.');
+        }
+        const uploadResp = await fetch('/api/animals/upload-photo', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            animalId: animal.id,
+            imageDataUrl: profilePhoto,
+          }),
+        });
+        const uploadJson = await uploadResp.json().catch(() => ({}));
+        if (!uploadResp.ok || !uploadJson?.publicUrl) {
+          throw new Error(uploadJson?.error || 'Hindi nai-upload ang profile photo.');
+        }
+        uploadedPhotoPath = uploadJson.path || null;
+        photoUrl = uploadJson.publicUrl;
       }
       let query = supabase.from('animals').update({
         tag_id: editForm.tag_id.trim(), eartag_number: eartagNumber, name: editForm.name.trim(),

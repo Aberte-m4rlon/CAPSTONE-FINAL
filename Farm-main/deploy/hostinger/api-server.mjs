@@ -9,6 +9,7 @@ const routeFiles = new Map([
   ['/api/auth/sms', 'auth/sms.mjs'],
   ['/api/activity/auth', 'activity/auth.mjs'],
   ['/api/admin/users', 'admin/users.mjs'],
+  ['/api/animals/upload-photo', 'animals/upload-photo.mjs'],
   ['/api/gate/detect', 'gate/detect.mjs'],
   ['/api/health/screen', 'health/screen.mjs'],
   ['/api/health/movement-screen', 'health/movement-screen.mjs'],
