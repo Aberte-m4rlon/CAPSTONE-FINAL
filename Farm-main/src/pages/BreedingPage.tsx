@@ -158,7 +158,20 @@ export function BreedingPage() {
   const [readinessTab, setReadinessTab] = useState<'females' | 'males' | 'not_ready'>('females');
   const [showAllDue, setShowAllDue] = useState(false);
   const [showAllReadiness, setShowAllReadiness] = useState(false);
+  const [isMobileView, setIsMobileView] = useState(() => (typeof window !== 'undefined' ? window.innerWidth <= 640 : false));
   const [today, setToday] = useState(localDateKey());
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 640px)');
+    const sync = () => setIsMobileView(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const dueLimit = isMobileView ? 2 : 3;
+  const readinessLimit = isMobileView ? 3 : 6;
 
   // Newborn registration state
   const [offspringModalOpen, setOffspringModalOpen] = useState(false);
@@ -788,7 +801,7 @@ export function BreedingPage() {
             <span className="breeding-due-list-count">{dueBreedingRecords.length}</span>
           </div>
           <div className={`breeding-due-list-items ${showAllDue ? 'is-expanded' : ''}`}>
-            {(showAllDue ? dueBreedingRecords : dueBreedingRecords.slice(0, 3)).map((record) => {
+            {(showAllDue ? dueBreedingRecords : dueBreedingRecords.slice(0, dueLimit)).map((record) => {
               const animal = farmData.animals.find((row) => row.id === record.animal_id);
               return (
                 <div className="breeding-due-list-item" key={record.id}>
@@ -806,14 +819,14 @@ export function BreedingPage() {
               );
             })}
           </div>
-          {dueBreedingRecords.length > 3 && (
+          {dueBreedingRecords.length > dueLimit && (
             <div className="breeding-section-toggle-row">
               <button
                 type="button"
                 className="breeding-expand-pill"
                 onClick={() => setShowAllDue((v) => !v)}
               >
-                {showAllDue ? 'Ipakita nang maikli' : `Tingnan lahat (${dueBreedingRecords.length - 3} pa)`}
+                {showAllDue ? 'Ipakita nang maikli' : `Tingnan lahat (${dueBreedingRecords.length - dueLimit} pa)`}
               </button>
             </div>
           )}
@@ -874,7 +887,7 @@ export function BreedingPage() {
           ) : (
             <>
             <div className={`readiness-cards-grid ${showAllReadiness ? 'is-expanded' : ''}`}>
-              {(showAllReadiness ? readyFemales : readyFemales.slice(0, 6)).map((animal) => {
+              {(showAllReadiness ? readyFemales : readyFemales.slice(0, readinessLimit)).map((animal) => {
                 const assessment = femaleAssessments.get(animal.id);
                 const age = animal.date_of_birth ? monthsSince(animal.date_of_birth) : null;
                 const cardData = getAnimalReadinessCardData(animal, assessment, farmData.settings);
@@ -926,10 +939,10 @@ export function BreedingPage() {
                 );
               })}
             </div>
-            {readyFemales.length > 6 && (
+            {readyFemales.length > readinessLimit && (
               <div className="breeding-section-toggle-row">
                 <button type="button" className="breeding-expand-pill" onClick={() => setShowAllReadiness((v) => !v)}>
-                  {showAllReadiness ? 'Ipakita nang maikli' : `Tingnan lahat (${readyFemales.length - 6} pa)`}
+                  {showAllReadiness ? 'Ipakita nang maikli' : `Tingnan lahat (${readyFemales.length - readinessLimit} pa)`}
                 </button>
               </div>
             )}
@@ -950,7 +963,7 @@ export function BreedingPage() {
           ) : (
             <>
             <div className={`readiness-cards-grid ${showAllReadiness ? 'is-expanded' : ''}`}>
-              {(showAllReadiness ? readyMales : readyMales.slice(0, 6)).map((animal) => {
+              {(showAllReadiness ? readyMales : readyMales.slice(0, readinessLimit)).map((animal) => {
                 const assessment = maleAssessments.get(animal.id);
                 const age = animal.date_of_birth ? monthsSince(animal.date_of_birth) : null;
                 const cardData = getAnimalReadinessCardData(animal, assessment, farmData.settings);
@@ -1002,10 +1015,10 @@ export function BreedingPage() {
                 );
               })}
             </div>
-            {readyMales.length > 6 && (
+            {readyMales.length > readinessLimit && (
               <div className="breeding-section-toggle-row">
                 <button type="button" className="breeding-expand-pill" onClick={() => setShowAllReadiness((v) => !v)}>
-                  {showAllReadiness ? 'Ipakita nang maikli' : `Tingnan lahat (${readyMales.length - 6} pa)`}
+                  {showAllReadiness ? 'Ipakita nang maikli' : `Tingnan lahat (${readyMales.length - readinessLimit} pa)`}
                 </button>
               </div>
             )}
@@ -1026,7 +1039,7 @@ export function BreedingPage() {
           ) : (
             <>
             <div className={`readiness-cards-grid ${showAllReadiness ? 'is-expanded' : ''}`}>
-              {(showAllReadiness ? [...notReadyFemales, ...notReadyMales] : [...notReadyFemales, ...notReadyMales].slice(0, 6)).map((animal) => {
+              {(showAllReadiness ? [...notReadyFemales, ...notReadyMales] : [...notReadyFemales, ...notReadyMales].slice(0, readinessLimit)).map((animal) => {
                 const isFemale = animal.sex === 'Female';
                 const assessment = isFemale ? femaleAssessments.get(animal.id) : maleAssessments.get(animal.id);
                 const age = animal.date_of_birth ? monthsSince(animal.date_of_birth) : null;
@@ -1079,10 +1092,10 @@ export function BreedingPage() {
                 );
               })}
             </div>
-            {(notReadyFemales.length + notReadyMales.length) > 6 && (
+            {(notReadyFemales.length + notReadyMales.length) > readinessLimit && (
               <div className="breeding-section-toggle-row">
                 <button type="button" className="breeding-expand-pill" onClick={() => setShowAllReadiness((v) => !v)}>
-                  {showAllReadiness ? 'Ipakita nang maikli' : `Tingnan lahat (${notReadyFemales.length + notReadyMales.length - 6} pa)`}
+                  {showAllReadiness ? 'Ipakita nang maikli' : `Tingnan lahat (${notReadyFemales.length + notReadyMales.length - readinessLimit} pa)`}
                 </button>
               </div>
             )}

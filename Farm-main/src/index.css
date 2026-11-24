@@ -5492,12 +5492,22 @@ div[id*="qr"] canvas {
 }
 
 @media (max-width: 768px) {
+  .breeding-page-header h1 {
+    font-size: 21px !important;
+    line-height: 1.2 !important;
+  }
   .breeding-header-actions {
     width: 100%;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px !important;
   }
   .breeding-header-actions > button {
-    flex: 1 1 auto;
+    width: 100%;
     justify-content: center;
+    padding: 9px 10px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
   }
   .breeding-stats-grid .stat-card {
     padding: 10px 8px !important;
