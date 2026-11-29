@@ -92,6 +92,7 @@ services:
       MKL_NUM_THREADS: "2"
     volumes:
       - ${YOLO_SPECIES_MODEL_DIR:-./ml-server/models/active}:/models/active:ro
+      - reid_gallery_data:/app/runs/reid_gallery
     expose:
       - "8000"
     healthcheck:
@@ -149,3 +150,4 @@ volumes:
   caddy_data:
   caddy_config:
   mysql_data:
+  reid_gallery_data:

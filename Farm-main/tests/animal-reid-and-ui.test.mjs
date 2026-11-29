@@ -68,6 +68,31 @@ test('4. Backend ReID endpoints and ML server routes are wired cleanly', () => {
   assert.ok(apiServer.includes('/api/animals/identify'), 'api-server.mjs must expose /api/animals/identify');
   assert.ok(apiServer.includes('/api/animals/upload-photo'), 'api-server.mjs must expose /api/animals/upload-photo');
 
+  const routeFiles = [...apiServer.matchAll(/\['(\/api\/[^']+)',\s*'([^']+)\.mjs'\]/g)];
+  assert.ok(routeFiles.length >= 30, 'api-server.mjs should register the expected route map');
+  for (const [, route, file] of routeFiles) {
+    assert.ok(
+      fs.existsSync(path.join(ROOT, 'api', `${file}.ts`)),
+      `${route} must have api/${file}.ts source for the Hostinger build`,
+    );
+  }
+  for (const route of ['upload-photo', 'enroll', 'identify']) {
+    const source = readRepoFile(`api/animals/${route}.ts`);
+    assert.ok(source.includes('authorizeAnimalReidRequest'), `${route} must verify ownership via Supabase auth`);
+  }
+  assert.ok(
+    readRepoFile('api/animals/enroll.ts').includes("callReidApi('enroll'"),
+    'enroll must proxy to the private ML Re-ID service',
+  );
+  assert.ok(
+    readRepoFile('api/animals/identify.ts').includes("callReidApi('identify'"),
+    'identify must proxy to the private ML Re-ID service',
+  );
+  assert.ok(
+    readRepoFile('compose.hostinger.yml').includes('reid_gallery_data:/app/runs/reid_gallery'),
+    'Hostinger deployment must persist the ML Re-ID gallery across container recreation',
+  );
+
   const mlMain = readRepoFile('ml-server/app/main.py');
   assert.ok(mlMain.includes('/api/v1/reid/status'), 'ML server must expose /api/v1/reid/status');
   assert.ok(mlMain.includes('/api/v1/reid/enroll'), 'ML server must expose /api/v1/reid/enroll');
