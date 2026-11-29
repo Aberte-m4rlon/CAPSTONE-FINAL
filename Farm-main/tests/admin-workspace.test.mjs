@@ -23,8 +23,8 @@ test('Admin sign-in routes super_admin and system_admin directly to /admin and i
     'canAccessRoute must restrict admin roles strictly to admin routes',
   );
   assert.ok(
-    authSrc.includes('supaSync?.data?.user?.id'),
-    'Firebase+Supabase email signIn must resolve profile role using Supabase UUID when available',
+    authSrc.includes('fetchProfile(data.user.id, data.user.email)'),
+    'Supabase email signIn must resolve profile role using the authenticated Supabase UUID',
   );
 
   const appSrc = readRepoFile('src/App.tsx');

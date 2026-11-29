@@ -68,7 +68,7 @@ Itakda ang mga sumusunod:
 - `VITE_SUPABASE_URL` at `VITE_SUPABASE_ANON_KEY` — mula sa kasalukuyang app configuration/Supabase project.
 - `ML_API_SECRET` — gumawa ng bagong random value sa VPS gamit ang `openssl rand -hex 32`, at ilagay ang resultang value. Pareho itong ginagamit ng Node API at ML service.
 - `SUPABASE_SERVICE_ROLE_KEY` — kailangan para sa server-side admin/auth-audit features; kopyahin lang sa server environment kung ginagamit ang mga feature na iyon. Huwag kailanman lagyan ng `VITE_` prefix o ilagay sa frontend.
-- `GEMINI_API_KEY` — ilagay ang Gemini key para Gemini ang unang gamitin ng Health Camera. Default na model ang `gemini-3.6-flash`; optional ang `GEMINI_VISION_MODEL`. Kapag hindi naka-configure o nag-error ang Gemini request, susubukan ang nakatakdang `GROQ_API_KEY` bilang fallback. Puwede pa ring magkaroon ng pansamantalang provider rate limit. Huwag ilagay ang key sa chat o sa variable na may `VITE_` prefix.
+- `GEMINI_API_KEY` — ilagay ang Gemini key para Gemini ang unang gamitin ng Health Camera. Default na model ang `gemini-3.8-flash`; optional ang `GEMINI_VISION_MODEL`. Kapag hindi naka-configure o nag-error ang Gemini request, susubukan ang nakatakdang `GROQ_API_KEY` bilang fallback. Puwede pa ring magkaroon ng pansamantalang provider rate limit. Huwag ilagay ang key sa chat o sa variable na may `VITE_` prefix.
 - Iwanang blanko ang Groq/SMS/email secrets kung hindi mo pa ikinokonekta ang mga provider na iyon.
 
 Itago ang `.env.hostinger` sa VPS lang. Huwag i-commit o i-upload sa public repository.

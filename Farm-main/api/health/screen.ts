@@ -865,12 +865,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const visionProviders: Array<{ provider: VisionProvider; apiKey: string; model: string }> = [];
 
     if (geminiApiKey) {
-      const rawGeminiModel = process.env.GEMINI_VISION_MODEL?.trim() || '';
+      const normalizeVisionModel = (value: string) => value.trim().replace(/^models\//, '');
+      const rawGeminiModel = normalizeVisionModel(process.env.GEMINI_VISION_MODEL || '');
       const candidateModels: string[] = [];
-      if (rawGeminiModel && !rawGeminiModel.includes('3.6') && !rawGeminiModel.includes('3.8')) {
+      if (rawGeminiModel && !rawGeminiModel.includes('2.5')) {
         candidateModels.push(rawGeminiModel);
       }
-      for (const fallback of ['gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']) {
+      for (const fallback of [
+        'gemini-3.8-flash',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3-flash-preview',
+      ]) {
         if (!candidateModels.includes(fallback)) {
           candidateModels.push(fallback);
         }

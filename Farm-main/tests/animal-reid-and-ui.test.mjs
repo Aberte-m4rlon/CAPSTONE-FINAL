@@ -91,8 +91,8 @@ test('5. Dark neumorphic design tokens, theme switcher, and chart theming are co
   assert.ok(themeContext.includes('prefers-color-scheme: dark'), 'ThemeContext must sync with system color scheme when unset');
   assert.ok(themeContext.includes('meta[name="theme-color"]'), 'ThemeContext must keep browser theme-color meta tag in sync');
 
-  const settingsPage = readRepoFile('src/pages/SettingsPage.tsx');
-  assert.ok(settingsPage.includes('useTheme') && settingsPage.includes('Madilim') && settingsPage.includes('Maliwanag'), 'SettingsPage must expose a Light/Dark theme switcher');
+  const header = readRepoFile('src/components/layout/AppHeader.tsx');
+  assert.ok(header.includes('useTheme') && header.includes('toggleTheme') && header.includes('Dark Mode') && header.includes('Light Mode'), 'AppHeader must expose the single consolidated Light/Dark theme switcher');
 
   const profilePage = readRepoFile('src/pages/AnimalProfilePage.tsx');
   assert.ok(
