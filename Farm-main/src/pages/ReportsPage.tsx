@@ -524,22 +524,10 @@ export function ReportsPage() {
             <span>Mga Uri ng Ulat</span>
           </div>
           <select
-            className="form-select"
+            className="form-select reports-panel-select"
             aria-label="Iba pang uri ng ulat"
             value={reportType}
             onChange={(e) => { setReportType(e.target.value as SubReportType); setPage(1); }}
-            style={{
-              width: 'auto',
-              minWidth: 185,
-              maxWidth: '100%',
-              padding: '6px 34px 6px 14px',
-              borderRadius: 9999,
-              border: '1px solid var(--input-border)',
-              fontSize: 12.5,
-              fontWeight: 600,
-              backgroundColor: 'var(--input-bg)',
-              color: 'var(--alpafarm-text)',
-            }}
           >
             {Object.entries(SUB_REPORT_LABELS).map(([k, label]) => (
               <option key={k} value={k}>{label}</option>
@@ -585,6 +573,25 @@ export function ReportsPage() {
             <span>Inventory Report</span>
           </button>
         </div>
+
+        {/* Mobile: one dropdown replaces the four wrapped category pills. */}
+        <div className="reports-cat-mobile">
+          <label className="reports-cat-label" htmlFor="reports-category-mobile">
+            Uri ng Ulat
+          </label>
+          <select
+            id="reports-category-mobile"
+            className="reports-cat-select"
+            aria-label="Piliin ang uri ng ulat"
+            value={activePrimary ?? 'overview'}
+            onChange={(event) => handleSelectCategory(event.target.value as PrimaryCategory)}
+          >
+            <option value="overview">Pangkalahatang Ulat</option>
+            <option value="health">Health Report</option>
+            <option value="sales">Benta Report</option>
+            <option value="inventory">Inventory Report</option>
+          </select>
+        </div>
       </section>
 
       {/* ── Main Report Table (Pangunahing Ulat) ── */}
@@ -599,23 +606,16 @@ export function ReportsPage() {
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', width: 'auto' }}>
-            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', flex: '1 1 140px' }}>
-              <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--alpafarm-text-muted)', pointerEvents: 'none' }} />
+          <div className="reports-actions-row">
+            <div className="reports-search-wrap">
+              <Search size={14} className="reports-search-icon" />
               <input
                 type="search"
+                className="reports-search-input"
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 placeholder="Salain..."
                 aria-label="Salain ang ulat"
-                style={{
-                  padding: '6px 12px 6px 28px',
-                  borderRadius: 9999,
-                  border: '1px solid var(--input-border)',
-                  fontSize: 12,
-                  width: '100%',
-                  minWidth: 130,
-                }}
               />
             </div>
 
@@ -693,19 +693,10 @@ export function ReportsPage() {
                 const detailHeaders = headers.filter((h) => h !== titleHeader && h !== highlightHeader);
                 return (
                   <article key={idx} className="report-mobile-card">
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: detailHeaders.length > 0 ? 10 : 0 }}>
-                      <h3 style={{ margin: 0 }}>{cardTitle}</h3>
+                    <div className="reports-mobile-card-head">
+                      <h3>{cardTitle}</h3>
                       {highlightVal && (
-                        <span style={{
-                          flexShrink: 0,
-                          padding: '3px 9px',
-                          borderRadius: 9999,
-                          fontSize: 11.5,
-                          fontWeight: 750,
-                          background: 'var(--alpafarm-success-soft, #EAF6ED)',
-                          color: 'var(--alpafarm-primary-strong, #176B35)',
-                          whiteSpace: 'nowrap',
-                        }}>
+                        <span className="reports-highlight">
                           {highlightVal}
                         </span>
                       )}
@@ -726,20 +717,11 @@ export function ReportsPage() {
             </div>
 
             {totalPages > 1 && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginTop: 10,
-                  fontSize: 12,
-                  color: 'var(--alpafarm-text-secondary)',
-                }}
-              >
+              <div className="reports-pagination">
                 <span>
                   Pahina {safePage} ng {totalPages} ({reportData.length} talaan)
                 </span>
-                <div style={{ display: 'inline-flex', gap: 6 }}>
+                <div className="reports-pagination-actions">
                   <button
                     type="button"
                     className="reports-date-btn"
