@@ -5428,6 +5428,46 @@ select:-webkit-autofill {
   font-size: 12.5px;
 }
 
+/* Mobile tab select is hidden on larger screens. */
+.settings-tabs-mobile {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--neu-border-light, var(--alpafarm-border));
+  border-radius: 14px;
+  background: var(--neu-surface-soft, var(--alpafarm-surface));
+  box-shadow: var(--neu-shadow-inset);
+}
+
+.settings-tabs-label {
+  flex-shrink: 0;
+  color: var(--alpafarm-text-secondary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.settings-tabs-select {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--input-border, var(--alpafarm-border));
+  border-radius: 10px;
+  background: var(--input-bg, var(--neu-surface-raised, var(--alpafarm-surface)));
+  color: var(--alpafarm-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  outline: none;
+}
+
+.settings-tabs-select:focus {
+  border-color: var(--alpafarm-primary);
+  box-shadow: 0 0 0 3px var(--alpafarm-focus);
+}
+
 .settings-section-title {
   display: flex;
   align-items: center;
@@ -5779,15 +5819,78 @@ html[data-theme="dark"] .settings-notice.error {
 }
 
 @media (max-width: 640px) {
-  .settings-page-wrap .settings-tabs-strip .breeding-main-tab {
-    flex: 1 0 auto;
-    text-align: center;
+  .settings-page-heading h1 {
+    font-size: 18px !important;
+  }
+
+  .settings-page-heading p {
+    font-size: 12px !important;
+  }
+
+  .settings-page-wrap .settings-tabs-strip {
+    display: none !important;
+  }
+
+  .settings-tabs-mobile {
+    display: flex;
+  }
+
+  .settings-page-wrap .settings-card {
+    padding: 14px !important;
+    border-radius: 16px !important;
+    margin-bottom: 12px !important;
+  }
+
+  .settings-hero-card .farmer-profile-hero {
+    display: grid !important;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+  }
+
+  .settings-hero-card .farmer-profile-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 16px;
+  }
+
+  .settings-hero-card .farmer-profile-name {
+    font-size: 16px;
+  }
+
+  .settings-hero-card .farmer-profile-sub {
+    gap: 4px 10px;
+    margin-top: 5px;
+    font-size: 11.5px;
   }
 
   .settings-hero-card .farmer-profile-stats {
+    grid-column: 1 / -1;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-content: stretch;
+    flex-wrap: nowrap;
+    gap: 8px;
     width: 100%;
-    justify-content: flex-start;
-    flex-wrap: wrap;
+  }
+
+  .settings-hero-card .farmer-profile-stat {
+    min-width: 0;
+    padding: 8px 4px !important;
+    border: 1px solid var(--alpafarm-border) !important;
+    border-left: 1px solid var(--alpafarm-border) !important;
+    border-radius: 12px !important;
+    background: var(--neu-surface-soft, var(--alpafarm-surface-soft)) !important;
+  }
+
+  .settings-hero-card .farmer-profile-stat strong {
+    font-size: 15px;
+  }
+
+  .settings-page-wrap .settings-form-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
   }
 
   .settings-actions,
@@ -5796,8 +5899,39 @@ html[data-theme="dark"] .settings-notice.error {
   }
 
   .settings-actions > button,
+  .settings-actions > .alpas-btn,
   .settings-actions-with-status > span {
     width: 100%;
+  }
+
+  .settings-actions-with-status > span {
+    text-align: center;
+  }
+
+  .settings-fold > summary {
+    min-height: 44px;
+  }
+
+  .settings-fold > summary small {
+    display: none;
+  }
+
+  .settings-panel-head {
+    align-items: flex-start;
+  }
+
+  .settings-notice {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .settings-table thead th,
+  .settings-table tbody td {
+    padding: 9px 10px !important;
+  }
+
+  .settings-table thead th {
+    font-size: 11px;
   }
 
   .settings-filter,

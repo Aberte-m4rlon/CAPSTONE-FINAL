@@ -258,6 +258,7 @@ export function SettingsPage() {
   );
 
   const activeAnimals = farmData.animals.filter((a) => !a.archived && a.status !== 'Sold' && a.status !== 'Deceased');
+  const visibleSettingsTabs = SETTINGS_TABS.filter((tab) => !tab.managerOnly || canManageCameraCounting);
   const displayName = (ownerName || profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Magsasaka').trim();
   const initials = displayName
     .split(/\s+/)
@@ -313,22 +314,40 @@ export function SettingsPage() {
       </Card>
 
       <div className="breeding-main-tabs settings-tabs-strip" role="tablist" aria-label="Mga seksyon ng profile at setting">
-        {SETTINGS_TABS
-          .filter((tab) => !tab.managerOnly || canManageCameraCounting)
-          .map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={settingsTab === tab.id}
-              aria-label={tab.fullLabel}
-              title={tab.fullLabel}
-              className={`breeding-main-tab ${settingsTab === tab.id ? 'active' : ''}`}
-              onClick={() => setSettingsTab(tab.id)}
-            >
-              {tab.label}
-            </button>
+        {visibleSettingsTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={settingsTab === tab.id}
+            aria-label={tab.fullLabel}
+            title={tab.fullLabel}
+            className={`breeding-main-tab ${settingsTab === tab.id ? 'active' : ''}`}
+            onClick={() => setSettingsTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Mobile: one select replaces the horizontally scrolling tab strip. */}
+      <div className="settings-tabs-mobile">
+        <label className="settings-tabs-label" htmlFor="settings-tab-select">
+          Seksyon
+        </label>
+        <select
+          id="settings-tab-select"
+          className="settings-tabs-select"
+          aria-label="Piliin ang seksyon ng setting"
+          value={settingsTab}
+          onChange={(event) => setSettingsTab(event.target.value as SettingsTab)}
+        >
+          {visibleSettingsTabs.map((tab) => (
+            <option key={tab.id} value={tab.id}>
+              {tab.fullLabel}
+            </option>
           ))}
+        </select>
       </div>
 
       {/* ── Profile Section ── */}
