@@ -22,6 +22,7 @@ import { isAnimalActive } from '../lib/animalLifecycle';
 import { inventoryStatus } from '../lib/analytics';
 import { GoatIcon } from '../components/layout/GoatIcon';
 import { EmptyState } from '../components/ui/EmptyState';
+import { useToast } from '../components/ui/Toast';
 
 type PrimaryCategory = 'overview' | 'health' | 'sales' | 'inventory';
 type SubReportType =
@@ -70,6 +71,7 @@ export function ReportsPage() {
   const farmData = useFarmData();
   const gateHistory = useGateMonitoringHistory();
   const cameraCountingHistory = useCameraCountingHistory();
+  const toast = useToast();
 
   const [reportType, setReportType] = useState<SubReportType>('overview');
   const [dateFrom, setDateFrom] = useState('');
@@ -381,6 +383,18 @@ export function ReportsPage() {
   const safePage = Math.min(page, totalPages);
   const pagedData = reportData.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const headers = reportData.length > 0 ? Object.keys(reportData[0]) : ['Petsa', 'Uri', 'Detalye', 'Halaga'];
+  const reportLabel = SUB_REPORT_LABELS[reportType];
+  const dateRangeLabel = dateFrom || dateTo
+    ? `${dateFrom || '...'} hanggang ${dateTo || '...'}`
+    : 'Lahat ng petsa';
+  const generatedAtLabel = new Date().toLocaleString('fil-PH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const farmName = farmData.settings?.farm_name || 'AlpasFarm';
 
   const handleSelectCategory = (cat: PrimaryCategory) => {
     setReportType(cat);
@@ -392,13 +406,26 @@ export function ReportsPage() {
     const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const rows = reportData.map((r) => headers.map((h) => csvCell(r[h])).join(','));
     const csv = [headers.map(csvCell).join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
+    // BOM keeps Tagalog text and ₱ readable when opened in Excel.
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
+    const safeFilePart = (value: string) =>
+      value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'ulat';
+    const rangePart = dateFrom || dateTo
+      ? `-${safeFilePart(dateFrom || 'mula')}-${safeFilePart(dateTo || 'hanggang')}`
+      : '';
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${reportType}-report.csv`;
+    link.download = `${safeFilePart(reportLabel)}${rangePart}.csv`;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     URL.revokeObjectURL(url);
+    toast(`Na-export ang ${reportData.length} talaan bilang CSV.`, 'success');
   };
 
   const activePrimary: PrimaryCategory | null =
@@ -624,9 +651,10 @@ export function ReportsPage() {
               className="reports-date-btn"
               onClick={handleExportCSV}
               disabled={reportData.length === 0}
+              title="I-export bilang CSV"
             >
               <Download size={14} color="#16813F" />
-              <span>I-export</span>
+              <span>I-export CSV</span>
             </button>
 
             <button
@@ -635,9 +663,10 @@ export function ReportsPage() {
               onClick={() => window.print()}
               disabled={reportData.length === 0}
               aria-label="I-print ang ulat"
-              title="I-print"
+              title="I-print ang ulat"
             >
               <Printer size={14} color="#16813F" />
+              <span>I-print</span>
             </button>
           </div>
         </div>
@@ -744,6 +773,60 @@ export function ReportsPage() {
           </>
         )}
       </section>
+
+      {/* Print-only sheet: clean report header + every row, never the app chrome. */}
+      {reportData.length > 0 && (
+        <section className="reports-print-sheet" aria-hidden="true">
+          <div className="reports-print-brand">
+            <strong>ALPAS FARM</strong>
+            <span>Smart Livestock Management System</span>
+          </div>
+
+          <div className="reports-print-heading">
+            <div>
+              <h1>{reportLabel}</h1>
+              <p>{farmName}</p>
+            </div>
+            <div className="reports-print-meta">
+              <span>Petsa: {dateRangeLabel}</span>
+              <span>Na-generate: {generatedAtLabel}</span>
+              <span>Kabuuang talaan: {reportData.length}</span>
+              {search && <span>Hanap: {search}</span>}
+            </div>
+          </div>
+
+          <table className="reports-print-table">
+            <thead>
+              <tr>
+                {headers.map((h) => (
+                  <th key={h} style={h === 'Halaga' ? { textAlign: 'right' } : undefined}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {reportData.map((row, idx) => (
+                <tr key={idx}>
+                  {headers.map((h) => (
+                    <td
+                      key={h}
+                      style={h === 'Halaga' ? { textAlign: 'right', fontWeight: 700 } : undefined}
+                    >
+                      {row[h] === null || row[h] === undefined || row[h] === '' ? '—' : String(row[h])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="reports-print-footer">
+            <span>Mga Ulat · {farmName}</span>
+            <span>AlpasFarm · Smart Livestock Management System</span>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
