@@ -4,6 +4,7 @@ import { useFarmData } from '../lib/useFarmData';
 import { useNotifications } from '../context/NotificationContext';
 import { generateDailyAlerts, type DailyAlert } from '../lib/recommendations';
 import { matchDailyAlertsWithReadState } from '../lib/dailyAlertMatching';
+import type { Notification } from '../types';
 import { FilterPill } from '../components/FilterToolbar';
 import { sendPushNotifications, generateAlertSummary, copyAlertSummaryToClipboard } from '../lib/alertNotifications';
 import { useToast } from '../components/ui/Toast';
@@ -21,6 +22,7 @@ import {
   CheckCircle,
   ArrowRight,
   MoreHorizontal,
+  ShieldCheck,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -28,6 +30,32 @@ import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal';
+
+interface AlertView {
+  id: string;
+  type: string;
+  title: string;
+  description: string;
+  priority: string;
+  dueLabel: string;
+  link: string;
+  isRead: boolean;
+  matchingNotif?: Notification;
+  source: 'farm' | 'system';
+  sourceLabel?: string;
+}
+
+function formatAlertDate(value?: string | null): string {
+  if (!value) return 'kamakailan';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'kamakailan';
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export function DailyAlertsPage() {
   const farmData = useFarmData();
@@ -87,12 +115,75 @@ export function DailyAlertsPage() {
     return matchDailyAlertsWithReadState(rawAlerts, notifications);
   }, [rawAlerts, notifications]);
 
+  // Farm alerts + real System/Security notifications, without duplicating synced alerts.
+  const combinedAlerts = useMemo<AlertView[]>(() => {
+    const farmAlerts: AlertView[] = alertsWithReadState.map((alert) => ({
+      ...alert,
+      source: 'farm',
+    }));
+
+    const matchedKeys = new Set(
+      alertsWithReadState
+        .filter((alert) => alert.matchingNotif)
+        .map((alert) => `${alert.type.toLowerCase()}\u0000${alert.title}`)
+    );
+
+    const systemAlerts: AlertView[] = notifications
+      .filter(
+        (notification) =>
+          !matchedKeys.has(
+            `${(notification.type || '').toLowerCase()}\u0000${notification.title}`
+          )
+      )
+      .map((notification) => {
+        const rawPriority = String(
+          notification.priority || notification.severity || ''
+        ).toLowerCase();
+        const priority =
+          rawPriority === 'critical'
+            ? 'Critical'
+            : ['warning', 'high', 'urgent'].includes(rawPriority)
+              ? 'Warning'
+              : ['info', 'success'].includes(rawPriority)
+                ? 'Info'
+                : 'Normal';
+        const type = notification.type || 'System';
+        const isSecurity = type.toLowerCase() === 'security';
+
+        return {
+          id: `notification-${notification.id}`,
+          type,
+          title: notification.title,
+          description: notification.description || notification.message || '',
+          priority,
+          dueLabel: `Naitala: ${formatAlertDate(notification.created_at)}`,
+          link: notification.action_url || notification.link || '',
+          isRead: Boolean(notification.read || notification.is_read),
+          matchingNotif: notification,
+          source: 'system',
+          sourceLabel: isSecurity ? 'ACCOUNT' : 'SYSTEM',
+        };
+      });
+
+    return [...farmAlerts, ...systemAlerts];
+  }, [alertsWithReadState, notifications]);
+
   const filteredAlerts = useMemo(() => {
-    if (priorityFilter === 'All') return alertsWithReadState;
-    if (priorityFilter === 'Unread') return alertsWithReadState.filter((a) => !a.isRead);
-    if (priorityFilter === 'Urgent') return alertsWithReadState.filter((a) => a.priority === 'Critical' || a.priority === 'Warning');
-    return alertsWithReadState.filter((a) => a.priority === priorityFilter);
-  }, [alertsWithReadState, priorityFilter]);
+    if (priorityFilter === 'All') return combinedAlerts;
+    if (priorityFilter === 'Unread') return combinedAlerts.filter((a) => !a.isRead);
+    if (priorityFilter === 'System') return combinedAlerts.filter((a) => a.source === 'system');
+    if (priorityFilter === 'Urgent') {
+      return combinedAlerts.filter(
+        (a) => a.priority === 'Critical' || a.priority === 'Warning'
+      );
+    }
+    if (priorityFilter === 'Info') {
+      return combinedAlerts.filter(
+        (a) => a.priority === 'Info' || a.priority === 'Normal'
+      );
+    }
+    return combinedAlerts.filter((a) => a.priority === priorityFilter);
+  }, [combinedAlerts, priorityFilter]);
 
   useEffect(() => {
     setVisibleLimit(100);
@@ -109,14 +200,20 @@ export function DailyAlertsPage() {
   );
 
   const unreadAlertCount = useMemo(() => {
-    return alertsWithReadState.filter((a) => !a.isRead).length;
-  }, [alertsWithReadState]);
+    return combinedAlerts.filter((a) => !a.isRead).length;
+  }, [combinedAlerts]);
 
   const urgentCount = useMemo(() => {
-    return alertsWithReadState.filter((a) => a.priority === 'Critical' || a.priority === 'Warning').length;
-  }, [alertsWithReadState]);
+    return combinedAlerts.filter(
+      (a) => a.priority === 'Critical' || a.priority === 'Warning'
+    ).length;
+  }, [combinedAlerts]);
 
-  const findMatchingNotificationIds = (alert: (typeof alertsWithReadState)[0]) => {
+  const systemAlertCount = useMemo(() => {
+    return combinedAlerts.filter((a) => a.source === 'system').length;
+  }, [combinedAlerts]);
+
+  const findMatchingNotificationIds = (alert: AlertView) => {
     const typeKey = alert.type.toLowerCase();
     const matched = notifications
       .filter((n) => (n.type || '').toLowerCase() === typeKey && n.title === alert.title)
@@ -153,7 +250,7 @@ export function DailyAlertsPage() {
     await markAllAsRead();
   };
 
-  const handleAlertClick = (alert: (typeof alertsWithReadState)[0]) => {
+  const handleAlertClick = (alert: AlertView) => {
     if (alert.matchingNotif) {
       handleNotificationClick(alert.matchingNotif, navigate);
     } else if (alert.link) {
@@ -188,6 +285,8 @@ export function DailyAlertsPage() {
         return <Scale size={18} color="#238B45" />;
       case 'inventory':
         return <Package size={18} color="#238B45" />;
+      case 'security':
+        return <ShieldCheck size={18} color="#2563EB" />;
       default:
         return <Bell size={18} color="#238B45" />;
     }
@@ -204,15 +303,23 @@ export function DailyAlertsPage() {
   const priorityPills = [
     { id: 'All', label: 'Lahat' },
     { id: 'Unread', label: 'Hindi pa Nababasa' },
-    { id: 'Critical', label: 'Kailangan ng Aksyon' },
+    { id: 'Urgent', label: 'Kailangan ng Aksyon' },
     { id: 'Warning', label: 'Mahalaga' },
     { id: 'Info', label: 'Paalala' },
+    { id: 'System', label: 'System' },
   ];
 
   const getFilterCount = (id: string) => {
-    if (id === 'All') return rawAlerts.length;
+    if (id === 'All') return combinedAlerts.length;
     if (id === 'Unread') return unreadAlertCount;
-    return alertsWithReadState.filter((a) => a.priority === id).length;
+    if (id === 'Urgent') return urgentCount;
+    if (id === 'System') return systemAlertCount;
+    if (id === 'Info') {
+      return combinedAlerts.filter(
+        (a) => a.priority === 'Info' || a.priority === 'Normal'
+      ).length;
+    }
+    return combinedAlerts.filter((a) => a.priority === id).length;
   };
 
   return (
@@ -224,17 +331,19 @@ export function DailyAlertsPage() {
             Mahalagang listahan ng mga gawain, panganib sa kalusugan, at paalala para sa araw na ito.
           </p>
         </div>
-        {rawAlerts.length > 0 && (
+        {combinedAlerts.length > 0 && (
           <div className="alerts-actions-grid">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleSendPushNotifications}
-              loading={sending}
-              leftIcon={<Bell size={14} />}
-            >
-              Ipadala ang Paalala
-            </Button>
+            {rawAlerts.length > 0 && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleSendPushNotifications}
+                loading={sending}
+                leftIcon={<Bell size={14} />}
+              >
+                Ipadala ang Paalala
+              </Button>
+            )}
 
             <details ref={actionsMenuRef} className="alerts-more-menu">
               <summary className="alerts-more-trigger" title="Iba pang aksyon" aria-label="Iba pang aksyon">
@@ -257,6 +366,7 @@ export function DailyAlertsPage() {
                 <button
                   type="button"
                   className="alerts-more-item"
+                  disabled={rawAlerts.length === 0}
                   onClick={() => {
                     closeActionsMenu();
                     setSummaryOpen(true);
@@ -268,6 +378,7 @@ export function DailyAlertsPage() {
                 <button
                   type="button"
                   className="alerts-more-item"
+                  disabled={rawAlerts.length === 0}
                   onClick={() => {
                     closeActionsMenu();
                     void handleCopySummary();
@@ -305,8 +416,8 @@ export function DailyAlertsPage() {
           </span>
           <div>
             <div className="animals-kpi-label">LAHAT</div>
-            <div className="animals-kpi-value">{rawAlerts.length}</div>
-            <div className="animals-kpi-desc">Kabuuang alerto</div>
+            <div className="animals-kpi-value">{combinedAlerts.length}</div>
+            <div className="animals-kpi-desc">Kabuuang paalala</div>
           </div>
         </button>
 
@@ -378,8 +489,16 @@ export function DailyAlertsPage() {
         {filteredAlerts.length === 0 ? (
           <EmptyState
             icon={<CheckCircle size={32} />}
-            title="Walang bagong paalala sa bukid."
-            description="Maayos at ligtas ang kalagayan ng bukid sa kasalukuyan."
+            title={
+              priorityFilter === 'All'
+                ? 'Walang bagong paalala sa bukid.'
+                : 'Walang paalala sa kategoryang ito.'
+            }
+            description={
+              priorityFilter === 'All'
+                ? 'Maayos at ligtas ang kalagayan ng bukid sa kasalukuyan.'
+                : 'Subukan ang ibang filter para makita ang ibang paalala.'
+            }
           />
         ) : (
           <div style={{ padding: '6px 16px', maxHeight: '58vh', overflowY: 'auto' }}>
@@ -438,6 +557,11 @@ export function DailyAlertsPage() {
                       >
                         {alert.title}
                       </span>
+                      {alert.source === 'system' && (
+                        <span className="alert-source-badge">
+                          {alert.sourceLabel || 'SYSTEM'}
+                        </span>
+                      )}
                       <Badge variant={badgeVariant(alert.priority)} size="sm">
                         {priorityLabel(alert.priority)}
                       </Badge>

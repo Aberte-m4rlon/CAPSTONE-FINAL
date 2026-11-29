@@ -3019,6 +3019,20 @@ select:-webkit-autofill {
   box-shadow: 0 0 0 3px var(--alpafarm-focus);
 }
 
+.alert-source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 1px solid var(--alpafarm-border);
+  border-radius: 6px;
+  background: var(--neu-surface-soft, var(--alpafarm-surface-soft));
+  color: var(--alpafarm-text-secondary);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+}
+
 @media (max-width: 767px) {
   .mobile-stats-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
