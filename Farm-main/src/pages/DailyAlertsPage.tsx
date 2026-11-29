@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { useNotifications } from '../context/NotificationContext';
@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   CheckCircle,
   ArrowRight,
+  MoreHorizontal,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -46,6 +47,11 @@ export function DailyAlertsPage() {
   const [sending, setSending] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [visibleLimit, setVisibleLimit] = useState(100);
+  const actionsMenuRef = useRef<HTMLDetailsElement>(null);
+
+  const closeActionsMenu = () => {
+    if (actionsMenuRef.current) actionsMenuRef.current.open = false;
+  };
 
   const {
     animals,
@@ -215,47 +221,68 @@ export function DailyAlertsPage() {
         {rawAlerts.length > 0 && (
           <div className="alerts-actions-grid">
             <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleMarkAllRead()}
-              disabled={unreadAlertCount === 0}
-              leftIcon={<CheckCircle2 size={14} />}
-            >
-              Nabasa Lahat
-            </Button>
-            <Button
               variant="primary"
               size="sm"
               onClick={handleSendPushNotifications}
               loading={sending}
               leftIcon={<Bell size={14} />}
             >
-              Ipadala
+              Ipadala ang Paalala
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setSummaryOpen(true)}
-              leftIcon={<Mail size={14} />}
-            >
-              Kalagayan
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCopySummary}
-              leftIcon={<Copy size={14} />}
-            >
-              Kopyahin
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => navigate('/settings?tab=notifications')}
-              leftIcon={<Mail size={14} />}
-            >
-              Email Settings
-            </Button>
+
+            <details ref={actionsMenuRef} className="alerts-more-menu">
+              <summary className="alerts-more-trigger" title="Iba pang aksyon" aria-label="Iba pang aksyon">
+                <MoreHorizontal size={16} />
+                <span>Higit pa</span>
+              </summary>
+              <div className="alerts-more-panel">
+                <button
+                  type="button"
+                  className="alerts-more-item"
+                  disabled={unreadAlertCount === 0}
+                  onClick={() => {
+                    closeActionsMenu();
+                    void handleMarkAllRead();
+                  }}
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Nabasa Lahat</span>
+                </button>
+                <button
+                  type="button"
+                  className="alerts-more-item"
+                  onClick={() => {
+                    closeActionsMenu();
+                    setSummaryOpen(true);
+                  }}
+                >
+                  <Mail size={14} />
+                  <span>Kalagayan</span>
+                </button>
+                <button
+                  type="button"
+                  className="alerts-more-item"
+                  onClick={() => {
+                    closeActionsMenu();
+                    void handleCopySummary();
+                  }}
+                >
+                  <Copy size={14} />
+                  <span>Kopyahin</span>
+                </button>
+                <button
+                  type="button"
+                  className="alerts-more-item"
+                  onClick={() => {
+                    closeActionsMenu();
+                    navigate('/settings?tab=notifications');
+                  }}
+                >
+                  <Mail size={14} />
+                  <span>Email Settings</span>
+                </button>
+              </div>
+            </details>
           </div>
         )}
       </section>
