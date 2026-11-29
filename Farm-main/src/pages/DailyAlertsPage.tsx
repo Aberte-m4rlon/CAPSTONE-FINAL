@@ -209,6 +209,12 @@ export function DailyAlertsPage() {
     { id: 'Info', label: 'Paalala' },
   ];
 
+  const getFilterCount = (id: string) => {
+    if (id === 'All') return rawAlerts.length;
+    if (id === 'Unread') return unreadAlertCount;
+    return alertsWithReadState.filter((a) => a.priority === id).length;
+  };
+
   return (
     <div>
       <section className="alerts-header-card">
@@ -335,23 +341,36 @@ export function DailyAlertsPage() {
         </button>
       </div>
 
-      {/* Horizontal Compact Filter Pills */}
+      {/* Desktop: compact pills. Mobile: one clean select instead of a cramped pill row. */}
       <div className="alerts-filter-scroll" role="tablist" aria-label="Salain ang mga paalala">
-        {priorityPills.map((pill) => {
-          let count = rawAlerts.length;
-          if (pill.id === 'Unread') count = alertsWithReadState.filter((a) => !a.isRead).length;
-          else if (pill.id !== 'All') count = alertsWithReadState.filter((a) => a.priority === pill.id).length;
+        {priorityPills.map((pill) => (
+          <FilterPill
+            key={pill.id}
+            active={priorityFilter === pill.id}
+            onClick={() => setPriorityFilter(pill.id)}
+            label={pill.label}
+            count={getFilterCount(pill.id)}
+          />
+        ))}
+      </div>
 
-          return (
-            <FilterPill
-              key={pill.id}
-              active={priorityFilter === pill.id}
-              onClick={() => setPriorityFilter(pill.id)}
-              label={pill.label}
-              count={count}
-            />
-          );
-        })}
+      <div className="alerts-filter-mobile">
+        <label className="alerts-filter-label" htmlFor="alerts-priority-filter">
+          Salain
+        </label>
+        <select
+          id="alerts-priority-filter"
+          className="alerts-filter-select"
+          aria-label="Salain ang mga paalala"
+          value={priorityFilter}
+          onChange={(event) => setPriorityFilter(event.target.value)}
+        >
+          {priorityPills.map((pill) => (
+            <option key={pill.id} value={pill.id}>
+              {pill.label} ({getFilterCount(pill.id)})
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Alerts Card List */}
