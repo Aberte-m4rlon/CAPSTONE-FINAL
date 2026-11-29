@@ -34,9 +34,9 @@ function statusVisual(status: DeliveryStatus) {
     case 'pending':
       return { label: 'Pending', bg: 'rgba(2, 132, 199, 0.12)', color: '#0369A1', icon: <Clock size={13} /> };
     case 'skipped':
-      return { label: 'Skipped', bg: 'rgba(100, 116, 139, 0.14)', color: '#475569', icon: <Ban size={13} /> };
+      return { label: 'Skipped', bg: 'rgba(100, 116, 139, 0.14)', color: 'var(--alpafarm-text-secondary)', icon: <Ban size={13} /> };
     default:
-      return { label: 'Failed', bg: 'rgba(220, 38, 38, 0.12)', color: '#B91C1C', icon: <AlertTriangle size={13} /> };
+      return { label: 'Failed', bg: 'rgba(220, 38, 38, 0.12)', color: 'var(--alpafarm-danger)', icon: <AlertTriangle size={13} /> };
   }
 }
 
@@ -60,17 +60,15 @@ export function EmailNotificationHistoryCard() {
   };
 
   return (
-    <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+    <Card variant="glass" padding="lg" className="settings-card" style={{ marginBottom: 20 }}>
+      <div className="settings-panel-head" style={{ marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 8, background: 'rgba(2, 132, 199, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <Mail size={18} color="#0284C7" />
+          <div className="settings-icon-badge settings-icon-badge-blue">
+            <Mail size={18} color="var(--alpafarm-info)" />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 16 }}>Kasaysayan ng Email Notifications (Email History)</div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>
-              Pribadong talaan ng mga ipinadalang email sa iyong account lamang
-            </div>
+            <div className="settings-section-title" style={{ fontSize: 16 }}>Kasaysayan ng Email Notifications</div>
+            <div className="settings-helper">Pribadong talaan ng mga ipinadalang email sa iyong account lamang</div>
           </div>
         </div>
         <Button
@@ -84,45 +82,33 @@ export function EmailNotificationHistoryCard() {
         </Button>
       </div>
 
-      {/* Filter Pills */}
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-        {STATUS_FILTERS.map((f) => {
-          const active = statusFilter === f.id;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setStatusFilter(f.id)}
-              style={{
-                borderRadius: 999,
-                padding: '5px 11px',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-                border: active ? '1px solid #16A34A' : '1px solid var(--border-light, rgba(0,0,0,0.1))',
-                background: active ? 'rgba(22, 163, 74, 0.14)' : 'transparent',
-                color: active ? '#15803D' : 'var(--color-text-secondary, #475569)',
-              }}
-            >
-              {f.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* One compact filter control replaces the long row of status pills. */}
+      <label className="settings-filter" style={{ marginBottom: 14 }}>
+        <span>Filter</span>
+        <select
+          className="settings-select"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+        >
+          {STATUS_FILTERS.map((filter) => (
+            <option key={filter.id} value={filter.id}>{filter.label}</option>
+          ))}
+        </select>
+      </label>
 
       {emailHistoryLoading && emailHistory.length === 0 ? (
-        <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--color-text-secondary, #64748B)' }}>
+        <div className="settings-empty" style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13 }}>
           Ikinakarga ang email delivery history...
         </div>
       ) : emailHistory.length === 0 ? (
-        <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: 'var(--color-text-secondary, #64748B)', borderRadius: 10, border: '1px dashed var(--border-light, rgba(0,0,0,0.12))' }}>
+        <div className="settings-empty" style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13 }}>
           Wala pang naitalang email notification para sa napiling filter.
         </div>
       ) : (
-        <div style={{ overflowX: 'auto', borderRadius: 10, border: '1px solid var(--border-light, rgba(0,0,0,0.08))' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 12.5 }}>
+        <div className="settings-table-wrap">
+          <table className="settings-table">
             <thead>
-              <tr style={{ background: 'rgba(0,0,0,0.03)', borderBottom: '1px solid var(--border-light, rgba(0,0,0,0.08))' }}>
+              <tr>
                 <th style={{ padding: '10px 12px', fontWeight: 800 }}>Paksa (Subject)</th>
                 <th style={{ padding: '10px 12px', fontWeight: 800 }}>Tatanggapan (Recipient)</th>
                 <th style={{ padding: '10px 12px', fontWeight: 800 }}>Kategorya</th>
@@ -136,22 +122,22 @@ export function EmailNotificationHistoryCard() {
                 const badge = statusVisual(item.status);
                 const timestamp = item.sent_at || item.created_at;
                 return (
-                  <tr key={item.id} style={{ borderBottom: '1px solid var(--border-light, rgba(0,0,0,0.06))' }}>
+                  <tr key={item.id}>
                     <td style={{ padding: '10px 12px', maxWidth: 260 }}>
-                      <div style={{ fontWeight: 700, color: 'var(--text, #0F172A)' }}>{item.subject || 'ALPASFARM Notification'}</div>
+                      <div style={{ fontWeight: 700, color: 'var(--alpafarm-text)' }}>{item.subject || 'ALPASFARM Notification'}</div>
                       {item.error_message && (
-                        <div style={{ marginTop: 3, fontSize: 11.5, color: item.status === 'skipped' ? '#64748B' : '#B91C1C', lineHeight: 1.4 }}>
+                        <div className="settings-helper" style={{ marginTop: 3, fontSize: 11.5, lineHeight: 1.4 }}>
                           {item.error_message}
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '10px 12px', fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>
+                    <td style={{ padding: '10px 12px', fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
                       {item.recipient || '—'}
                     </td>
                     <td style={{ padding: '10px 12px', fontWeight: 600 }}>
                       {item.category || 'System'}
                     </td>
-                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', fontSize: 11.5, color: 'var(--color-text-secondary, #64748B)' }}>
+                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>
                       {timestamp
                         ? new Date(timestamp).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
                         : '—'}
@@ -196,7 +182,7 @@ export function EmailNotificationHistoryCard() {
                               border: 'none',
                               background: 'transparent',
                               cursor: 'pointer',
-                              color: '#16A34A',
+                              color: 'var(--alpafarm-primary)',
                               padding: 4,
                               display: 'inline-flex',
                               alignItems: 'center',

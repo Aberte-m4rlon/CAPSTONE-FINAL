@@ -5262,3 +5262,404 @@ select:-webkit-autofill {
   font-weight: 600;
   color: var(--alpafarm-text-secondary);
 }
+
+/* ── Farmer Profile Settings: cleaner layout + dark-mode fixes ──────────── */
+.settings-page-heading h1,
+.settings-page-heading p {
+  color: var(--alpafarm-text);
+}
+
+.settings-page-heading p,
+.settings-helper,
+.settings-field-label {
+  color: var(--alpafarm-text-secondary);
+}
+
+.settings-page-wrap .settings-tabs-strip {
+  width: 100%;
+  justify-content: flex-start;
+  margin-bottom: 14px;
+}
+
+.settings-page-wrap .settings-tabs-strip .breeding-main-tab {
+  padding: 7px 14px;
+  font-size: 12.5px;
+}
+
+.settings-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--alpafarm-text);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.settings-helper {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.settings-field-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.settings-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.settings-actions-with-status {
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Collapsible sections replace always-visible secondary buttons. */
+.settings-fold {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--alpafarm-border);
+}
+
+.settings-fold > summary {
+  min-height: 38px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--alpafarm-text);
+  font-size: 13px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.settings-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-fold > summary::after {
+  content: '+';
+  margin-left: auto;
+  color: var(--alpafarm-primary);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.settings-fold[open] > summary::after {
+  content: '\2212';
+}
+
+.settings-fold > summary small {
+  color: var(--alpafarm-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.settings-fold-body {
+  padding: 10px 2px 2px;
+}
+
+.settings-test-fold {
+  margin-top: 0;
+  padding-top: 10px;
+}
+
+.settings-test-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.settings-password-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--alpafarm-text-secondary);
+  cursor: pointer;
+}
+
+.settings-password-toggle:hover {
+  background: var(--alpafarm-primary-soft);
+  color: var(--alpafarm-primary);
+}
+
+.settings-error,
+.settings-notice {
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.settings-error {
+  margin-top: 8px;
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  background: rgba(251, 113, 133, 0.12);
+  color: var(--alpafarm-danger);
+}
+
+.settings-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--alpafarm-text);
+}
+
+.settings-notice.success {
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.settings-notice.warning {
+  border: 1px solid rgba(251, 146, 60, 0.3);
+  background: rgba(251, 146, 60, 0.12);
+}
+
+.settings-notice.error {
+  border: 1px solid rgba(251, 113, 133, 0.3);
+  background: rgba(251, 113, 133, 0.12);
+}
+
+.settings-notice-flag {
+  color: var(--alpafarm-text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.settings-notice.success .settings-notice-flag {
+  color: var(--alpafarm-success);
+}
+
+.settings-notice.warning .settings-notice-flag {
+  color: var(--alpafarm-warning);
+}
+
+.settings-warning-text {
+  color: var(--alpafarm-warning);
+}
+
+.settings-icon-badge {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.settings-icon-badge-green {
+  background: var(--alpafarm-success-soft);
+}
+
+.settings-icon-badge-blue {
+  background: var(--alpafarm-info-soft);
+}
+
+.settings-panel {
+  border: 1px solid var(--alpafarm-border);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--neu-surface-soft, var(--alpafarm-surface-soft));
+  color: var(--alpafarm-text);
+}
+
+.settings-email-controls,
+.settings-critical-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.settings-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--alpafarm-border);
+}
+
+.settings-panel-head .settings-section-title,
+.settings-panel-head .settings-helper {
+  margin-bottom: 2px;
+}
+
+.settings-inline-input,
+.settings-select {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--input-border, var(--alpafarm-border));
+  border-radius: 9px;
+  background: var(--input-bg, var(--neu-surface-soft));
+  color: var(--alpafarm-text);
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+}
+
+.settings-inline-input:focus,
+.settings-select:focus {
+  border-color: var(--alpafarm-primary);
+  box-shadow: 0 0 0 3px var(--alpafarm-focus);
+}
+
+.settings-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--alpafarm-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.settings-filter .settings-select {
+  width: auto;
+  min-width: 190px;
+}
+
+.settings-table-wrap {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--alpafarm-border);
+  background: var(--neu-surface-soft, var(--alpafarm-surface-soft));
+}
+
+.settings-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--alpafarm-text);
+}
+
+.settings-table thead th {
+  padding: 11px 14px;
+  background: var(--neu-surface-soft, var(--alpafarm-surface-soft));
+  border-bottom: 1px solid var(--alpafarm-border);
+  color: var(--alpafarm-text-secondary);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.settings-table tbody tr {
+  border-bottom: 1px solid var(--alpafarm-border);
+}
+
+.settings-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.settings-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.settings-empty {
+  border: 1px dashed var(--alpafarm-border);
+  border-radius: 10px;
+  color: var(--alpafarm-text-secondary);
+}
+
+.settings-hero-card .farmer-profile-stats {
+  gap: 12px;
+}
+
+.settings-hero-card .farmer-profile-stat {
+  min-width: 0;
+  padding: 2px 10px;
+  border: 0;
+  border-left: 1px solid var(--alpafarm-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.settings-hero-card .farmer-profile-stat:first-child {
+  border-left: 0;
+}
+
+html[data-theme="dark"] .settings-page-wrap .breeding-main-tabs {
+  background: #1c232d;
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .settings-page-wrap .breeding-main-tab:not(.active) {
+  color: #a6b3bd;
+}
+
+html[data-theme="dark"] .settings-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+html[data-theme="dark"] .settings-notice.success .settings-notice-flag {
+  color: #86efac;
+}
+
+html[data-theme="dark"] .settings-notice.warning .settings-notice-flag,
+html[data-theme="dark"] .settings-warning-text {
+  color: #fcd34d;
+}
+
+html[data-theme="dark"] .settings-notice.error {
+  color: #fecdd3;
+}
+
+@media (max-width: 640px) {
+  .settings-page-wrap .settings-tabs-strip .breeding-main-tab {
+    flex: 1 0 auto;
+    text-align: center;
+  }
+
+  .settings-hero-card .farmer-profile-stats {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .settings-actions,
+  .settings-actions-with-status {
+    justify-content: stretch;
+  }
+
+  .settings-actions > button,
+  .settings-actions-with-status > span {
+    width: 100%;
+  }
+
+  .settings-filter,
+  .settings-filter .settings-select {
+    width: 100%;
+  }
+}

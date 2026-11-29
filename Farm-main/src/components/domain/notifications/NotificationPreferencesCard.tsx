@@ -228,32 +228,28 @@ export function NotificationPreferencesCard({
   };
 
   return (
-    <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
+    <Card variant="glass" padding="lg" className="settings-card" style={{ marginBottom: 20 }}>
       {/* Title & Info */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 8,
-              background: 'rgba(35, 139, 69, 0.12)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Bell size={20} color="#238B45" />
+          <div className="settings-icon-badge settings-icon-badge-green">
+            <Bell size={20} color="var(--alpafarm-primary)" />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 16 }}>Mga Kagustuhan sa Paalala (Push Notifications)</div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>
-              In-App, SMS, at Email Alerts para sa Iyong Bukid
-            </div>
+            <div className="settings-section-title" style={{ fontSize: 16 }}>Mga Kagustuhan sa Paalala</div>
+            <div className="settings-helper">In-App, SMS, at Email Alerts para sa Iyong Bukid</div>
           </div>
         </div>
+      </div>
 
-        <div style={{ display: 'flex', gap: 8 }}>
+      {/* Test tools are collapsed by default so the page stays clean. */}
+      <details className="settings-fold settings-test-fold">
+        <summary>
+          <Smartphone size={15} />
+          <span>I-test ang SMS at Email</span>
+          <small>(mga diagnostic)</small>
+        </summary>
+        <div className="settings-fold-body settings-test-actions">
           <Button
             variant="secondary"
             size="sm"
@@ -275,7 +271,7 @@ export function NotificationPreferencesCard({
             Subukan ang Email
           </Button>
         </div>
-      </div>
+      </details>
 
       <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 14, lineHeight: 1.5 }}>
         Piliin kung saang paraan mo nais matanggap ang bawat kategorya ng paalala. Ang automated emails ay ipinapadala mula sa <strong>{emailProviderStatus?.fromAddress || 'notifications@alpasfarm.tech'}</strong> kahit wala kang naka-open na browser tab.
@@ -284,29 +280,13 @@ export function NotificationPreferencesCard({
       {/* Sender Domain & Provider Readiness Banner */}
       {emailProviderStatus && (
         <div
-          style={{
-            marginBottom: 14,
-            padding: '10px 14px',
-            borderRadius: 10,
-            border: emailProviderStatus.configured && emailProviderStatus.domainVerified
-              ? '1px solid rgba(34, 197, 94, 0.28)'
-              : '1px solid rgba(217, 119, 6, 0.3)',
-            background: emailProviderStatus.configured && emailProviderStatus.domainVerified
-              ? 'rgba(34, 197, 94, 0.08)'
-              : 'rgba(245, 158, 11, 0.08)',
-            fontSize: 12,
-            color: 'var(--text, #1E293B)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
-          }}
+          className={`settings-notice ${emailProviderStatus.configured && emailProviderStatus.domainVerified ? 'success' : 'warning'}`}
+          style={{ marginBottom: 14 }}
         >
           <div>
             <strong>Email Service ({emailProviderStatus.provider}):</strong> {emailProviderStatus.domainStatus}
           </div>
-          <span style={{ fontWeight: 700, fontSize: 11.5, color: emailProviderStatus.domainVerified ? '#15803D' : '#B45309' }}>
+          <span className="settings-notice-flag">
             {emailProviderStatus.domainVerified ? 'Sender Domain Verified' : 'Domain / API Setup Needed'}
           </span>
         </div>
@@ -314,21 +294,13 @@ export function NotificationPreferencesCard({
 
       {/* Email Notification Master Controls, Recipient, Severity & Frequency */}
       <div
-        style={{
-          background: 'rgba(255, 255, 255, 0.55)',
-          border: '1px solid var(--border-light, rgba(0, 0, 0, 0.08))',
-          borderRadius: 12,
-          padding: 14,
-          marginBottom: 16,
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-          gap: 12,
-        }}
+        className="settings-panel settings-email-controls"
+        style={{ marginBottom: 16 }}
       >
-        <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border-light, rgba(0, 0, 0, 0.06))' }}>
+        <div className="settings-panel-head">
           <div>
-            <div style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--text, #0F172A)' }}>Automated Email Notifications</div>
-            <div style={{ fontSize: 11.5, color: 'var(--color-text-secondary, #64748B)' }}>
+            <div className="settings-section-title" style={{ fontSize: 13.5 }}>Automated Email Notifications</div>
+            <div className="settings-helper">
               Pangkalahatang switch para sa pagpapadala ng mga alerto sa iyong email address.
             </div>
           </div>
@@ -345,25 +317,15 @@ export function NotificationPreferencesCard({
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, marginBottom: 4, color: 'var(--color-text-secondary, #475569)' }}>
-            Notification Email Address
-          </label>
+          <label className="settings-field-label">Notification Email Address</label>
           <div style={{ display: 'flex', gap: 6 }}>
             <input
               type="email"
+              className="settings-inline-input"
               value={notificationEmailInput}
               onChange={(e) => setNotificationEmailInput(e.target.value)}
               placeholder={user?.email || 'farmer@alpasfarm.tech'}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                padding: '7px 10px',
-                borderRadius: 8,
-                border: '1px solid var(--border-light, rgba(0,0,0,0.14))',
-                fontSize: 12.5,
-                background: 'var(--card-bg, #ffffff)',
-                color: 'var(--text, #0F172A)',
-              }}
+              style={{ flex: 1, minWidth: 0 }}
             />
             <Button
               variant="secondary"
@@ -375,29 +337,19 @@ export function NotificationPreferencesCard({
             </Button>
           </div>
           {preferences.pending_notification_email && (
-            <div style={{ fontSize: 11, color: '#B45309', marginTop: 4 }}>
+            <div className="settings-warning-text" style={{ fontSize: 11, marginTop: 4 }}>
               Naghihintay ng kumpirmasyon: {preferences.pending_notification_email}
             </div>
           )}
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, marginBottom: 4, color: 'var(--color-text-secondary, #475569)' }}>
-            Antas ng Severity sa Email (Minimum Severity)
-          </label>
+          <label className="settings-field-label">Antas ng Severity sa Email (Minimum Severity)</label>
           <select
+            className="settings-inline-input"
             value={preferences.min_email_severity || 'all'}
             disabled={savingKey === 'min_email_severity'}
             onChange={(e) => void handleSelectChange('min_email_severity', e.target.value)}
-            style={{
-              width: '100%',
-              padding: '7px 10px',
-              borderRadius: 8,
-              border: '1px solid var(--border-light, rgba(0,0,0,0.14))',
-              fontSize: 12.5,
-              background: 'var(--card-bg, #ffffff)',
-              color: 'var(--text, #0F172A)',
-            }}
           >
             <option value="all">Lahat ng Alerto (Info, Normal, Warning, Critical)</option>
             <option value="normal">Normal, Warning, at Critical</option>
@@ -407,22 +359,12 @@ export function NotificationPreferencesCard({
         </div>
 
         <div>
-          <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, marginBottom: 4, color: 'var(--color-text-secondary, #475569)' }}>
-            Dalas ng Email (Notification Frequency)
-          </label>
+          <label className="settings-field-label">Dalas ng Email (Notification Frequency)</label>
           <select
+            className="settings-inline-input"
             value={preferences.email_frequency || 'immediate'}
             disabled={savingKey === 'email_frequency'}
             onChange={(e) => void handleSelectChange('email_frequency', e.target.value)}
-            style={{
-              width: '100%',
-              padding: '7px 10px',
-              borderRadius: 8,
-              border: '1px solid var(--border-light, rgba(0,0,0,0.14))',
-              fontSize: 12.5,
-              background: 'var(--card-bg, #ffffff)',
-              color: 'var(--text, #0F172A)',
-            }}
           >
             <option value="immediate">Agaran (Immediate Real-Time)</option>
             <option value="hourly_digest">Oras-oras na Buod (Hourly Digest)</option>
@@ -433,26 +375,7 @@ export function NotificationPreferencesCard({
 
       {/* Test Diagnostic Result Banner */}
       {testResult && (
-        <div
-          style={{
-            marginBottom: 16,
-            padding: '12px 14px',
-            borderRadius: 8,
-            border:
-              testResult.type === 'success'
-                ? '1px solid rgba(34, 197, 94, 0.3)'
-                : '1px solid rgba(239, 68, 68, 0.3)',
-            background:
-              testResult.type === 'success'
-                ? 'rgba(34, 197, 94, 0.08)'
-                : 'rgba(239, 68, 68, 0.08)',
-            color: testResult.type === 'success' ? '#15803D' : '#B91C1C',
-            fontSize: 12.5,
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 10,
-          }}
-        >
+        <div className={`settings-notice ${testResult.type === 'success' ? 'success' : 'error'}`} style={{ marginBottom: 16 }}>
           {testResult.type === 'success' ? (
             <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} />
           ) : (
@@ -466,25 +389,15 @@ export function NotificationPreferencesCard({
       )}
 
       {/* Explicit Critical Alert Policies */}
-      <div
-        style={{
-          background: 'rgba(255, 255, 255, 0.65)',
-          border: '1px solid rgba(0, 0, 0, 0.06)',
-          borderRadius: 10,
-          padding: '12px 14px',
-          marginBottom: 16,
-          display: 'grid',
-          gap: 10,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+      <div className="settings-panel settings-critical-panel" style={{ marginBottom: 16 }}>
+        <div className="settings-panel-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 240 }}>
-            <ShieldAlert size={20} color="#E11D48" />
+            <ShieldAlert size={20} color="var(--alpafarm-danger)" />
             <div>
-              <div style={{ fontWeight: 700, fontSize: 13, color: '#0F172A' }}>
-                Kritikal na Alerto sa Kalusugan at Pagsubaybay (Health Critical Policy)
+              <div className="settings-section-title" style={{ fontSize: 13 }}>
+                Kritikal na Alerto sa Kalusugan at Pagsubaybay
               </div>
-              <div style={{ fontSize: 11.5, color: '#64748B' }}>
+              <div className="settings-helper">
                 Kapag nakabukas, agarang nagpapadala ng SMS at Email para sa emergency health alerts o nawawalang hayop.
               </div>
             </div>
@@ -500,32 +413,26 @@ export function NotificationPreferencesCard({
           </label>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, paddingTop: 8, borderTop: '1px solid rgba(0, 0, 0, 0.06)' }}>
+        <div className="settings-form-grid" style={{ paddingTop: 8, borderTop: '1px solid var(--alpafarm-border)' }}>
           <div>
-            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--color-text-secondary, #475569)', marginBottom: 4 }}>
-              Patakaran sa Kritikal na Seguridad (Security Critical Policy)
-            </label>
+            <label className="settings-field-label">Patakaran sa Kritikal na Seguridad</label>
             <select
-              className="form-select"
+              className="settings-inline-input"
               value={preferences.security_critical_policy || 'always_notify'}
               disabled={savingKey === 'security_critical_policy'}
               onChange={(e) => void handleSelectChange('security_critical_policy', e.target.value)}
-              style={{ width: '100%', padding: '7px 32px 7px 10px', borderRadius: 8, border: '1px solid var(--input-border, rgba(0,0,0,0.14))', backgroundColor: 'var(--input-bg, #ffffff)', color: 'var(--alpafarm-text, #0F172A)', fontSize: 12.5 }}
             >
               <option value="always_notify">Always Notify (Password change, unauthorized attempt)</option>
               <option value="respect_preferences">Respect Category Toggle Only</option>
             </select>
           </div>
           <div>
-            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--color-text-secondary, #475569)', marginBottom: 4 }}>
-              Patakaran sa Kritikal na Sistema (System Critical Policy)
-            </label>
+            <label className="settings-field-label">Patakaran sa Kritikal na Sistema</label>
             <select
-              className="form-select"
+              className="settings-inline-input"
               value={preferences.system_critical_policy || 'always_notify'}
               disabled={savingKey === 'system_critical_policy'}
               onChange={(e) => void handleSelectChange('system_critical_policy', e.target.value)}
-              style={{ width: '100%', padding: '7px 32px 7px 10px', borderRadius: 8, border: '1px solid var(--input-border, rgba(0,0,0,0.14))', backgroundColor: 'var(--input-bg, #ffffff)', color: 'var(--alpafarm-text, #0F172A)', fontSize: 12.5 }}
             >
               <option value="always_notify">Always Notify (Camera offline, API/DB outage)</option>
               <option value="respect_preferences">Respect Category Toggle Only</option>
@@ -535,17 +442,10 @@ export function NotificationPreferencesCard({
       </div>
 
       {/* Preferences Matrix Table */}
-      <div
-        style={{
-          overflowX: 'auto',
-          borderRadius: 10,
-          border: '1px solid var(--border-light, rgba(0, 0, 0, 0.08))',
-          background: 'rgba(255, 255, 255, 0.5)',
-        }}
-      >
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+      <div className="settings-table-wrap">
+        <table className="settings-table">
           <thead>
-            <tr style={{ background: 'rgba(0, 0, 0, 0.03)', borderBottom: '1px solid var(--border-light, rgba(0, 0, 0, 0.08))' }}>
+            <tr>
               <th style={{ padding: '12px 14px', fontWeight: 800 }}>Kategorya ng Paalala</th>
               <th style={{ padding: '12px 14px', textAlign: 'center', fontWeight: 800, width: 100 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
@@ -565,25 +465,16 @@ export function NotificationPreferencesCard({
             </tr>
           </thead>
           <tbody>
-            {CATEGORY_ROWS.map((row, idx) => {
+            {CATEGORY_ROWS.map((row) => {
               const inAppVal = Boolean(preferences[row.inAppKey]);
               const smsVal = Boolean(preferences[row.smsKey]);
               const emailVal = Boolean(preferences[row.emailKey]);
 
               return (
-                <tr
-                  key={row.key}
-                  style={{
-                    borderBottom:
-                      idx === CATEGORY_ROWS.length - 1
-                        ? 'none'
-                        : '1px solid var(--border-light, rgba(0, 0, 0, 0.05))',
-                    background: idx % 2 === 0 ? 'transparent' : 'rgba(0, 0, 0, 0.015)',
-                  }}
-                >
+                <tr key={row.key}>
                   <td style={{ padding: '12px 14px' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--text, #1E293B)' }}>{row.label}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--color-text-secondary, #64748B)', marginTop: 2 }}>
+                    <div style={{ fontWeight: 700, color: 'var(--alpafarm-text)' }}>{row.label}</div>
+                    <div className="settings-helper" style={{ fontSize: 11.5, marginTop: 2 }}>
                       {row.description}
                     </div>
                   </td>
@@ -630,8 +521,8 @@ export function NotificationPreferencesCard({
         </table>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: '#64748B', marginTop: 12 }}>
-        <Info size={13} color="#238B45" />
+      <div className="settings-helper" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, marginTop: 12 }}>
+        <Info size={13} color="var(--alpafarm-primary)" />
         <span>Kusang nase-save ang bawat pagbabago sa mga checkbox sa itaas.</span>
       </div>
     </Card>

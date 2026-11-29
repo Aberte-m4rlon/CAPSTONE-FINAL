@@ -5,8 +5,7 @@ import { supabase } from '../lib/supabase';
 import { isAdminRole, getRoleLabel, useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/Toast';
 import { recordAuthenticationActivity } from '../lib/authActivity';
-import { KeyRound, Eye, EyeOff, User, Building2, ShieldCheck, Camera, Sun, Moon, MapPin, Phone, Mail, Save } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { KeyRound, Eye, EyeOff, User, Building2, ShieldCheck, Camera, MapPin, Phone, Mail, Save } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
@@ -14,10 +13,22 @@ import { NotificationPreferencesCard } from '../components/domain/notifications/
 import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 import { getFarmCameraGateSettings, saveFarmCameraGateSettings } from '../lib/gateDetection';
 
+type SettingsTab = 'account' | 'farm' | 'notifications' | 'cctv' | 'advanced';
+
+const SETTINGS_TABS: Array<{ id: SettingsTab; label: string; fullLabel: string; managerOnly?: boolean }> = [
+  { id: 'account', label: 'Profile', fullLabel: 'Profile & Account' },
+  { id: 'farm', label: 'Bukid', fullLabel: 'Bukid & QR' },
+  { id: 'notifications', label: 'Paalala', fullLabel: 'Mga Paalala' },
+  { id: 'cctv', label: 'CCTV', fullLabel: 'CCTV Gate', managerOnly: true },
+  { id: 'advanced', label: 'Target', fullLabel: 'Pag-aanak & Target' },
+];
+
+const isSettingsTab = (value: string | null): value is SettingsTab =>
+  SETTINGS_TABS.some((tab) => tab.id === value);
+
 export function SettingsPage() {
   const farmData = useFarmData();
   const { user, profile } = useAuth();
-  const { theme, setTheme } = useTheme();
   const toast = useToast();
   const canManageCameraCounting = profile?.role === 'farm_manager' || isAdminRole(profile?.role ?? null);
   const [cameraGateLineY, setCameraGateLineY] = useState(0.55);
@@ -61,15 +72,13 @@ export function SettingsPage() {
   // Owner & Public Profile contact & privacy state
   const location = useLocation();
   const requestedTab = new URLSearchParams(location.search).get('tab');
-  const [settingsTab, setSettingsTab] = useState<'account' | 'farm' | 'notifications' | 'cctv' | 'advanced'>(() => (
-    requestedTab === 'notifications' || requestedTab === 'farm' || requestedTab === 'cctv' || requestedTab === 'advanced'
-      ? requestedTab
-      : 'account'
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => (
+    isSettingsTab(requestedTab) ? requestedTab : 'account'
   ));
 
   useEffect(() => {
     const tabParam = new URLSearchParams(location.search).get('tab');
-    if (tabParam === 'account' || tabParam === 'farm' || tabParam === 'notifications' || tabParam === 'cctv' || tabParam === 'advanced') {
+    if (isSettingsTab(tabParam)) {
       setSettingsTab(tabParam);
     }
   }, [location.search]);
@@ -259,7 +268,7 @@ export function SettingsPage() {
 
   return (
     <div className="settings-page-wrap" style={{ maxWidth: 960, margin: '0 auto', width: '100%' }}>
-      <div style={{ marginBottom: 14 }}>
+      <div className="settings-page-heading" style={{ marginBottom: 14 }}>
         <h1 style={{ fontSize: 21, fontWeight: 800 }}>Profile ng Magsasaka at Setting</h1>
         <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 2 }}>
           Isaayos ang iyong personal na profile, detalye ng bukid, at seguridad ng account.
@@ -267,7 +276,7 @@ export function SettingsPage() {
       </div>
 
       {/* ── Farmer Profile Summary Hero Card ── */}
-      <Card variant="glass" padding="md" style={{ marginBottom: 14 }}>
+      <Card variant="glass" padding="md" className="settings-card settings-hero-card" style={{ marginBottom: 14 }}>
         <div className="farmer-profile-hero">
           <div className="farmer-profile-avatar" aria-hidden="true">
             {initials}
@@ -303,38 +312,37 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <div className="breeding-main-tabs settings-tabs-strip" role="tablist" aria-label="Mga seksyon ng profile at setting" style={{ marginBottom: 14 }}>
-        <button type="button" role="tab" aria-selected={settingsTab === 'account'} className={`breeding-main-tab ${settingsTab === 'account' ? 'active' : ''}`} onClick={() => setSettingsTab('account')}>
-          Profile &amp; Account
-        </button>
-        <button type="button" role="tab" aria-selected={settingsTab === 'farm'} className={`breeding-main-tab ${settingsTab === 'farm' ? 'active' : ''}`} onClick={() => setSettingsTab('farm')}>
-          Bukid &amp; QR
-        </button>
-        <button type="button" role="tab" aria-selected={settingsTab === 'notifications'} className={`breeding-main-tab ${settingsTab === 'notifications' ? 'active' : ''}`} onClick={() => setSettingsTab('notifications')}>
-          Mga Paalala
-        </button>
-        {canManageCameraCounting && (
-          <button type="button" role="tab" aria-selected={settingsTab === 'cctv'} className={`breeding-main-tab ${settingsTab === 'cctv' ? 'active' : ''}`} onClick={() => setSettingsTab('cctv')}>
-            CCTV Gate
-          </button>
-        )}
-        <button type="button" role="tab" aria-selected={settingsTab === 'advanced'} className={`breeding-main-tab ${settingsTab === 'advanced' ? 'active' : ''}`} onClick={() => setSettingsTab('advanced')}>
-          Pag-aanak &amp; Target
-        </button>
+      <div className="breeding-main-tabs settings-tabs-strip" role="tablist" aria-label="Mga seksyon ng profile at setting">
+        {SETTINGS_TABS
+          .filter((tab) => !tab.managerOnly || canManageCameraCounting)
+          .map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={settingsTab === tab.id}
+              aria-label={tab.fullLabel}
+              title={tab.fullLabel}
+              className={`breeding-main-tab ${settingsTab === tab.id ? 'active' : ''}`}
+              onClick={() => setSettingsTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
       </div>
 
       {/* ── Profile Section ── */}
       {settingsTab === 'account' && (
-      <Card variant="glass" padding="md" style={{ marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <User size={16} color="var(--color-primary, #238B45)" />
+      <Card variant="glass" padding="md" className="settings-card" style={{ marginBottom: 12 }}>
+        <div className="settings-section-title">
+          <User size={16} color="var(--alpafarm-primary)" />
           Personal na Impormasyon
         </div>
-        <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 12, margin: '0 0 14px' }}>
+        <p className="settings-helper">
           I-update ang iyong pangalan, numero ng telepono, at pangalan ng bukid.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 14 }}>
+        <div className="settings-form-grid" style={{ marginBottom: 14 }}>
           <FormField label="Pangalan ng Magsasaka / May-ari">
             <Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Juan Dela Cruz" />
           </FormField>
@@ -349,118 +357,79 @@ export function SettingsPage() {
           </FormField>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
+        <div className="settings-actions">
           <Button variant="primary" size="sm" onClick={handleSave} loading={saving} leftIcon={<Save size={14} />}>
             I-save ang Profile
           </Button>
         </div>
 
-        {/* Theme Switcher */}
-        <div style={{ borderTop: '1px solid var(--border-light, rgba(255,255,255,0.08))', paddingTop: 18, marginBottom: 18 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 14 }}>Tema ng Interface</div>
-              <div style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 12, marginTop: 2 }}>
-                Pumili sa maliwanag o madilim na hitsura ng buong sistema.
-              </div>
-            </div>
-            <div style={{ display: 'inline-flex', gap: 6, padding: 4, borderRadius: 12, background: 'var(--neu-surface-soft, var(--surface-muted))', border: '1px solid var(--alpafarm-border)' }}>
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
-                  background: theme === 'light' ? 'var(--alpafarm-active-nav, linear-gradient(135deg, #2A9648, #156B31))' : 'transparent',
-                  color: theme === 'light' ? '#FFFFFF' : 'var(--alpafarm-text-secondary)',
-                  boxShadow: theme === 'light' ? 'var(--neu-shadow-green)' : 'none',
-                }}
-              >
-                <Sun size={14} />
-                Maliwanag
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
-                  background: theme === 'dark' ? 'var(--alpafarm-active-nav, linear-gradient(135deg, #20B86A, #158A50))' : 'transparent',
-                  color: theme === 'dark' ? '#FFFFFF' : 'var(--alpafarm-text-secondary)',
-                  boxShadow: theme === 'dark' ? 'var(--neu-shadow-green)' : 'none',
-                }}
-              >
-                <Moon size={14} />
-                Madilim
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Change Password */}
-        <div style={{ borderTop: '1px solid var(--border-light, rgba(255,255,255,0.08))', paddingTop: 18 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-            <KeyRound size={15} color="var(--color-text-secondary, #475569)" />
-            <span style={{ fontWeight: 700, fontSize: 14 }}>Palitan ang Password</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
-            <FormField label="Bagong Password">
-              <div style={{ position: 'relative' }}>
+        {/* Change Password is tucked away until needed to keep the page uncluttered. */}
+        <details className="settings-fold">
+          <summary>
+            <KeyRound size={15} />
+            <span>Palitan ang Password</span>
+            <small>(opsyonal)</small>
+          </summary>
+          <div className="settings-fold-body">
+            <div className="settings-form-grid">
+              <FormField label="Bagong Password">
+                <div style={{ position: 'relative' }}>
+                  <Input
+                    type={showPw ? 'text' : 'password'}
+                    placeholder="Hindi bababa sa 8 karakter"
+                    value={pwForm.newPw}
+                    onChange={(e) => setPwForm({ ...pwForm, newPw: e.target.value })}
+                    style={{ paddingRight: 40 }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPw ? 'Itago ang password' : 'Ipakita ang password'}
+                    className="settings-password-toggle"
+                    onClick={() => setShowPw(s => !s)}
+                  >
+                    {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </FormField>
+              <FormField label="Kumpirmahin ang Bagong Password">
                 <Input
                   type={showPw ? 'text' : 'password'}
-                  placeholder="Hindi bababa sa 8 karakter"
-                  value={pwForm.newPw}
-                  onChange={(e) => setPwForm({ ...pwForm, newPw: e.target.value })}
-                  style={{ paddingRight: 40 }}
+                  placeholder="I-type muli ang bagong password"
+                  value={pwForm.confirm}
+                  onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })}
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPw(s => !s)}
-                  style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-secondary, #475569)' }}
-                >
-                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-            </FormField>
-            <FormField label="Kumpirmahin ang Bagong Password">
-              <Input
-                type={showPw ? 'text' : 'password'}
-                placeholder="I-type muli ang bagong password"
-                value={pwForm.confirm}
-                onChange={(e) => setPwForm({ ...pwForm, confirm: e.target.value })}
-              />
-            </FormField>
-          </div>
-          {pwError && (
-            <div style={{ background: 'rgba(239, 68, 68, 0.10)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.25)', padding: '8px 12px', borderRadius: 8, fontSize: 12, marginBottom: 12, marginTop: 8 }}>
-              {pwError}
+              </FormField>
             </div>
-          )}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleChangePassword}
-            loading={savingPw}
-            disabled={savingPw || !pwForm.newPw}
-            leftIcon={<KeyRound size={13} />}
-            style={{ marginTop: 10 }}
-          >
-            I-save ang Bagong Password
-          </Button>
-        </div>
+            {pwError && <div className="settings-error">{pwError}</div>}
+            <div className="settings-actions">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleChangePassword}
+                loading={savingPw}
+                disabled={savingPw || !pwForm.newPw}
+                leftIcon={<KeyRound size={13} />}
+              >
+                I-save ang Bagong Password
+              </Button>
+            </div>
+          </div>
+        </details>
       </Card>
       )}
 
       {/* ── Impormasyon ng Bukid at Pampublikong Profile ── */}
       {settingsTab === 'farm' && (
-      <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 4 }}>
-          <Building2 size={16} color="var(--color-primary, #238B45)" />
+      <Card variant="glass" padding="lg" className="settings-card" style={{ marginBottom: 20 }}>
+        <div className="settings-section-title">
+          <Building2 size={16} color="var(--alpafarm-primary)" />
           Impormasyon ng Bukid at Pampublikong Profile
         </div>
-        <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 16 }}>
+        <p className="settings-helper" style={{ marginBottom: 16 }}>
           Pamahalaan ang mga detalye ng iyong bukid at piliin kung anong impormasyon sa pakikipag-ugnayan ang makikita sa pampublikong QR profile ng iyong mga alaga.
         </p>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14, marginBottom: 16 }}>
+        <div className="settings-form-grid" style={{ marginBottom: 16 }}>
           <FormField label="Pangalan ng Bukid" hint="Halimbawa: Dela Cruz Goat Farm o AlpasFarm">
             <Input value={form.farm_name} onChange={(e) => setForm({ ...form, farm_name: e.target.value })} />
           </FormField>
@@ -475,11 +444,14 @@ export function SettingsPage() {
           </FormField>
         </div>
 
-        <details className="farmer-settings-more" style={{ marginBottom: 0 }}>
-          <summary>Privacy ng animal QR profile</summary>
-          <div className="farmer-settings-more-content">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 13, marginBottom: 10, color: 'var(--color-text-primary, #1e293b)' }}>
-            <ShieldCheck size={15} color="var(--color-primary, #238B45)" />
+        <details className="settings-fold farmer-settings-more" style={{ marginBottom: 0 }}>
+          <summary>
+            <ShieldCheck size={15} />
+            <span>Privacy ng animal QR profile</span>
+          </summary>
+          <div className="farmer-settings-more-content settings-fold-body">
+          <div className="settings-section-title" style={{ fontSize: 13, marginBottom: 10 }}>
+            <ShieldCheck size={15} color="var(--alpafarm-primary)" />
             Piliin ang impormasyong makikita sa QR profile
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -513,7 +485,7 @@ export function SettingsPage() {
           </div>
           </div>
         </details>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+        <div className="settings-actions" style={{ marginTop: 16 }}>
           <Button variant="primary" onClick={handleSave} loading={saving}>
             I-save ang mga Setting
           </Button>
@@ -522,16 +494,16 @@ export function SettingsPage() {
       )}
 
       {settingsTab === 'cctv' && canManageCameraCounting && (
-        <Card variant="glass" padding="lg" style={{ marginBottom: 20 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, marginBottom: 4 }}>
-            <Camera size={16} color="var(--color-primary, #238B45)" />
+        <Card variant="glass" padding="lg" className="settings-card" style={{ marginBottom: 20 }}>
+          <div className="settings-section-title">
+            <Camera size={16} color="var(--alpafarm-primary)" />
             CCTV Counting Settings
           </div>
-          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 12, margin: '0 0 16px' }}>
+          <p className="settings-helper" style={{ marginBottom: 16 }}>
             Dito lang baguhin ang counting line. Awtomatikong kukunin ng camera gateway ang naka-save na pwesto; hindi mabubura o mare-reset ang kasalukuyan at nakaraang bilang.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 18, alignItems: 'start' }}>
+          <div className="settings-form-grid" style={{ gap: 18, alignItems: 'start' }}>
             <label style={{ display: 'grid', gap: 8, fontSize: 13, fontWeight: 700 }}>
               <span>Counting Line Position</span>
               <strong style={{ color: 'var(--color-primary, #238B45)', fontSize: 18 }}>
@@ -560,24 +532,13 @@ export function SettingsPage() {
               <label htmlFor="cameraGateEntryFlowSelect" style={{ fontSize: 13, fontWeight: 700 }}>Entry Direction (Direksyon ng Pasok)</label>
               <select
                 id="cameraGateEntryFlowSelect"
-                className="form-select"
+                className="settings-select"
                 aria-label="Piliin ang direksyon ng pumasok"
                 value={cameraGateEntryFlow}
                 disabled={!cameraGateSettingsReady || !cameraGateSettingsAvailable || savingCameraGateSettings}
                 onChange={(event) => {
                   setCameraGateEntryFlow(event.target.value as 'top-to-bottom' | 'bottom-to-top');
                   setCameraGateSettingsError('');
-                }}
-                style={{
-                  minHeight: 42,
-                  padding: '0 36px 0 12px',
-                  border: '1px solid var(--input-border, #d6e2d9)',
-                  borderRadius: 12,
-                  backgroundColor: 'var(--input-bg, #f3f8f4)',
-                  color: 'var(--alpafarm-text, #174B2A)',
-                  fontSize: 14,
-                  fontWeight: 700,
-                  cursor: 'pointer',
                 }}
               >
                 <option value="top-to-bottom">Pababa = Pumasok (Itaas pababa, OUTSIDE → INSIDE)</option>
@@ -592,12 +553,12 @@ export function SettingsPage() {
           </div>
 
           {cameraGateSettingsError && (
-            <div role="alert" style={{ marginTop: 12, borderRadius: 9, border: '1px solid rgba(180,35,24,.2)', background: 'rgba(180,35,24,.07)', color: '#b42318', padding: '9px 12px', fontSize: 12 }}>
+            <div role="alert" className="settings-error" style={{ marginTop: 12 }}>
               {cameraGateSettingsError}
             </div>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 16 }}>
+          <div className="settings-actions settings-actions-with-status" style={{ marginTop: 16 }}>
             <span style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 11 }} aria-live="polite">
               {cameraGateSettingsReady && !cameraGateSettingsError && Math.abs(cameraGateLineY - savedCameraGateLineY) < 0.005 && cameraGateEntryFlow === savedCameraGateEntryFlow
                 ? 'Naka-save ang configuration'
@@ -625,31 +586,31 @@ export function SettingsPage() {
 
       {settingsTab === 'advanced' && (
         <>
-          <Card variant="glass" padding="lg" style={{ marginBottom: 16 }}>
-            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Pag-aanak</div>
-            <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 14 }}>
+          <Card variant="glass" padding="lg" className="settings-card" style={{ marginBottom: 16 }}>
+            <div className="settings-section-title">Pag-aanak</div>
+            <p className="settings-helper">
               Baguhin lamang kung iba ang karaniwang iskedyul ng inyong bukid.
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+            <div className="settings-form-grid">
               {numField('Tagal ng pagbubuntis (araw)', 'gestation_days', 'Karaniwang 150 araw para sa kambing at tupa.')}
               {numField('Pinakamababang edad sa pag-aanak (buwan)', 'breeding_min_age_months')}
               {numField('Pinakamababang timbang sa pag-aanak (kg)', 'breeding_min_weight_kg')}
             </div>
           </Card>
 
-          <Card variant="glass" padding="lg" style={{ marginBottom: 16 }}>
-            <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>Mga paalala at target</div>
-            <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 14 }}>
+          <Card variant="glass" padding="lg" className="settings-card" style={{ marginBottom: 16 }}>
+            <div className="settings-section-title">Mga paalala at target</div>
+            <p className="settings-helper">
               Ang mga halagang ito ang ginagamit para sa mga paalala at pagtatantya.
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+            <div className="settings-form-grid">
               {numField('Target na timbang (kg)', 'target_weight_kg', 'Gabay lamang sa pagtatantya ng timbang.')}
               {numField('Paalala bago mapaso (araw)', 'expiry_warning_days')}
               {numField('Paalala sa bakuna bago ang takdang araw', 'vaccine_due_days')}
             </div>
           </Card>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 20 }}>
+          <div className="settings-actions" style={{ marginBottom: 20 }}>
             <Button variant="primary" onClick={handleSave} loading={saving}>
               I-save ang mga Setting
             </Button>
