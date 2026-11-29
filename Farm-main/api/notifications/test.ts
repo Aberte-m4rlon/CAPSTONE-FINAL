@@ -7,7 +7,13 @@ import {
   dispatchEmail,
   buildEmailTemplate,
   normalizePhoneNumber,
+  DEFAULT_APP_ORIGIN,
 } from '../_lib/sender';
+import {
+  getEmailProviderStatus,
+  persistEmailDeliveryOutcome,
+  resolveUserEmailContext,
+} from '../_lib/emailNotifications';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyApiCors(req, res);
@@ -65,13 +71,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const supabase = auth.client;
+  const emailCtx = supabase ? await resolveUserEmailContext(supabase, auth.user.id) : null;
   const verifiedEmail = auth.user.email_confirmed_at ? auth.user.email?.trim() || '' : '';
+  const verifiedCustomEmail =
+    emailCtx?.preferences.notification_email_verified && emailCtx.preferences.notification_email
+      ? String(emailCtx.preferences.notification_email).trim()
+      : '';
+  const allowedTestEmails = [verifiedEmail, verifiedCustomEmail].filter(Boolean).map((e) => e.toLowerCase());
   const verifiedPhone = auth.user.phone_confirmed_at ? auth.user.phone?.trim() || '' : '';
-  let targetRecipient = channel === 'email' ? verifiedEmail : verifiedPhone;
+  let targetRecipient = channel === 'email' ? (verifiedCustomEmail || verifiedEmail) : verifiedPhone;
   if (recipient?.trim()) {
-    if (channel === 'email' && recipient.trim().toLowerCase() !== verifiedEmail.toLowerCase()) {
-      res.status(403).json({ success: false, error: 'Test messages may only be sent to the verified account email.' });
-      return;
+    if (channel === 'email') {
+      const requested = recipient.trim();
+      if (!allowedTestEmails.includes(requested.toLowerCase())) {
+        res.status(403).json({ success: false, error: 'Test messages may only be sent to your verified account or verified notification email.' });
+        return;
+      }
+      targetRecipient = requested;
     }
     if (channel === 'sms') {
       const requestedPhone = normalizePhoneNumber(recipient);
@@ -161,31 +177,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const testTitle = 'Pagsubok sa Email Notification (Test Alert)';
     const testBody =
-      'Magandang araw mula sa ALPASFARM!\n\nIto ay pagsubok na mensahe upang kumpirmahin na aktibo at maayos na gumagana ang iyong email notification settings sa ALPASFARM.\n\nMakakatanggap ka rito ng mga paalala ukol sa kalusugan ng kambing at tupa, bakuna, pagbubuntis, at mababang imbentaryo.';
+      'Magandang araw mula sa ALPASFARM!\n\nIto ay pagsubok na mensahe upang kumpirmahin na aktibo at maayos na gumagana ang iyong email notification settings sa ALPASFARM.\n\nMakakatanggap ka rito ng mga paalala ukol sa kalusugan ng kambing at tupa, livestock monitoring, imbentaryo, breeding, at seguridad ng account.';
 
+    const baseOrigin = (process.env.APP_URL || process.env.VITE_APP_URL || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
     const template = buildEmailTemplate({
       title: testTitle,
       message: testBody,
-      severity: 'normal',
+      category: 'Test Notification',
+      severity: 'info',
+      recommendedAction: 'Walang kinakailangang gawin. Kumpirmasyon lamang ito na gumagana ang iyong email inbox.',
+      actionUrl: `${baseOrigin}/settings?tab=notifications`,
     });
 
+    const emailSubject = `ALPASFARM - ${testTitle}`;
     const result = await dispatchEmail(
       targetRecipient,
-      `ALPASFARM - ${testTitle}`,
+      emailSubject,
       template.html,
       template.text
     );
 
+    const providerStatus = await getEmailProviderStatus();
+
     if (supabase) {
       try {
-        await supabase.from('notification_deliveries').insert({
-          user_id: userId,
-          channel: 'email',
+        await persistEmailDeliveryOutcome(supabase, {
+          userId,
           recipient: targetRecipient,
-          status: result.success ? 'sent' : 'failed',
-          provider_message_id: result.messageId || null,
-          error_message: result.error || null,
-          sent_at: result.success ? new Date().toISOString() : null,
+          subject: emailSubject,
+          categoryLabel: 'Test Email',
+          severity: 'info',
+          attemptCount: 1,
+          maxAttempts: 1,
+          result,
         });
       } catch (logErr) {
         console.warn('[testNotification] Delivery log warning:', logErr);
@@ -198,6 +222,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         channel: 'email',
         recipient: targetRecipient,
         provider: result.provider,
+        domainVerified: providerStatus.domainVerified,
         messageId: result.messageId,
         message: `Matagumpay na naipadala ang test Email sa ${targetRecipient} gamit ang ${result.provider}!`,
       });
@@ -207,6 +232,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         channel: 'email',
         recipient: targetRecipient,
         provider: result.provider,
+        domainVerified: providerStatus.domainVerified,
         error: result.error,
         message: `Nabigo ang pagpapadala ng Email: ${result.error}`,
       });

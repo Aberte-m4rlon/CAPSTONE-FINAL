@@ -63,6 +63,8 @@ const ACTION_LABELS: Record<string, string> = {
   monitoring_started: 'Sinimulan ang camera',
   monitoring_finished: 'Tinapos ang pagsubaybay sa camera',
   monitoring_cancelled: 'Kinansela ang pagsubaybay sa camera',
+  counting_session_archived: 'In-archive ang counting session',
+  counting_session_restored: 'Ibinalik ang counting session',
   gate_added: 'Nagdagdag ng camera gate',
   gate_updated: 'Binago ang camera gate',
   notification_settings_updated: 'Binago ang notification settings',
@@ -114,20 +116,31 @@ export function ActivityLogPage() {
   const loadActivity = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setLoadError(null);
-    const { data, error } = await supabase
-      .from('activity_logs')
-      .select('id,actor_id,actor_name,created_at,module,action,entity_id,entity_name,status,details')
-      .order('created_at', { ascending: false })
-      .limit(1000);
-    if (error) {
+    const loaded: ActivityRecord[] = [];
+    let fetchError: { message?: string } | null = null;
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const { data, error } = await supabase
+        .from('activity_logs')
+        .select('id,actor_id,actor_name,created_at,module,action,entity_id,entity_name,status,details')
+        .order('created_at', { ascending: false })
+        .range(offset, offset + 999);
+      if (error) {
+        fetchError = error;
+        break;
+      }
+      const chunk = (data ?? []) as ActivityRecord[];
+      loaded.push(...chunk);
+      if (chunk.length < 1000) break;
+    }
+    if (fetchError) {
       setLoadError('Hindi mabuksan ang talaan ng gawain sa ngayon. Pakisubukan muli o humingi ng tulong sa tagapangasiwa.');
       setRecords([]);
     } else {
-      setRecords(((data ?? []) as ActivityRecord[]).map((record) => ({
+      setRecords(loaded.map((record) => ({
         ...record,
         actor_name: record.actor_name || (record.actor_id ? 'Miyembro ng bukid' : 'Sistema'),
         module: CATEGORY_LABELS[record.module] ? record.module : 'System',
-        action: ACTION_LABELS[record.action] ? record.action : 'unknown',
+        action: record.action || 'unknown',
       })));
     }
     if (!silent) setLoading(false);
@@ -163,7 +176,10 @@ export function ActivityLogPage() {
   }, [records]);
 
   const filtered = useMemo(() => records.filter((record) => {
-    const day = record.created_at.slice(0, 10);
+    const parsed = new Date(record.created_at);
+    const day = Number.isNaN(parsed.getTime())
+      ? record.created_at.slice(0, 10)
+      : `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
     if (filterCategory !== 'All' && record.module !== filterCategory) return false;
     if (filterUser !== 'All' && record.actor_id !== filterUser) return false;
     if (filterStatus !== 'All' && record.status !== filterStatus) return false;
@@ -221,7 +237,7 @@ export function ActivityLogPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 800 }}>Talaan ng mga Gawain (Activity Log)</h1>
-          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4 }}>{filtered.length} sa {records.length} totoong event · pinakahuling 1,000 record</p>
+          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4 }}>{filtered.length.toLocaleString()} sa {records.length.toLocaleString()} totoong event · hanggang 5,000 record</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="secondary" onClick={() => void loadActivity()} loading={loading} leftIcon={<RefreshCw size={15} />}>I-refresh</Button>
@@ -232,11 +248,11 @@ export function ActivityLogPage() {
 
       {loadError && <div role="alert" style={{ display: 'flex', gap: 10, padding: '14px 16px', borderRadius: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)', marginBottom: 16 }}><AlertTriangle size={16} color="#EF4444" /><span style={{ fontSize: 13 }}>{loadError}</span></div>}
 
-      {!loadError && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+      {!loadError && <div className="activity-category-strip" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
         {CATEGORIES.filter((category) => categoryCounts[category]).map((category) => {
           const Icon = CATEGORY_ICONS[category];
           const selected = filterCategory === category;
-          return <button key={category} type="button" onClick={() => setFilterCategory(selected ? 'All' : category)} style={{ padding: '8px 12px', borderRadius: 10, cursor: 'pointer', background: selected ? `${CATEGORY_COLORS[category]}20` : 'var(--color-surface-glass, rgba(255,255,255,0.04))', border: `1px solid ${selected ? CATEGORY_COLORS[category] : 'var(--border-light)'}`, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'inherit' }}><Icon size={14} color={CATEGORY_COLORS[category]} /><span style={{ fontSize: 12, fontWeight: 600 }}>{CATEGORY_LABELS[category]}</span><span style={{ fontSize: 11 }}>{categoryCounts[category]}</span></button>;
+          return <button key={category} type="button" onClick={() => setFilterCategory(selected ? 'All' : category)} style={{ padding: '8px 13px', borderRadius: 12, cursor: 'pointer', background: selected ? `${CATEGORY_COLORS[category]}22` : 'var(--neu-surface-raised, var(--color-surface-glass))', boxShadow: selected ? 'var(--neu-shadow-inset)' : 'var(--neu-shadow-sm)', border: `1px solid ${selected ? CATEGORY_COLORS[category] : 'var(--neu-border-light, var(--border-light))'}`, display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--alpafarm-text, inherit)', transition: 'all 0.16s ease' }}><Icon size={14} color={CATEGORY_COLORS[category]} /><span style={{ fontSize: 12, fontWeight: 600 }}>{CATEGORY_LABELS[category]}</span><span style={{ fontSize: 11, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>{categoryCounts[category]}</span></button>;
         })}
       </div>}
 
@@ -254,16 +270,16 @@ export function ActivityLogPage() {
           <>
           <div className="activity-table-desktop" style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 330px)', overflowY: 'auto' }}>
             <table style={{ width: '100%', minWidth: 850, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
-              <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--alpafarm-surface, #ffffff)' }}><tr style={{ borderBottom: '1px solid var(--border-light)', color: 'var(--color-text-secondary, #475569)' }}><th style={{ padding: '12px 16px' }}>Petsa / Oras</th><th style={{ padding: '12px 16px' }}>Gumawa</th><th style={{ padding: '12px 16px' }}>Gawain</th><th style={{ padding: '12px 16px' }}>Bahagi</th><th style={{ padding: '12px 16px' }}>Tala</th><th style={{ padding: '12px 16px' }}>Resulta</th></tr></thead>
+              <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--neu-surface-soft, var(--alpafarm-surface, #ffffff))' }}><tr style={{ borderBottom: '1px solid var(--neu-border-subtle, var(--border-light))', color: 'var(--alpafarm-text-secondary, #475569)' }}><th style={{ padding: '12px 16px' }}>Petsa / Oras</th><th style={{ padding: '12px 16px' }}>Gumawa</th><th style={{ padding: '12px 16px' }}>Gawain</th><th style={{ padding: '12px 16px' }}>Bahagi</th><th style={{ padding: '12px 16px' }}>Tala</th><th style={{ padding: '12px 16px' }}>Resulta</th></tr></thead>
               <tbody>{visible.map((record) => {
                 const category = CATEGORY_LABELS[record.module] || record.module;
                 const color = CATEGORY_COLORS[record.module] || '#64748B';
                 const Icon = CATEGORY_ICONS[record.module] || Activity;
-                return <tr key={record.id} style={{ borderBottom: '1px solid var(--border-light, rgba(255,255,255,0.05))' }}><td style={{ padding: '12px 16px', whiteSpace: 'nowrap', color: 'var(--color-text-secondary, #475569)', fontSize: 12 }}>{formatDateTime(record.created_at)}</td><td style={{ padding: '12px 16px', fontSize: 12 }}>{record.actor_name || (record.actor_id ? `${record.actor_id.slice(0, 8)}…` : 'System')}</td><td style={{ padding: '12px 16px', fontWeight: 600 }}>{ACTION_LABELS[record.action] || record.action}</td><td style={{ padding: '12px 16px' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color, fontSize: 11, fontWeight: 700 }}><Icon size={12} />{category}</span></td><td style={{ padding: '12px 16px', fontSize: 12 }}>{activityEntityLabel(record)}</td><td style={{ padding: '12px 16px', fontSize: 12, color: record.status === 'success' ? '#16A34A' : '#DC2626' }}>{record.status === 'success' ? 'Tagumpay' : 'Nabigo'}</td></tr>;
+                return <tr key={record.id} style={{ borderBottom: '1px solid var(--neu-border-subtle, rgba(255,255,255,0.05))' }}><td style={{ padding: '12px 16px', whiteSpace: 'nowrap', color: 'var(--alpafarm-text-secondary, #475569)', fontSize: 12 }}>{formatDateTime(record.created_at)}</td><td style={{ padding: '12px 16px', fontSize: 12 }}>{record.actor_name || (record.actor_id ? `${record.actor_id.slice(0, 8)}…` : 'System')}</td><td style={{ padding: '12px 16px', fontWeight: 600 }}>{ACTION_LABELS[record.action] || record.action}</td><td style={{ padding: '12px 16px' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color, fontSize: 11, fontWeight: 700 }}><Icon size={12} />{category}</span></td><td style={{ padding: '12px 16px', fontSize: 12 }}>{activityEntityLabel(record)}</td><td style={{ padding: '12px 16px', fontSize: 12, fontWeight: 700, color: record.status === 'success' ? 'var(--alpafarm-primary-strong, #16A34A)' : 'var(--alpafarm-danger, #DC2626)' }}>{record.status === 'success' ? 'Tagumpay' : 'Nabigo'}</td></tr>;
               })}</tbody>
             </table>
           </div>
-          <div className="activity-cards-mobile" style={{ maxHeight: 'calc(100dvh - 340px)', overflowY: 'auto', padding: '10px' }}>
+          <div className="activity-cards-mobile" style={{ padding: '12px' }}>
             {visible.map((record) => {
               const category = CATEGORY_LABELS[record.module] || record.module;
               const Icon = CATEGORY_ICONS[record.module] || Activity;
@@ -276,7 +292,7 @@ export function ActivityLogPage() {
                   <div className="activity-mobile-card-meta"><span><Icon size={14} /> {category}</span><time>{formatDateTime(record.created_at)}</time></div>
                   <div className="activity-mobile-card-details">
                     <span>{activityEntityLabel(record)}</span>
-                    <span>Gumawa: {record.actor_name || 'System'}</span>
+                    <span>Gumawa: {record.actor_name || 'Sistema'}</span>
                   </div>
                 </article>
               );

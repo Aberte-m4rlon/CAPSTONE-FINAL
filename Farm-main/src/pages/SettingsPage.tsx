@@ -1,18 +1,23 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
-import { isAdminRole, useAuth } from '../lib/auth';
+import { isAdminRole, getRoleLabel, useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/Toast';
-import { KeyRound, Eye, EyeOff, User, Building2, ShieldCheck, Camera } from 'lucide-react';
+import { recordAuthenticationActivity } from '../lib/authActivity';
+import { KeyRound, Eye, EyeOff, User, Building2, ShieldCheck, Camera, Sun, Moon, MapPin, Phone, Mail, Save } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
 import { NotificationPreferencesCard } from '../components/domain/notifications/NotificationPreferencesCard';
+import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 import { getFarmCameraGateSettings, saveFarmCameraGateSettings } from '../lib/gateDetection';
 
 export function SettingsPage() {
   const farmData = useFarmData();
   const { user, profile } = useAuth();
+  const { theme, setTheme } = useTheme();
   const toast = useToast();
   const canManageCameraCounting = profile?.role === 'farm_manager' || isAdminRole(profile?.role ?? null);
   const [cameraGateLineY, setCameraGateLineY] = useState(0.55);
@@ -32,12 +37,18 @@ export function SettingsPage() {
   const handleChangePassword = async () => {
     setPwError('');
     if (!pwForm.newPw) { setPwError('Kailangan ang bagong password.'); return; }
-    if (pwForm.newPw.length < 6) { setPwError('Dapat may hindi bababa sa 6 na karakter ang password.'); return; }
+    if (pwForm.newPw.length < 8) { setPwError('Dapat may hindi bababa sa 8 karakter ang password.'); return; }
     if (pwForm.newPw !== pwForm.confirm) { setPwError('Hindi magkatugma ang mga password.'); return; }
     setSavingPw(true);
     try {
       const { error } = await supabase.auth.updateUser({ password: pwForm.newPw });
       if (error) throw error;
+      try {
+        const { data: { session: curSession } } = await supabase.auth.getSession();
+        if (curSession?.access_token) {
+          void recordAuthenticationActivity(curSession.access_token, 'password_changed');
+        }
+      } catch { /* non-blocking security notification */ }
       toast('Matagumpay na napalitan ang password.', 'success');
       setPwForm({ current: '', newPw: '', confirm: '' });
     } catch {
@@ -48,7 +59,20 @@ export function SettingsPage() {
   };
 
   // Owner & Public Profile contact & privacy state
-  const [settingsTab, setSettingsTab] = useState<'account' | 'farm' | 'notifications' | 'cctv' | 'advanced'>('account');
+  const location = useLocation();
+  const requestedTab = new URLSearchParams(location.search).get('tab');
+  const [settingsTab, setSettingsTab] = useState<'account' | 'farm' | 'notifications' | 'cctv' | 'advanced'>(() => (
+    requestedTab === 'notifications' || requestedTab === 'farm' || requestedTab === 'cctv' || requestedTab === 'advanced'
+      ? requestedTab
+      : 'account'
+  ));
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(location.search).get('tab');
+    if (tabParam === 'account' || tabParam === 'farm' || tabParam === 'notifications' || tabParam === 'cctv' || tabParam === 'advanced') {
+      setSettingsTab(tabParam);
+    }
+  }, [location.search]);
   const [ownerName, setOwnerName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [farmLocation, setFarmLocation] = useState('');
@@ -178,7 +202,7 @@ export function SettingsPage() {
         if (error) throw error;
       }
       // Update owner profile & public privacy settings
-      await supabase.auth.updateUser({
+      const { error: authError } = await supabase.auth.updateUser({
         data: {
           full_name: ownerName,
           phone: contactNumber,
@@ -190,8 +214,19 @@ export function SettingsPage() {
         },
       });
 
-      if (profile?.id) {
-        await supabase.from('profiles').update({ full_name: ownerName }).eq('id', profile.id);
+      const { error: profileError } = profile?.id
+        ? await supabase.from('profiles').update({ full_name: ownerName }).eq('id', profile.id)
+        : { error: null };
+
+      if (authError || profileError) {
+        // Settings were saved, but the public profile details were not.
+        // Surface the real problem instead of falsely claiming everything succeeded.
+        toast(
+          authError?.message || profileError?.message || 'Hindi na-save ang profile. Subukan muli.',
+          'danger',
+        );
+        farmData.refresh();
+        return;
       }
 
       toast('Matagumpay na na-save ang mga setting at profile.', 'success');
@@ -213,18 +248,64 @@ export function SettingsPage() {
     </FormField>
   );
 
+  const activeAnimals = farmData.animals.filter((a) => !a.archived && a.status !== 'Sold' && a.status !== 'Deceased');
+  const displayName = (ownerName || profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Magsasaka').trim();
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part: string) => part[0]?.toUpperCase() || '')
+    .join('') || 'AF';
+
   return (
-    <div style={{ maxWidth: 960, margin: '0 auto', width: '100%' }}>
-      <div style={{ marginBottom: 12 }}>
-        <h1 style={{ fontSize: 21, fontWeight: 800 }}>Mga Setting</h1>
+    <div className="settings-page-wrap" style={{ maxWidth: 960, margin: '0 auto', width: '100%' }}>
+      <div style={{ marginBottom: 14 }}>
+        <h1 style={{ fontSize: 21, fontWeight: 800 }}>Profile ng Magsasaka at Setting</h1>
         <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 2 }}>
-          Isaayos ang iyong profile at mga kagustuhan sa bukid.
+          Isaayos ang iyong personal na profile, detalye ng bukid, at seguridad ng account.
         </p>
       </div>
 
-      <div className="breeding-main-tabs" role="tablist" aria-label="Mga seksyon ng setting" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
+      {/* ── Farmer Profile Summary Hero Card ── */}
+      <Card variant="glass" padding="md" style={{ marginBottom: 14 }}>
+        <div className="farmer-profile-hero">
+          <div className="farmer-profile-avatar" aria-hidden="true">
+            {initials}
+          </div>
+          <div className="farmer-profile-meta">
+            <div className="farmer-profile-name-row">
+              <h2 className="farmer-profile-name">{displayName}</h2>
+              <span className="farmer-profile-role-badge">
+                {getRoleLabel(profile?.role ?? null)}
+              </span>
+            </div>
+            <div className="farmer-profile-sub">
+              <span><Building2 size={13} /> {form.farm_name || 'AlpasFarm'}</span>
+              {user?.email && <span><Mail size={13} /> {user.email}</span>}
+              {contactNumber && <span><Phone size={13} /> {contactNumber}</span>}
+              {farmLocation && <span><MapPin size={13} /> {farmLocation}</span>}
+            </div>
+          </div>
+          <div className="farmer-profile-stats">
+            <div className="farmer-profile-stat">
+              <strong>{activeAnimals.length}</strong>
+              <span>Alaga</span>
+            </div>
+            <div className="farmer-profile-stat">
+              <strong>{activeAnimals.filter((a) => a.species === 'Goat').length}</strong>
+              <span>Kambing</span>
+            </div>
+            <div className="farmer-profile-stat">
+              <strong>{activeAnimals.filter((a) => a.species === 'Sheep').length}</strong>
+              <span>Tupa</span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <div className="breeding-main-tabs settings-tabs-strip" role="tablist" aria-label="Mga seksyon ng profile at setting" style={{ marginBottom: 14 }}>
         <button type="button" role="tab" aria-selected={settingsTab === 'account'} className={`breeding-main-tab ${settingsTab === 'account' ? 'active' : ''}`} onClick={() => setSettingsTab('account')}>
-          Account
+          Profile &amp; Account
         </button>
         <button type="button" role="tab" aria-selected={settingsTab === 'farm'} className={`breeding-main-tab ${settingsTab === 'farm' ? 'active' : ''}`} onClick={() => setSettingsTab('farm')}>
           Bukid &amp; QR
@@ -245,14 +326,73 @@ export function SettingsPage() {
       {/* ── Profile Section ── */}
       {settingsTab === 'account' && (
       <Card variant="glass" padding="md" style={{ marginBottom: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 8 }}>
           <User size={16} color="var(--color-primary, #238B45)" />
-          Account
+          Personal na Impormasyon
+        </div>
+        <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 12, margin: '0 0 14px' }}>
+          I-update ang iyong pangalan, numero ng telepono, at pangalan ng bukid.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 14 }}>
+          <FormField label="Pangalan ng Magsasaka / May-ari">
+            <Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} placeholder="Juan Dela Cruz" />
+          </FormField>
+          <FormField label="Pangalan ng Bukid">
+            <Input value={form.farm_name} onChange={(e) => setForm({ ...form, farm_name: e.target.value })} placeholder="AlpasFarm" />
+          </FormField>
+          <FormField label="Numero ng Telepono">
+            <Input value={contactNumber} onChange={(e) => setContactNumber(e.target.value)} placeholder="0917 123 4567" />
+          </FormField>
+          <FormField label="Lokasyon ng Bukid">
+            <Input value={farmLocation} onChange={(e) => setFarmLocation(e.target.value)} placeholder="Bongabong, Oriental Mindoro" />
+          </FormField>
         </div>
 
-        <div style={{ marginBottom: 18 }}>
-          <div style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 12 }}>Naka-sign in bilang</div>
-          <div style={{ fontWeight: 700, fontSize: 14, marginTop: 3 }}>{user?.email}</div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
+          <Button variant="primary" size="sm" onClick={handleSave} loading={saving} leftIcon={<Save size={14} />}>
+            I-save ang Profile
+          </Button>
+        </div>
+
+        {/* Theme Switcher */}
+        <div style={{ borderTop: '1px solid var(--border-light, rgba(255,255,255,0.08))', paddingTop: 18, marginBottom: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>Tema ng Interface</div>
+              <div style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 12, marginTop: 2 }}>
+                Pumili sa maliwanag o madilim na hitsura ng buong sistema.
+              </div>
+            </div>
+            <div style={{ display: 'inline-flex', gap: 6, padding: 4, borderRadius: 12, background: 'var(--neu-surface-soft, var(--surface-muted))', border: '1px solid var(--alpafarm-border)' }}>
+              <button
+                type="button"
+                onClick={() => setTheme('light')}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
+                  background: theme === 'light' ? 'var(--alpafarm-active-nav, linear-gradient(135deg, #2A9648, #156B31))' : 'transparent',
+                  color: theme === 'light' ? '#FFFFFF' : 'var(--alpafarm-text-secondary)',
+                  boxShadow: theme === 'light' ? 'var(--neu-shadow-green)' : 'none',
+                }}
+              >
+                <Sun size={14} />
+                Maliwanag
+              </button>
+              <button
+                type="button"
+                onClick={() => setTheme('dark')}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 12.5, fontWeight: 700,
+                  background: theme === 'dark' ? 'var(--alpafarm-active-nav, linear-gradient(135deg, #20B86A, #158A50))' : 'transparent',
+                  color: theme === 'dark' ? '#FFFFFF' : 'var(--alpafarm-text-secondary)',
+                  boxShadow: theme === 'dark' ? 'var(--neu-shadow-green)' : 'none',
+                }}
+              >
+                <Moon size={14} />
+                Madilim
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Change Password */}
@@ -266,7 +406,7 @@ export function SettingsPage() {
               <div style={{ position: 'relative' }}>
                 <Input
                   type={showPw ? 'text' : 'password'}
-                  placeholder="Hindi bababa sa 6 na karakter"
+                  placeholder="Hindi bababa sa 8 karakter"
                   value={pwForm.newPw}
                   onChange={(e) => setPwForm({ ...pwForm, newPw: e.target.value })}
                   style={{ paddingRight: 40 }}
@@ -420,6 +560,7 @@ export function SettingsPage() {
               <label htmlFor="cameraGateEntryFlowSelect" style={{ fontSize: 13, fontWeight: 700 }}>Entry Direction (Direksyon ng Pasok)</label>
               <select
                 id="cameraGateEntryFlowSelect"
+                className="form-select"
                 aria-label="Piliin ang direksyon ng pumasok"
                 value={cameraGateEntryFlow}
                 disabled={!cameraGateSettingsReady || !cameraGateSettingsAvailable || savingCameraGateSettings}
@@ -429,11 +570,11 @@ export function SettingsPage() {
                 }}
                 style={{
                   minHeight: 42,
-                  padding: '0 12px',
-                  border: '1px solid var(--glass-border, #d6e2d9)',
-                  borderRadius: 10,
-                  background: 'var(--alpafarm-surface-soft, #f3f8f4)',
-                  color: 'var(--color-text-primary, #174B2A)',
+                  padding: '0 36px 0 12px',
+                  border: '1px solid var(--input-border, #d6e2d9)',
+                  borderRadius: 12,
+                  backgroundColor: 'var(--input-bg, #f3f8f4)',
+                  color: 'var(--alpafarm-text, #174B2A)',
                   fontSize: 14,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -474,9 +615,12 @@ export function SettingsPage() {
         </Card>
       )}
 
-      {/* ── MGA KAGUSTUHAN SA NOTIFICATION (IN-APP, SMS, EMAIL) ── */}
+      {/* ── MGA KAGUSTUHAN SA NOTIFICATION (IN-APP, SMS, EMAIL) & EMAIL HISTORY ── */}
       {settingsTab === 'notifications' && (
-        <NotificationPreferencesCard contactPhone={contactNumber} />
+        <>
+          <NotificationPreferencesCard contactPhone={contactNumber} />
+          <EmailNotificationHistoryCard />
+        </>
       )}
 
       {settingsTab === 'advanced' && (

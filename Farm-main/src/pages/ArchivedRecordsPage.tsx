@@ -64,33 +64,40 @@ export function ArchivedRecordsPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [grouped, salesResult] = await Promise.all([
-        Promise.all(ARCHIVE_TABLES.map(async (definition) => {
-        let query = (supabase.from(definition.table as any) as any)
-          .select('*')
-          .not('archived_at', 'is', null)
-          .order('archived_at', { ascending: false });
-        if (!isSuperAdmin) query = query.eq('user_id', user.id);
-        const { data, error } = await query;
-        if (error) throw error;
-        return (data ?? []).map((row: Record<string, unknown>) => ({
-          id: String(row.id),
-          user_id: String(row.user_id),
-          table: definition.table,
-          label: definition.label,
-          name: recordName(row),
-          archived_at: String(row.archived_at),
-          archived_by: typeof row.archived_by === 'string' ? row.archived_by : null,
-          archive_reason: typeof row.archive_reason === 'string' ? row.archive_reason : null,
-        } satisfies ArchivedRecord));
-        })),
-        (() => {
-          let salesQuery = supabase.from('animal_sales').select('animal_id');
-          if (!isSuperAdmin) salesQuery = salesQuery.eq('user_id', user.id);
-          return salesQuery;
-        })(),
-      ]);
-      if (salesResult.error) throw salesResult.error;
+      const tableResults = await Promise.all(
+        ARCHIVE_TABLES.map(async (definition) => {
+          let query = (supabase.from(definition.table as any) as any)
+            .select('*')
+            .not('archived_at', 'is', null)
+            .order('archived_at', { ascending: false });
+          if (!isSuperAdmin) query = query.eq('user_id', user.id);
+          const { data, error } = await query;
+          if (error) {
+            console.warn(`Could not load archived records from ${definition.table}:`, error.message);
+            return { ok: false, rows: [] as ArchivedRecord[] };
+          }
+          return {
+            ok: true,
+            rows: (data ?? []).map((row: Record<string, unknown>) => ({
+              id: String(row.id),
+              user_id: String(row.user_id),
+              table: definition.table,
+              label: definition.label,
+              name: recordName(row),
+              archived_at: String(row.archived_at),
+              archived_by: typeof row.archived_by === 'string' ? row.archived_by : null,
+              archive_reason: typeof row.archive_reason === 'string' ? row.archive_reason : null,
+            } satisfies ArchivedRecord)),
+          };
+        })
+      );
+      let salesQuery = supabase.from('animal_sales').select('animal_id');
+      if (!isSuperAdmin) salesQuery = salesQuery.eq('user_id', user.id);
+      const salesResult = await salesQuery;
+      if (!tableResults.some((result) => result.ok)) {
+        throw new Error('All archived record table queries failed.');
+      }
+      const grouped = tableResults.map((result) => result.rows);
       const soldIds = new Set((salesResult.data ?? []).map((sale) => sale.animal_id));
       setRecords(grouped.flat().filter((record) => record.table !== 'animals' || !soldIds.has(record.id)).sort((a, b) => b.archived_at.localeCompare(a.archived_at)));
     } catch (error) {
@@ -192,7 +199,7 @@ export function ArchivedRecordsPage() {
               </tr>)}</tbody>
             </table>
           </div>
-          <div className="archive-cards-mobile" style={{ maxHeight: 'calc(100dvh - 340px)', overflowY: 'auto', paddingRight: 4 }}>
+          <div className="archive-cards-mobile" style={{ padding: '12px' }}>
             {filtered.map((record) => (
               <article className="archive-mobile-card" key={`${record.table}-${record.id}`}>
                 <div className="archive-mobile-card-heading">

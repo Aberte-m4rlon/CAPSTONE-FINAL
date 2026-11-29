@@ -91,14 +91,37 @@ export function AppHeader({
   const { darkMode, toggleTheme } = useTheme();
 
   // ── Search logic ──────────────────────────────────────────────────────────
+  const isAdmin = role === 'super_admin' || role === 'system_admin';
+  const profileSettingsRoute = isAdmin ? '/admin/settings' : '/settings';
+
   useEffect(() => {
-    if (!searchQuery.trim() || (searchQuery.trim().length < 2 && !/^\d+$/.test(searchQuery.trim()))) {
+    if (!searchQuery.trim() || (!isAdmin && searchQuery.trim().length < 2 && !/^\d+$/.test(searchQuery.trim()))) {
       setSearchResults([]);
       setSearchOpen(false);
       return;
     }
     const q = searchQuery.toLowerCase();
     const results: SearchResult[] = [];
+
+    if (isAdmin) {
+      const adminQuickTargets: Array<{ keywords: string; type: string; label: string; sub: string; link: string }> = [
+        { keywords: 'dashboard overview buod admin stats kpi chart', type: 'Admin Workspace', label: 'Admin Dashboard', sub: 'Kabuuang estadistika ng sistema at buwanang trend', link: '/admin' },
+        { keywords: 'user users miyembro bukid farm role account randy email', type: 'Admin Workspace', label: 'Mga User at Bukid', sub: 'Tingnan ang lahat ng rehistradong user at farm data', link: `/admin/users?q=${encodeURIComponent(searchQuery.trim())}` },
+        { keywords: 'data datos table database weight timbang health scan screening gamot treatment bakuna vaccine inventory camera gate logs activity', type: 'Admin Workspace', label: 'Datos ng Sistema', sub: 'Bilang ng records sa lahat ng database tables at logs', link: `/admin/data?q=${encodeURIComponent(searchQuery.trim())}` },
+        { keywords: 'system server security kalusugan status roles hierarchy audit', type: 'Admin Workspace', label: 'Sistema at Seguridad', sub: 'Kalusugan ng server, database, at papel ng bawat role', link: '/admin/system' },
+        { keywords: 'setting settings profile password theme dark light mode account', type: 'Admin Workspace', label: 'Account at Setting', sub: 'Pamahalaan ang password, pangalan, at tema ng admin', link: '/admin/settings' },
+      ];
+      adminQuickTargets
+        .filter((item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) || item.keywords.includes(q))
+        .forEach((item) => results.push({ type: item.type, label: item.label, sub: item.sub, link: item.link }));
+      if (results.length === 0) {
+        results.push({ type: 'Admin Search', label: `Hanapin "${searchQuery.trim()}" sa Mga User`, sub: 'Buksan ang user & farm filter', link: `/admin/users?q=${encodeURIComponent(searchQuery.trim())}` });
+        results.push({ type: 'Admin Search', label: `Hanapin "${searchQuery.trim()}" sa Datos at Logs`, sub: 'Buksan ang system data & activity logs', link: `/admin/data?q=${encodeURIComponent(searchQuery.trim())}` });
+      }
+      setSearchResults(results);
+      setSearchOpen(results.length > 0);
+      return;
+    }
 
     const activeAnimals = animals.filter(isAnimalActive);
     const exactNumberMatches = /^\d+$/.test(q)
@@ -160,7 +183,7 @@ export function AppHeader({
 
     setSearchResults(results);
     setSearchOpen(results.length > 0);
-  }, [searchQuery, animals, inventory, vaccinations, breedingRecords]);
+  }, [searchQuery, animals, inventory, vaccinations, breedingRecords, isAdmin]);
 
   // ── Close dropdowns on outside tap/click or Escape ────────────────────────
   useEffect(() => {
@@ -284,7 +307,7 @@ export function AppHeader({
           {/* Mobile Header Branding: Official ALPASFARM Logo */}
           <div
             className="topbar-mobile-brand"
-            onClick={() => navigate(role === 'super_admin' ? '/super-admin' : '/dashboard')}
+            onClick={() => navigate(isAdmin ? '/admin' : '/dashboard')}
             role="button"
             tabIndex={0}
             aria-label="AlpasFarm Home"
@@ -306,7 +329,7 @@ export function AppHeader({
             <input
               type="text"
               className="search-input"
-              placeholder="Maghanap ng alaga, tag ID, gamit, o record..."
+              placeholder={isAdmin ? 'Maghanap ng user, bukid, o module ng sistema...' : 'Maghanap ng alaga, tag ID, gamit, o record...'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
@@ -331,10 +354,10 @@ export function AppHeader({
           {renderSearchDropdown()}
         </div>
 
-        {/* ── 4. Actions Section: Notifications | Profile Pill ── */}
+        {/* ── 4. Actions Section: Notifications (Farm only) | Profile Pill ── */}
         <div className="actions-section topbar-right">
-        {/* Notifications Dropdown */}
-        <div ref={notifRef} style={{ position: 'relative' }}>
+        {/* Notifications Dropdown (Farm Manager workspace only) */}
+        {!isAdmin && <div ref={notifRef} style={{ position: 'relative' }}>
           <button
             type="button"
             className="topbar-icon-btn notif-bell-btn"
@@ -364,12 +387,12 @@ export function AppHeader({
                   {unreadCount > 0 && (
                     <button
                       type="button"
-                      className="btn-ghost btn-sm"
+                      className="alpas-btn alpas-btn-secondary alpas-btn-sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         void markAllAsRead();
                       }}
-                      style={{ fontSize: 11, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4, borderRadius: 8 }}
+                      style={{ fontSize: 11, padding: '5px 10px', minHeight: 28, display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999 }}
                     >
                       <CheckCircle2 size={13} />
                       Nabasa lahat
@@ -378,21 +401,21 @@ export function AppHeader({
                   {notifications.length > 0 && (
                     <button
                       type="button"
-                      className="btn-ghost btn-sm"
+                      className="alpas-btn alpas-btn-secondary alpas-btn-sm"
                       onClick={(e) => {
                         e.stopPropagation();
                         void clearAll();
                       }}
-                      style={{ fontSize: 11, padding: '4px 8px', display: 'flex', alignItems: 'center', gap: 4, borderRadius: 8, color: '#dc2626' }}
+                      style={{ fontSize: 11, padding: '5px 10px', minHeight: 28, display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, color: 'var(--alpafarm-danger, #dc2626)' }}
                     >
                       Burahin
                     </button>
                   )}
                 </div>
               </div>
-              <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+              <div style={{ maxHeight: 360, overflowY: 'auto', padding: '4px 6px' }}>
                 {notifications.length === 0 && (
-                  <div className="search-empty" style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--color-text-secondary)', fontSize: 13 }}>
+                  <div className="search-empty" style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--alpafarm-text-secondary)', fontSize: 13 }}>
                     Wala pang paalala.
                   </div>
                 )}
@@ -407,12 +430,15 @@ export function AppHeader({
                       style={{
                         flexDirection: 'column',
                         alignItems: 'flex-start',
-                        gap: 3,
-                        padding: '10px 14px',
+                        gap: 4,
+                        padding: '10px 12px',
+                        margin: '4px 2px',
+                        borderRadius: 14,
                         cursor: 'pointer',
-                        borderBottom: '1px solid var(--border-light, rgba(0,0,0,0.05))',
-                        background: isUnread ? 'rgba(67, 160, 71, 0.08)' : 'transparent',
-                        transition: 'background 0.15s ease',
+                        border: isUnread ? '1px solid rgba(32, 184, 106, 0.25)' : '1px solid var(--neu-border-subtle)',
+                        background: isUnread ? 'var(--alpafarm-success-soft, rgba(67, 160, 71, 0.08))' : 'var(--neu-surface-soft)',
+                        boxShadow: isUnread ? 'var(--neu-shadow-xs)' : 'none',
+                        transition: 'background 0.15s ease, transform 0.15s ease',
                       }}
                       onClick={() => {
                         handleNotificationClick(n, navigate);
@@ -448,11 +474,11 @@ export function AppHeader({
                             }}
                             style={{
                               marginLeft: 'auto',
-                              background: 'rgba(35, 139, 69, 0.12)',
-                              color: '#15803d',
-                              border: 'none',
-                              borderRadius: 6,
-                              padding: '2px 6px',
+                              background: 'var(--alpafarm-success-soft, rgba(35, 139, 69, 0.14))',
+                              color: 'var(--alpafarm-primary-strong, #15803d)',
+                              border: '1px solid rgba(32, 184, 106, 0.25)',
+                              borderRadius: 8,
+                              padding: '2px 7px',
                               fontSize: 10,
                               fontWeight: 700,
                               cursor: 'pointer',
@@ -471,23 +497,24 @@ export function AppHeader({
                           }}
                           style={{
                             marginLeft: isUnread ? 4 : 'auto',
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'var(--color-text-secondary, #64748b)',
-                            padding: 2,
+                            background: 'var(--neu-surface-raised)',
+                            border: '1px solid var(--neu-border-light)',
+                            borderRadius: 7,
+                            color: 'var(--alpafarm-text-secondary, #64748b)',
+                            padding: 3,
                             display: 'inline-flex',
                             alignItems: 'center',
                             cursor: 'pointer',
                           }}
                         >
-                          <X size={13} />
+                          <X size={12} />
                         </button>
                       </div>
                       <span
                         style={{
                           fontWeight: isUnread ? 700 : 500,
                           fontSize: 12.5,
-                          color: 'var(--color-text-primary, #0f172a)',
+                          color: 'var(--alpafarm-text, #0f172a)',
                           lineHeight: 1.3,
                         }}
                       >
@@ -534,9 +561,9 @@ export function AppHeader({
               </button>
             </div>
           )}
-        </div>
+        </div>}
 
-        <span className="topbar-divider" aria-hidden="true" />
+        {!isAdmin && <span className="topbar-divider" aria-hidden="true" />}
 
         {/* User Profile Menu */}
         <div className="profile-menu" ref={profileRef}>
@@ -566,13 +593,13 @@ export function AppHeader({
             <div className="profile-dropdown">
               <div className="pd-header">
                 <p>{user?.user_metadata?.full_name || user?.email || 'User'}</p>
-                <span>{role ? role.replace('_', ' ').toUpperCase() : 'FARM USER'}</span>
+                <span>{isAdmin ? 'ADMIN' : role ? role.replace('_', ' ').toUpperCase() : 'FARM USER'}</span>
               </div>
               <button
                 type="button"
                 className="pd-item"
                 onClick={() => {
-                  navigate('/settings');
+                  navigate(profileSettingsRoute);
                   setProfileOpen(false);
                 }}
               >
@@ -593,7 +620,7 @@ export function AppHeader({
                 type="button"
                 className="pd-item"
                 onClick={() => {
-                  navigate('/settings');
+                  navigate(profileSettingsRoute);
                   setProfileOpen(false);
                 }}
               >
@@ -618,7 +645,7 @@ export function AppHeader({
         <input
           type="text"
           className="search-input"
-          placeholder="Maghanap ng alaga, tag ID, gamit, o record..."
+          placeholder={isAdmin ? 'Maghanap ng user, bukid, o module ng sistema...' : 'Maghanap ng alaga, tag ID, gamit, o record...'}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onFocus={() => searchResults.length > 0 && setSearchOpen(true)}

@@ -27,17 +27,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   let userId: string | null = null;
   let userRole: string = 'farm_manager';
+  let supabase = supabaseUrl && anonKey
+    ? createClient(supabaseUrl, anonKey, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+    : null;
 
   const jwtPayload = verifyJwtToken(token);
   if (jwtPayload?.sub) {
     userId = jwtPayload.sub;
     userRole = jwtPayload.role || 'farm_manager';
-  } else if (supabaseUrl && anonKey) {
+  } else if (supabase) {
     try {
-      const supabase = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
       const { data: authData } = await supabase.auth.getUser(token);
       if (authData?.user) {
         userId = authData.user.id;
@@ -47,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     } catch {}
   }
 
-  if (!userId) {
+  if (!userId || !supabase) {
     respondError(res, 401, 'Session expired or invalid token.');
     return;
   }
@@ -68,7 +70,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           .limit(100);
 
         if (!isAdmin) {
-          query = query.eq('user_id', authData.user.id);
+          query = query.eq('user_id', userId);
         }
 
         if (req.query.species) {
@@ -123,7 +125,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       // Action 1: Ingest training sample from a scan
       if (action === 'ingest_sample') {
         const samplePayload = {
-          user_id: authData.user.id,
+          user_id: userId,
           source_screening_id: body.sourceScreeningId || null,
           animal_id: body.animalId || null,
           species: body.species === 'sheep' ? 'sheep' : 'goat',
@@ -174,7 +176,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           if (body.isVetConfirmed) updatePayload.annotation_status = 'vet_confirmed';
         }
         if (body.status === 'approved' || body.status === 'vet_confirmed') {
-          updatePayload.reviewed_by = authData.user.id;
+          updatePayload.reviewed_by = userId;
           updatePayload.reviewed_at = new Date().toISOString();
         }
 
@@ -234,7 +236,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
             test_count: testCount,
             class_distribution: classDist,
             status: 'ready_for_training',
-            created_by: authData.user.id,
+            created_by: userId,
           })
           .select('*')
           .single();
@@ -309,7 +311,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           .from('vet_model_evaluations')
           .update({
             status: newStatus,
-            approved_by: authData.user.id,
+            approved_by: userId,
             approved_at: new Date().toISOString(),
           })
           .eq('id', evaluationId)

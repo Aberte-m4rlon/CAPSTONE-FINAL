@@ -5,7 +5,9 @@ services:
       dockerfile: deploy/hostinger/Dockerfile.web
       args:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_AUTH_URL: ${VITE_SUPABASE_AUTH_URL:-}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+        VITE_APP_URL: https://${ALPAS_DOMAIN:?Set ALPAS_DOMAIN to your public domain}
         VITE_DB_BACKEND: ${VITE_DB_BACKEND:-supabase}
     restart: unless-stopped
     depends_on:
@@ -27,6 +29,11 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-alpasfarm}
       JWT_SECRET: ${JWT_SECRET:-alpasfarm_jwt_secret_2026}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      GOOGLE_AUTH_COOKIE_SECRET: ${GOOGLE_AUTH_COOKIE_SECRET:-}
+      APP_URL: https://${ALPAS_DOMAIN:?Set ALPAS_DOMAIN to your public domain}
       SUPABASE_URL: ${VITE_SUPABASE_URL:-}
       SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}

@@ -1,4 +1,19 @@
 import type { BreedingStatus } from '../types';
+import {
+  manilaTodayIso,
+  needsBreedingDueSync,
+  type ActiveBreedingAlertRow,
+  type DueBreedingCandidate,
+  type UnreadDueNotificationRow,
+} from '../../api/_lib/breedingSyncCheck';
+
+export {
+  manilaTodayIso,
+  needsBreedingDueSync,
+  type ActiveBreedingAlertRow,
+  type DueBreedingCandidate,
+  type UnreadDueNotificationRow,
+};
 
 export function localDateKey(date: Date = new Date()): string {
   const year = date.getFullYear();

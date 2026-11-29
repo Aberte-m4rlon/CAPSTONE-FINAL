@@ -1,5 +1,5 @@
 # ALPASFARM YOLO Pose Dataset Configuration
-path: C:/Users/ACER/Downloads/project-bolt-sb1-wgbqecdo/final capstone proj/ALPASFARM-Goat-Pose
+path: .
 train: images/train
 val: images/val
 test: images/test

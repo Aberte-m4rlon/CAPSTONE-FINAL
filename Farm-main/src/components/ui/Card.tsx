@@ -34,23 +34,21 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
       switch (variant) {
         case 'elevated':
           return {
-            background: 'var(--color-surface-elevated, #FFFFFF)',
-            border: '1px solid var(--color-border, rgba(226, 232, 240, 0.95))',
-            boxShadow: 'var(--shadow-elevated, 0 12px 36px rgba(15, 23, 42, 0.08))',
+            background: 'var(--neu-surface-raised, var(--color-surface-elevated, #FFFFFF))',
+            border: '1px solid var(--neu-border-light, rgba(226, 232, 240, 0.95))',
+            boxShadow: 'var(--neu-shadow-raised, 0 12px 36px rgba(15, 23, 42, 0.08))',
           };
         case 'glass':
           return {
-            background: 'var(--glass-surface, rgba(255, 255, 255, 0.90))',
-            border: '1px solid var(--glass-border, rgba(226, 232, 240, 0.95))',
-            backdropFilter: 'var(--glass-blur, blur(20px))',
-            WebkitBackdropFilter: 'var(--glass-blur, blur(20px))',
-            boxShadow: 'var(--shadow-card, 0 6px 24px rgba(15, 23, 42, 0.06))',
+            background: 'var(--neu-surface, var(--glass-surface, rgba(255, 255, 255, 0.90)))',
+            border: '1px solid var(--neu-border-light, rgba(226, 232, 240, 0.95))',
+            boxShadow: 'var(--neu-shadow-card, 0 6px 24px rgba(15, 23, 42, 0.06))',
           };
         case 'interactive':
           return {
-            background: 'var(--color-surface, #FFFFFF)',
-            border: '1px solid var(--color-border, rgba(226, 232, 240, 0.95))',
-            boxShadow: 'var(--shadow-card, 0 6px 24px rgba(15, 23, 42, 0.06))',
+            background: 'var(--neu-surface, var(--color-surface, #FFFFFF))',
+            border: '1px solid var(--neu-border-light, rgba(226, 232, 240, 0.95))',
+            boxShadow: 'var(--neu-shadow-card, 0 6px 24px rgba(15, 23, 42, 0.06))',
             cursor: 'pointer',
           };
         case 'danger':

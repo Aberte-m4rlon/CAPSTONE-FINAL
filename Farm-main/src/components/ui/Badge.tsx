@@ -26,33 +26,33 @@ export function Badge({
       case 'success':
       case 'info':
         return {
-          bg: '#EAF6ED',
-          text: '#176B35',
-          border: 'rgba(35, 139, 69, 0.25)',
-          dotColor: '#238B45',
+          bg: 'var(--alpafarm-success-soft, #EAF6ED)',
+          text: 'var(--alpafarm-primary-strong, #176B35)',
+          border: 'rgba(32, 184, 106, 0.28)',
+          dotColor: 'var(--alpafarm-primary, #238B45)',
         };
       case 'warning':
         return {
-          bg: 'rgba(245, 158, 11, 0.12)',
-          text: '#D97706',
-          border: 'rgba(245, 158, 11, 0.28)',
-          dotColor: '#F59E0B',
+          bg: 'var(--alpafarm-warning-soft, rgba(245, 158, 11, 0.12))',
+          text: 'var(--alpafarm-warning, #D97706)',
+          border: 'rgba(245, 158, 11, 0.30)',
+          dotColor: 'var(--alpafarm-warning, #F59E0B)',
         };
       case 'danger':
         return {
-          bg: 'rgba(239, 68, 68, 0.12)',
-          text: '#DC2626',
-          border: 'rgba(239, 68, 68, 0.28)',
-          dotColor: '#EF4444',
+          bg: 'var(--alpafarm-danger-soft, rgba(239, 68, 68, 0.12))',
+          text: 'var(--alpafarm-danger, #DC2626)',
+          border: 'rgba(239, 68, 68, 0.30)',
+          dotColor: 'var(--alpafarm-danger, #EF4444)',
         };
       case 'default':
       case 'neutral':
       default:
         return {
-          bg: 'rgba(80, 100, 90, 0.08)',
-          text: '#50645A',
-          border: 'rgba(35, 139, 69, 0.15)',
-          dotColor: '#78877F',
+          bg: 'var(--alpafarm-surface-muted, rgba(80, 100, 90, 0.08))',
+          text: 'var(--alpafarm-text-secondary, #50645A)',
+          border: 'var(--alpafarm-border, rgba(35, 139, 69, 0.15))',
+          dotColor: 'var(--alpafarm-text-muted, #78877F)',
         };
     }
   };

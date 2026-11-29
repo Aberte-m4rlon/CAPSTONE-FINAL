@@ -3,6 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { applyApiCors } from '../_lib/cors';
 import { verifyJwtToken } from '../_lib/mysqlAuth';
 import { dbQuery } from '../_lib/mysqlPool';
+import { getSupabaseServiceRole } from '../_lib/supabaseServer';
+import { recordAndSendAutomatedNotification, reportSystemServiceState } from '../_lib/emailNotifications';
 
 export const config = { api: { bodyParser: { sizeLimit: '12mb' } }, maxDuration: 60 };
 
@@ -895,19 +897,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       const requiredConsistent = checkFrames.length >= 2 ? 2 : 1;
       const singleFrameMinConf = checkFrames.length === 1 ? Math.max(confidenceThreshold, 0.7) : confidenceThreshold;
 
+      let goatHits = 0;
+      let sheepHits = 0;
+      let unsupportedHits = 0;
+      let bestGoatConf = 0;
+      let bestSheepConf = 0;
+      let bestUnsupportedConf = 0;
+
       // Prefer Google Gemini Vision API directly instead of local ML server when configured
       if (!geminiApiKey) {
         const [perFrameMl, mlSeq] = await Promise.all([
           Promise.all(checkFrames.map((img) => detectViaLocalMlServer(img, null))),
           selectedFrames.length >= 2 ? analyzeMovementViaMlServer(selectedFrames.slice(0, 3), null) : Promise.resolve(null),
         ]);
-
-        let goatHits = 0;
-        let sheepHits = 0;
-        let unsupportedHits = 0;
-        let bestGoatConf = 0;
-        let bestSheepConf = 0;
-        let bestUnsupportedConf = 0;
 
         for (const boxRes of perFrameMl) {
           if (!boxRes) continue;
@@ -1886,6 +1888,32 @@ Return ONLY valid JSON:
       } catch {}
     }
 
+    const adminClient = getSupabaseServiceRole();
+    if (adminClient && (riskLevel === 'MODERATE RISK' || riskLevel === 'HIGH RISK' || riskLevel === 'EMERGENCY')) {
+      const speciesLabel = detectedSpecies === 'sheep' ? 'Tupa' : 'Kambing';
+      const isCrit = riskLevel === 'EMERGENCY';
+      const animalLabel = animal?.name ? `${animal.name} (${animal.tag_id || animal.id})` : `${speciesLabel} Scan`;
+      void recordAndSendAutomatedNotification(adminClient, {
+        userId,
+        type: 'Health',
+        title: `AI Health Scanner (${riskLevel}): ${animalLabel}`,
+        message: `Resulta ng pagsusuri para sa ${speciesLabel}: ${concern}. ${recommendation}`,
+        priority: isCrit ? 'Critical' : 'Warning',
+        severity: isCrit ? 'critical' : 'warning',
+        link: animal?.id ? `/animals/${animal.id}` : '/health-screening',
+        animalId: animal?.id || null,
+        relatedType: 'health',
+        eventKey: submissionSignature ? `ai-screen:${userId}:${submissionSignature}:${riskLevel}` : null,
+        metadata: {
+          animalTag: animal?.tag_id || null,
+          animalName: animal?.name || null,
+          species: speciesLabel,
+          condition: possibleCondition || concern,
+          recommendedAction: recommendation,
+        },
+      }).catch(() => {});
+    }
+
     const finalPayload: Record<string, unknown> = {
       animal_visible: true,
       species: detectedSpecies,
@@ -1937,9 +1965,29 @@ Return ONLY valid JSON:
       VIDEO_SUBMISSION_CACHE.set(`${userId}:${submissionSignature}`, { timestamp: Date.now(), payload: finalPayload });
     }
 
+    void reportSystemServiceState({
+      serviceKey: 'ai_health_scanner_api',
+      healthy: true,
+      offlineTitle: 'Hindi Available ang AI Health Scanner API',
+      offlineMessage: 'Pansamantalang hindi makasagot ang AI Health Scanner.',
+      recoveryTitle: 'Bumalik na Online ang AI Health Scanner API',
+      recoveryMessage: 'Handa nang gumana muli ang AI Health Scanner para sa kawan.',
+      link: '/health-screening',
+    }).catch(() => {});
+
     res.status(200).json(finalPayload);
   } catch (error) {
     console.error('[health-screen] Request failed:', error instanceof Error ? error.message : 'unknown error');
+    void reportSystemServiceState({
+      serviceKey: 'ai_health_scanner_api',
+      healthy: false,
+      errorDetail: error instanceof Error ? error.message : 'AI Health Scanner API failure',
+      offlineTitle: 'Hindi Available ang AI Health Scanner API',
+      offlineMessage: 'Nakaranas ng kritikal na error ang AI Health Scanner API habang nagsusuri.',
+      recoveryTitle: 'Bumalik na Online ang AI Health Scanner API',
+      recoveryMessage: 'Handa nang gumana muli ang AI Health Scanner para sa kawan.',
+      link: '/health-screening',
+    }).catch(() => {});
     if (error instanceof SyntaxError) { respondError(res, 400, 'Hindi mabasa ang request.'); return; }
     respondError(res, 503, 'Hindi available ang scan sa ngayon. Awtomatikong susubok muli.');
   }

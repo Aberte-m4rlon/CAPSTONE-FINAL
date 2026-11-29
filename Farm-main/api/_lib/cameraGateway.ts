@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { randomUUID } from 'node:crypto';
 import { getSupabaseServer, getSupabaseServiceRole } from './supabaseServer';
+import { recordAndSendAutomatedNotification, reportSystemServiceState } from './emailNotifications';
 
 export const CAMERA_FRAME_MAX_BYTES = 1_200_000;
 export const CAMERA_FRAME_MAX_AGE_MS = 5_000;
@@ -406,11 +407,11 @@ export async function persistCameraCountingCrossingsWithStatus(
   }
 
   const resolvedSessionId = state.activeSession?.id;
-  let currentSettings: { gate_line_y?: number; revision?: number } | null = null;
+  let currentSettings: { gate_line_y?: number; entry_flow?: string; revision?: number } | null = null;
   try {
     const { data: settingsData } = await client
       .from('camera_gate_settings')
-      .select('gate_line_y, revision')
+      .select('gate_line_y, entry_flow, revision')
       .eq('user_id', effectiveUserId)
       .maybeSingle();
     currentSettings = settingsData;
@@ -601,15 +602,19 @@ export async function persistCameraCountingCrossingsWithStatus(
           notes: 'Awtomatikong natapos: Lahat ng inaasahang hayop ay ligtas na nakapasok sa kulungan.',
         }).eq('id', session.id);
 
-        void client.from('notifications').insert({
-          user_id: effectiveUserId,
-          type: 'Camera Counting',
+        void recordAndSendAutomatedNotification(client, {
+          userId: effectiveUserId,
+          type: 'Livestock Monitoring',
           title: 'Kumpleto na ang mga hayop sa kulungan!',
-          description: `Lahat ng ${session.required_total} hayop (${session.goat_entries_total} kambing, ${session.sheep_entries_total} tupa) ay ligtas nang nakapasok.`,
-          priority: 'Info',
+          message: `Lahat ng ${session.required_total} hayop (${session.entered_goats} kambing, ${session.entered_sheep} tupa) ay ligtas nang nakapasok.`,
+          priority: 'Normal',
+          severity: 'info',
           link: '/livestock-monitoring',
-          event_key: `camera-count-complete:${session.id}`,
-        });
+          relatedType: 'monitoring',
+          relatedId: session.id,
+          eventKey: `camera-count-complete:${session.id}`,
+          metadata: { recommendedAction: 'Nakumpleto na ang bilang ng monitoring session ngayong gabi.' },
+        }).catch(() => {});
       } else {
         state.activeSession = session.status === 'ONGOING' ? session : null;
       }
@@ -680,6 +685,16 @@ export async function persistCameraGatewayHeartbeat(userId?: string): Promise<vo
   if (!client) return;
   try {
     await client.rpc('record_camera_gateway_heartbeat', { p_user_id: userId });
+    void reportSystemServiceState({
+      serviceKey: 'cctv_camera_feed',
+      userId,
+      healthy: true,
+      offlineTitle: 'Offline ang CCTV Camera',
+      offlineMessage: 'Walang natanggap na live frame mula sa CCTV camera.',
+      recoveryTitle: 'Bumalik Online ang CCTV Camera',
+      recoveryMessage: 'Nakakatanggap na muli ng live frame ang AlpasFarm gate camera.',
+      link: '/livestock-monitoring',
+    }).catch(() => {});
   } catch {
     // Non-critical in dev
   }
@@ -694,6 +709,16 @@ export async function persistCameraServiceHeartbeat(userId?: string): Promise<vo
   if (!client) return;
   try {
     await client.rpc('record_camera_service_heartbeat', { p_user_id: userId });
+    void reportSystemServiceState({
+      serviceKey: 'camera_gateway_service',
+      userId,
+      healthy: true,
+      offlineTitle: 'Nadiskonekta ang Camera Gateway',
+      offlineMessage: 'Huminto ang koneksyon ng Camera Gateway.',
+      recoveryTitle: 'Nakakonekta Muli ang Camera Gateway',
+      recoveryMessage: 'Bumalik na sa normal ang koneksyon ng Camera Gateway.',
+      link: '/livestock-monitoring',
+    }).catch(() => {});
   } catch {
     // Non-critical in dev
   }
@@ -747,17 +772,18 @@ export async function loadCameraGatewayLastSeenAt(userId?: string): Promise<stri
 export async function saveCameraOfflineNotification(userId: string, lastConnectedAt: string): Promise<void> {
   const client = getSupabaseServiceRole();
   if (!client || !userId) return;
-  if (!client) throw new Error('Camera notification database access is not configured.');
-  const { error } = await client.from('notifications').insert({
-    user_id: userId,
-    type: 'Camera Counting',
+  await recordAndSendAutomatedNotification(client, {
+    userId,
+    type: 'System',
     title: 'Camera offline',
-    description: `Hindi maaabot ang camera. Huling koneksyon: ${new Date(lastConnectedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}.`,
-    priority: 'Warning',
+    message: `Hindi maaabot ang CCTV camera o gateway. Huling koneksyon: ${new Date(lastConnectedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}.`,
+    priority: 'Critical',
+    severity: 'critical',
     link: '/livestock-monitoring',
-    event_key: `camera-offline:${lastConnectedAt}`,
+    relatedType: 'system',
+    eventKey: `camera-offline:${lastConnectedAt}`,
+    metadata: { recommendedAction: 'Suriin ang kuryente, Wi-Fi/LAN, at status ng camera gateway.' },
   });
-  if (error && error.code !== '23505') throw new Error(error.message);
 }
 
 export async function saveCameraGatewayEventAlert(
@@ -768,18 +794,64 @@ export async function saveCameraGatewayEventAlert(
   if (!client) throw new Error('Camera event alert database access is not configured.');
   const minute = Math.floor(Date.now() / 60_000);
   const invalid = kind === 'invalid';
-  const { error } = await client.from('notifications').insert({
-    user_id: userId,
-    type: 'Camera Counting',
-    title: invalid ? 'Invalid camera event ignored' : 'Camera event could not be saved',
-    description: invalid
+  await recordAndSendAutomatedNotification(client, {
+    userId,
+    type: invalid ? 'Livestock Monitoring' : 'System',
+    title: invalid ? 'Invalid camera event ignored' : 'Animal detection service save failure',
+    message: invalid
       ? 'May crossing data na hindi tinanggap dahil hindi ito pasado sa validation.'
-      : 'Hindi makumpirma ang database save. Naka-queue pa ang event sa camera gateway at susubukan muli.',
-    priority: 'Warning',
+      : 'Hindi makumpirma ang database save mula sa camera detection service. Naka-queue pa ang event at susubukan muli.',
+    priority: invalid ? 'Warning' : 'Critical',
+    severity: invalid ? 'warning' : 'critical',
     link: '/livestock-monitoring',
-    event_key: `camera-count-${kind}:${minute}`,
+    relatedType: invalid ? 'monitoring' : 'system',
+    eventKey: `camera-count-${kind}:${minute}`,
+    metadata: {
+      recommendedAction: invalid
+        ? 'Suriin ang linya ng camera at posisyon ng gate detection.'
+        : 'Suriin ang koneksyon sa database at camera gateway logs.',
+    },
   });
-  if (error && error.code !== '23505') throw new Error(error.message);
+}
+
+function isMissingArchivedAtColumnError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { code?: unknown; message?: unknown; details?: unknown; hint?: unknown };
+  const code = typeof record.code === 'string' ? record.code.trim().toUpperCase() : '';
+  const text = `${String(record.message ?? '')} ${String(record.details ?? '')} ${String(record.hint ?? '')}`;
+  return (
+    code === '42703'
+    || code === 'PGRST204'
+    || (/archived_at/i.test(text) && /(?:column|schema cache|could not find|does not exist)/i.test(text))
+  );
+}
+
+const CAMERA_SESSION_ARCHIVE_ACTIONS = ['counting_session_archived', 'counting_session_restored'] as const;
+
+async function loadFallbackArchivedAtBySessionId(
+  client: NonNullable<ReturnType<typeof getSupabaseServiceRole>>,
+  userId: string,
+): Promise<Map<string, string | null>> {
+  const archivedAtById = new Map<string, string | null>();
+  const { data: rows, error } = await client.from('activity_logs')
+    .select('entity_id,action,details,created_at')
+    .eq('farm_user_id', userId)
+    .eq('module', 'Camera')
+    .in('action', [...CAMERA_SESSION_ARCHIVE_ACTIONS])
+    .order('created_at', { ascending: false })
+    .limit(1000);
+  if (error || !Array.isArray(rows)) return archivedAtById;
+
+  for (const row of rows as Array<{ entity_id?: string | null; action?: string | null; details?: Record<string, unknown> | null; created_at?: string | null }>) {
+    if (!row.entity_id || archivedAtById.has(row.entity_id)) continue;
+    if (row.action === 'counting_session_archived') {
+      const explicitAt = typeof row.details?.archived_at === 'string' ? row.details.archived_at : null;
+      archivedAtById.set(row.entity_id, explicitAt || row.created_at || new Date().toISOString());
+    } else {
+      archivedAtById.set(row.entity_id, null);
+    }
+  }
+  return archivedAtById;
 }
 
 export async function loadCameraCountingOverview(
@@ -804,10 +876,11 @@ export async function loadCameraCountingOverview(
       if (Array.isArray(data)) {
         let progress = data as CameraCountingProgress[];
         if (progress.length > 0) {
+          const sessionIds = progress.map((session) => session.id);
           try {
             const { data: anomalyRows } = await client.from('counting_sessions')
               .select('id,occupancy_anomaly_count')
-              .in('id', progress.map((session) => session.id));
+              .in('id', sessionIds);
             const anomalyCounts = new Map(
               (anomalyRows ?? []).map((row) => [row.id as string, row.occupancy_anomaly_count as number]),
             );
@@ -818,19 +891,51 @@ export async function loadCameraCountingOverview(
           } catch {
             // Non-critical
           }
+          try {
+            const { data: archiveRows, error: archiveError } = await client.from('counting_sessions')
+              .select('id,archived_at')
+              .in('id', sessionIds);
+            if (!archiveError && Array.isArray(archiveRows)) {
+              const archivedAtById = new Map(
+                archiveRows.map((row) => [row.id as string, (row.archived_at as string | null | undefined) ?? null]),
+              );
+              progress = progress.map((session) => ({
+                ...session,
+                archived_at: archivedAtById.get(session.id) ?? session.archived_at ?? null,
+              }));
+            } else if (archiveError && isMissingArchivedAtColumnError(archiveError)) {
+              const fallbackArchivedAtById = await loadFallbackArchivedAtBySessionId(client, userId);
+              progress = progress.map((session) => ({
+                ...session,
+                archived_at: fallbackArchivedAtById.get(session.id) ?? session.archived_at ?? null,
+              }));
+            }
+          } catch (archiveErr) {
+            if (isMissingArchivedAtColumnError(archiveErr)) {
+              const fallbackArchivedAtById = await loadFallbackArchivedAtBySessionId(client, userId);
+              progress = progress.map((session) => ({
+                ...session,
+                archived_at: fallbackArchivedAtById.get(session.id) ?? session.archived_at ?? null,
+              }));
+            }
+          }
         }
         const activeSession = progress.find((session) => session.status === 'ONGOING') ?? null;
-        if (activeSession && activeSession.deadline_at && new Date(activeSession.deadline_at).getTime() < Date.now() && activeSession.missing_total > 0) {
+        if (activeSession && activeSession.period_ends_at && new Date(activeSession.period_ends_at).getTime() < Date.now() && activeSession.missing_total > 0) {
           const missingKey = `camera-count-missing:${activeSession.id}`;
-          void client.from('notifications').insert({
-            user_id: userId,
-            type: 'Camera Counting',
+          void recordAndSendAutomatedNotification(client, {
+            userId,
+            type: 'Livestock Monitoring',
             title: 'May kulang pang hayop sa kulungan!',
-            description: `Natapos na ang itinakdang oras ng pagbibilang ngunit may ${activeSession.missing_total} pang hayop na hindi nakakabalik (${activeSession.inside_total}/${activeSession.required_total} ang nakapasok).`,
+            message: `Natapos na ang itinakdang oras ng pagbibilang ngunit may ${activeSession.missing_total} pang hayop na hindi nakakabalik (${activeSession.inside_total}/${activeSession.required_total} ang nakapasok).`,
             priority: 'Critical',
+            severity: 'critical',
             link: '/livestock-monitoring',
-            event_key: missingKey,
-          }).then(() => {}, () => {});
+            relatedType: 'monitoring',
+            relatedId: activeSession.id,
+            eventKey: missingKey,
+            metadata: { recommendedAction: 'Agarang hanapin sa pastulan ang nawawalang hayop at i-verify ang bilang.' },
+          }).catch(() => {});
         }
         state.activeSession = activeSession;
         state.sessions = progress;
@@ -921,15 +1026,57 @@ export async function setCameraCountingSessionArchived(
   const client = getSupabaseServiceRole();
   if (!client) throw new Error('Camera counting database access is not configured.');
 
+  const nowIso = new Date().toISOString();
   let update = client.from('counting_sessions')
-    .update({ archived_at: archived ? new Date().toISOString() : null })
+    .update({ archived_at: archived ? nowIso : null })
     .eq('id', sessionId)
     .eq('user_id', userId)
     .eq('session_type', 'OVERNIGHT_RETURN')
     .neq('status', 'ONGOING');
   update = archived ? update.is('archived_at', null) : update.not('archived_at', 'is', null);
   const { data, error } = await update.select('id').maybeSingle();
-  if (error) throw new Error(`Could not ${archived ? 'archive' : 'restore'} camera counting session: ${error.message}`);
+  if (error) {
+    if (!isMissingArchivedAtColumnError(error)) {
+      throw new Error(`Could not ${archived ? 'archive' : 'restore'} camera counting session: ${error.message}`);
+    }
+
+    // Legacy schema fallback when counting_sessions.archived_at column is not migrated yet.
+    const { data: session, error: lookupError } = await client.from('counting_sessions')
+      .select('id,status')
+      .eq('id', sessionId)
+      .eq('user_id', userId)
+      .eq('session_type', 'OVERNIGHT_RETURN')
+      .maybeSingle();
+    if (lookupError) throw new Error(`Could not verify camera counting session: ${lookupError.message}`);
+    if (!session) throw new Error('Camera counting session was not found.');
+    if (session.status === 'ONGOING') {
+      throw new Error('An ongoing camera counting session cannot be archived or restored.');
+    }
+
+    const fallbackMap = await loadFallbackArchivedAtBySessionId(client, userId);
+    const currentArchivedAt = fallbackMap.get(sessionId) ?? null;
+    if (Boolean(currentArchivedAt) === archived) return;
+
+    const nextArchivedAt = archived ? nowIso : null;
+    const { error: insertError } = await client.from('activity_logs').insert({
+      actor_id: userId,
+      farm_user_id: userId,
+      module: 'Camera',
+      action: archived ? 'counting_session_archived' : 'counting_session_restored',
+      entity_id: sessionId,
+      entity_name: 'Bilangan sa Gate',
+      status: 'success',
+      details: { archived_at: nextArchivedAt, archived },
+    });
+    if (insertError) {
+      throw new Error(`Could not ${archived ? 'archive' : 'restore'} camera counting session: ${insertError.message}`);
+    }
+    const state = getCameraGatewayState();
+    state.sessions = state.sessions.map((item) => (
+      item.id === sessionId ? { ...item, archived_at: nextArchivedAt } : item
+    ));
+    return;
+  }
   if (data) return;
 
   const { data: session, error: lookupError } = await client.from('counting_sessions')
@@ -1009,6 +1156,7 @@ export async function startCameraCountingSession(userId: string, periodHours: nu
     session_type: 'OVERNIGHT_RETURN',
     status: 'ONGOING',
     started_at: now.toISOString(),
+    period_hours: 12,
     period_ends_at: periodEndsAt,
     completed_at: null,
     ended_at: null,
@@ -1026,6 +1174,7 @@ export async function startCameraCountingSession(userId: string, periodHours: nu
     exit_event_count: 0,
     camera_incomplete: false,
     occupancy_anomaly_count: 0,
+    archived_at: null,
   };
 
   state.activeSession = newSession;

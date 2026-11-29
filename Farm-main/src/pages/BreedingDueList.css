@@ -1,11 +1,16 @@
 .breeding-due-list {
-  padding: 18px 20px;
+  padding: 16px 18px;
   border: 1px solid rgba(217, 145, 12, 0.32);
-  border-radius: 22px;
-  background: rgba(255, 251, 235, 0.72);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 8px 28px rgba(126, 82, 12, 0.08);
+  border-radius: 20px;
+  background: var(--neu-surface, #fffbeb);
+  box-shadow: var(--neu-shadow-card, 0 8px 28px rgba(126, 82, 12, 0.08));
+}
+
+@media (max-width: 767px) {
+  .breeding-due-list {
+    padding: 12px;
+    border-radius: 16px;
+  }
 }
 
 .breeding-due-list-heading {
@@ -78,9 +83,9 @@
 }
 
 [data-theme="dark"] .breeding-expand-pill {
-  background: rgba(33, 163, 74, 0.18);
-  border-color: rgba(132, 204, 152, 0.28);
-  color: #6EE78F;
+  background: rgba(32, 184, 106, 0.16);
+  border-color: rgba(32, 184, 106, 0.30);
+  color: #4ADE80;
 }
 
 .breeding-due-list-item {
@@ -113,8 +118,16 @@
 }
 
 [data-theme="dark"] .breeding-due-list {
-  background: rgba(34, 28, 14, 0.78);
-  border-color: rgba(245, 158, 11, 0.35);
+  background: #2B2520;
+  border-color: rgba(251, 146, 60, 0.28);
+  box-shadow: 6px 6px 14px rgba(0, 0, 0, 0.42), -4px -4px 12px rgba(255, 255, 255, 0.03);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-theme="dark"] .breeding-due-list-count {
+  color: #FB923C;
+  background: rgba(251, 146, 60, 0.16);
 }
 
 @media (max-width: 640px) {

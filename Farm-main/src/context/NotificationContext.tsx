@@ -22,6 +22,7 @@ import type {
   Priority,
   NotificationPreferences,
   NotificationDelivery,
+  EmailProviderStatusInfo,
 } from '../types';
 import type { DailyAlert } from '../lib/recommendations';
 
@@ -30,8 +31,13 @@ export interface NotificationContextValue {
   unreadCount: number;
   loading: boolean;
   preferences: NotificationPreferences;
+  emailHistory: NotificationDelivery[];
+  emailHistoryLoading: boolean;
+  emailProviderStatus: EmailProviderStatusInfo | null;
   refresh: () => Promise<void>;
   refreshPreferences: () => Promise<void>;
+  refreshEmailHistory: (statusFilter?: string) => Promise<void>;
+  retryEmailDelivery: (deliveryId: string) => Promise<{ success: boolean; error?: string | null }>;
   updatePreferences: (prefs: Partial<NotificationPreferences>) => Promise<boolean>;
   markAsRead: (notificationId: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
@@ -71,6 +77,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState<NotificationPreferences>(
     DEFAULT_NOTIFICATION_PREFERENCES
   );
+  const [emailHistory, setEmailHistory] = useState<NotificationDelivery[]>([]);
+  const [emailHistoryLoading, setEmailHistoryLoading] = useState<boolean>(false);
+  const [emailProviderStatus, setEmailProviderStatus] = useState<EmailProviderStatusInfo | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const isSyncingRef = useRef<boolean>(false);
   const notificationsRef = useRef(notifications);
@@ -97,9 +106,38 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   // Refresh user preferences
   const refreshPreferences = useCallback(async () => {
     if (!user) return;
-    const prefs = await notificationService.fetchPreferences(user.id);
+    const [prefs, status] = await Promise.all([
+      notificationService.fetchPreferences(user.id),
+      notificationService.fetchEmailProviderStatus(),
+    ]);
     setPreferences(prefs);
+    if (status) setEmailProviderStatus(status);
   }, [user]);
+
+  const refreshEmailHistory = useCallback(async (statusFilter?: string) => {
+    if (!user) {
+      setEmailHistory([]);
+      return;
+    }
+    setEmailHistoryLoading(true);
+    try {
+      const items = await notificationService.fetchEmailHistory(statusFilter);
+      setEmailHistory(items);
+    } finally {
+      setEmailHistoryLoading(false);
+    }
+  }, [user]);
+
+  const retryEmailDelivery = useCallback(async (deliveryId: string) => {
+    const res = await notificationService.retryEmailDelivery(deliveryId);
+    if (res.success) {
+      toast('Matagumpay na naipadala muli ang email.', 'success');
+    } else if (res.error) {
+      toast(res.error, 'warning');
+    }
+    await refreshEmailHistory();
+    return { success: res.success, error: res.error };
+  }, [toast, refreshEmailHistory]);
 
   // Update preferences
   const updatePreferences = useCallback(
@@ -108,7 +146,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       setPreferences((prev) => ({ ...prev, ...newPrefs }));
       const res = await notificationService.updatePreferences(user.id, newPrefs);
       if (res.success) {
-        toast('Nai-save ang mga kagustuhan sa notification.', 'success');
+        if (res.preferences) setPreferences(res.preferences);
+        toast(res.verificationNotice || 'Nai-save ang mga kagustuhan sa notification.', res.verificationNotice ? 'info' : 'success');
+        void refreshPreferences();
         return true;
       } else {
         toast(res.error || 'Hindi na-save ang notification settings.', 'error');
@@ -378,8 +418,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         unreadCount,
         loading,
         preferences,
+        emailHistory,
+        emailHistoryLoading,
+        emailProviderStatus,
         refresh,
         refreshPreferences,
+        refreshEmailHistory,
+        retryEmailDelivery,
         updatePreferences,
         markAsRead,
         markAllAsRead,

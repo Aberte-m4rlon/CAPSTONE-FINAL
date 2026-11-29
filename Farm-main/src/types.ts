@@ -34,6 +34,11 @@ export type NotificationType =
   | 'Inventory'
   | 'Expiry'
   | 'System'
+  | 'Sales'
+  | 'Medication'
+  | 'Camera Counting'
+  | 'Livestock Monitoring'
+  | 'Security'
   | 'health'
   | 'breeding'
   | 'inventory'
@@ -271,30 +276,60 @@ export interface Notification {
 }
 
 export type DeliveryChannel = 'in_app' | 'sms' | 'email';
-export type DeliveryStatus = 'pending' | 'sent' | 'delivered' | 'failed';
+export type DeliveryStatus = 'pending' | 'retrying' | 'sent' | 'delivered' | 'failed' | 'skipped';
 
 export interface NotificationDelivery {
   id: string;
-  user_id: string;
+  user_id?: string;
   notification_id?: string | null;
   channel: DeliveryChannel;
   recipient?: string | null;
+  subject?: string | null;
+  category?: string | null;
+  severity?: 'info' | 'normal' | 'warning' | 'critical' | string;
+  provider?: string | null;
   status: DeliveryStatus;
   provider_message_id?: string | null;
   error_message?: string | null;
   attempt_count: number;
   sent_at?: string | null;
   delivered_at?: string | null;
+  next_retry_at?: string | null;
+  link?: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
+}
+
+export interface EmailProviderStatusInfo {
+  configured: boolean;
+  provider: 'Resend' | 'SendGrid' | 'Unconfigured';
+  fromAddress: string;
+  fromName: string;
+  domain: string;
+  domainVerified: boolean;
+  domainStatus: string;
+  verifiedAccountEmail?: string;
+  activeRecipientEmail?: string;
+  customEmailVerified?: boolean;
+  pendingNotificationEmail?: string | null;
 }
 
 export interface NotificationPreferences {
   id?: string;
   user_id?: string;
+  email_enabled: boolean;
+  notification_email?: string | null;
+  pending_notification_email?: string | null;
+  notification_email_verified: boolean;
+  notification_email_verified_at?: string | null;
+  min_email_severity: 'all' | 'normal' | 'warning' | 'critical';
+  email_frequency: 'immediate' | 'hourly_digest' | 'daily_digest';
   health_in_app: boolean;
   health_sms: boolean;
   health_email: boolean;
+  monitoring_in_app: boolean;
+  monitoring_sms: boolean;
+  monitoring_email: boolean;
   inventory_in_app: boolean;
   inventory_sms: boolean;
   inventory_email: boolean;
@@ -310,10 +345,15 @@ export interface NotificationPreferences {
   sales_in_app: boolean;
   sales_sms: boolean;
   sales_email: boolean;
+  security_in_app: boolean;
+  security_sms: boolean;
+  security_email: boolean;
   system_in_app: boolean;
   system_sms: boolean;
   system_email: boolean;
   critical_bypass: boolean;
+  security_critical_policy: 'always_notify' | 'respect_preferences';
+  system_critical_policy: 'always_notify' | 'respect_preferences';
 }
 
 export interface Recommendation {

@@ -105,18 +105,25 @@ if ! grep -q "MYSQL_HOST=" "`$app_dir/.env.hostinger"; then
   echo "JWT_SECRET=alpasfarm_production_jwt_key_2026" >> "`$app_dir/.env.hostinger"
 fi
 
-# Extract source code release
+# Extract source code release (normalize Windows backslashes in zip entries)
 echo "==> Extracting release source..."
 mkdir -p "`$release_dir"
-python3 -m zipfile -e "`$source_zip" "`$release_dir" 2>/dev/null || unzip -q -o "`$source_zip" -d "`$release_dir"
+python3 -c "import zipfile, os; zf=zipfile.ZipFile('`$source_zip'); [ (os.makedirs(os.path.dirname(os.path.join('`$release_dir', m.filename.replace(chr(92), '/'))), exist_ok=True), open(os.path.join('`$release_dir', m.filename.replace(chr(92), '/')), 'wb').write(zf.read(m.filename))) for m in zf.infolist() if not m.filename.replace(chr(92), '/').endswith('/') ]"
 
-# Copy compose and mysql schema to app dir
+# Sync latest app source, API, deploy config, and mysql schema to app_dir before Docker build
 cp "`$release_dir/compose.hostinger.yml" "`$app_dir/compose.hostinger.yml"
+cp "`$release_dir/package.json" "`$app_dir/package.json" 2>/dev/null || true
+cp "`$release_dir/package-lock.json" "`$app_dir/package-lock.json" 2>/dev/null || true
+rm -rf "`$app_dir/api" "`$app_dir/deploy" "`$app_dir/scripts" "`$app_dir/src"
+cp -r "`$release_dir/api" "`$app_dir/api"
+cp -r "`$release_dir/deploy" "`$app_dir/deploy"
+cp -r "`$release_dir/scripts" "`$app_dir/scripts"
+cp -r "`$release_dir/src" "`$app_dir/src"
 mkdir -p "`$app_dir/mysql"
 cp -r "`$release_dir/mysql/." "`$app_dir/mysql/" 2>/dev/null || true
 
-# Extract UI dist
-python3 -m zipfile -e "`$ui_zip" "`$stage" 2>/dev/null || unzip -q -o "`$ui_zip" -d "`$stage"
+# Extract UI dist (normalize Windows backslashes in zip entries)
+python3 -c "import zipfile, os; zf=zipfile.ZipFile('`$ui_zip'); [ (os.makedirs(os.path.dirname(os.path.join('`$stage', m.filename.replace(chr(92), '/'))), exist_ok=True), open(os.path.join('`$stage', m.filename.replace(chr(92), '/')), 'wb').write(zf.read(m.filename))) for m in zf.infolist() if not m.filename.replace(chr(92), '/').endswith('/') ]"
 
 # Build and start services
 echo "==> Launching Docker services (mysql, api, ml-server, web, caddy)..."

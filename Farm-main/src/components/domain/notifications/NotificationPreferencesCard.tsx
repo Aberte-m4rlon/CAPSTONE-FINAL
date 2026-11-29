@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNotifications } from '../../../context/NotificationContext';
 import { useAuth } from '../../../lib/auth';
 import { useToast } from '../../ui/Toast';
@@ -9,7 +9,6 @@ import {
   Mail,
   Smartphone,
   ShieldAlert,
-  Send,
   CheckCircle2,
   AlertTriangle,
   Info,
@@ -28,11 +27,19 @@ interface ChannelMatrixRow {
 const CATEGORY_ROWS: ChannelMatrixRow[] = [
   {
     key: 'health',
-    label: 'Kalusugan ng Kambing at Tupa (Health Alerts)',
-    description: 'May sakit, kailangan ng agarang atensyon, o may abnormal na vital signs.',
+    label: 'Kalusugan at AI Health Scanner (Health Alerts)',
+    description: 'Abnormal temperature, kritikal na lagay, o posibleng sakit mula sa AI Health Scanner.',
     inAppKey: 'health_in_app',
     smsKey: 'health_sms',
     emailKey: 'health_email',
+  },
+  {
+    key: 'monitoring',
+    label: 'Livestock Monitoring at Gate (Camera Counting)',
+    description: 'Pagpasok/paglabas sa gate, hindi tugmang bilang, nawawalang alaga, o kakaibang galaw.',
+    inAppKey: 'monitoring_in_app',
+    smsKey: 'monitoring_sms',
+    emailKey: 'monitoring_email',
   },
   {
     key: 'medication',
@@ -52,16 +59,16 @@ const CATEGORY_ROWS: ChannelMatrixRow[] = [
   },
   {
     key: 'inventory',
-    label: 'Imbentaryo at Pagkaubos (Inventory)',
-    description: 'Mababang stock ng gamot, bakuna, o mga gamit na malapit nang mag-expire.',
+    label: 'Imbentaryo, Pagkain at Pagkaubos (Inventory)',
+    description: 'Mababang stock ng pakain/gamot, zero stock, o mga suplay na malapit nang mag-expire.',
     inAppKey: 'inventory_in_app',
     smsKey: 'inventory_sms',
     emailKey: 'inventory_email',
   },
   {
     key: 'breeding',
-    label: 'Pagbubuntis at Panganganak (Breeding)',
-    description: 'Nalalapit na petsa ng panganganak at paalala sa pagpaparami.',
+    label: 'Pagbubuntis, Panganganak at Mortalidad (Breeding)',
+    description: 'Bagong breeding record, inaasahang panganganak, birth event, o pagkamatay ng hayop.',
     inAppKey: 'breeding_in_app',
     smsKey: 'breeding_sms',
     emailKey: 'breeding_email',
@@ -75,9 +82,17 @@ const CATEGORY_ROWS: ChannelMatrixRow[] = [
     emailKey: 'sales_email',
   },
   {
+    key: 'security',
+    label: 'Seguridad ng Account (Security & Logins)',
+    description: 'Pagrehistro, pag-verify ng account, pagpapalit ng password, bagong login, o unauthorized attempt.',
+    inAppKey: 'security_in_app',
+    smsKey: 'security_sms',
+    emailKey: 'security_email',
+  },
+  {
     key: 'system',
-    label: 'Mahalagang Abiso sa Sistema (System)',
-    description: 'Mga update sa account, seguridad, at pangkalahatang paalala ng AlpasFarm.',
+    label: 'Kalusugan ng Sistema at Camera (System Alerts)',
+    description: 'Camera offline, nadiskonektang gateway, unavailable AI scanner, o pagbalik sa online.',
     inAppKey: 'system_in_app',
     smsKey: 'system_sms',
     emailKey: 'system_email',
@@ -89,18 +104,29 @@ export function NotificationPreferencesCard({
 }: {
   contactPhone?: string;
 }) {
-  const { preferences, updatePreferences, testChannel } = useNotifications();
+  const { preferences, emailProviderStatus, updatePreferences, testChannel, refreshEmailHistory } = useNotifications();
   const { user } = useAuth();
   const toast = useToast();
 
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [testingSms, setTestingSms] = useState<boolean>(false);
   const [testingEmail, setTestingEmail] = useState<boolean>(false);
+  const [notificationEmailInput, setNotificationEmailInput] = useState<string>('');
+  const [savingEmailAddress, setSavingEmailAddress] = useState<boolean>(false);
   const [testResult, setTestResult] = useState<{
     type: 'success' | 'error';
     channel: 'sms' | 'email';
     message: string;
   } | null>(null);
+
+  useEffect(() => {
+    setNotificationEmailInput(
+      preferences.pending_notification_email
+      || preferences.notification_email
+      || user?.email
+      || '',
+    );
+  }, [preferences.pending_notification_email, preferences.notification_email, user?.email]);
 
   const handleToggle = async (key: keyof NotificationPreferences, currentValue: boolean) => {
     setSavingKey(key);
@@ -108,6 +134,26 @@ export function NotificationPreferencesCard({
       await updatePreferences({ [key]: !currentValue });
     } finally {
       setSavingKey(null);
+    }
+  };
+
+  const handleSelectChange = async (key: keyof NotificationPreferences, value: string) => {
+    setSavingKey(key);
+    try {
+      await updatePreferences({ [key]: value } as Partial<NotificationPreferences>);
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  const handleSaveNotificationEmail = async () => {
+    const trimmed = notificationEmailInput.trim().toLowerCase();
+    if (!trimmed) return;
+    setSavingEmailAddress(true);
+    try {
+      await updatePreferences({ notification_email: trimmed });
+    } finally {
+      setSavingEmailAddress(false);
     }
   };
 
@@ -148,8 +194,12 @@ export function NotificationPreferencesCard({
     setTestingEmail(true);
     setTestResult(null);
     try {
-      const targetEmail = user?.email;
-      const res = await testChannel('email', targetEmail);
+      const activeRecipient =
+        emailProviderStatus?.activeRecipientEmail
+        || (preferences.notification_email_verified ? preferences.notification_email : undefined)
+        || user?.email;
+      const res = await testChannel('email', activeRecipient || undefined);
+      void refreshEmailHistory();
       if (res.success) {
         setTestResult({
           type: 'success',
@@ -161,7 +211,7 @@ export function NotificationPreferencesCard({
         setTestResult({
           type: 'error',
           channel: 'email',
-          message: res.message || res.error || 'Hindi naipadala ang Email. Suriin ang SMTP / Mail configuration.',
+          message: res.message || res.error || 'Hindi naipadala ang Email. Suriin ang Resend / Mail configuration.',
         });
         toast(res.error || 'Nabigo ang Test Email', 'danger');
       }
@@ -227,9 +277,159 @@ export function NotificationPreferencesCard({
         </div>
       </div>
 
-      <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 16, lineHeight: 1.5 }}>
-        Piliin kung saang paraan mo nais matanggap ang bawat kategorya ng paalala. Ang SMS ay diretsong ipapadala sa iyong mobile number, habang ang Email naman ay ipapadala sa iyong email inbox.
+      <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginBottom: 14, lineHeight: 1.5 }}>
+        Piliin kung saang paraan mo nais matanggap ang bawat kategorya ng paalala. Ang automated emails ay ipinapadala mula sa <strong>{emailProviderStatus?.fromAddress || 'notifications@alpasfarm.tech'}</strong> kahit wala kang naka-open na browser tab.
       </p>
+
+      {/* Sender Domain & Provider Readiness Banner */}
+      {emailProviderStatus && (
+        <div
+          style={{
+            marginBottom: 14,
+            padding: '10px 14px',
+            borderRadius: 10,
+            border: emailProviderStatus.configured && emailProviderStatus.domainVerified
+              ? '1px solid rgba(34, 197, 94, 0.28)'
+              : '1px solid rgba(217, 119, 6, 0.3)',
+            background: emailProviderStatus.configured && emailProviderStatus.domainVerified
+              ? 'rgba(34, 197, 94, 0.08)'
+              : 'rgba(245, 158, 11, 0.08)',
+            fontSize: 12,
+            color: 'var(--text, #1E293B)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <div>
+            <strong>Email Service ({emailProviderStatus.provider}):</strong> {emailProviderStatus.domainStatus}
+          </div>
+          <span style={{ fontWeight: 700, fontSize: 11.5, color: emailProviderStatus.domainVerified ? '#15803D' : '#B45309' }}>
+            {emailProviderStatus.domainVerified ? 'Sender Domain Verified' : 'Domain / API Setup Needed'}
+          </span>
+        </div>
+      )}
+
+      {/* Email Notification Master Controls, Recipient, Severity & Frequency */}
+      <div
+        style={{
+          background: 'rgba(255, 255, 255, 0.55)',
+          border: '1px solid var(--border-light, rgba(0, 0, 0, 0.08))',
+          borderRadius: 12,
+          padding: 14,
+          marginBottom: 16,
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 12,
+        }}
+      >
+        <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingBottom: 8, borderBottom: '1px solid var(--border-light, rgba(0, 0, 0, 0.06))' }}>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 13.5, color: 'var(--text, #0F172A)' }}>Automated Email Notifications</div>
+            <div style={{ fontSize: 11.5, color: 'var(--color-text-secondary, #64748B)' }}>
+              Pangkalahatang switch para sa pagpapadala ng mga alerto sa iyong email address.
+            </div>
+          </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
+            <input
+              type="checkbox"
+              checked={preferences.email_enabled !== false}
+              disabled={savingKey === 'email_enabled'}
+              onChange={() => handleToggle('email_enabled', preferences.email_enabled !== false)}
+              style={{ width: 18, height: 18, accentColor: '#238B45' }}
+            />
+            <span>{preferences.email_enabled !== false ? 'Email Aktibo' : 'Email Naka-off'}</span>
+          </label>
+        </div>
+
+        <div>
+          <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, marginBottom: 4, color: 'var(--color-text-secondary, #475569)' }}>
+            Notification Email Address
+          </label>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input
+              type="email"
+              value={notificationEmailInput}
+              onChange={(e) => setNotificationEmailInput(e.target.value)}
+              placeholder={user?.email || 'farmer@alpasfarm.tech'}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '7px 10px',
+                borderRadius: 8,
+                border: '1px solid var(--border-light, rgba(0,0,0,0.14))',
+                fontSize: 12.5,
+                background: 'var(--card-bg, #ffffff)',
+                color: 'var(--text, #0F172A)',
+              }}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={savingEmailAddress}
+              onClick={() => void handleSaveNotificationEmail()}
+            >
+              I-save
+            </Button>
+          </div>
+          {preferences.pending_notification_email && (
+            <div style={{ fontSize: 11, color: '#B45309', marginTop: 4 }}>
+              Naghihintay ng kumpirmasyon: {preferences.pending_notification_email}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, marginBottom: 4, color: 'var(--color-text-secondary, #475569)' }}>
+            Antas ng Severity sa Email (Minimum Severity)
+          </label>
+          <select
+            value={preferences.min_email_severity || 'all'}
+            disabled={savingKey === 'min_email_severity'}
+            onChange={(e) => void handleSelectChange('min_email_severity', e.target.value)}
+            style={{
+              width: '100%',
+              padding: '7px 10px',
+              borderRadius: 8,
+              border: '1px solid var(--border-light, rgba(0,0,0,0.14))',
+              fontSize: 12.5,
+              background: 'var(--card-bg, #ffffff)',
+              color: 'var(--text, #0F172A)',
+            }}
+          >
+            <option value="all">Lahat ng Alerto (Info, Normal, Warning, Critical)</option>
+            <option value="normal">Normal, Warning, at Critical</option>
+            <option value="warning">Warning at Critical Lamang</option>
+            <option value="critical">Kritikal na Emergency Lamang</option>
+          </select>
+        </div>
+
+        <div>
+          <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, marginBottom: 4, color: 'var(--color-text-secondary, #475569)' }}>
+            Dalas ng Email (Notification Frequency)
+          </label>
+          <select
+            value={preferences.email_frequency || 'immediate'}
+            disabled={savingKey === 'email_frequency'}
+            onChange={(e) => void handleSelectChange('email_frequency', e.target.value)}
+            style={{
+              width: '100%',
+              padding: '7px 10px',
+              borderRadius: 8,
+              border: '1px solid var(--border-light, rgba(0,0,0,0.14))',
+              fontSize: 12.5,
+              background: 'var(--card-bg, #ffffff)',
+              color: 'var(--text, #0F172A)',
+            }}
+          >
+            <option value="immediate">Agaran (Immediate Real-Time)</option>
+            <option value="hourly_digest">Oras-oras na Buod (Hourly Digest)</option>
+            <option value="daily_digest">Araw-araw na Buod (Daily Digest)</option>
+          </select>
+        </div>
+      </div>
 
       {/* Test Diagnostic Result Banner */}
       {testResult && (
@@ -265,7 +465,7 @@ export function NotificationPreferencesCard({
         </div>
       )}
 
-      {/* Emergency Bypass Notice */}
+      {/* Explicit Critical Alert Policies */}
       <div
         style={{
           background: 'rgba(255, 255, 255, 0.65)',
@@ -273,33 +473,65 @@ export function NotificationPreferencesCard({
           borderRadius: 10,
           padding: '12px 14px',
           marginBottom: 16,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
+          display: 'grid',
           gap: 10,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 240 }}>
-          <ShieldAlert size={20} color="#E11D48" />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 13, color: '#0F172A' }}>
-              Agarang Emergency Alerto (Critical Emergency Override)
-            </div>
-            <div style={{ fontSize: 11.5, color: '#64748B' }}>
-              Kusang magpapadala ng agarang SMS at Email kapag kritikal ang lagay ng alaga kahit naka-off ang kategorya.
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 240 }}>
+            <ShieldAlert size={20} color="#E11D48" />
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 13, color: '#0F172A' }}>
+                Kritikal na Alerto sa Kalusugan at Pagsubaybay (Health Critical Policy)
+              </div>
+              <div style={{ fontSize: 11.5, color: '#64748B' }}>
+                Kapag nakabukas, agarang nagpapadala ng SMS at Email para sa emergency health alerts o nawawalang hayop.
+              </div>
             </div>
           </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(preferences.critical_bypass)}
+              onChange={() => handleToggle('critical_bypass', Boolean(preferences.critical_bypass))}
+              style={{ width: 18, height: 18, accentColor: '#238B45' }}
+            />
+            <span>Bypass Aktibo</span>
+          </label>
         </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13, fontWeight: 700 }}>
-          <input
-            type="checkbox"
-            checked={Boolean(preferences.critical_bypass)}
-            onChange={() => handleToggle('critical_bypass', Boolean(preferences.critical_bypass))}
-            style={{ width: 18, height: 18, accentColor: '#238B45' }}
-          />
-          <span>Bypass Aktibo</span>
-        </label>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, paddingTop: 8, borderTop: '1px solid rgba(0, 0, 0, 0.06)' }}>
+          <div>
+            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--color-text-secondary, #475569)', marginBottom: 4 }}>
+              Patakaran sa Kritikal na Seguridad (Security Critical Policy)
+            </label>
+            <select
+              className="form-select"
+              value={preferences.security_critical_policy || 'always_notify'}
+              disabled={savingKey === 'security_critical_policy'}
+              onChange={(e) => void handleSelectChange('security_critical_policy', e.target.value)}
+              style={{ width: '100%', padding: '7px 32px 7px 10px', borderRadius: 8, border: '1px solid var(--input-border, rgba(0,0,0,0.14))', backgroundColor: 'var(--input-bg, #ffffff)', color: 'var(--alpafarm-text, #0F172A)', fontSize: 12.5 }}
+            >
+              <option value="always_notify">Always Notify (Password change, unauthorized attempt)</option>
+              <option value="respect_preferences">Respect Category Toggle Only</option>
+            </select>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--color-text-secondary, #475569)', marginBottom: 4 }}>
+              Patakaran sa Kritikal na Sistema (System Critical Policy)
+            </label>
+            <select
+              className="form-select"
+              value={preferences.system_critical_policy || 'always_notify'}
+              disabled={savingKey === 'system_critical_policy'}
+              onChange={(e) => void handleSelectChange('system_critical_policy', e.target.value)}
+              style={{ width: '100%', padding: '7px 32px 7px 10px', borderRadius: 8, border: '1px solid var(--input-border, rgba(0,0,0,0.14))', backgroundColor: 'var(--input-bg, #ffffff)', color: 'var(--alpafarm-text, #0F172A)', fontSize: 12.5 }}
+            >
+              <option value="always_notify">Always Notify (Camera offline, API/DB outage)</option>
+              <option value="respect_preferences">Respect Category Toggle Only</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       {/* Preferences Matrix Table */}

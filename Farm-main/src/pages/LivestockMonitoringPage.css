@@ -292,6 +292,11 @@
   background: #14221a;
   border-radius: 17px;
 }
+.gate-video-mounted .gate-farm-camera-stream:not([src]),
+.gate-video-mounted .gate-farm-camera-stream[src=""],
+.gate-video-mounted .gate-farm-camera-stream.is-awaiting-frame {
+  display: none !important;
+}
 .gate-video-mounted #qr-shaded-region { border-color: rgba(255,255,255,.78) !important; }
 .gate-video-hidden { display: none; }
 .gate-track-marker {
@@ -462,11 +467,10 @@
   gap: 7px;
   padding: 6px 9px;
   border-radius: 999px;
-  background: rgba(13, 27, 18, .72);
+  background: rgba(13, 27, 18, .86);
   color: #fff;
   font-size: 10px;
   font-weight: 700;
-  backdrop-filter: blur(8px);
 }
 .gate-live-dot { width: 7px; height: 7px; box-shadow: 0 0 0 3px rgba(34,163,90,.2); }
 .gate-camera-status-row {
@@ -1121,10 +1125,10 @@ html[data-theme="dark"] .livestock-gate-page .gate-direction-switch button.selec
 .gate-farmer-health-link > div { display: grid; gap: 3px; min-width: 0; }
 .gate-farmer-health-link strong { color: var(--gate-ink); font-size: 13px; }
 .gate-farmer-health-link span { color: var(--gate-muted); font-size: 12px; line-height: 1.4; }
-html[data-theme="dark"] .gate-cctv-total-count { border-color: rgba(166, 224, 176, .16); background: rgba(35, 139, 69, .13); }
-html[data-theme="dark"] .gate-cctv-total-count span, html[data-theme="dark"] .gate-cctv-total-count small { color: #bbcfbf; }
-html[data-theme="dark"] .gate-cctv-total-count strong { color: #a6e0b0; }
-html[data-theme="dark"] .gate-cctv-flow-counts > div { border-color: var(--gate-border); background: var(--alpafarm-surface, #17231b); }
+html[data-theme="dark"] .gate-cctv-total-count { border-color: rgba(32, 184, 106, .22); background: rgba(32, 184, 106, .14); }
+html[data-theme="dark"] .gate-cctv-total-count span, html[data-theme="dark"] .gate-cctv-total-count small { color: #A6B3BD; }
+html[data-theme="dark"] .gate-cctv-total-count strong { color: #4ADE80; }
+html[data-theme="dark"] .gate-cctv-flow-counts > div { border-color: rgba(255, 255, 255, 0.06); background: #273340; }
 .gate-detection-history.is-farmer-friendly .gate-detection-history-title h2 { font-size: 16px; }
 .gate-detection-history.is-farmer-friendly .gate-detection-state { min-height: 32px; font-size: 11px; }
 .gate-detection-history.is-farmer-friendly .gate-detection-filters button { min-height: 38px; font-size: 11px; }
@@ -1136,14 +1140,14 @@ html[data-theme="dark"] .gate-cctv-flow-counts > div { border-color: var(--gate-
 html[data-theme="dark"] .gate-farmer-connection-details,
 html[data-theme="dark"] .gate-farmer-camera-section,
 html[data-theme="dark"] .gate-farmer-summary,
-html[data-theme="dark"] .gate-farmer-health-link { border-color: var(--gate-border); background: var(--alpafarm-surface, #17231b); }
-html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-goat { background: rgba(35, 139, 69, .16); }
-html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-sheep { background: rgba(15, 118, 110, .17); }
-html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-total { background: rgba(255, 255, 255, .06); }
-html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-goat strong { color: #a6e0b0; }
-html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-sheep strong { color: #8ad4cd; }
-html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-total strong { color: var(--alpafarm-text, #f3f7f4); }
-html[data-theme="dark"] .gate-farmer-live-pill { background: rgba(35, 139, 69, .2); color: #a6e0b0; }
+html[data-theme="dark"] .gate-farmer-health-link { border-color: rgba(255, 255, 255, 0.06); background: #222B36; box-shadow: var(--neu-shadow-raised); }
+html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-goat { background: rgba(32, 184, 106, .16); }
+html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-sheep { background: rgba(45, 212, 191, .14); }
+html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-total { background: #273340; }
+html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-goat strong { color: #4ADE80; }
+html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-sheep strong { color: #5EEAD4; }
+html[data-theme="dark"] .gate-farmer-primary-stats .gate-farmer-stat.is-total strong { color: #F1F5F2; }
+html[data-theme="dark"] .gate-farmer-live-pill { background: rgba(32, 184, 106, .18); color: #4ADE80; }
 
 @media (max-width: 900px) {
   .gate-farmer-main-grid { grid-template-columns: minmax(0, 1fr); }
@@ -1323,18 +1327,18 @@ html[data-theme="dark"] .gate-farmer-live-pill { background: rgba(35, 139, 69, .
 .gate-counting-dialog > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 html[data-theme="dark"] .gate-cctv-camera-panel,
-html[data-theme="dark"] .gate-cctv-summary-panel { border-color: var(--gate-border); background: var(--alpafarm-surface); }
-html[data-theme="dark"] .gate-cctv-live-state.is-live { background: rgba(35, 139, 69, .18); color: #a6e0b0; }
-html[data-theme="dark"] .gate-cctv-live-state.is-error { background: rgba(217, 76, 69, .15); color: #ffaaa4; }
-html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count { border-color: rgba(166, 224, 176, .16); background: rgba(35, 139, 69, .14); }
-html[data-theme="dark"] .gate-cctv-species-flow > div { background: rgba(35, 139, 69, .08); }
-html[data-theme="dark"] .gate-cctv-species-flow span { color: #e3eee5; }
-html[data-theme="dark"] .gate-cctv-recent-crossings li { background: rgba(35, 139, 69, .08); }
+html[data-theme="dark"] .gate-cctv-summary-panel { border-color: rgba(255, 255, 255, 0.06); background: #222B36; box-shadow: var(--neu-shadow-raised); }
+html[data-theme="dark"] .gate-cctv-live-state.is-live { background: rgba(32, 184, 106, .18); color: #4ADE80; }
+html[data-theme="dark"] .gate-cctv-live-state.is-error { background: rgba(248, 113, 113, .16); color: #FCA5A5; }
+html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count { border-color: rgba(32, 184, 106, .22); background: rgba(32, 184, 106, .14); }
+html[data-theme="dark"] .gate-cctv-species-flow > div { background: #1C232D; }
+html[data-theme="dark"] .gate-cctv-species-flow span { color: #F1F5F2; }
+html[data-theme="dark"] .gate-cctv-recent-crossings li { background: #1C232D; }
 html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count span,
-html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count small { color: #bbcfbf; }
-html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count strong { color: #a6e0b0; }
-html[data-theme="dark"] .gate-cctv-flow-counts > div.is-entry > span { color: #a6e0b0; }
-html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #8ad4cd; }
+html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count small { color: #A6B3BD; }
+html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count strong { color: #4ADE80; }
+html[data-theme="dark"] .gate-cctv-flow-counts > div.is-entry > span { color: #4ADE80; }
+html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #5EEAD4; }
 
 @media (max-width: 900px) {
   .gate-cctv-workspace { grid-template-columns: minmax(0, 1fr); }

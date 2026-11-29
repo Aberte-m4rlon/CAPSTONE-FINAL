@@ -3,11 +3,11 @@
 This package contains a **YOLO-ready dataset structure and 1,000-row annotation manifest**.
 
 IMPORTANT:
-- The image files are intentionally NOT fabricated.
-- The label TXT files are intentionally empty placeholders.
-- `annotations_manifest_1000.csv` describes the image that should be collected and annotated.
+- The image files are intentionally NOT fabricated (`images/` does not exist yet).
+- The 1,000 `.txt` files originally under `labels/{train,val,test}` contained **synthetic placeholder bounding boxes** (not empty files as previously stated here). They have been quarantined under `_PLACEHOLDER_DO_NOT_TRAIN/labels/` so they are preserved without risking accidental training.
+- `annotations_manifest_1000.csv` describes the real images that should be collected and annotated.
 - This package is therefore a **dataset scaffold**, not a trained-ready 1,000-image ground-truth dataset.
-- Do NOT train a YOLO model using the empty labels as if they were real annotations.
+- Do NOT train a YOLO model using `_PLACEHOLDER_DO_NOT_TRAIN/labels/` as if they were real annotations.
 - Do NOT present these records as clinical evidence or real disease labels.
 
 ## Classes

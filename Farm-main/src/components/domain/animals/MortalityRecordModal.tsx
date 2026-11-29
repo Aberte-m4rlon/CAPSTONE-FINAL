@@ -7,6 +7,8 @@ import { Button } from '../../ui/Button';
 import { FormField, Input, Select, Textarea } from '../../ui/Input';
 import { Modal, ModalBody, ModalFooter, ModalHeader, ConfirmDialog } from '../../ui/Modal';
 import { useFarmData } from '../../../lib/useFarmData';
+import { notificationService } from '../../../lib/notificationService';
+import { useAuth } from '../../../lib/auth';
 
 interface MortalityRecordModalProps {
   animal: Animal;
@@ -62,6 +64,7 @@ function errorMessage(error: unknown): string {
 export function MortalityRecordModal({ animal, open, onClose }: MortalityRecordModalProps) {
   const toast = useToast();
   const farmData = useFarmData();
+  const { user } = useAuth();
   const [form, setForm] = useState<MortalityForm>(INITIAL_FORM);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -104,6 +107,26 @@ export function MortalityRecordModal({ animal, open, onClose }: MortalityRecordM
         p_notes: form.notes.trim() || null,
       });
       if (error) throw error;
+      if (user?.id) {
+        void notificationService.dispatchNotification({
+          userId: user.id,
+          type: 'Health',
+          title: `Naitalang Namatay ang ${speciesLabel}: ${animal.name} (${animal.tag_id})`,
+          message: `Petsa: ${form.dateOfDeath} | Dahilan: ${form.causeDetails.trim() || form.cause}${form.symptoms.trim() ? ` | Sintomas: ${form.symptoms.trim()}` : ''}.`,
+          priority: 'Critical',
+          severity: 'critical',
+          link: '/mortality',
+          animalId: animal.id,
+          animalTag: animal.tag_id,
+          animalName: animal.name,
+          species: speciesLabel,
+          condition: form.causeDetails.trim() || form.cause,
+          recommendedAction: 'Suriin ang natitirang kawan para sa posibleng sintomas o parehong sanhi.',
+          relatedType: 'animal',
+          relatedId: animal.id,
+          eventKey: `mortality_animal_${animal.id}_${form.dateOfDeath}`,
+        }).catch(() => {});
+      }
       toast(`${speciesLabel} naitala na bilang namatay.`, 'success');
       setShowConfirmation(false);
       onClose();

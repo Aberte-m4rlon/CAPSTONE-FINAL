@@ -3,6 +3,7 @@ import type {
   Notification,
   NotificationDelivery,
   NotificationPreferences,
+  EmailProviderStatusInfo,
   Priority,
   NotificationType,
 } from '../types';
@@ -11,9 +12,19 @@ import type { DailyAlert } from './recommendations';
 const MAX_DAILY_ALERT_NOTIFICATION_SYNC = 100;
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  email_enabled: true,
+  notification_email: null,
+  pending_notification_email: null,
+  notification_email_verified: false,
+  notification_email_verified_at: null,
+  min_email_severity: 'all',
+  email_frequency: 'immediate',
   health_in_app: true,
   health_sms: true,
   health_email: true,
+  monitoring_in_app: true,
+  monitoring_sms: false,
+  monitoring_email: true,
   inventory_in_app: true,
   inventory_sms: false,
   inventory_email: true,
@@ -29,10 +40,15 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   sales_in_app: true,
   sales_sms: false,
   sales_email: true,
+  security_in_app: true,
+  security_sms: false,
+  security_email: true,
   system_in_app: true,
   system_sms: false,
-  system_email: false,
+  system_email: true,
   critical_bypass: true,
+  security_critical_policy: 'always_notify',
+  system_critical_policy: 'always_notify',
 };
 
 /**
@@ -79,7 +95,12 @@ export interface DispatchNotificationPayload {
   link?: string | null;
   actionUrl?: string | null;
   animalId?: string | null;
-  relatedType?: 'animal' | 'health' | 'inventory' | 'breeding' | 'vaccination' | 'sale' | 'system';
+  animalTag?: string | null;
+  animalName?: string | null;
+  species?: string | null;
+  condition?: string | null;
+  recommendedAction?: string | null;
+  relatedType?: 'animal' | 'health' | 'inventory' | 'breeding' | 'vaccination' | 'sale' | 'monitoring' | 'system';
   relatedId?: string | null;
   eventKey?: string | null;
   recipientPhone?: string | null;
@@ -320,6 +341,11 @@ export const notificationService = {
           severity: payload.severity,
           link: payload.link || payload.actionUrl,
           animalId: payload.animalId,
+          animalTag: payload.animalTag,
+          animalName: payload.animalName,
+          species: payload.species,
+          condition: payload.condition,
+          recommendedAction: payload.recommendedAction,
           relatedType: payload.relatedType,
           relatedId: payload.relatedId,
           eventKey: payload.eventKey,
@@ -430,11 +456,28 @@ export const notificationService = {
 
     const todayStr = new Date().toISOString().slice(0, 10);
     const existingTitles = new Set(
-      existingNotifications.map((n) => `${n.type}-${n.title}`)
+      existingNotifications.map((n) => `${(n.type || '').toLowerCase()}-${n.title}`)
     );
     const syncableAlerts = alerts.slice(0, MAX_DAILY_ALERT_NOTIFICATION_SYNC);
     const alertKeys = syncableAlerts.map((alert) => `alert_${alert.id}_${todayStr}`);
     const existingKeys = new Set<string>();
+    // Also check open unread notifications in DB so alerts older than the fetched window aren't re-inserted daily.
+    try {
+      const { data: unreadRows } = await supabase
+        .from('notifications')
+        .select('type,title,event_key')
+        .eq('user_id', userId)
+        .or('is_read.eq.false,read.eq.false')
+        .limit(500);
+      for (const row of unreadRows ?? []) {
+        if (typeof row.title === 'string') {
+          existingTitles.add(`${String(row.type || '').toLowerCase()}-${row.title}`);
+        }
+        if (typeof row.event_key === 'string') existingKeys.add(row.event_key);
+      }
+    } catch {
+      // Non-blocking fallback to event_key query below
+    }
     for (let offset = 0; offset < alertKeys.length; offset += 100) {
       const { data, error } = await supabase
         .from('notifications')
@@ -451,7 +494,7 @@ export const notificationService = {
     }
 
     const rows = syncableAlerts.flatMap((alert) => {
-      const titleKey = `${alert.type}-${alert.title}`;
+      const titleKey = `${alert.type.toLowerCase()}-${alert.title}`;
       const eventKey = `alert_${alert.id}_${todayStr}`;
       if (existingTitles.has(titleKey) || existingKeys.has(eventKey)) return [];
       existingTitles.add(titleKey);
@@ -516,14 +559,37 @@ export const notificationService = {
   },
 
   /**
-   * Save user notification preferences.
+   * Save user notification preferences via verified server endpoint (with DB fallback).
    */
   async updatePreferences(
     userId: string,
     preferences: Partial<NotificationPreferences>
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<{ success: boolean; preferences?: NotificationPreferences; verificationNotice?: string | null; error?: string }> {
     if (!userId) return { success: false, error: 'User ID missing' };
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        const res = await fetch('/api/notifications/history?action=update-preferences', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify(preferences),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.success) {
+          return {
+            success: true,
+            preferences: json.preferences,
+            verificationNotice: json.verificationNotice || null,
+          };
+        }
+        if (!res.ok && res.status >= 400 && res.status < 500) {
+          return { success: false, error: json.error || 'Hindi valid ang email preferences.' };
+        }
+      }
+
       const { error } = await supabase
         .from('notification_preferences')
         .upsert(
@@ -542,6 +608,57 @@ export const notificationService = {
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Failed to save preferences' };
+    }
+  },
+
+  async fetchEmailProviderStatus(): Promise<EmailProviderStatusInfo | null> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return null;
+      const res = await fetch('/api/notifications/history?action=status', {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!res.ok) return null;
+      return await res.json() as EmailProviderStatusInfo;
+    } catch {
+      return null;
+    }
+  },
+
+  async fetchEmailHistory(statusFilter?: string, limit = 50): Promise<NotificationDelivery[]> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return [];
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter);
+      const res = await fetch(`/api/notifications/history?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!res.ok) return [];
+      const json = await res.json();
+      return Array.isArray(json.history) ? json.history : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async retryEmailDelivery(deliveryId: string): Promise<{ success: boolean; status?: string; error?: string | null }> {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return { success: false, error: 'Mag-login muli upang magpatuloy.' };
+      const res = await fetch('/api/notifications/history?action=retry', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ deliveryId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return { success: false, error: json.error || 'Hindi naulit ang pagpapadala ng email.' };
+      return json;
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Network error retrying email.' };
     }
   },
 

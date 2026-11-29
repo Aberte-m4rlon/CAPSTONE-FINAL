@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { supabase } from './supabase';
 import { isSupabaseAuthUserId } from './supabaseIdentity';
-import { useAuth } from './auth';
+import { isAdminRole, useAuth } from './auth';
 import type {
   Animal,
   HealthRecord,
@@ -112,19 +112,28 @@ function excludeArchived<T extends object>(rows: T[] | null): T[] {
 const FarmDataContext = createContext<FarmData>(EMPTY);
 
 export function FarmDataProvider({ children }: { children: ReactNode }) {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, loading: authLoading, signOut } = useAuth();
   const [data, setData] = useState<FarmData>(EMPTY);
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadedUserIdRef = useRef<string | null>(null);
 
   const isSuperAdmin = profile?.role === 'super_admin';
+  const isAdminAccount = isAdminRole(profile?.role ?? null);
 
   const refresh = useCallback(async () => {
-    if (!user) {
+    if (authLoading) {
+      setData((previous) => (previous.loading ? previous : { ...previous, loading: true }));
+      return;
+    }
+
+    if (!user || isAdminAccount) {
+      loadedUserIdRef.current = null;
       setData({ ...EMPTY, loading: false });
       return;
     }
 
     if (!isSupabaseAuthUserId(user.id)) {
+      loadedUserIdRef.current = null;
       setData({
         ...EMPTY,
         loading: false,
@@ -132,6 +141,10 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
         refresh,
       });
       return;
+    }
+
+    if (loadedUserIdRef.current !== user.id) {
+      setData((previous) => ({ ...previous, loading: true, loadError: null }));
     }
 
     try {
@@ -257,6 +270,7 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
         };
       });
 
+      loadedUserIdRef.current = user.id;
       setData({
         animals: enrichedAnimals,
         healthRecords: excludeArchived(healthRes.data as HealthRecord[] | null),
@@ -286,7 +300,7 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
       console.error('Error fetching farm data:', farmDataErrorMessage(err));
       setData((prev) => ({ ...prev, loading: false, loadError: farmDataErrorMessage(err) }));
     }
-  }, [user, isSuperAdmin, profile?.full_name]);
+  }, [user, authLoading, isSuperAdmin, isAdminAccount, profile?.full_name]);
 
   // Initial load
   useEffect(() => {
@@ -296,7 +310,7 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
   // Realtime multi-table listener to keep state instantly synced across all tabs / devices
   // Scoped to current user's user_id so changes from other farms are ignored
   useEffect(() => {
-    if (!user) return;
+    if (!user || isAdminAccount) return;
 
     const debouncedRefresh = () => {
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);

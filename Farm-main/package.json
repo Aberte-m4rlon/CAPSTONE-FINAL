@@ -17,7 +17,12 @@
     "test:alerts": "node --test tests/daily-alert-matching.test.mjs",
     "test:vet": "node --test tests/vet-health-system.test.mjs",
     "test:mysql": "node --test tests/mysql-system.test.mjs",
-    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql"
+    "test:reid": "node --test tests/animal-reid-and-ui.test.mjs",
+    "test:auth-domain": "node --test tests/custom-auth-domain.test.mjs",
+    "test:google-oauth": "node --test tests/google-oauth-bridge.test.mjs",
+    "test:email": "node --test tests/automated-email-notifications.test.mjs",
+    "test:admin": "node --test tests/admin-workspace.test.mjs",
+    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",

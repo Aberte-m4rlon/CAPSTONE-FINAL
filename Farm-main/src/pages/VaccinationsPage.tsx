@@ -42,26 +42,19 @@ const emptyForm = {
   deduct_quantity: 1,
 };
 
-/* ─── Reusable Liquid Glass Style Tokens ─────────────────────────────────── */
+/* ─── Reusable Neumorphic Card Tokens ────────────────────────────────────── */
 const liquidGlassCard: React.CSSProperties = {
   position: 'relative',
-  background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.035))',
-  backdropFilter: 'blur(32px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(32px) saturate(180%)',
-  border: '1px solid rgba(255, 255, 255, 0.20)',
+  background: 'var(--neu-surface, #FFFFFF)',
+  border: '1px solid var(--alpafarm-border, rgba(18, 59, 38, 0.08))',
   borderRadius: 24,
-  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 20px 50px rgba(0, 0, 0, 0.20)',
+  boxShadow: 'var(--neu-shadow-raised, 0 8px 24px rgba(18, 59, 38, 0.08))',
   transition: 'transform 250ms ease, box-shadow 250ms ease, border-color 250ms ease, background 250ms ease',
   overflow: 'hidden',
 };
 
 const specularHighlight: React.CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  borderRadius: 'inherit',
-  background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.20), transparent 28%, transparent 70%, rgba(255, 255, 255, 0.06))',
-  pointerEvents: 'none',
-  zIndex: 1,
+  display: 'none',
 };
 
 export function VaccinationsPage() {
@@ -81,6 +74,7 @@ export function VaccinationsPage() {
   const [confirmDelete, setConfirmDelete] = useState<Vaccination | null>(null);
   const [fStatus, setFStatus] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [mobileVisibleCount, setMobileVisibleCount] = useState(15);
 
   const activeAnimals = farmData.animals.filter(isAnimalActive);
 
@@ -475,13 +469,13 @@ export function VaccinationsPage() {
               width: 48,
               height: 48,
               borderRadius: 16,
-              background: '#E8F5E9',
-              border: '1px solid rgba(67, 160, 71, 0.25)',
-              boxShadow: '0 4px 12px rgba(46, 125, 50, 0.12)',
+              background: 'var(--alpafarm-success-soft, #E8F5E9)',
+              border: '1px solid rgba(32, 184, 106, 0.28)',
+              boxShadow: 'var(--neu-shadow-sm, 0 4px 12px rgba(46, 125, 50, 0.12))',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#2E7D32',
+              color: 'var(--alpafarm-primary-strong, #2E7D32)',
             }}
           >
             <Syringe size={24} />
@@ -538,7 +532,7 @@ export function VaccinationsPage() {
 
       {/* ── 3 Floating Liquid Glass Statistic Cards ───────────────── */}
       <div className="mobile-stats-grid-3 dashboard-stats stats-grid kpi-grid section-gap" style={{ marginBottom: 24 }}>
-        {/* Card 1: Up to Date (Green Glass) */}
+        {/* Card 1: Up to Date */}
         <div
           onClick={() => setFStatus(fStatus === 'Up to Date' ? 'All' : 'Up to Date')}
           className="kpi-card stat-card mobile-stats-card-3"
@@ -547,12 +541,12 @@ export function VaccinationsPage() {
             padding: '20px 22px',
             cursor: 'pointer',
             background: fStatus === 'Up to Date'
-              ? 'linear-gradient(135deg, rgba(35, 139, 69, 0.20), rgba(23, 107, 53, 0.08))'
-              : 'linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.035))',
-            borderColor: fStatus === 'Up to Date' ? 'rgba(35, 139, 69, 0.45)' : 'rgba(35, 139, 69, 0.20)',
+              ? 'var(--alpafarm-success-soft, rgba(35, 139, 69, 0.16))'
+              : 'var(--neu-surface, #FFFFFF)',
+            borderColor: fStatus === 'Up to Date' ? 'var(--alpafarm-primary, #20B86A)' : 'var(--alpafarm-border)',
             boxShadow: fStatus === 'Up to Date'
-              ? 'inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 20px 50px rgba(35, 139, 69, 0.20)'
-              : 'inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 18px 45px rgba(0, 0, 0, 0.20)',
+              ? 'var(--neu-shadow-green)'
+              : 'var(--neu-shadow-raised)',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.transform = 'translateY(-3px)';
@@ -566,23 +560,25 @@ export function VaccinationsPage() {
             <div
               className="kpi-icon"
               style={{
-                background: '#EAF6ED',
-                border: '1px solid rgba(35, 139, 69, 0.25)',
-                color: '#238B45',
+                background: 'var(--alpafarm-success-soft, #EAF6ED)',
+                border: '1px solid rgba(32, 184, 106, 0.28)',
+                color: 'var(--alpafarm-primary-strong, #238B45)',
               }}
             >
               <ShieldCheck size={22} />
             </div>
             <span
               style={{
-                fontSize: 10,
+                fontSize: 8.5,
                 fontWeight: 800,
-                color: '#176B35',
-                padding: '3px 9px',
+                color: 'var(--alpafarm-primary-strong, #176B35)',
+                padding: '2px 5px',
                 borderRadius: 999,
-                background: '#EAF6ED',
-                border: '1px solid rgba(35, 139, 69, 0.25)',
-                letterSpacing: '0.6px',
+                background: 'var(--alpafarm-success-soft, #EAF6ED)',
+                border: '1px solid rgba(32, 184, 106, 0.28)',
+                letterSpacing: '0.2px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
               AYOS
@@ -594,12 +590,12 @@ export function VaccinationsPage() {
           <div className="kpi-label" style={{ position: 'relative', zIndex: 2 }}>
             Bakuna ayos
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary, #176B35)', marginTop: 3, fontWeight: 600, position: 'relative', zIndex: 2 }}>
-            Kumpleto ang takdang bakuna
+          <div style={{ fontSize: 11, color: 'var(--alpafarm-primary-strong, #176B35)', marginTop: 3, fontWeight: 600, position: 'relative', zIndex: 2, whiteSpace: 'normal', lineHeight: 1.25 }}>
+            Kumpleto
           </div>
         </div>
 
-        {/* Card 2: Due Soon (Amber/Orange Glass) */}
+        {/* Card 2: Due Soon */}
         <div
           onClick={() => setFStatus(fStatus === 'Due Soon' ? 'All' : 'Due Soon')}
           className="kpi-card stat-card mobile-stats-card-3"
@@ -608,12 +604,10 @@ export function VaccinationsPage() {
             padding: '20px 22px',
             cursor: 'pointer',
             background: fStatus === 'Due Soon'
-              ? 'linear-gradient(135deg, rgba(255, 159, 10, 0.24), rgba(255, 106, 42, 0.08))'
-              : 'linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.035))',
-            borderColor: fStatus === 'Due Soon' ? 'rgba(255, 159, 10, 0.45)' : 'rgba(255, 255, 255, 0.20)',
-            boxShadow: fStatus === 'Due Soon'
-              ? 'inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 20px 50px rgba(255, 159, 10, 0.20)'
-              : 'inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 18px 45px rgba(0, 0, 0, 0.20)',
+              ? 'var(--alpafarm-warning-soft, rgba(245, 158, 11, 0.16))'
+              : 'var(--neu-surface, #FFFFFF)',
+            borderColor: fStatus === 'Due Soon' ? 'var(--alpafarm-warning, #F59E0B)' : 'var(--alpafarm-border)',
+            boxShadow: 'var(--neu-shadow-raised)',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.transform = 'translateY(-3px)';
@@ -627,23 +621,25 @@ export function VaccinationsPage() {
             <div
               className="kpi-icon"
               style={{
-                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(217, 119, 6, 0.08))',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
-                color: '#D97706',
+                background: 'var(--alpafarm-warning-soft, rgba(245, 158, 11, 0.16))',
+                border: '1px solid rgba(245, 158, 11, 0.32)',
+                color: 'var(--alpafarm-warning, #D97706)',
               }}
             >
               <Clock size={22} />
             </div>
             <span
               style={{
-                fontSize: 10,
+                fontSize: 8.5,
                 fontWeight: 800,
-                color: '#D97706',
-                padding: '3px 9px',
+                color: 'var(--alpafarm-warning, #D97706)',
+                padding: '2px 5px',
                 borderRadius: 999,
-                background: 'rgba(245, 158, 11, 0.15)',
+                background: 'var(--alpafarm-warning-soft, rgba(245, 158, 11, 0.16))',
                 border: '1px solid rgba(245, 158, 11, 0.30)',
-                letterSpacing: '0.6px',
+                letterSpacing: '0.2px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
               MALAPIT NA
@@ -655,12 +651,12 @@ export function VaccinationsPage() {
           <div className="kpi-label" style={{ position: 'relative', zIndex: 2 }}>
             Malapit na
           </div>
-          <div style={{ fontSize: 11, color: '#D97706', marginTop: 3, fontWeight: 600, position: 'relative', zIndex: 2 }}>
-            Kailangan sa loob ng {farmData.settings?.vaccine_due_days ?? 30} araw
+          <div style={{ fontSize: 11, color: 'var(--alpafarm-warning, #D97706)', marginTop: 3, fontWeight: 600, position: 'relative', zIndex: 2, whiteSpace: 'normal', lineHeight: 1.25 }}>
+            Sa loob ng {farmData.settings?.vaccine_due_days ?? 30} araw
           </div>
         </div>
 
-        {/* Card 3: Overdue (Red Glass) */}
+        {/* Card 3: Overdue */}
         <div
           onClick={() => setFStatus(fStatus === 'Overdue' ? 'All' : 'Overdue')}
           className="kpi-card stat-card mobile-stats-card-3"
@@ -669,12 +665,10 @@ export function VaccinationsPage() {
             padding: '20px 22px',
             cursor: 'pointer',
             background: fStatus === 'Overdue'
-              ? 'linear-gradient(135deg, rgba(255, 59, 48, 0.26), rgba(217, 45, 32, 0.08))'
-              : 'linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.035))',
-            borderColor: fStatus === 'Overdue' ? 'rgba(255, 59, 48, 0.50)' : 'rgba(255, 255, 255, 0.20)',
-            boxShadow: fStatus === 'Overdue'
-              ? 'inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 20px 50px rgba(255, 59, 48, 0.22)'
-              : 'inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 18px 45px rgba(0, 0, 0, 0.20)',
+              ? 'var(--alpafarm-danger-soft, rgba(239, 68, 68, 0.16))'
+              : 'var(--neu-surface, #FFFFFF)',
+            borderColor: fStatus === 'Overdue' ? 'var(--alpafarm-danger, #EF4444)' : 'var(--alpafarm-border)',
+            boxShadow: 'var(--neu-shadow-raised)',
           }}
           onMouseEnter={(e) => {
             e.currentTarget.style.transform = 'translateY(-3px)';
@@ -688,23 +682,25 @@ export function VaccinationsPage() {
             <div
               className="kpi-icon"
               style={{
-                background: 'linear-gradient(135deg, rgba(255, 59, 48, 0.25), rgba(217, 45, 32, 0.08))',
-                border: '1px solid rgba(255, 59, 48, 0.35)',
-                color: '#FF3B30',
+                background: 'var(--alpafarm-danger-soft, rgba(239, 68, 68, 0.16))',
+                border: '1px solid rgba(239, 68, 68, 0.32)',
+                color: 'var(--alpafarm-danger, #EF4444)',
               }}
             >
               <AlertTriangle size={22} />
             </div>
             <span
               style={{
-                fontSize: 10,
+                fontSize: 8.5,
                 fontWeight: 800,
-                color: '#FF3B30',
-                padding: '3px 9px',
+                color: 'var(--alpafarm-danger, #EF4444)',
+                padding: '2px 5px',
                 borderRadius: 999,
-                background: 'rgba(255, 59, 48, 0.15)',
-                border: '1px solid rgba(255, 59, 48, 0.30)',
-                letterSpacing: '0.6px',
+                background: 'var(--alpafarm-danger-soft, rgba(239, 68, 68, 0.16))',
+                border: '1px solid rgba(239, 68, 68, 0.30)',
+                letterSpacing: '0.2px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
               ALERTO
@@ -716,8 +712,8 @@ export function VaccinationsPage() {
           <div className="kpi-label" style={{ position: 'relative', zIndex: 2 }}>
             Lampas na
           </div>
-          <div style={{ fontSize: 11, color: '#FF3B30', marginTop: 3, fontWeight: 600, position: 'relative', zIndex: 2 }}>
-            Kailangan ng panibagong bakuna
+          <div style={{ fontSize: 11, color: 'var(--alpafarm-danger, #EF4444)', marginTop: 3, fontWeight: 600, position: 'relative', zIndex: 2, whiteSpace: 'normal', lineHeight: 1.25 }}>
+            Magpa-bakuna
           </div>
         </div>
       </div>
@@ -755,9 +751,9 @@ export function VaccinationsPage() {
                 width: 72,
                 height: 72,
                 borderRadius: 22,
-                background: '#E8F5E9',
-                border: '1px solid rgba(67, 160, 71, 0.25)',
-                boxShadow: '0 8px 24px rgba(46, 125, 50, 0.12)',
+                background: 'var(--alpafarm-success-soft, #E8F5E9)',
+                border: '1px solid rgba(32, 184, 106, 0.28)',
+                boxShadow: 'var(--neu-shadow-sm, 0 8px 24px rgba(46, 125, 50, 0.12))',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -770,31 +766,11 @@ export function VaccinationsPage() {
             <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text)', margin: 0, letterSpacing: '-0.3px' }}>
               Wala pang vaccination records.
             </h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: 440, margin: '8px auto 22px', lineHeight: 1.5 }}>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: 440, margin: '8px auto 0', lineHeight: 1.5 }}>
               {searchQuery || fStatus !== 'All'
                 ? 'Walang record na tumutugma sa iyong paghahanap o filter.'
-                : 'Magtala ng unang bakuna para masubaybayan ang schedule, boosters, at proteksyon sa bukid.'}
+                : 'Gamitin ang "Mag-record ng Bakuna" sa itaas upang masubaybayan ang schedule, boosters, at proteksyon sa bukid.'}
             </p>
-            <button
-              onClick={() => openAdd()}
-              disabled={activeAnimals.length === 0}
-              style={{
-                padding: '10px 24px',
-                borderRadius: 999,
-                background: 'linear-gradient(135deg, #43A047, #2E7D32)',
-                border: '1px solid rgba(255, 255, 255, 0.30)',
-                boxShadow: '0 4px 14px rgba(46, 125, 50, 0.25)',
-                color: '#FFFFFF',
-                fontWeight: 700,
-                fontSize: '13px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <Plus size={16} /> Mag-record ng Bakuna
-            </button>
           </div>
         ) : (
           /* Data Table */
@@ -906,6 +882,7 @@ export function VaccinationsPage() {
                               ? 'badge-critical'
                               : 'badge-gray'
                           }`}
+                          style={{ whiteSpace: 'nowrap' }}
                         >
                           {status === 'Up to Date' && <CheckCircle2 size={11} />}
                           {status === 'Due Soon' && <Clock size={11} />}
@@ -915,31 +892,31 @@ export function VaccinationsPage() {
                             : status === 'Due Soon'
                             ? 'Malapit na'
                             : status === 'Overdue'
-                            ? 'Lampas na (Overdue)'
-                            : 'Walang Due Date'}
+                            ? 'Lampas na'
+                            : 'Walang petsa'}
                         </span>
                       </td>
 
                       {/* Veterinarian */}
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: v.veterinarian ? 'var(--text)' : 'var(--text-tertiary)' }}>
-                          {v.veterinarian && <User size={13} color="var(--text-tertiary)" />}
-                          <span>{v.veterinarian ?? '—'}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: v.veterinarian ? 'var(--text)' : 'var(--text-tertiary)', maxWidth: 165 }}>
+                          {v.veterinarian && <User size={13} color="var(--text-tertiary)" style={{ flexShrink: 0 }} />}
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.veterinarian ?? '—'}</span>
                         </div>
                       </td>
 
                       {/* Actions */}
-                      <td style={{ textAlign: 'right' }}>
-                        <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                           {(status === 'Overdue' || status === 'Due Soon') && (
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
                               onClick={() => openComplete(v)}
                               title="Itala na nabakunahan na"
-                              style={{ padding: '6px 10px', borderRadius: 8, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                              style={{ padding: '6px 9px', borderRadius: 8, fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}
                             >
-                              <CheckCircle2 size={14} /> Nabakunahan na
+                              <CheckCircle2 size={13} /> Nabakunahan
                             </button>
                           )}
                           <button
@@ -949,10 +926,11 @@ export function VaccinationsPage() {
                             title="I-edit ang Record"
                             aria-label="I-edit ang Record"
                             style={{
-                              padding: '6px 10px',
+                              padding: '6px 9px',
                               borderRadius: 8,
-                              background: 'rgba(255, 255, 255, 0.08)',
-                              border: '1px solid rgba(255, 255, 255, 0.14)',
+                              background: 'var(--neu-surface-raised, rgba(148, 163, 184, 0.12))',
+                              border: '1px solid var(--neu-border-subtle, rgba(148, 163, 184, 0.28))',
+                              color: 'var(--alpafarm-text, inherit)',
                             }}
                           >
                             <Pencil size={14} />
@@ -982,7 +960,7 @@ export function VaccinationsPage() {
             </table>
           </div>
           <div className="vaccination-cards-mobile">
-            {filtered.map((v) => {
+            {filtered.slice(0, mobileVisibleCount).map((v) => {
               const status = vaccinationStatusFromDue(v.next_due_date, farmData.settings?.vaccine_due_days ?? 30);
               const daysLeft = v.next_due_date ? daysUntil(v.next_due_date) : null;
               return (
@@ -1001,7 +979,7 @@ export function VaccinationsPage() {
                   </div>
                   <div className="vaccination-mobile-actions">
                     {(status === 'Overdue' || status === 'Due Soon') && (
-                      <Button variant="primary" size="sm" onClick={() => openComplete(v)} leftIcon={<CheckCircle2 size={14} />}>Nabakunahan na</Button>
+                      <Button variant="primary" size="sm" onClick={() => openComplete(v)} leftIcon={<CheckCircle2 size={14} />}>Nabakunahan</Button>
                     )}
                     <Button variant="secondary" size="sm" onClick={() => openEdit(v)} leftIcon={<Pencil size={14} />}>I-edit</Button>
                     <Button variant="danger" size="sm" onClick={() => setConfirmDelete(v)} leftIcon={<Trash2 size={14} />}>Burahin</Button>
@@ -1009,6 +987,16 @@ export function VaccinationsPage() {
                 </article>
               );
             })}
+            {filtered.length > mobileVisibleCount && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setMobileVisibleCount((c) => c + 15)}
+                style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
+              >
+                Magpakita pa ({filtered.length - mobileVisibleCount} natitira)
+              </Button>
+            )}
           </div>
           </>
         )}
@@ -1045,16 +1033,16 @@ export function VaccinationsPage() {
             {vaccineInventory.length === 0 && (
               <div
                 style={{
-                  background: '#FEF3C7',
-                  border: '1px solid #FCD34D',
+                  background: 'var(--alpafarm-warning-soft, #FEF3C7)',
+                  border: '1px solid rgba(251, 146, 60, 0.35)',
                   padding: '10px 14px',
                   borderRadius: 10,
                   fontSize: 13,
-                  color: '#92400E',
+                  color: 'var(--alpafarm-warning, #92400E)',
                 }}
               >
                 ⚠️ Wala pang bakuna sa imbentaryo.{' '}
-                <a href="/inventory" style={{ textDecoration: 'underline', fontWeight: 700 }}>
+                <a href="/inventory" style={{ textDecoration: 'underline', fontWeight: 700, color: 'inherit' }}>
                   Magdagdag ng bakuna
                 </a>{' '}
                 upang maitala ang pagbabakuna at mabawasan ang stock.

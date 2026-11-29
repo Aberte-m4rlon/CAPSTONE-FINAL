@@ -623,15 +623,15 @@ export function MyAIPage() {
               alignItems: 'center',
               gap: 8,
               padding: '8px 16px',
-              borderTop: '1px solid var(--glass-border, #e2e8f0)',
-              background: '#f8fafc',
+              borderTop: '1px solid var(--alpafarm-border, #e2e8f0)',
+              background: 'var(--neu-surface-soft, #f8fafc)',
             }}>
               <img src={attachedImage} alt="Attachment" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} />
-              <span style={{ fontSize: 12, color: '#475569' }}>Kalakip na larawan para sa pagsusuri</span>
+              <span style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary, #475569)' }}>Kalakip na larawan para sa pagsusuri</span>
               <button
                 type="button"
                 onClick={() => setAttachedImage(null)}
-                style={{ border: 'none', background: 'none', cursor: 'pointer', marginLeft: 'auto', color: '#94a3b8' }}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', marginLeft: 'auto', color: 'var(--alpafarm-text-muted, #94a3b8)' }}
               >
                 <X size={16} />
               </button>
@@ -661,13 +661,13 @@ export function MyAIPage() {
                 width: 40,
                 height: 40,
                 borderRadius: 10,
-                border: '1px solid var(--glass-border, #cbd5e1)',
-                background: '#ffffff',
+                border: '1px solid var(--alpafarm-border, #cbd5e1)',
+                background: 'var(--neu-surface-raised, #ffffff)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                color: '#475569',
+                color: 'var(--alpafarm-text-secondary, #475569)',
               }}
               title="Maglakip ng larawan ng hayop o gamot"
             >

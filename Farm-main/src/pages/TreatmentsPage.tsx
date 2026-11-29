@@ -31,6 +31,7 @@ export function TreatmentsPage() {
   const farmData = useFarmData();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
+  const [mobileVisibleCount, setMobileVisibleCount] = useState(15);
   const [treatmentModalOpen, setTreatmentModalOpen] = useState(false);
   const preselectedAnimalId = searchParams.get('animalId') || undefined;
 
@@ -89,7 +90,7 @@ export function TreatmentsPage() {
     <div className="page-container" style={{ display: 'grid', gap: 12 }}>
       <header className="alerts-header-card" style={{ marginBottom: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ width: 42, height: 42, borderRadius: 12, display: 'grid', placeItems: 'center', color: '#075B35', background: '#DCFCE7', flexShrink: 0 }}>
+          <span style={{ width: 42, height: 42, borderRadius: 12, display: 'grid', placeItems: 'center', color: 'var(--alpafarm-primary, #075B35)', background: 'var(--alpafarm-success-soft, #DCFCE7)', flexShrink: 0 }}>
             <Pill size={21} />
           </span>
           <div>
@@ -143,10 +144,8 @@ export function TreatmentsPage() {
             <EmptyState
               icon={<CalendarDays size={28} />}
               title={search ? 'Walang katugmang tala' : 'Wala pang naitatalang gamutan'}
-              description={search ? 'Subukan ang ibang pangalan, eartag, o gamot.' : 'Kapag may gamot na naitala, lalabas dito ang aktuwal na treatment record.'}
-            >
-              {!search && <Button variant="secondary" onClick={openModal}>Mag-record ng Gamutan</Button>}
-            </EmptyState>
+              description={search ? 'Subukan ang ibang pangalan, eartag, o gamot.' : 'Kapag may gamot na naitala mula sa button sa itaas, lalabas dito ang treatment record.'}
+            />
           </div>
         ) : (
           <>
@@ -174,7 +173,7 @@ export function TreatmentsPage() {
             </table>
           </div>
           <div className="treatment-cards-mobile" style={{ gap: 10, padding: '10px 12px' }}>
-            {rows.map((row) => {
+            {rows.slice(0, mobileVisibleCount).map((row) => {
               const animal = farmData.animals.find((item) => item.id === row.animalId);
               const badgeCls =
                 row.status === 'Tapos na' || row.status === 'Naibigay'
@@ -210,8 +209,8 @@ export function TreatmentsPage() {
                         justifyContent: 'center',
                         padding: '6px 12px',
                         borderRadius: 9999,
-                        background: '#DCFCE7',
-                        color: '#075B35',
+                        background: 'var(--alpafarm-success-soft, #DCFCE7)',
+                        color: 'var(--alpafarm-primary-strong, #075B35)',
                         fontSize: 12,
                         fontWeight: 700,
                         textDecoration: 'none',
@@ -224,6 +223,16 @@ export function TreatmentsPage() {
                 </article>
               );
             })}
+            {rows.length > mobileVisibleCount && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setMobileVisibleCount((c) => c + 15)}
+                style={{ width: '100%', justifyContent: 'center', marginTop: 4 }}
+              >
+                Magpakita pa ({rows.length - mobileVisibleCount} natitira)
+              </Button>
+            )}
           </div>
           </>
         )}

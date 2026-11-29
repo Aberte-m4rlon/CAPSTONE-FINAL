@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { isAnimalActive } from '../lib/animalLifecycle';
+import { syncUserBreedingDueAlertsIfNeeded } from '../lib/breedingAlertClient';
 
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -296,7 +297,9 @@ export function BreedingPage() {
   const filtered = useMemo(() => {
     return farmData.breedingRecords
       .filter((r) => {
-        const matchesStatus = fStatus === 'All' || r.status === fStatus;
+        const matchesStatus =
+          fStatus === 'All' ||
+          (fStatus === 'Mated' ? ((r.status as string) === 'Mated' || r.status === 'Planned') : r.status === fStatus);
         if (!matchesStatus) return false;
 
         if (!searchQuery.trim()) return true;
@@ -460,6 +463,17 @@ export function BreedingPage() {
             '/breeding',
             `breeding_kidding_${form.animal_id}_${kiddingDate}`
           );
+        } else {
+          const spLabel = female?.species === 'Sheep' ? 'Tupa' : 'Kambing';
+          await createNotification(
+            user.id,
+            'Breeding',
+            `Bagong Breeding Record: ${female?.name ?? spLabel}`,
+            `Naitala ang bagong breeding record (${form.status}) para kay ${female?.name ?? spLabel} noong ${formatDate(form.mating_date)}.`,
+            'Normal',
+            '/breeding',
+            `breeding_record_${form.animal_id}_${form.mating_date}_${form.status}`
+          );
         }
       }
 
@@ -495,7 +509,7 @@ export function BreedingPage() {
           console.warn('Could not mark the previous breeding date notification as read:', notificationUpdateError.message);
         }
       }
-      const { error: dueSyncError } = await supabase.rpc('sync_breeding_due_alerts');
+      const { error: dueSyncError } = await syncUserBreedingDueAlertsIfNeeded(user.id);
       if (dueSyncError) console.warn('Breeding due-alert sync will retry in the background.', dueSyncError.message);
 
       setModalOpen(false);
@@ -522,7 +536,7 @@ export function BreedingPage() {
       }
       const { error } = await deleteQuery;
       if (error) throw error;
-      const { error: dueSyncError } = await supabase.rpc('sync_breeding_due_alerts');
+      const { error: dueSyncError } = await syncUserBreedingDueAlertsIfNeeded(user.id);
       if (dueSyncError) console.warn('Breeding due-alert sync will retry in the background.', dueSyncError.message);
       toast('In-archive ang record ng breeding. Maaari itong ibalik mula sa Archived Records.', 'success');
       setConfirmDelete(null);
@@ -746,10 +760,12 @@ export function BreedingPage() {
         {/* Mating */}
         <div
           onClick={() => {
-            const hasMatedRecords = farmData.breedingRecords.some((r) => (r.status as string) === 'Mated' || r.status === 'Planned');
-            if (hasMatedRecords) {
+            const hasPlannedRecords = farmData.breedingRecords.some((r) => r.status === 'Planned');
+            const hasLegacyMated = farmData.breedingRecords.some((r) => (r.status as string) === 'Mated');
+            if (hasPlannedRecords || hasLegacyMated) {
               setMainTab('records');
-              setFStatus(fStatus === 'Mated' ? 'All' : 'Mated');
+              const isFilteringMating = fStatus === 'Mated' || fStatus === 'Planned';
+              setFStatus(isFilteringMating ? 'All' : (hasPlannedRecords ? 'Planned' : 'Mated'));
             } else {
               setMainTab('readiness');
               setReadinessTab('females');
@@ -758,7 +774,7 @@ export function BreedingPage() {
           className="stat-card"
           style={{
             cursor: 'pointer',
-            border: fStatus === 'Mated' ? '2px solid #08783F' : undefined,
+            border: (fStatus === 'Mated' || fStatus === 'Planned') ? '2px solid #08783F' : undefined,
           }}
         >
           <div className="alpas-stat-header">
@@ -1183,10 +1199,8 @@ export function BreedingPage() {
                 description={
                   searchQuery || fStatus !== 'All'
                     ? 'Walang record na tumutugma sa iyong paghahanap.'
-                    : 'Magsimulang mag-record sa pamamagitan ng pagdagdag ng unang record ng breeding.'
+                    : 'Pindutin ang "Bagong Breeding Record" sa itaas upang magsimulang mag-record.'
                 }
-                actionLabel="Magdagdag ng Record"
-                onAction={openAdd}
               />
             </div>
           ) : (
@@ -1306,10 +1320,8 @@ export function BreedingPage() {
               description={
                 searchQuery || fStatus !== 'All'
                   ? 'Walang record na tumutugma sa iyong filter.'
-                  : 'Magsimulang mag-record sa pamamagitan ng pagdagdag ng unang record ng breeding.'
+                  : 'Pindutin ang "Bagong Breeding Record" sa itaas upang magsimulang mag-record.'
               }
-              actionLabel="Magdagdag ng Record"
-              onAction={openAdd}
             />
           </div>
         ) : (

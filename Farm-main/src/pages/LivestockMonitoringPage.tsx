@@ -792,27 +792,33 @@ export function LivestockMonitoringPage() {
         if (!selectedFarmSessionId && overview.selected_session_id) {
           setSelectedFarmSessionId(overview.selected_session_id);
         }
-        const completed = overview?.sessions?.find((session) => session.status === 'COMPLETE');
-        if (completed) {
-          const key = `alpasfarm:counting-complete:${completed.id}`;
+        const latestSession = overview?.sessions?.[0] ?? null;
+        const recentCompletionThresholdMs = 6 * 3600_000;
+        const latestEndedAtMs = latestSession
+          ? Date.parse(latestSession.completed_at ?? latestSession.ended_at ?? '')
+          : Number.NaN;
+        const latestEndedRecently = Number.isFinite(latestEndedAtMs)
+          && Date.now() - latestEndedAtMs >= 0
+          && Date.now() - latestEndedAtMs <= recentCompletionThresholdMs;
+
+        if (latestSession?.status === 'COMPLETE' && latestEndedRecently) {
+          const key = `alpasfarm:counting-complete:${latestSession.id}`;
           let alreadyShown = false;
           try { alreadyShown = window.localStorage.getItem(key) === 'shown'; } catch { /* Popup is still guarded for this page lifetime. */ }
-          if (!alreadyShown && !farmCompletionSeenRef.current.has(completed.id)) {
-            farmCompletionSeenRef.current.add(completed.id);
+          if (!alreadyShown && !farmCompletionSeenRef.current.has(latestSession.id)) {
+            farmCompletionSeenRef.current.add(latestSession.id);
             try { window.localStorage.setItem(key, 'shown'); } catch { /* Keep the popup available if storage is disabled. */ }
-            setFarmCompletionPopup(completed);
+            setFarmCompletionPopup(latestSession);
             toast('Kumpleto na ang lahat ng hayop sa kulungan! Tapos na ang pagbibilang.', 'success');
           }
-        }
-        const missingSession = overview?.sessions?.find((session) => session.status === 'MISSING');
-        if (missingSession) {
-          const missingKey = `alpasfarm:counting-missing:${missingSession.id}`;
+        } else if (latestSession?.status === 'MISSING' && latestEndedRecently) {
+          const missingKey = `alpasfarm:counting-missing:${latestSession.id}`;
           let missingAlreadyShown = false;
           try { missingAlreadyShown = window.localStorage.getItem(missingKey) === 'shown'; } catch { /* Guard */ }
-          if (!missingAlreadyShown && !farmMissingSeenRef.current.has(missingSession.id)) {
-            farmMissingSeenRef.current.add(missingSession.id);
+          if (!missingAlreadyShown && !farmMissingSeenRef.current.has(latestSession.id)) {
+            farmMissingSeenRef.current.add(latestSession.id);
             try { window.localStorage.setItem(missingKey, 'shown'); } catch { /* Guard */ }
-            toast(`Natapos na ang oras ng pagbibilang. May ${missingSession.missing_total} hayop na hindi pa nakakabalik sa kulungan!`, 'warning');
+            toast(`Natapos na ang oras ng pagbibilang. May ${latestSession.missing_total} hayop na hindi pa nakakabalik sa kulungan!`, 'warning');
           }
         }
       } catch (error) {
@@ -2712,7 +2718,10 @@ export function LivestockMonitoringPage() {
       setFarmArchiveTarget(null);
       toast(archived ? 'Inilipat sa Archived Sessions. Napanatili ang lahat ng records.' : 'Naibalik sa Session History.', 'success');
     } catch (error) {
-      setFarmCountingError(error instanceof Error ? error.message : 'Hindi na-update ang archive status ng session.');
+      const message = error instanceof Error ? error.message : 'Hindi na-update ang archive status ng session.';
+      setFarmArchiveTarget(null);
+      setFarmCountingError(message);
+      toast(message, 'error');
     } finally {
       setFarmCountingSaving(false);
     }
@@ -3111,9 +3120,9 @@ export function LivestockMonitoringPage() {
             onClick={() => setGateMobileTab('history')}
           >
             Bilangan &amp; Kasaysayan
-            {(displayedFarmSessions.length + (farmCountingOverview?.events?.length ?? 0)) > 0 && (
+            {(visibleFarmSessions.length + (farmCountingOverview?.events?.length ?? 0)) > 0 && (
               <span className="breeding-main-tab-badge">
-                {displayedFarmSessions.length + (farmCountingOverview?.events?.length ?? 0)}
+                {visibleFarmSessions.length + (farmCountingOverview?.events?.length ?? 0)}
               </span>
             )}
           </button>
@@ -3126,7 +3135,7 @@ export function LivestockMonitoringPage() {
                 {farmCameraStreamActive && (
                   <img
                     ref={farmCameraImageRef}
-                    className="gate-farm-camera-stream"
+                    className={`gate-farm-camera-stream${cameraState !== 'scanning' ? ' is-awaiting-frame' : ''}`}
                     alt="Live CCTV feed sa bukid"
                     onLoad={(event) => {
                       const { naturalWidth, naturalHeight } = event.currentTarget;
@@ -3462,12 +3471,12 @@ export function LivestockMonitoringPage() {
                   </div>
                 )}
                 {((farmReturnedTotal !== null && farmExpectedTotal !== null && farmReturnedTotal >= farmExpectedTotal) || selectedFarmCountingSession.status === 'COMPLETE') && (
-                  <div className="gate-counting-note is-success" role="status" aria-live="polite" style={{ background: 'rgba(34, 197, 94, 0.15)', borderColor: '#22c55e', color: '#15803d', fontWeight: 700 }}>
+                  <div className="gate-counting-note is-success" role="status" aria-live="polite" style={{ background: 'var(--alpafarm-success-soft, rgba(34, 197, 94, 0.15))', borderColor: '#22c55e', color: 'var(--alpafarm-primary-strong, #15803d)', fontWeight: 700 }}>
                     ✓ Kumpleto na ang lahat ng {farmExpectedTotal ?? activeFarmAnimalTotal} alaga sa kulungan! Matagumpay na natapos ang pagbibilang.
                   </div>
                 )}
                 {(selectedFarmCountingSession.status === 'MISSING' || (selectedFarmCountingEndAt && Date.now() >= Date.parse(selectedFarmCountingEndAt) && (farmRemainingTotal ?? 0) > 0)) && (
-                  <div className="gate-counting-note is-warning" role="alert" style={{ background: 'rgba(239, 68, 68, 0.12)', borderColor: '#ef4444', color: '#b91c1c', fontWeight: 700 }}>
+                  <div className="gate-counting-note is-warning" role="alert" style={{ background: 'var(--alpafarm-danger-soft, rgba(239, 68, 68, 0.12))', borderColor: '#ef4444', color: 'var(--alpafarm-danger, #b91c1c)', fontWeight: 700 }}>
                     ⚠️ TAPOS NA ANG PAGBIBILANG: May {farmRemainingTotal ?? 0} hayop pang nasa labas ng kulungan! Awtomatikong nag-alert sa may-ari.
                   </div>
                 )}
@@ -3512,7 +3521,7 @@ export function LivestockMonitoringPage() {
                 <>
                   <label className="gate-counting-period-select">
                     <span>Counting period</span>
-                    <select value={farmCountingPeriodHours} onChange={(event) => setFarmCountingPeriodHours(Number(event.target.value))} disabled={farmCountingSaving}>
+                    <select className="form-select" value={farmCountingPeriodHours} onChange={(event) => setFarmCountingPeriodHours(Number(event.target.value))} disabled={farmCountingSaving} style={{ width: 'auto', minWidth: 124, paddingRight: 32, backgroundColor: 'var(--input-bg)', color: 'var(--alpafarm-text)' }}>
                       {[6, 8, 10, 12, 14, 16, 18].map((hours) => <option key={hours} value={hours}>{hours} hours</option>)}
                     </select>
                   </label>
@@ -3542,7 +3551,7 @@ export function LivestockMonitoringPage() {
                   onClick={() => setGateHistorySectionTab('sessions')}
                 >
                   Session history
-                  {displayedFarmSessions.length > 0 && <span className="gate-history-tab-count">{displayedFarmSessions.length}</span>}
+                  {visibleFarmSessions.length > 0 && <span className="gate-history-tab-count">{visibleFarmSessions.length}</span>}
                 </button>
                 <button
                   type="button"
@@ -3648,7 +3657,7 @@ export function LivestockMonitoringPage() {
                 </>
               ) : (
                 farmCountingOverview?.events?.length ? (
-                  <ul className="gate-history-scroll-list">{farmCountingOverview.events.slice(0, 20).map((event) => (
+                  <ul className="gate-history-scroll-list">{farmCountingOverview.events.slice(0, 100).map((event) => (
                     <li key={event.id} className="gate-crossing-item">
                       <span>{event.direction === 'entry' ? '↓ Pumasok' : '↑ Lumabas'} · {event.animal_type}</span>
                       <small>{new Date(event.detected_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · tracking {event.tracking_id}</small>
@@ -4326,7 +4335,7 @@ export function LivestockMonitoringPage() {
               <div><span>Oras ng paghahambing</span>
                 {session
                   ? <strong>{session.reconciliation_window_minutes} minuto</strong>
-                  : <select value={windowMinutes} onChange={(event) => setWindowMinutes(Number(event.target.value))} aria-label="Oras ng paghahambing">
+                  : <select className="form-select" value={windowMinutes} onChange={(event) => setWindowMinutes(Number(event.target.value))} aria-label="Oras ng paghahambing" style={{ width: 'auto', minWidth: 126, paddingRight: 32, backgroundColor: 'var(--input-bg)', color: 'var(--alpafarm-text)' }}>
                       <option value={15}>15 minuto</option><option value={30}>30 minuto</option>
                       <option value={60}>1 oras</option><option value={120}>2 oras</option>
                     </select>}

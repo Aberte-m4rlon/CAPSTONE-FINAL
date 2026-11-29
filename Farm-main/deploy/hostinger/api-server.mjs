@@ -10,6 +10,8 @@ const routeFiles = new Map([
   ['/api/activity/auth', 'activity/auth.mjs'],
   ['/api/admin/users', 'admin/users.mjs'],
   ['/api/animals/upload-photo', 'animals/upload-photo.mjs'],
+  ['/api/animals/enroll', 'animals/enroll.mjs'],
+  ['/api/animals/identify', 'animals/identify.mjs'],
   ['/api/gate/detect', 'gate/detect.mjs'],
   ['/api/health/screen', 'health/screen.mjs'],
   ['/api/health/movement-screen', 'health/movement-screen.mjs'],
@@ -26,10 +28,14 @@ const routeFiles = new Map([
   ['/api/camera/status', 'camera/status.mjs'],
   ['/api/notifications/dispatch', 'notifications/dispatch.mjs'],
   ['/api/notifications/test', 'notifications/test.mjs'],
+  ['/api/notifications/history', 'notifications/history.mjs'],
   ['/api/public-animal', 'public-animal.mjs'],
   ['/api/db/query', 'db/query.mjs'],
   ['/api/db/rpc', 'db/rpc.mjs'],
   ['/api/auth', 'auth/index.mjs'],
+  ['/api/auth/email', 'auth/email.mjs'],
+  ['/api/auth/google', 'auth/google.mjs'],
+  ['/api/auth/google/callback', 'auth/google/callback.mjs'],
   ['/api/health/vet-assistant', 'health/vet-assistant.mjs'],
   ['/api/health/training', 'health/training.mjs'],
 ]);
@@ -81,6 +87,9 @@ function makeVercelResponse(res) {
     setHeader(name, value) {
       res.setHeader(name, value);
       return adapter;
+    },
+    getHeader(name) {
+      return res.getHeader(name);
     },
     json(value) {
       sendJson(res, res.statusCode || 200, value);
@@ -150,21 +159,10 @@ let lastOvernightCountSyncWarning = '';
 async function syncBreedingDueAlerts() {
   if (!supabaseUrl || !serviceRoleKey) return;
   try {
-    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/sync_breeding_due_alerts`, {
-      method: 'POST',
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: '{}',
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) {
-      const warning = `Breeding due-alert sync returned HTTP ${response.status}.`;
-      if (warning !== lastBreedingSyncWarning) console.warn(warning);
-      lastBreedingSyncWarning = warning;
-      return;
+    const modUrl = pathToFileURL(join(root, 'hostinger-api', 'notifications/history.mjs')).href;
+    const mod = await import(modUrl);
+    if (typeof mod.syncBreedingDueAlertsIfNeeded === 'function') {
+      await mod.syncBreedingDueAlertsIfNeeded(supabaseUrl, serviceRoleKey);
     }
     lastBreedingSyncWarning = '';
   } catch (error) {
@@ -201,20 +199,36 @@ async function syncOvernightCameraCounting() {
   }
 }
 
+async function runAutomatedNotificationsTick() {
+  try {
+    const modUrl = pathToFileURL(join(root, 'hostinger-api', 'notifications/history.mjs')).href;
+    const mod = await import(modUrl);
+    if (typeof mod.runAutomatedNotificationWorker === 'function') {
+      await mod.runAutomatedNotificationWorker();
+    }
+  } catch (error) {
+    console.warn('Automated email notification worker tick warning:', error instanceof Error ? error.message : error);
+  }
+}
+
 server.listen(port, '0.0.0.0', () => {
   console.log(`AlpasFarm API server listening on ${port}.`);
   void syncBreedingDueAlerts();
   void syncOvernightCameraCounting();
+  void runAutomatedNotificationsTick();
 });
 const breedingDueSyncTimer = setInterval(() => void syncBreedingDueAlerts(), 60_000);
 breedingDueSyncTimer.unref?.();
 const overnightCameraCountSyncTimer = setInterval(() => void syncOvernightCameraCounting(), 60_000);
 overnightCameraCountSyncTimer.unref?.();
+const automatedEmailWorkerTimer = setInterval(() => void runAutomatedNotificationsTick(), 30_000);
+automatedEmailWorkerTimer.unref?.();
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     clearInterval(breedingDueSyncTimer);
     clearInterval(overnightCameraCountSyncTimer);
+    clearInterval(automatedEmailWorkerTimer);
     server.close(() => process.exit(0));
   });
 }

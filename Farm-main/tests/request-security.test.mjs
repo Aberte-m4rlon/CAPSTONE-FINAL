@@ -104,3 +104,73 @@ test('Supabase authentication returns only the verified token identity', async (
     else process.env.SUPABASE_ANON_KEY = priorKey;
   }
 });
+
+test('Public animal profile owner contact respects Settings privacy preferences', async () => {
+  const publicSource = await readFile(new URL('../api/public-animal.ts', import.meta.url), 'utf8');
+  const compiledPublic = ts.transpileModule(publicSource, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const publicMod = { exports: {} };
+  new Function('require', 'module', 'exports', compiledPublic)(
+    (name) => {
+      if (name === '@supabase/supabase-js') return { createClient: () => ({}) };
+      if (name === './_lib/cors') return { applyApiCors: () => {} };
+      throw new Error(`Unexpected require: ${name}`);
+    },
+    publicMod,
+    publicMod.exports,
+  );
+  const { buildPublicOwnerContact } = publicMod.exports;
+
+  const visible = buildPublicOwnerContact({
+    profileRow: { full_name: 'Randy Domingo', email: 'randydomingo@gmail.com' },
+    settingsRow: { farm_name: "Randy Domingo's Farm" },
+    authUser: {
+      email: 'randydomingo@gmail.com',
+      phone: '',
+      user_metadata: {
+        phone: '09425667433',
+        farm_location: 'Sumagui, Oriental Mindoro',
+        show_contact_number: true,
+        show_email: true,
+        show_farm_location: true,
+      },
+    },
+  });
+  assert.deepEqual(visible, {
+    owner_name: 'Randy Domingo',
+    farm_name: "Randy Domingo's Farm",
+    owner_phone: '09425667433',
+    owner_email: 'randydomingo@gmail.com',
+    farm_location: 'Sumagui, Oriental Mindoro',
+  });
+
+  const hidden = buildPublicOwnerContact({
+    profileRow: { full_name: 'Randy Domingo', email: 'randydomingo@gmail.com' },
+    settingsRow: { farm_name: "Randy Domingo's Farm" },
+    authUser: {
+      email: 'randydomingo@gmail.com',
+      user_metadata: {
+        phone: '09425667433',
+        farm_location: 'Sumagui, Oriental Mindoro',
+        show_contact_number: false,
+        show_email: false,
+        show_farm_location: false,
+      },
+    },
+  });
+  assert.deepEqual(hidden, {
+    owner_name: 'Randy Domingo',
+    farm_name: "Randy Domingo's Farm",
+    owner_phone: null,
+    owner_email: null,
+    farm_location: null,
+  });
+
+  const pageSrc = await readFile(new URL('../src/pages/PublicAnimalPage.tsx', import.meta.url), 'utf8');
+  assert.ok(pageSrc.includes('animal.owner_phone') && pageSrc.includes('animal.owner_email') && pageSrc.includes('animal.farm_location'));
+});

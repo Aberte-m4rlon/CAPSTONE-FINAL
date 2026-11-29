@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { notificationService } from './notificationService';
 import type { CaseSeverity, CaseStatus, HealthAlert, HealthCase, HealthAlertType } from '../types';
 
 export function generateCaseNumber(): string {
@@ -28,17 +29,20 @@ async function createHealthAlert(params: {
   if (!error) return data as HealthAlert;
 
   console.warn('[healthService] Could not create follow-up alert:', error.message);
-  const { error: notificationError } = await supabase.from('notifications').insert({
-    user_id: params.userId,
+  await notificationService.dispatchNotification({
+    userId: params.userId,
     type: 'Health',
     title: 'Nakatakdang follow-up',
     message: params.message,
     description: params.message,
     priority: 'Warning',
-    animal_id: params.animalId,
-    read: false,
-  });
-  if (notificationError) console.warn('[healthService] Could not create follow-up notification:', notificationError.message);
+    severity: 'warning',
+    link: `/animals/${params.animalId}`,
+    animalId: params.animalId,
+    relatedType: 'health',
+    relatedId: params.sourceId,
+    eventKey: `health_followup_${params.sourceId}`,
+  }).catch(() => {});
   return null;
 }
 

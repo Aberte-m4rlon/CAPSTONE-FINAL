@@ -1,7 +1,7 @@
 import { type ReactNode, useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Leaf } from 'lucide-react';
-import { useAuth } from '../../lib/auth';
+import { isAdminRole, useAuth } from '../../lib/auth';
 import { useFarmData } from '../../lib/useFarmData';
 import { isAnimalActive } from '../../lib/animalLifecycle';
 import { useNotifications } from '../../context/NotificationContext';
@@ -29,15 +29,19 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   '/myai':             { title: 'Katulong sa Bukid', subtitle: 'Magtanong tungkol sa mga tala ng bukid.' },
   '/livestock-monitoring': { title: 'Camera sa Gate', subtitle: 'Bilang at pagdaan ng mga hayop.' },
   '/health-screening': { title: 'Suriin ang Hayop', subtitle: 'Tingnan ang mga nakikitang senyales sa kambing o tupa.' },
-  '/admin':            { title: 'Mga Miyembro', subtitle: 'Pamahalaan ang mga taong may access sa bukid.' },
-  '/super-admin':      { title: 'Super Admin',          subtitle: 'Pangkalahatang kontrol sa system' },
+  '/admin':            { title: 'Admin Dashboard', subtitle: 'Buod ng sistema, bilang ng datos, at mga aktibong bukid' },
+  '/admin/users':      { title: 'Mga User at Bukid', subtitle: 'Pamamahala ng mga rehistradong account at detalye ng bukid' },
+  '/admin/data':       { title: 'Datos ng Sistema', subtitle: 'Kabuuang talaan sa lahat ng module at live activity stream' },
+  '/admin/system':     { title: 'Sistema at Seguridad', subtitle: 'Kalusugan ng server, mga tungkulin, at audit overview' },
+  '/admin/settings':   { title: 'Account at Setting', subtitle: 'Profile, seguridad, at tema ng admin' },
+  '/super-admin':      { title: 'Admin Dashboard', subtitle: 'Pangkalahatang kontrol sa system' },
   '/settings':         { title: 'Mga Setting',          subtitle: 'Mga setting at detalye ng bukid' },
 };
 
 const PAGES_WITH_OWN_HEADING = new Set([
   '/dashboard', '/animals', '/mortality', '/treatments', '/breeding', '/sales', '/vaccinations',
   '/inventory', '/reports', '/daily-alerts', '/activity-log', '/archived-records',
-  '/livestock-monitoring', '/health-screening', '/admin', '/super-admin', '/settings',
+  '/livestock-monitoring', '/health-screening', '/admin', '/admin/users', '/admin/data', '/admin/system', '/admin/settings', '/super-admin', '/settings',
 ]);
 
 export interface AppShellProps {
@@ -65,11 +69,13 @@ export function AppShell({ children }: AppShellProps) {
   const pageOwnsTitle = PAGES_WITH_OWN_HEADING.has(pathKey);
 
   // ── Badges ──────────────────────────────────────────────────────────────────
-  const unreadNotifs = unreadCount;
-  const overdueVacc  = farmData.animals.filter((a) => a.vaccination_status === 'Overdue' && isAnimalActive(a)).length;
-  const lowStock     = farmData.inventory.filter((i) => Number(i.quantity) <= Number(i.minimum_stock)).length;
+  const isAdmin = isAdminRole(role);
+  const unreadNotifs = isAdmin ? 0 : unreadCount;
+  const overdueVacc  = isAdmin ? 0 : farmData.animals.filter((a) => a.vaccination_status === 'Overdue' && isAnimalActive(a)).length;
+  const lowStock     = isAdmin ? 0 : farmData.inventory.filter((i) => Number(i.quantity) <= Number(i.minimum_stock)).length;
 
   function getBadge(to: string): number {
+    if (isAdmin) return 0;
     if (to === '/notifications' || to === '/daily-alerts' || to === '/alerts') return unreadNotifs;
     if (to === '/vaccinations')  return overdueVacc;
     if (to === '/inventory')     return lowStock;
@@ -139,24 +145,26 @@ export function AppShell({ children }: AppShellProps) {
         </footer>
       </div>
 
-      {/* Hide the floating assistant on camera monitoring so it does not cover the live preview. */}
-      {location.pathname !== '/livestock-monitoring' && <FloatingAICloud />}
+      {/* Hide the floating assistant on camera monitoring and inside the Admin Workspace. */}
+      {!isAdmin && location.pathname !== '/livestock-monitoring' && <FloatingAICloud />}
 
       {/* Mobile Fixed Bottom Navigation (<= 768px) */}
       <MobileBottomNav role={role} getBadge={getBadge} />
 
-      {/* Admin Support Modal */}
-      <HelpSupportModal
-        open={supportOpen}
-        onClose={() => setSupportOpen(false)}
-        onSelectForgotPassword={() => {
-          setSupportOpen(false);
-          navigate('/settings');
-        }}
-      />
+      {/* Admin Support Modal (Farm Manager only) */}
+      {!isAdmin && (
+        <HelpSupportModal
+          open={supportOpen}
+          onClose={() => setSupportOpen(false)}
+          onSelectForgotPassword={() => {
+            setSupportOpen(false);
+            navigate('/settings');
+          }}
+        />
+      )}
 
-      {/* Database-backed birth reminders stay available across authenticated pages. */}
-      <BreedingDueAlertCenter />
+      {/* Database-backed birth reminders stay available across farmer pages only. */}
+      {!isAdmin && <BreedingDueAlertCenter />}
     </div>
   );
 }

@@ -35,15 +35,13 @@ export function AppSidebar({
   const navItems = getNavItemsForRole(role);
 
   const displayRoleLabel =
-    role === 'super_admin'
-      ? 'Super Admin'
-      : role === 'system_admin'
-      ? 'System Admin'
+    role === 'super_admin' || role === 'system_admin'
+      ? 'Admin'
       : role === 'farm_manager'
       ? 'Farm Manager'
       : role === 'worker'
       ? 'Farm Worker'
-      : 'Super Admin';
+      : 'Admin';
 
   // Desktop and tablet sidebar stays expanded (or collapsible via topbar toggle).
   if (!isMobile) {
@@ -82,8 +80,8 @@ export function AppSidebar({
                   borderRadius: collapsed ? 11 : 15,
                   objectFit: 'cover',
                   display: 'block',
-                  boxShadow: '0 8px 20px rgba(0, 0, 0, 0.24)',
-                  border: '1.5px solid rgba(255, 255, 255, 0.35)',
+                  boxShadow: 'var(--neu-shadow-raised-sm, -3px -3px 8px rgba(255, 255, 255, 0.90), 4px 5px 12px rgba(22, 107, 49, 0.18))',
+                  border: '1.5px solid var(--alpafarm-border-strong, rgba(255, 255, 255, 0.95))',
                 }}
               />
             </div>
@@ -116,17 +114,26 @@ export function AppSidebar({
             </nav>
           </div>
 
-          {/* ── Bottom: Contact Admin Support Pill ── */}
+          {/* ── Bottom: Role Pill for Admins or Support Button for Farm Managers ── */}
           <div className="alpas-sidebar-footer">
-            <button
-              type="button"
-              className="alpas-sidebar-support-btn"
-              onClick={onOpenSupport}
-              title="Makipag-ugnay sa Admin"
-            >
-              <UserCircle2 size={19} style={{ flexShrink: 0 }} />
-              <span className="sidebar-support-label">Makipag-ugnay sa Admin</span>
-            </button>
+            {role === 'super_admin' || role === 'system_admin' ? (
+              <div className="sidebar-role-pill" title={displayRoleLabel}>
+                <div className="sidebar-role-icon-wrap">
+                  <ShieldCheck size={16} />
+                </div>
+                {!collapsed && <span className="sidebar-role-label">{displayRoleLabel}</span>}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="alpas-sidebar-support-btn"
+                onClick={onOpenSupport}
+                title="Makipag-ugnay sa Admin"
+              >
+                <UserCircle2 size={19} style={{ flexShrink: 0 }} />
+                <span className="sidebar-support-label">Makipag-ugnay sa Admin</span>
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -186,7 +193,7 @@ export function AppSidebar({
             <span className="sidebar-role-label">{displayRoleLabel}</span>
           </div>
           <InstallButton variant="button" onSuccess={onClose} />
-          <AICloudLauncher onClick={onOpenAICloud} />
+          {role !== 'super_admin' && role !== 'system_admin' && <AICloudLauncher onClick={onOpenAICloud} />}
         </div>
       </div>
     </aside>

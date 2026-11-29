@@ -205,33 +205,39 @@
 
 [data-theme="dark"] .gate-detection-history,
 [data-theme="dark"] .gate-detection-dialog {
-  --gate-border: rgba(255, 255, 255, .1);
-  color: #f3f7f4;
+  --gate-border: rgba(255, 255, 255, .07);
+  color: #f1f5f2;
+  background: #222B36;
+  box-shadow: var(--neu-shadow-card);
 }
 [data-theme="dark"] .gate-detection-history-title h2,
 [data-theme="dark"] .gate-detection-item-copy strong,
 [data-theme="dark"] .gate-detection-history-empty strong,
 [data-theme="dark"] .gate-detection-dialog h3,
-[data-theme="dark"] .gate-detection-dialog dd { color: #f3f7f4; }
+[data-theme="dark"] .gate-detection-dialog dd { color: #f1f5f2; }
 [data-theme="dark"] .gate-detection-history-title p,
 [data-theme="dark"] .gate-detection-item-copy > span,
 [data-theme="dark"] .gate-detection-time,
 [data-theme="dark"] .gate-detection-history-empty,
-[data-theme="dark"] .gate-detection-dialog dt { color: #b8c6bb; }
-[data-theme="dark"] .gate-detection-session-summary { background: rgba(35, 139, 69, .13); color: #d2e3d6; }
-[data-theme="dark"] .gate-detection-session-summary strong { color: #81c784; }
-[data-theme="dark"] .gate-detection-filters button { border-color: rgba(255,255,255,.14); background: #17231b; color: #d2e3d6; }
-[data-theme="dark"] .gate-detection-filters button.is-selected { border-color: #42a65e; background: rgba(35,139,69,.2); color: #a6e0b0; }
-[data-theme="dark"] .gate-detection-event-icon { background: rgba(255,255,255,.08); color: #c2d1c5; }
-[data-theme="dark"] .gate-detection-event-icon.entry { background: rgba(35,139,69,.2); color: #a6e0b0; }
-[data-theme="dark"] .gate-detection-event-icon.exit { background: rgba(217,119,6,.16); color: #f6c778; }
-[data-theme="dark"] .gate-detection-event-label { color: #c2d1c5; }
-[data-theme="dark"] .gate-detection-event-label.entry { color: #a6e0b0; }
-[data-theme="dark"] .gate-detection-event-label.exit { color: #f6c778; }
-[data-theme="dark"] .gate-detection-more { background: rgba(35,139,69,.2); color: #a6e0b0; }
-[data-theme="dark"] .gate-detection-state { background: rgba(255,255,255,.08); color: #d2e3d6; }
-[data-theme="dark"] .gate-detection-state.is-active { background: rgba(35,139,69,.2); color: #a6e0b0; }
-[data-theme="dark"] .gate-detection-state.is-offline { background: rgba(180,35,24,.18); color: #ffb4ad; }
+[data-theme="dark"] .gate-detection-dialog dt { color: #a6b3bd; }
+[data-theme="dark"] .gate-detection-history-icon,
+[data-theme="dark"] .gate-detection-dialog-icon { background: #1A3C2D; color: #20B86A; }
+[data-theme="dark"] .gate-detection-session-summary { background: #1C232D; color: #A6B3BD; border: 1px solid rgba(255,255,255,.06); }
+[data-theme="dark"] .gate-detection-session-summary strong { color: #4ADE80; }
+[data-theme="dark"] .gate-detection-filters button { border-color: rgba(255,255,255,.08); background: #1C232D; color: #A6B3BD; }
+[data-theme="dark"] .gate-detection-filters button.is-selected { border-color: #20B86A; background: rgba(32,184,106,.18); color: #4ADE80; }
+[data-theme="dark"] .gate-detection-event-icon { background: #273340; color: #A6B3BD; }
+[data-theme="dark"] .gate-detection-event-icon.entry { background: #1A3C2D; color: #20B86A; }
+[data-theme="dark"] .gate-detection-event-icon.exit { background: #422B1B; color: #FB923C; }
+[data-theme="dark"] .gate-detection-event-label { color: #A6B3BD; }
+[data-theme="dark"] .gate-detection-event-label.entry { color: #4ADE80; }
+[data-theme="dark"] .gate-detection-event-label.exit { color: #FB923C; }
+[data-theme="dark"] .gate-detection-more { background: rgba(32,184,106,.16); color: #4ADE80; }
+[data-theme="dark"] .gate-detection-state { background: #1C232D; color: #A6B3BD; }
+[data-theme="dark"] .gate-detection-state.is-active { background: rgba(32,184,106,.18); color: #4ADE80; }
+[data-theme="dark"] .gate-detection-state.is-offline { background: rgba(251,113,133,.16); color: #FB7185; }
+[data-theme="dark"] .gate-detection-history-item,
+[data-theme="dark"] .gate-detection-dialog dl > div { border-top-color: rgba(255,255,255,.06); }
 
 @media (max-width: 600px) {
   .gate-detection-history { padding: 13px; }

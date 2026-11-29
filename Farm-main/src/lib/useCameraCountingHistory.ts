@@ -42,6 +42,7 @@ interface SessionRow {
   entered_goats: number;
   entered_sheep: number;
   entered_total: number;
+  inside_total: number;
   exit_event_count: number;
   missing_goats: number;
   missing_sheep: number;
@@ -65,7 +66,7 @@ export function useCameraCountingHistory() {
     }
     try {
       const { data: sessionRows, error: sessionError } = await supabase.from('counting_sessions')
-        .select('id,status,started_at,period_hours,period_ends_at,completed_at,ended_at,required_goats,required_sheep,required_total,entered_goats,entered_sheep,entered_total,exit_event_count,missing_goats,missing_sheep,missing_total,camera_incomplete')
+        .select('id,status,started_at,period_hours,period_ends_at,completed_at,ended_at,required_goats,required_sheep,required_total,entered_goats,entered_sheep,entered_total,inside_total,exit_event_count,missing_goats,missing_sheep,missing_total,camera_incomplete')
         .eq('user_id', user.id)
         .eq('session_type', 'OVERNIGHT_RETURN')
         .order('started_at', { ascending: false })
@@ -76,7 +77,7 @@ export function useCameraCountingHistory() {
         return {
           ...session,
           total_required: session.required_total,
-          total_entered: session.entered_total,
+          total_entered: session.inside_total ?? session.entered_total,
           total_missing: session.missing_total,
           entry_event_count: session.entered_total,
           goat_entry_events: session.entered_goats,

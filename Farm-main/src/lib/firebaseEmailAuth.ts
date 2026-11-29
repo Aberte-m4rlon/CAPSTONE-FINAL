@@ -29,8 +29,8 @@ export function getActionCodeSettings(email?: string): {
   url: string;
   handleCodeInApp: boolean;
 } {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://capstone-delta-jet.vercel.app';
-  const url = email ? `${origin}/?email=${encodeURIComponent(email)}` : `${origin}/`;
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://alpasfarm.tech';
+  const url = email ? `${origin}/login?email=${encodeURIComponent(email)}` : `${origin}/login`;
   return {
     url,
     handleCodeInApp: true,

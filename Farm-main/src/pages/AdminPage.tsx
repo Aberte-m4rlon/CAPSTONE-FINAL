@@ -1,22 +1,81 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../lib/auth';
+import { useState, useEffect, useMemo, Fragment } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  Camera,
+  CheckCircle,
+  Database,
+  DollarSign,
+  Download,
+  Eye,
+  Heart,
+  HeartCrack,
+  HeartPulse,
+  History,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Moon,
+  Package,
+  PawPrint,
+  RefreshCw,
+  Scale,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  Stethoscope,
+  Sun,
+  Syringe,
+  User,
+  UserCog,
+  UserMinus,
+  UserRoundCheck,
+  Users,
+} from 'lucide-react';
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
+import { ALL_ROLES, getRoleLabel, isAdminRole, type UserRole, useAuth } from '../lib/auth';
+import { adminApi } from '../lib/adminApi';
+import { supabase } from '../lib/supabase';
+import { formatDate } from '../lib/analytics';
+import { isAnimalActive } from '../lib/animalLifecycle';
+import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../components/ui/Toast';
-import { useNavigate } from 'react-router-dom';
-import { Users, PawPrint, ShieldAlert, RefreshCw, UserMinus, UserRoundCheck, BarChart3, CheckCircle, Mail, ChevronDown, ChevronRight, Syringe, AlertTriangle } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { StatCard } from '../components/ui/StatCard';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
-import { ConfirmDialog } from '../components/ui/Modal';
-import { FilterToolbar, FilterSearch } from '../components/FilterToolbar';
-import { formatDate } from '../lib/analytics';
-import { type UserRole } from '../lib/auth';
-import { adminApi } from '../lib/adminApi';
-import { supabase } from '../lib/supabase';
-import { isAnimalActive } from '../lib/animalLifecycle';
+import { ConfirmDialog, Modal, ModalBody, ModalFooter, ModalHeader } from '../components/ui/Modal';
+import { FormField, Input, Select } from '../components/ui/Input';
+import { FilterSearch, FilterSelect, FilterToolbar } from '../components/FilterToolbar';
 
-interface UserRow {
+interface UserRecordBreakdown {
+  animals: number;
+  weights: number;
+  screenings: number;
+  treatments: number;
+  vaccinations: number;
+  inventory: number;
+  breeding: number;
+  sales: number;
+  mortality: number;
+  cameraGate: number;
+  activityLogs: number;
+}
+
+interface AdminUserRow {
   id: string;
   email: string;
   created_at: string;
@@ -25,55 +84,258 @@ interface UserRow {
   farm_name: string | null;
   role: UserRole;
   is_active: boolean;
+  full_name: string | null;
+  record_breakdown?: UserRecordBreakdown;
+  total_records?: number;
+}
+
+interface MonthlyTrendPoint {
+  month: string;
+  weights: number;
+  screenings: number;
+  treatments: number;
+  vaccinations: number;
+  inventory: number;
+  gateEvents: number;
+  logs: number;
+  total: number;
+}
+
+interface RecentSystemActivity {
+  id: string;
+  farm_user_id: string;
+  actor_name: string | null;
+  module: string;
+  action: string;
+  entity_name: string | null;
+  status: string | null;
+  created_at: string;
+  farm_email: string | null;
+  farm_name: string | null;
+}
+
+interface SystemOverview {
+  grandTotalRecords: number;
+  coreOperationsTotal: number;
+  cameraGateTotal: number;
+  tableCounts: {
+    profiles: number;
+    settings: number;
+    animals: number;
+    animalsActive: number;
+    goatsActive: number;
+    sheepActive: number;
+    weightRecords: number;
+    cameraHealthScreenings: number;
+    treatmentRecords: number;
+    vaccinations: number;
+    inventoryItems: number;
+    inventoryTransactions: number;
+    inventoryUsage: number;
+    breedingRecords: number;
+    animalSales: number;
+    mortalityRecords: number;
+    gateSessions: number;
+    gateEvents: number;
+    countingSessions: number;
+    countingSessionEvents: number;
+    notifications: number;
+    activityLogs: number;
+  };
+  monthlyTrend: MonthlyTrendPoint[];
+  activityModules: Array<{ module: string; count: number }>;
+  recentActivity: RecentSystemActivity[];
+  generatedAt: string;
+  queryDurationMs: number;
 }
 
 interface FarmDetail {
+  counts?: Record<string, number>;
   animals: any[];
   weightRecords: any[];
   vaccinations: any[];
+  treatments?: any[];
+  screenings?: any[];
+  inventory?: any[];
+  gateSessions?: any[];
+  activityLogs?: any[];
   settings: any | null;
 }
 
+type AdminSection = 'dashboard' | 'users' | 'data' | 'system' | 'settings';
+type ChartMetricKey = 'total' | 'weights' | 'screenings' | 'treatments' | 'vaccinations' | 'inventory' | 'gateEvents' | 'logs';
+type DataCategory = 'all' | 'herd' | 'operations' | 'inventory' | 'camera' | 'audit';
+type InspectorTab = 'summary' | 'animals' | 'care' | 'inventory' | 'logs';
+
+function resolveSectionFromPath(pathname: string): AdminSection {
+  if (pathname.startsWith('/admin/users')) return 'users';
+  if (pathname.startsWith('/admin/data')) return 'data';
+  if (pathname.startsWith('/admin/system')) return 'system';
+  if (pathname.startsWith('/admin/settings')) return 'settings';
+  return 'dashboard';
+}
+
+function formatMonthLabel(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return ym;
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('en-US', {
+    month: 'short',
+    year: '2-digit',
+    timeZone: 'UTC',
+  });
+}
+
+function formatPhtDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Manila',
+  });
+}
+
+export function roleBadgeStyle(r: UserRole) {
+  if (r === 'super_admin' || r === 'system_admin') {
+    return {
+      bg: 'var(--alpafarm-success-soft, #EAF6ED)',
+      color: 'var(--alpafarm-primary, #176B35)',
+      border: 'rgba(32, 184, 106, 0.28)',
+      label: 'Admin',
+    };
+  }
+  return {
+    bg: 'var(--neu-surface-soft, var(--alpafarm-surface-soft))',
+    color: 'var(--alpafarm-text-secondary, #50645A)',
+    border: 'var(--neu-border-light, var(--alpafarm-border))',
+    label: 'Farm Manager',
+  };
+}
+
+const CHART_METRIC_OPTIONS: Array<{ key: ChartMetricKey; label: string; color: string }> = [
+  { key: 'total', label: 'Lahat ng Farm Operations', color: '#20B86A' },
+  { key: 'weights', label: 'Timbang', color: '#16A34A' },
+  { key: 'screenings', label: 'AI Health Scans', color: '#0EA5E9' },
+  { key: 'treatments', label: 'Gamutan', color: '#F59E0B' },
+  { key: 'vaccinations', label: 'Bakuna', color: '#8B5CF6' },
+  { key: 'inventory', label: 'Imbentaryo', color: '#14B8A6' },
+  { key: 'gateEvents', label: 'Camera Gate', color: '#EC4899' },
+  { key: 'logs', label: 'Activity Logs', color: '#22C55E' },
+];
+
 export function AdminPage() {
-  const { user, role } = useAuth();
+  const { user, profile, role, signOut } = useAuth();
+  const { darkMode, theme, setTheme } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [users, setUsers] = useState<UserRow[]>([]);
+  const section = resolveSectionFromPath(location.pathname);
+  const isAdmin = isAdminRole(role);
+  const canManageAccounts = isAdmin;
+
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [stats, setStats] = useState({ totalUsers: 0, totalAnimals: 0, activeFarms: 0 });
-  const [confirmDeactivate, setConfirmDeactivate] = useState<UserRow | null>(null);
-  const [expandedUser, setExpandedUser] = useState<string | null>(null);
+
+  // Interactive controls
+  const [chartMetric, setChartMetric] = useState<ChartMetricKey>('total');
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') || '');
+  const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [sortBy, setSortBy] = useState<'records' | 'animals' | 'newest' | 'login'>('records');
+  const [dataCategory, setDataCategory] = useState<DataCategory>('all');
+  const [selectedTableKey, setSelectedTableKey] = useState<string | null>(null);
+  const [logSearch, setLogSearch] = useState(() => new URLSearchParams(location.search).get('q') || '');
+  const [logModuleFilter, setLogModuleFilter] = useState<string>('all');
+
+  // Farm Inspector & User Modals
+  const [inspectUser, setInspectUser] = useState<AdminUserRow | null>(null);
+  const [inspectTab, setInspectTab] = useState<InspectorTab>('summary');
   const [farmDetails, setFarmDetails] = useState<Record<string, FarmDetail>>({});
   const [loadingDetail, setLoadingDetail] = useState<string | null>(null);
+  const [editRoleUser, setEditRoleUser] = useState<AdminUserRow | null>(null);
+  const [newRole, setNewRole] = useState<UserRole>('farm_manager');
+  const [savingRole, setSavingRole] = useState(false);
+  const [confirmDeactivate, setConfirmDeactivate] = useState<AdminUserRow | null>(null);
 
-  const isAdmin = role === 'system_admin' || role === 'super_admin';
-  const canManageAccounts = role === 'super_admin';
+  // Admin account settings state
+  const [adminName, setAdminName] = useState(profile?.full_name || user?.user_metadata?.full_name || '');
+  const [savingName, setSavingName] = useState(false);
+  const [pwForm, setPwForm] = useState({ newPw: '', confirm: '' });
+  const [savingPw, setSavingPw] = useState(false);
 
   useEffect(() => {
-    if (isAdmin) loadUsers();
-  }, [isAdmin]);
+    const q = new URLSearchParams(location.search).get('q');
+    if (q !== null) {
+      setSearch(q);
+      setLogSearch(q);
+    }
+    const cat = new URLSearchParams(location.search).get('cat');
+    if (cat === 'herd' || cat === 'operations' || cat === 'inventory' || cat === 'camera' || cat === 'audit') {
+      setDataCategory(cat);
+    }
+  }, [location.search]);
 
-  const loadUsers = async () => {
+  useEffect(() => {
+    setAdminName(profile?.full_name || user?.user_metadata?.full_name || '');
+  }, [profile?.full_name, user?.user_metadata?.full_name]);
+
+  const loadAdminData = async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const { users: rows } = await adminApi<{ users: UserRow[] }>('/api/admin/users');
-
-      setUsers(rows);
-      setStats({
-        totalUsers: rows.length,
-        totalAnimals: rows.reduce((sum, row) => sum + row.animal_count, 0),
-        activeFarms: rows.filter(u => u.animal_count > 0).length,
-      });
+      const payload = await adminApi<{ users: AdminUserRow[]; systemOverview?: SystemOverview }>('/api/admin/users');
+      setUsers(payload.users || []);
+      setOverview(payload.systemOverview || null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Hindi ma-load ang mga user.';
+      const msg = err instanceof Error ? err.message : 'Hindi ma-load ang admin data.';
       setLoadError(msg);
       toast(msg, 'danger');
     } finally {
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAdmin) void loadAdminData();
+  }, [isAdmin]);
+
+  const openFarmInspector = async (u: AdminUserRow) => {
+    setInspectUser(u);
+    setInspectTab('summary');
+    if (farmDetails[u.id]) return;
+    setLoadingDetail(u.id);
+    try {
+      const details = await adminApi<FarmDetail>(`/api/admin/users?userId=${encodeURIComponent(u.id)}`);
+      setFarmDetails((prev) => ({ ...prev, [u.id]: details }));
+    } catch {
+      toast('Hindi ma-load ang detalye ng bukid.', 'danger');
+    } finally {
+      setLoadingDetail(null);
+    }
+  };
+
+  const handleRoleChange = async () => {
+    if (!editRoleUser || !newRole) return;
+    setSavingRole(true);
+    try {
+      await adminApi('/api/admin/users', {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'role', userId: editRoleUser.id, role: newRole }),
+      });
+      toast(`Na-update ang tungkulin ni ${editRoleUser.email} sa ${getRoleLabel(newRole)}.`, 'success');
+      setEditRoleUser(null);
+      await loadAdminData();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Nabigo ang pagpapalit ng tungkulin.', 'danger');
+    } finally {
+      setSavingRole(false);
     }
   };
 
@@ -84,270 +346,1232 @@ export function AdminPage() {
         method: 'PATCH',
         body: JSON.stringify({ action: 'active', userId: confirmDeactivate.id, isActive: !confirmDeactivate.is_active }),
       });
-      toast(`Na${confirmDeactivate.is_active ? '-deactivate' : '-activate'} ang account ni ${confirmDeactivate.email}. Nananatili ang farm records.`, 'success');
+      toast(
+        `Na${confirmDeactivate.is_active ? '-deactivate' : '-activate'} ang account ni ${confirmDeactivate.email}.`,
+        'success',
+      );
       setConfirmDeactivate(null);
-      loadUsers();
+      await loadAdminData();
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Failed to delete user.', 'danger');
+      toast(err instanceof Error ? err.message : 'Nabigo ang pag-update ng account.', 'danger');
     }
   };
 
   const sendPasswordReset = async (email: string) => {
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email);
-      if (error) throw error;
-      toast(`Password reset email sent to ${email}.`, 'success');
+      const res = await fetch('/api/auth/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset-password', email }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload?.success) {
+        throw new Error(payload?.error || 'Hindi naipadala ang password reset.');
+      }
+      toast(`Naipadala na ang password reset email sa ${email}.`, 'success');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Failed to send reset email.', 'danger');
+      toast(err instanceof Error ? err.message : 'Hindi naipadala ang password reset.', 'danger');
     }
   };
 
-  const toggleFarmDetail = async (userId: string) => {
-    if (expandedUser === userId) { setExpandedUser(null); return; }
-    setExpandedUser(userId);
-    if (farmDetails[userId]) return; // already loaded
-    setLoadingDetail(userId);
+  const handleSaveAdminName = async () => {
+    if (!user?.id) return;
+    const trimmed = adminName.trim();
+    if (!trimmed) {
+      toast('Ilagay ang pangalan.', 'warning');
+      return;
+    }
+    setSavingName(true);
     try {
-      const details = await adminApi<FarmDetail>(`/api/admin/users?userId=${encodeURIComponent(userId)}`);
-      setFarmDetails(prev => ({ ...prev, [userId]: details }));
-    } catch (err) {
-      toast('Failed to load farm details.', 'danger');
+      await supabase.from('profiles').update({ full_name: trimmed }).eq('id', user.id);
+      await supabase.auth.updateUser({ data: { full_name: trimmed } });
+      toast('Na-save ang admin profile.', 'success');
+      await loadAdminData();
+    } catch {
+      toast('Hindi na-save ang profile.', 'danger');
     } finally {
-      setLoadingDetail(null);
+      setSavingName(false);
     }
   };
+
+  const handleAdminPasswordChange = async () => {
+    if (!pwForm.newPw || pwForm.newPw.length < 8) {
+      toast('Ang bagong password ay dapat may 8 o higit pang karakter.', 'warning');
+      return;
+    }
+    if (pwForm.newPw !== pwForm.confirm) {
+      toast('Hindi magkatugma ang password.', 'warning');
+      return;
+    }
+    setSavingPw(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pwForm.newPw });
+      if (error) throw error;
+      setPwForm({ newPw: '', confirm: '' });
+      toast('Matagumpay na napalitan ang admin password.', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi napalitan ang password.', 'danger');
+    } finally {
+      setSavingPw(false);
+    }
+  };
+
+  const exportSystemCsv = () => {
+    const rows: string[][] = [['Category', 'Metric / User', 'Count', 'Details']];
+    if (overview) {
+      rows.push(['SYSTEM TOTAL', 'Grand Total Records', String(overview.grandTotalRecords), `Generated ${overview.generatedAt}`]);
+      for (const tile of tableCatalog) {
+        rows.push([tile.category.toUpperCase(), `${tile.label} (${tile.tableName})`, String(tile.count), tile.desc]);
+      }
+    }
+    for (const u of users) {
+      rows.push([
+        'USER FARM',
+        u.email,
+        String(u.total_records ?? u.animal_count),
+        `role=${u.role}; animals=${u.animal_count}; farm=${u.farm_name || 'N/A'}`,
+      ]);
+    }
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `alpasfarm-admin-system-data-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast('Na-download ang system data CSV report.', 'success');
+  };
+
+  const summaryStats = useMemo(() => {
+    const tc = overview?.tableCounts;
+    return {
+      totalUsers: users.length,
+      activeUsers: users.filter((u) => u.is_active).length,
+      admins: users.filter((u) => u.role === 'super_admin' || u.role === 'system_admin').length,
+      farmManagers: users.filter((u) => u.role === 'farm_manager').length,
+      activeFarms: users.filter((u) => (u.total_records || u.animal_count) > 0).length,
+      totalAnimals: tc?.animalsActive ?? users.reduce((s, u) => s + u.animal_count, 0),
+      grandTotalRecords: overview?.grandTotalRecords ?? 0,
+      coreOperationsTotal: overview?.coreOperationsTotal ?? 0,
+      cameraGateTotal: overview?.cameraGateTotal ?? 0,
+      activityLogs: tc?.activityLogs ?? 0,
+      notifications: tc?.notifications ?? 0,
+    };
+  }, [users, overview]);
+
+  const tableCatalog = useMemo(() => {
+    const tc = overview?.tableCounts;
+    if (!tc) return [];
+    return [
+      { key: 'weight_records', tableName: 'weight_records', label: 'Talaan ng Timbang', count: tc.weightRecords, category: 'operations' as const, logModule: 'Weight', icon: <Scale size={18} />, desc: 'Kasaysayan ng pagtimbang at daily weight gain' },
+      { key: 'camera_health_screenings', tableName: 'camera_health_screenings', label: 'AI Health Screenings', count: tc.cameraHealthScreenings, category: 'operations' as const, logModule: 'Health', icon: <Stethoscope size={18} />, desc: 'Mga camera scan at visual health check' },
+      { key: 'treatment_records', tableName: 'treatment_records', label: 'Mga Gamutan', count: tc.treatmentRecords, category: 'operations' as const, logModule: 'Treatment', icon: <HeartPulse size={18} />, desc: 'Mga naibigay na gamot at treatment log' },
+      { key: 'vaccinations', tableName: 'vaccinations', label: 'Mga Bakuna', count: tc.vaccinations, category: 'operations' as const, logModule: 'Vaccination', icon: <Syringe size={18} />, desc: 'Iskedyul at tala ng bakuna ng kawan' },
+      { key: 'animals', tableName: 'animals', label: 'Kambing at Tupa', count: tc.animals, category: 'herd' as const, logModule: 'Animals', icon: <PawPrint size={18} />, desc: `${tc.goatsActive} aktibong kambing · ${tc.sheepActive} tupa` },
+      { key: 'breeding_records', tableName: 'breeding_records', label: 'Pagpaparami (Breeding)', count: tc.breedingRecords, category: 'herd' as const, logModule: 'Breeding', icon: <Heart size={18} />, desc: 'Pagbubuntis, mating, at birth monitoring' },
+      { key: 'animal_sales', tableName: 'animal_sales', label: 'Benta ng Hayop', count: tc.animalSales, category: 'herd' as const, logModule: 'Sales', icon: <DollarSign size={18} />, desc: 'Mga naibentang alaga at kita ng bukid' },
+      { key: 'mortality_records', tableName: 'mortality_records', label: 'Namatay na Hayop', count: tc.mortalityRecords, category: 'herd' as const, logModule: 'Animals', icon: <HeartCrack size={18} />, desc: 'Talaan ng mortality at kalagayan' },
+      { key: 'inventory', tableName: 'inventory', label: 'Gamot at Gamit (Items)', count: tc.inventoryItems, category: 'inventory' as const, logModule: 'Inventory', icon: <Package size={18} />, desc: 'Mga naka-rehistro na pakain, gamot, at kagamitan' },
+      { key: 'inventory_transactions', tableName: 'inventory_transactions', label: 'Stock Transactions', count: tc.inventoryTransactions, category: 'inventory' as const, logModule: 'Inventory', icon: <BarChart3 size={18} />, desc: 'Pagdagdag at bawas ng stock sa bawat bukid' },
+      { key: 'inventory_usage', tableName: 'inventory_usage', label: 'Paggamit ng Gamot/Stock', count: tc.inventoryUsage, category: 'inventory' as const, logModule: 'Inventory', icon: <Package size={18} />, desc: 'Log ng aktwal na gamit bawat alaga' },
+      { key: 'counting_session_events', tableName: 'counting_session_events', label: 'CCTV Detection Events', count: tc.countingSessionEvents, category: 'camera' as const, logModule: 'Camera', icon: <Camera size={18} />, desc: 'Awtomatikong pagbilang mula sa video/camera' },
+      { key: 'gate_events', tableName: 'gate_events', label: 'Gate Crossing Events', count: tc.gateEvents, category: 'camera' as const, logModule: 'Camera', icon: <Camera size={18} />, desc: 'Pagpasok at paglabas ng mga alaga sa gate' },
+      { key: 'counting_sessions', tableName: 'counting_sessions', label: 'CCTV Counting Sessions', count: tc.countingSessions, category: 'camera' as const, logModule: 'Camera', icon: <Activity size={18} />, desc: 'Mga sesyon ng pagbibilang sa camera' },
+      { key: 'gate_sessions', tableName: 'gate_sessions', label: 'Camera Gate Sessions', count: tc.gateSessions, category: 'camera' as const, logModule: 'Camera', icon: <Activity size={18} />, desc: 'Aktibo at natapos na pagsubaybay sa gate' },
+      { key: 'activity_logs', tableName: 'activity_logs', label: 'Kasaysayan / Audit Logs', count: tc.activityLogs, category: 'audit' as const, logModule: 'all', icon: <History size={18} />, desc: 'Lahat ng naitalang aksyon at oras ng paggamit' },
+      { key: 'notifications', tableName: 'notifications', label: 'Mga Paalala at Alerto', count: tc.notifications, category: 'audit' as const, logModule: 'Alerts', icon: <Bell size={18} />, desc: 'Mga alerto sa kalusugan, bakuna, at pagbubuntis' },
+      { key: 'profiles', tableName: 'profiles + settings', label: 'Mga Account at Bukid', count: tc.profiles + tc.settings, category: 'audit' as const, logModule: 'Authentication', icon: <Users size={18} />, desc: `${tc.profiles} profiles · ${tc.settings} farm settings` },
+    ];
+  }, [overview]);
+
+  const filteredTables = useMemo(
+    () => tableCatalog.filter((t) => dataCategory === 'all' || t.category === dataCategory),
+    [tableCatalog, dataCategory],
+  );
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return [...users]
+      .filter((u) => {
+        const matchSearch =
+          !q ||
+          u.email.toLowerCase().includes(q) ||
+          (u.full_name ?? '').toLowerCase().includes(q) ||
+          (u.farm_name ?? '').toLowerCase().includes(q);
+        const matchRole =
+          roleFilter === 'all' ||
+          (roleFilter === 'admin'
+            ? u.role === 'super_admin' || u.role === 'system_admin'
+            : u.role === roleFilter);
+        const matchStatus = statusFilter === 'all' || (statusFilter === 'active' ? u.is_active : !u.is_active);
+        return matchSearch && matchRole && matchStatus;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'records') return (b.total_records ?? 0) - (a.total_records ?? 0);
+        if (sortBy === 'animals') return b.animal_count - a.animal_count;
+        if (sortBy === 'login') {
+          return (new Date(b.last_sign_in_at || 0).getTime()) - (new Date(a.last_sign_in_at || 0).getTime());
+        }
+        return (new Date(b.created_at || 0).getTime()) - (new Date(a.created_at || 0).getTime());
+      });
+  }, [users, search, roleFilter, statusFilter, sortBy]);
+
+  const filteredActivity = useMemo(() => {
+    const q = logSearch.trim().toLowerCase();
+    return (overview?.recentActivity || []).filter((item) => {
+      const matchMod = logModuleFilter === 'all' || item.module === logModuleFilter;
+      const matchQ =
+        !q ||
+        item.module.toLowerCase().includes(q) ||
+        item.action.toLowerCase().includes(q) ||
+        (item.entity_name ?? '').toLowerCase().includes(q) ||
+        (item.actor_name ?? '').toLowerCase().includes(q) ||
+        (item.farm_email ?? '').toLowerCase().includes(q) ||
+        (item.farm_name ?? '').toLowerCase().includes(q);
+      return matchMod && matchQ;
+    });
+  }, [overview?.recentActivity, logModuleFilter, logSearch]);
+
+  const topFarms = useMemo(
+    () =>
+      [...users]
+        .filter((u) => (u.total_records ?? u.animal_count) > 0)
+        .sort((a, b) => (b.total_records ?? 0) - (a.total_records ?? 0))
+        .slice(0, 5),
+    [users],
+  );
+
+  const chartData = useMemo(
+    () => (overview?.monthlyTrend || []).map((pt) => ({ ...pt, label: formatMonthLabel(pt.month) })),
+    [overview?.monthlyTrend],
+  );
+  const activeChartMeta = CHART_METRIC_OPTIONS.find((m) => m.key === chartMetric) || CHART_METRIC_OPTIONS[0];
 
   if (!isAdmin) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 400, gap: 16 }}>
-        <ShieldAlert size={48} color="#EF4444" />
-        <h2 style={{ fontSize: 20, fontWeight: 800 }}>Walang Pahintulot</h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 14 }}>Wala kang pahintulot bilang administrator upang ma-access ang pahinang ito.</p>
-        <button className="btn btn-primary" onClick={() => navigate('/dashboard')}>Bumalik sa Goat and Sheep Status (Katayuan ng Kambing at Tupa)</button>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 400, gap: 16, textAlign: 'center', padding: 24 }}>
+        <ShieldAlert size={52} color="#EF4444" />
+        <h2 style={{ fontSize: 22, fontWeight: 800 }}>Walang Pahintulot</h2>
+        <p style={{ color: 'var(--alpafarm-text-secondary)', fontSize: 14, maxWidth: 360 }}>
+          Kailangan ang Administrator account upang mabuksan ang Admin Console.
+        </p>
+        <Button onClick={() => navigate('/dashboard')}>Bumalik</Button>
       </div>
     );
   }
 
-  const filtered = users.filter(u =>
-    !search || u.email.toLowerCase().includes(search.toLowerCase()) ||
-    (u.farm_name ?? '').toLowerCase().includes(search.toLowerCase())
-  );
+  const navTabs: Array<{ id: AdminSection; label: string; to: string; icon: JSX.Element }> = [
+    { id: 'dashboard', label: 'Dashboard', to: '/admin', icon: <LayoutDashboard size={15} /> },
+    { id: 'users', label: `Mga User (${users.length})`, to: '/admin/users', icon: <Users size={15} /> },
+    { id: 'data', label: `Datos (${summaryStats.grandTotalRecords.toLocaleString()})`, to: '/admin/data', icon: <Database size={15} /> },
+    { id: 'system', label: 'Sistema', to: '/admin/system', icon: <ShieldCheck size={15} /> },
+    { id: 'settings', label: 'Account', to: '/admin/settings', icon: <Settings size={15} /> },
+  ];
 
-  // Role badge helper
-  const roleBadgeStyle = (r: UserRole) => {
-    if (r === 'super_admin') return { bg: '#EAF6ED', color: '#176B35', label: 'Super Admin' };
-    if (r === 'system_admin') return { bg: '#DDF0E2', color: '#238B45', label: 'System Admin' };
-    return { bg: '#F4FAF5', color: '#50645A', label: 'Farm Manager' };
-  };
+  const detail = inspectUser ? farmDetails[inspectUser.id] : undefined;
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ShieldAlert size={22} color="#238B45" /> Admin Panel (Pamamahala ng mga User)
-          </h1>
-          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4 }}>
-            Pamahalaan ang mga nakarehistrong user — naka-login bilang <strong>{user?.email}</strong>
+    <div className="admin-shell">
+      {/* ── Top Command Header ── */}
+      <div className="admin-header-bar">
+        <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 style={{ fontSize: 22, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 9, margin: 0, color: 'var(--alpafarm-text)' }}>
+              <ShieldCheck size={22} color="var(--alpafarm-primary)" />
+              AlpasFarm Admin Console
+            </h1>
+            <span style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 800, background: 'var(--alpafarm-success-soft)', color: 'var(--alpafarm-primary)', border: '1px solid rgba(32, 184, 106, 0.28)' }}>
+              {getRoleLabel(role)}
+            </span>
+          </div>
+          <p style={{ color: 'var(--alpafarm-text-secondary)', fontSize: 13, margin: '5px 0 0' }}>
+            Nakalaan lamang para sa pamamahala ng buong sistema — <strong>{user?.email}</strong>
+            {overview?.generatedAt && (
+              <span style={{ marginLeft: 8, opacity: 0.78 }}>
+                · Synced {formatPhtDateTime(overview.generatedAt)} ({overview.queryDurationMs} ms)
+              </span>
+            )}
           </p>
         </div>
-        <Button variant="secondary" onClick={loadUsers} loading={loading} leftIcon={<RefreshCw size={15} />}>
-          I-refresh
-        </Button>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Button variant="secondary" size="sm" onClick={exportSystemCsv} disabled={loading} leftIcon={<Download size={14} />}>
+            I-export ang Data Summary
+          </Button>
+          <Button variant="primary" size="sm" onClick={loadAdminData} loading={loading} leftIcon={<RefreshCw size={14} />}>
+            I-refresh
+          </Button>
+        </div>
       </div>
 
-      {/* Error banner */}
+      {/* ── Interactive Section Navigation Pills ── */}
+      <div className="admin-nav-pills" role="tablist" aria-label="Admin Sections">
+        {navTabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={section === t.id}
+            className={`admin-nav-pill ${section === t.id ? 'is-active' : ''}`}
+            onClick={() => navigate(t.to)}
+          >
+            {t.icon}
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+
       {loadError && (
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 16px', borderRadius: 12, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)', marginBottom: 16 }}>
-          <AlertTriangle size={16} color="#EF4444" style={{ flexShrink: 0, marginTop: 1 }} />
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 16px', borderRadius: 16, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)' }}>
+          <AlertTriangle size={18} color="#EF4444" style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <div style={{ fontWeight: 700, fontSize: 13, color: '#EF4444', marginBottom: 2 }}>Pumalya ang pag-load ng mga user</div>
-            <div style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>{loadError}</div>
-            <div style={{ fontSize: 11, color: 'var(--color-text-secondary, #475569)', marginTop: 4 }}>
-              Suriin ang Supabase URL, anon key, at RLS access para sa account na ito. Huwag maglagay ng service-role key sa browser.
-            </div>
+            <div style={{ fontWeight: 800, fontSize: 13.5, color: '#EF4444' }}>May problema sa pagkuha ng system data</div>
+            <div style={{ fontSize: 12.5, color: 'var(--alpafarm-text-secondary)' }}>{loadError}</div>
           </div>
         </div>
       )}
 
-      {/* Stats — 3 Columns across */}
-      <div className="mobile-stats-grid-3" style={{ marginBottom: 20 }}>
-        <StatCard
-          icon={<Users size={20} />}
-          accentColor="green"
-          value={stats.totalUsers}
-          label="Mga User"
-          subtext="Nakarehistrong account"
-        />
-        <StatCard
-          icon={<PawPrint size={20} />}
-          accentColor="green"
-          value={stats.totalAnimals}
-          label="Kambing at Tupa"
-          subtext="Sa lahat ng bukid"
-        />
-        <StatCard
-          icon={<CheckCircle size={20} />}
-          accentColor="green"
-          value={stats.activeFarms}
-          label="Aktibong Bukid"
-          subtext="May nakatalang alaga"
-        />
-      </div>
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* SECTION 1: ADMIN DASHBOARD                                          */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {section === 'dashboard' && (
+        <>
+          <section className="admin-hero-banner" aria-label="Buod ng Datos sa Buong Sistema">
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 11px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 11.5, fontWeight: 700, marginBottom: 10 }}>
+                <Activity size={13} /> Live Database Monitoring
+              </div>
+              <h2 style={{ fontSize: 24, fontWeight: 900, margin: '0 0 6px', lineHeight: 1.2, color: '#FFFFFF' }}>
+                Kabuuang Kalagayan at Datos ng Platform
+              </h2>
+              <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'rgba(255,255,255,0.9)', lineHeight: 1.5 }}>
+                Subaybayan ang lahat ng bukid, rehistradong user, timbang, AI health scans, bakuna, gamutan, imbentaryo, at camera gate records sa iisang dashboard.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/data')}
+                  style={{
+                    padding: '9px 16px', borderRadius: 999, border: 'none', cursor: 'pointer',
+                    background: '#FFFFFF', color: '#124B29', fontWeight: 800, fontSize: 13,
+                    display: 'inline-flex', alignItems: 'center', gap: 7, boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
+                  }}
+                >
+                  <Database size={15} /> Tingnan Lahat ng Datos
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/users')}
+                  style={{
+                    padding: '9px 16px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.35)', cursor: 'pointer',
+                    background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', fontWeight: 700, fontSize: 13,
+                    display: 'inline-flex', alignItems: 'center', gap: 7,
+                  }}
+                >
+                  <Users size={15} /> Pamahalaan ang Mga User
+                </button>
+              </div>
+            </div>
 
-      {/* Search Filter Toolbar */}
-      <FilterToolbar
-        rightAction={
-          <span style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', fontWeight: 600 }}>
-            {filtered.length} sa {users.length} mga user
-          </span>
-        }
-      >
-        <FilterSearch
-          placeholder="Maghanap ng email o bukid..."
-          value={search}
-          onChange={setSearch}
-          minWidth={260}
-        />
-      </FilterToolbar>
+            <div className="admin-hero-total-box">
+              <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'rgba(255,255,255,0.85)' }}>
+                Kabuuang Data Records
+              </span>
+              <div style={{ fontSize: 42, fontWeight: 900, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', color: '#FFFFFF' }}>
+                {loading ? '—' : summaryStats.grandTotalRecords.toLocaleString()}
+              </div>
+              <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.9)', display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
+                <span><strong>{summaryStats.totalUsers}</strong> users</span>
+                <span>·</span>
+                <span><strong>{summaryStats.activeFarms}</strong> aktibong bukid</span>
+                <span>·</span>
+                <span><strong>{overview?.tableCounts.animals ?? 0}</strong> hayop</span>
+              </div>
+            </div>
+          </section>
 
-      {/* Table */}
-      <Card variant="glass" padding="none">
-        {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><div className="spinner" /></div>
-        ) : filtered.length === 0 ? (
-          <EmptyState
-            icon={<Users size={32} />}
-            title="Walang nahanap na user"
-            description={search ? 'Subukang maghanap ng ibang termino.' : 'Wala pang mga nakarehistrong user.'}
-          />
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Email</th>
-                  <th>Tungkulin</th>
-                  <th>Pangalan ng Bukid</th>
-                  <th style={{ textAlign: 'center' }}>Kambing at Tupa</th>
-                  <th>Petsa ng Pagrehistro</th>
-                  <th>Huling Pag-login</th>
-                  <th>Mga Aksyon</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map(u => {
-                  const isMe = u.email === user?.email;
-                  const isExpanded = expandedUser === u.id;
-                  const detail = farmDetails[u.id];
-                  const animalName = (id: string) => detail?.animals?.find((a: any) => a.id === id)?.name ?? 'Hindi nakilalang hayop';
-                  const rb = roleBadgeStyle(u.role);
+          {/* Interactive Clickable KPI Cards */}
+          <div className="admin-kpi-grid">
+            <StatCard
+              icon={<Users size={20} />}
+              accentColor="green"
+              loading={loading}
+              value={summaryStats.totalUsers}
+              label="Mga User sa Sistema"
+              subtext={`${summaryStats.activeUsers} aktibo · ${summaryStats.admins} admin`}
+              onClick={() => navigate('/admin/users')}
+            />
+            <StatCard
+              icon={<PawPrint size={20} />}
+              accentColor="green"
+              loading={loading}
+              value={overview?.tableCounts.animals ?? 0}
+              label="Kambing at Tupa"
+              subtext={`${overview?.tableCounts.goatsActive ?? 0} kambing · ${overview?.tableCounts.sheepActive ?? 0} tupa`}
+              onClick={() => navigate('/admin/data?cat=herd')}
+            />
+            <StatCard
+              icon={<HeartPulse size={20} />}
+              accentColor="primary"
+              loading={loading}
+              value={summaryStats.coreOperationsTotal.toLocaleString()}
+              label="Farm Operations Data"
+              subtext="Timbang, scan, gamot, bakuna, stock"
+              onClick={() => navigate('/admin/data?cat=operations')}
+            />
+            <StatCard
+              icon={<Camera size={20} />}
+              accentColor="info"
+              loading={loading}
+              value={summaryStats.cameraGateTotal.toLocaleString()}
+              label="Camera Gate & Counting"
+              subtext={`${overview?.tableCounts.gateEvents ?? 0} gate · ${overview?.tableCounts.countingSessionEvents ?? 0} CCTV`}
+              onClick={() => navigate('/admin/data?cat=camera')}
+            />
+            <StatCard
+              icon={<History size={20} />}
+              accentColor="warning"
+              loading={loading}
+              value={summaryStats.activityLogs.toLocaleString()}
+              label="Kasaysayan / Audit Logs"
+              subtext={`${summaryStats.notifications.toLocaleString()} sistema paalala`}
+              onClick={() => navigate('/admin/data?cat=audit')}
+            />
+          </div>
+
+          {/* Interactive Charts Grid */}
+          <div className="admin-charts-grid">
+            <Card variant="glass" padding="md">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <BarChart3 size={18} color="var(--alpafarm-primary)" /> Buwanang Aktibidad ng Sistema
+                  </h3>
+                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                    Pumili ng module chip para suriin ang buwanang pagdami ng records
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                {CHART_METRIC_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className={`admin-filter-chip ${chartMetric === opt.key ? 'is-active' : ''}`}
+                    onClick={() => setChartMetric(opt.key)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {loading ? (
+                <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><div className="spinner" /></div>
+              ) : chartData.length === 0 ? (
+                <EmptyState icon={<BarChart3 size={30} />} title="Wala pang buwanang datos" description="Lalabas dito ang buwanang bilang kapag may mga record na." />
+              ) : (
+                <div style={{ width: '100%', height: 270 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(18,59,38,0.09)'} />
+                      <XAxis dataKey="label" tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12 }} />
+                      <YAxis tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12 }} allowDecimals={false} />
+                      <Tooltip
+                        contentStyle={{
+                          background: darkMode ? '#222B36' : '#F8FBFA',
+                          border: `1px solid ${darkMode ? 'rgba(255,255,255,0.12)' : 'rgba(18,59,38,0.12)'}`,
+                          borderRadius: 14,
+                          color: darkMode ? '#F1F5F2' : '#123B26',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                        }}
+                      />
+                      <Bar
+                        dataKey={chartMetric}
+                        name={activeChartMeta.label}
+                        fill={activeChartMeta.color}
+                        radius={[8, 8, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </Card>
+
+            {/* Interactive Module Data Breakdown */}
+            <Card variant="glass" padding="md">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Database size={18} color="var(--alpafarm-primary)" /> Bilang ng Datos bawat Table
+                  </h3>
+                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                    Pindutin para buksan sa Datos Explorer
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+                {tableCatalog.slice(0, 8).map((item) => {
+                  const pct = summaryStats.grandTotalRecords > 0
+                    ? Math.max(4, Math.round((item.count / summaryStats.grandTotalRecords) * 100))
+                    : 0;
                   return (
-                    <>
-                      <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => toggleFarmDetail(u.id)}>
-                        <td style={{ fontWeight: 600, fontSize: 13 }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                            {u.email}
-                            {isMe && <Badge variant="danger" size="sm">You</Badge>}
-                          </span>
-                        </td>
-                        <td>
-                          <span style={{ display: 'inline-flex', padding: '3px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: rb.bg, color: rb.color }}>
-                            {rb.label}
-                          </span>
-                        </td>
-                        <td style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>{u.farm_name ?? '—'}</td>
-                        <td style={{ textAlign: 'center', fontWeight: u.animal_count > 0 ? 700 : 400 }}>{u.animal_count}</td>
-                        <td style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>{formatDate(u.created_at)}</td>
-                        <td style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>{u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Never'}</td>
-                        <td onClick={e => e.stopPropagation()}>
-                          <div className="row-actions">
-                            <Button variant="ghost" size="sm" title="Ipadala ang password reset" onClick={() => sendPasswordReset(u.email)}>
-                              <Mail size={14} />
-                            </Button>
-                            {canManageAccounts && !isMe && (
-                              <Button variant="ghost" size="sm" title={u.is_active ? 'I-deactivate ang account' : 'I-activate ang account'} onClick={() => setConfirmDeactivate(u)} style={{ color: u.is_active ? '#F59E0B' : '#16A34A' }}>
-                                {u.is_active ? <UserMinus size={14} /> : <UserRoundCheck size={14} />}
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                      {/* ── Expanded farm detail row ── */}
-                      {isExpanded && (
-                        <tr key={`${u.id}-detail`}>
-                          <td colSpan={7} style={{ background: 'var(--color-surface-elevated, rgba(255,255,255,0.03))', padding: '12px 20px' }}>
-                            {loadingDetail === u.id ? (
-                              <div style={{ textAlign: 'center', padding: 16 }}><div className="spinner" style={{ margin: '0 auto' }} /></div>
-                            ) : detail ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                                {/* Farm Settings */}
-                                {detail.settings && (
-                                  <div>
-                                    <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--color-text-secondary, #475569)', textTransform: 'uppercase', marginBottom: 6 }}>Mga Setting ng Bukid</div>
-                                    <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12 }}>
-                                      <span><strong>Bukid:</strong> {detail.settings.farm_name}</span>
-                                      <span><strong>Target na Timbang:</strong> {detail.settings.target_weight_kg} kg</span>
-                                      <span><strong>Gestation:</strong> {detail.settings.gestation_days} araw</span>
-                                    </div>
-                                  </div>
-                                )}
-                                {/* Animals */}
-                                {detail.animals.length > 0 && (
-                                  <div>
-                                    <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--color-text-secondary, #475569)', textTransform: 'uppercase', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-                                      <PawPrint size={12} /> Kambing at Tupa ({detail.animals.filter((a: any) => isAnimalActive(a)).length} aktibo)
-                                    </div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                                      {detail.animals.filter((a: any) => isAnimalActive(a)).map((a: any) => (
-                                        <span key={a.id} style={{
-                                          padding: '3px 10px', borderRadius: 6, fontSize: 11, fontWeight: 600,
-                                          background: '#F4FAF5',
-                                          color: '#238B45',
-                                        }}>
-                                          {a.name} ({a.tag_id}) · {a.species}
-                                          {a.weight_kg ? ` · ${a.weight_kg}kg` : ''}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                                {/* Vaccinations */}
-                                {detail.vaccinations.length > 0 && (
-                                  <div>
-                                    <div style={{ fontWeight: 700, fontSize: 12, color: 'var(--color-text-secondary, #475569)', textTransform: 'uppercase', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-                                      <Syringe size={12} /> Kamakailang mga Bakuna
-                                    </div>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                                      {detail.vaccinations.slice(0, 5).map((v: any) => (
-                                        <span key={v.id} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: '#F0FDF4', color: '#15803D' }}>
-                                          {animalName(v.animal_id)}: {v.vaccine_name} noong {formatDate(v.date_given)}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                                {detail.animals.length === 0 && <p style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)' }}>Wala pang naitalang datos ng bukid.</p>}
-                              </div>
-                            ) : null}
-                          </td>
-                        </tr>
-                      )}
-                    </>
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTableKey(item.key);
+                        setDataCategory(item.category);
+                        setLogModuleFilter(item.logModule === 'all' ? 'all' : item.logModule);
+                        navigate('/admin/data');
+                      }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 5,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
+                        <span style={{ fontWeight: 700, color: 'var(--alpafarm-text)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          {item.icon} {item.label}
+                        </span>
+                        <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--alpafarm-primary)' }}>
+                          {item.count.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="admin-progress-track">
+                        <div className="admin-progress-fill" style={{ width: `${Math.min(100, pct)}%` }} />
+                      </div>
+                    </button>
                   );
                 })}
-              </tbody>
-            </table>
+              </div>
+            </Card>
           </div>
-        )}
-      </Card>
+
+          {/* Top Active Farms Leaderboard */}
+          <Card variant="glass" padding="none">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--neu-border-subtle)', flexWrap: 'wrap', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <PawPrint size={17} color="var(--alpafarm-primary)" /> Mga Pinaka-Aktibong Bukid (Top Farms by Data)
+              </h3>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/admin/users')}>
+                Tingnan Lahat ({users.length})
+              </Button>
+            </div>
+            {loading ? (
+              <div style={{ display: 'flex', justifyContent: 'center', padding: 36 }}><div className="spinner" /></div>
+            ) : topFarms.length === 0 ? (
+              <EmptyState icon={<Users size={30} />} title="Wala pang aktibong bukid" description="Wala pang naitalang records sa mga bukid." />
+            ) : (
+              <div className="table-wrap" style={{ boxShadow: 'none', border: 'none' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Bukid / Account</th>
+                      <th style={{ textAlign: 'center' }}>Hayop</th>
+                      <th style={{ textAlign: 'center' }}>Timbang</th>
+                      <th style={{ textAlign: 'center' }}>AI Scans</th>
+                      <th style={{ textAlign: 'center' }}>Gamot & Bakuna</th>
+                      <th style={{ textAlign: 'center' }}>Imbentaryo</th>
+                      <th style={{ textAlign: 'center' }}>Gate Events</th>
+                      <th style={{ textAlign: 'right' }}>Kabuuang Records</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topFarms.map((u) => {
+                      const b = u.record_breakdown;
+                      return (
+                        <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => void openFarmInspector(u)}>
+                          <td>
+                            <div style={{ fontWeight: 700, fontSize: 13 }}>{u.farm_name || u.full_name || u.email}</div>
+                            <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>{u.email}</div>
+                          </td>
+                          <td style={{ textAlign: 'center', fontWeight: 700 }}>{u.animal_count}</td>
+                          <td style={{ textAlign: 'center' }}>{b?.weights ?? 0}</td>
+                          <td style={{ textAlign: 'center' }}>{b?.screenings ?? 0}</td>
+                          <td style={{ textAlign: 'center' }}>{(b?.treatments ?? 0) + (b?.vaccinations ?? 0)}</td>
+                          <td style={{ textAlign: 'center' }}>{b?.inventory ?? 0}</td>
+                          <td style={{ textAlign: 'center' }}>{b?.cameraGate ?? 0}</td>
+                          <td style={{ textAlign: 'right', fontWeight: 900, color: 'var(--alpafarm-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                            {(u.total_records ?? 0).toLocaleString()}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* SECTION 2: MGA USER AT BUKID                                        */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {section === 'users' && (
+        <>
+          <FilterToolbar
+            rightAction={
+              <span style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)', fontWeight: 700 }}>
+                {filteredUsers.length} sa {users.length} users
+              </span>
+            }
+          >
+            <FilterSearch placeholder="Maghanap ng email, pangalan, o bukid..." value={search} onChange={setSearch} minWidth={230} />
+            <FilterSelect
+              value={roleFilter}
+              onChange={setRoleFilter}
+              options={[
+                { value: 'all', label: 'Lahat ng Tungkulin' },
+                { value: 'admin', label: 'Admin' },
+                { value: 'farm_manager', label: 'Farm Manager' },
+              ]}
+              ariaLabel="Filter tungkulin"
+              minWidth={165}
+            />
+            <FilterSelect
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v as 'all' | 'active' | 'inactive')}
+              options={[
+                { value: 'all', label: 'Lahat ng Katayuan' },
+                { value: 'active', label: 'Aktibo' },
+                { value: 'inactive', label: 'Hindi Aktibo' },
+              ]}
+              ariaLabel="Filter status"
+              minWidth={145}
+            />
+            <FilterSelect
+              value={sortBy}
+              onChange={(v) => setSortBy(v as 'records' | 'animals' | 'newest' | 'login')}
+              options={[
+                { value: 'records', label: 'Pinakamaraming Data' },
+                { value: 'animals', label: 'Pinakamaraming Hayop' },
+                { value: 'login', label: 'Huling Pag-login' },
+                { value: 'newest', label: 'Bagong Rehistro' },
+              ]}
+              ariaLabel="Sort users"
+              minWidth={170}
+            />
+          </FilterToolbar>
+
+          <Card variant="glass" padding="none">
+            {loading ? (
+              <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><div className="spinner" /></div>
+            ) : filteredUsers.length === 0 ? (
+              <EmptyState icon={<Users size={32} />} title="Walang nahanap na user" description="Subukang palitan ang search o filter." />
+            ) : (
+              <>
+                <div className="table-wrap report-table-desktop" style={{ boxShadow: 'none', border: 'none' }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>User at Bukid</th>
+                        <th>Tungkulin</th>
+                        <th>Katayuan</th>
+                        <th style={{ textAlign: 'center' }}>Hayop</th>
+                        <th style={{ textAlign: 'right' }}>Kabuuang Data</th>
+                        <th>Huling Login</th>
+                        <th>Mga Aksyon</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredUsers.map((u) => {
+                        const rb = roleBadgeStyle(u.role);
+                        const isMe = u.id === user?.id;
+                        return (
+                          <tr key={u.id} style={{ cursor: 'pointer', opacity: u.is_active ? 1 : 0.6 }} onClick={() => void openFarmInspector(u)}>
+                            <td>
+                              <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span>{u.full_name || u.email}</span>
+                                {isMe && <Badge variant="primary" size="sm">Ikaw</Badge>}
+                              </div>
+                              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>
+                                {u.email}{u.farm_name ? ` · ${u.farm_name}` : ''}
+                              </div>
+                            </td>
+                            <td>
+                              <span style={{ display: 'inline-flex', padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: rb.bg, border: `1px solid ${rb.border}`, color: rb.color, whiteSpace: 'nowrap' }}>
+                                {rb.label}
+                              </span>
+                            </td>
+                            <td>
+                              <Badge variant={u.is_active ? 'success' : 'danger'} size="sm">
+                                {u.is_active ? 'Aktibo' : 'Hindi Aktibo'}
+                              </Badge>
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 700 }}>{u.animal_count}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 900, color: 'var(--alpafarm-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                              {(u.total_records ?? 0).toLocaleString()}
+                            </td>
+                            <td style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                              {u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Wala pa'}
+                            </td>
+                            <td onClick={(e) => e.stopPropagation()}>
+                              <div className="row-actions">
+                                <Button variant="ghost" size="sm" title="Suriin ang datos ng bukid" onClick={() => void openFarmInspector(u)}>
+                                  <Eye size={14} />
+                                </Button>
+                                {canManageAccounts && !isMe && (
+                                  <Button variant="ghost" size="sm" title="Palitan ang tungkulin" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}>
+                                    <UserCog size={14} />
+                                  </Button>
+                                )}
+                                {canManageAccounts && !isMe && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    title={u.is_active ? 'I-deactivate' : 'I-activate'}
+                                    onClick={() => setConfirmDeactivate(u)}
+                                    style={{ color: u.is_active ? '#F59E0B' : '#16A34A' }}
+                                  >
+                                    {u.is_active ? <UserMinus size={14} /> : <UserRoundCheck size={14} />}
+                                  </Button>
+                                )}
+                                <Button variant="ghost" size="sm" title="Magpadala ng password reset" onClick={() => void sendPasswordReset(u.email)}>
+                                  <Mail size={14} />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="report-cards-mobile">
+                  {filteredUsers.map((u) => {
+                    const rb = roleBadgeStyle(u.role);
+                    const isMe = u.id === user?.id;
+                    return (
+                      <article key={u.id} className="report-mobile-card" onClick={() => void openFarmInspector(u)} style={{ cursor: 'pointer', opacity: u.is_active ? 1 : 0.65 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
+                          <div style={{ minWidth: 0 }}>
+                            <h3 style={{ margin: 0, fontSize: 14, overflowWrap: 'anywhere' }}>
+                              {u.full_name || u.email} {isMe && <Badge variant="primary" size="sm">Ikaw</Badge>}
+                            </h3>
+                            <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)', overflowWrap: 'anywhere' }}>{u.email}</div>
+                            <span style={{ display: 'inline-flex', marginTop: 4, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: rb.bg, border: `1px solid ${rb.border}`, color: rb.color }}>
+                              {rb.label}
+                            </span>
+                          </div>
+                          <Badge variant={u.is_active ? 'success' : 'danger'} size="sm">{u.is_active ? 'Aktibo' : 'Hindi Aktibo'}</Badge>
+                        </div>
+                        <dl>
+                          <div><dt>Bukid</dt><dd>{u.farm_name ?? '—'}</dd></div>
+                          <div><dt>Hayop</dt><dd>{u.animal_count}</dd></div>
+                          <div><dt>Total Records</dt><dd style={{ fontWeight: 800, color: 'var(--alpafarm-primary)' }}>{(u.total_records ?? 0).toLocaleString()}</dd></div>
+                          <div><dt>Huling login</dt><dd>{u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Wala pa'}</dd></div>
+                        </dl>
+                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
+                          <Button variant="secondary" size="sm" onClick={() => void openFarmInspector(u)} leftIcon={<Eye size={13} />}>Suriin</Button>
+                          {canManageAccounts && !isMe && (
+                            <Button variant="ghost" size="sm" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}><UserCog size={14} /></Button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </Card>
+        </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* SECTION 3: DATOS NG SISTEMA                                         */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {section === 'data' && (
+        <>
+          <Card variant="glass" padding="md">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Database size={18} color="var(--alpafarm-primary)" /> Imbentaryo ng Datos sa Database
+                </h2>
+                <p style={{ margin: '3px 0 0', fontSize: 12.5, color: 'var(--alpafarm-text-secondary)' }}>
+                  Kabuuang <strong>{summaryStats.grandTotalRecords.toLocaleString()}</strong> live records sa 19 tables ng ALPASFARM
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {([
+                  ['all', 'Lahat'],
+                  ['operations', 'Kalusugan & Timbang'],
+                  ['herd', 'Kawan & Benta'],
+                  ['inventory', 'Imbentaryo'],
+                  ['camera', 'Camera Gate'],
+                  ['audit', 'Audit & Accounts'],
+                ] as Array<[DataCategory, string]>).map(([catKey, label]) => (
+                  <button
+                    key={catKey}
+                    type="button"
+                    className={`admin-filter-chip ${dataCategory === catKey ? 'is-active' : ''}`}
+                    onClick={() => setDataCategory(catKey)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {loading ? (
+              <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><div className="spinner" /></div>
+            ) : (
+              <div className="admin-data-grid">
+                {filteredTables.map((tile) => {
+                  const isSel = selectedTableKey === tile.key;
+                  const pct = summaryStats.grandTotalRecords > 0
+                    ? ((tile.count / summaryStats.grandTotalRecords) * 100).toFixed(1)
+                    : '0.0';
+                  return (
+                    <button
+                      key={tile.key}
+                      type="button"
+                      className={`admin-table-tile ${isSel ? 'is-selected' : ''}`}
+                      onClick={() => {
+                        setSelectedTableKey(isSel ? null : tile.key);
+                        setLogModuleFilter(!isSel && tile.logModule !== 'all' ? tile.logModule : 'all');
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ display: 'inline-flex', padding: 8, borderRadius: 12, background: 'var(--alpafarm-primary-soft)', color: 'var(--alpafarm-primary)' }}>
+                          {tile.icon}
+                        </span>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--alpafarm-text-muted)' }}>
+                          {pct}% ng DB
+                        </span>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--alpafarm-text)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>
+                          {tile.count.toLocaleString()}
+                        </div>
+                        <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--alpafarm-text)', marginTop: 4 }}>
+                          {tile.label}
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--alpafarm-text-muted)', marginTop: 2 }}>
+                          <code>{tile.tableName}</code>
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)', lineHeight: 1.4 }}>
+                        {tile.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          {/* System-wide Activity Log Feed */}
+          <Card variant="glass" padding="none">
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--neu-border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <History size={17} color="var(--alpafarm-primary)" /> Pinakabagong Kasaysayan sa Buong Sistema
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                  Pinakabagong 45 pangyayari sa lahat ng account ({summaryStats.activityLogs.toLocaleString()} kabuuang logs)
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <FilterSearch placeholder="Hanapin ang user, module, hayop..." value={logSearch} onChange={setLogSearch} minWidth={210} />
+                <FilterSelect
+                  value={logModuleFilter}
+                  onChange={setLogModuleFilter}
+                  options={[
+                    { value: 'all', label: 'Lahat ng Module' },
+                    ...(overview?.activityModules || []).map((m) => ({
+                      value: m.module,
+                      label: `${m.module} (${m.count.toLocaleString()})`,
+                    })),
+                  ]}
+                  ariaLabel="Filter activity module"
+                  minWidth={170}
+                />
+              </div>
+            </div>
+
+            {filteredActivity.length === 0 ? (
+              <EmptyState icon={<History size={30} />} title="Walang katugmang log" description="Walang activity record na tugma sa napiling filter." />
+            ) : (
+              <div className="table-wrap" style={{ boxShadow: 'none', border: 'none' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Petsa / Oras (PHT)</th>
+                      <th>Account / Bukid</th>
+                      <th>Module</th>
+                      <th>Gawain</th>
+                      <th>Detalye</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredActivity.map((log) => (
+                      <tr key={log.id}>
+                        <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{formatPhtDateTime(log.created_at)}</td>
+                        <td>
+                          <div style={{ fontWeight: 600, fontSize: 12.5 }}>{log.actor_name || log.farm_email || 'System'}</div>
+                          {log.farm_name && <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary)' }}>{log.farm_name}</div>}
+                        </td>
+                        <td><Badge variant="success" size="sm">{log.module}</Badge></td>
+                        <td style={{ fontSize: 12.5, fontWeight: 600 }}>{log.action}</td>
+                        <td style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>{log.entity_name || '—'}</td>
+                        <td><Badge variant={log.status === 'success' ? 'success' : 'warning'} size="sm">{log.status || 'success'}</Badge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* SECTION 4: SISTEMA AT SEGURIDAD                                     */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {section === 'system' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <Card variant="glass" padding="lg">
+            <h2 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Activity size={18} color="var(--alpafarm-primary)" /> Kalusugan ng Platform at Server
+            </h2>
+            {[
+              { label: 'Admin Authentication Session', status: user ? `Aktibo (${user.email})` : 'Walang session', ok: Boolean(user) },
+              { label: 'Admin Route & Role Isolation', status: 'Aktibo — Admin Workspace Only', ok: true },
+              { label: 'Database & Service-Role API', status: loading ? 'Sinusuri...' : loadError ? 'May Problema' : `Konektado (${overview?.queryDurationMs ?? 0} ms · ${summaryStats.grandTotalRecords.toLocaleString()} records)`, ok: loading ? null : !loadError },
+              { label: 'Client Web App Build', status: 'Online at Handa', ok: true },
+            ].map((row) => (
+              <div key={row.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '12px 0', borderBottom: '1px solid var(--neu-border-subtle)' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>{row.label}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 800, color: row.ok === null ? '#F59E0B' : row.ok ? '#16A34A' : '#EF4444' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'currentColor' }} />
+                  {row.status}
+                </span>
+              </div>
+            ))}
+          </Card>
+
+          <Card variant="glass" padding="lg">
+            <h2 style={{ margin: '0 0 14px', fontSize: 17, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldCheck size={18} color="var(--alpafarm-primary)" /> Antas ng mga Tungkulin (Role Hierarchy)
+            </h2>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+              {[
+                { r: 'super_admin' as UserRole, count: summaryStats.admins, desc: 'Iisang buong Admin role: pamamahala ng mga user, pag-assign ng role, farm inspection, at pagsubaybay sa lahat ng sistema data.' },
+                { r: 'farm_manager' as UserRole, count: summaryStats.farmManagers, desc: 'Gumagamit ng farm workspace para sa mga hayop, timbang, bakuna, gamutan, benta, at gate camera.' },
+              ].map((item) => {
+                const rb = roleBadgeStyle(item.r);
+                return (
+                  <div key={item.r} style={{ padding: 16, borderRadius: 16, background: rb.bg, border: `1px solid ${rb.border}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontSize: 14, color: rb.color }}>{rb.label}</strong>
+                      <span style={{ fontSize: 22, fontWeight: 900, color: rb.color }}>{item.count}</span>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 12, color: 'var(--alpafarm-text-secondary)', lineHeight: 1.5 }}>{item.desc}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* SECTION 5: ACCOUNT AT SETTING (ADMIN ONLY)                          */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {section === 'settings' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16 }}>
+          <Card variant="glass" padding="lg">
+            <h2 style={{ margin: '0 0 14px', fontSize: 16.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <User size={18} color="var(--alpafarm-primary)" /> Profile ng Administrator
+            </h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <FormField label="Email Address">
+                <Input value={user?.email || ''} disabled />
+              </FormField>
+              <FormField label="Tungkulin">
+                <Input value={getRoleLabel(role)} disabled />
+              </FormField>
+              <FormField label="Buong Pangalan">
+                <Input value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Ilagay ang pangalan" />
+              </FormField>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button variant="primary" size="sm" onClick={handleSaveAdminName} loading={savingName}>
+                  I-save ang Pangalan
+                </Button>
+              </div>
+            </div>
+          </Card>
+
+          <Card variant="glass" padding="lg">
+            <h2 style={{ margin: '0 0 14px', fontSize: 16.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+              {darkMode ? <Moon size={18} color="var(--alpafarm-primary)" /> : <Sun size={18} color="var(--alpafarm-primary)" />} Tema ng Admin Console
+            </h2>
+            <p style={{ fontSize: 12.5, color: 'var(--alpafarm-text-secondary)', marginTop: 0 }}>
+              Pumili ng komportableng hitsura para sa pagbabantay ng sistema.
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 18 }}>
+              <button
+                type="button"
+                className={`admin-table-tile ${theme === 'light' ? 'is-selected' : ''}`}
+                onClick={() => setTheme('light')}
+              >
+                <Sun size={18} color="var(--alpafarm-primary)" />
+                <strong>Maliwanag (Light)</strong>
+              </button>
+              <button
+                type="button"
+                className={`admin-table-tile ${theme === 'dark' ? 'is-selected' : ''}`}
+                onClick={() => setTheme('dark')}
+              >
+                <Moon size={18} color="var(--alpafarm-primary)" />
+                <strong>Madilim (Dark)</strong>
+              </button>
+            </div>
+
+            <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <KeyRound size={16} color="var(--alpafarm-primary)" /> Palitan ang Password
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Input type="password" placeholder="Bagong password (8+ karakter)" value={pwForm.newPw} onChange={(e) => setPwForm((p) => ({ ...p, newPw: e.target.value }))} />
+              <Input type="password" placeholder="Kumpirmahin ang password" value={pwForm.confirm} onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                <Button variant="danger" size="sm" leftIcon={<LogOut size={14} />} onClick={() => { void signOut().then(() => navigate('/login', { replace: true })); }}>
+                  Mag-logout
+                </Button>
+                <Button variant="primary" size="sm" onClick={handleAdminPasswordChange} loading={savingPw}>
+                  I-update ang Password
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* MODAL: INTERACTIVE FARM DATA INSPECTOR                              */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {inspectUser && (
+        <Modal open={!!inspectUser} onClose={() => setInspectUser(null)} size="lg">
+          <ModalHeader
+            title={inspectUser.farm_name || inspectUser.full_name || inspectUser.email}
+            subtitle={`${inspectUser.email} · ${getRoleLabel(inspectUser.role)}`}
+            icon={<Database size={18} color="var(--alpafarm-primary)" />}
+          />
+          <ModalBody>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
+              {([
+                ['summary', 'Buod ng Datos'],
+                ['animals', `Mga Hayop (${detail?.animals?.length ?? inspectUser.animal_count})`],
+                ['care', 'Timbang, Scan & Gamot'],
+                ['inventory', 'Imbentaryo & Gate'],
+                ['logs', 'Activity Logs'],
+              ] as Array<[InspectorTab, string]>).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`admin-filter-chip ${inspectTab === k ? 'is-active' : ''}`}
+                  onClick={() => setInspectTab(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+
+            {loadingDetail === inspectUser.id ? (
+              <div style={{ display: 'flex', justifyContent: 'center', padding: 36 }}><div className="spinner" /></div>
+            ) : !detail ? (
+              <p style={{ fontSize: 13, color: 'var(--alpafarm-text-secondary)' }}>Hindi ma-load ang detalye ng bukid.</p>
+            ) : (
+              <>
+                {inspectTab === 'summary' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+                    {[
+                      ['Kabuuang Records', detail.counts?.totalRecords ?? inspectUser.total_records ?? 0],
+                      ['Mga Hayop', detail.counts?.animals ?? detail.animals.length],
+                      ['Timbang', detail.counts?.weightRecords ?? 0],
+                      ['AI Health Scans', detail.counts?.cameraHealthScreenings ?? 0],
+                      ['Gamutan', detail.counts?.treatmentRecords ?? 0],
+                      ['Bakuna', detail.counts?.vaccinations ?? 0],
+                      ['Imbentaryo Items', detail.counts?.inventory ?? 0],
+                      ['Stock Transactions', detail.counts?.inventoryTransactions ?? 0],
+                      ['Inventory Usage', detail.counts?.inventoryUsage ?? 0],
+                      ['Gate Sessions', detail.counts?.gateSessions ?? 0],
+                      ['Gate Events', detail.counts?.gateEvents ?? 0],
+                      ['CCTV Sessions', detail.counts?.countingSessions ?? 0],
+                      ['Activity Logs', detail.counts?.activityLogs ?? 0],
+                    ].map(([lbl, val]) => (
+                      <div key={String(lbl)} style={{ padding: '10px 12px', borderRadius: 14, background: 'var(--neu-surface-soft)', border: '1px solid var(--neu-border-light)' }}>
+                        <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary)', fontWeight: 700 }}>{lbl}</div>
+                        <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--alpafarm-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                          {Number(val).toLocaleString()}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {inspectTab === 'animals' && (
+                  detail.animals.length === 0 ? (
+                    <p style={{ fontSize: 13, color: 'var(--alpafarm-text-secondary)' }}>Wala pang nakatalang hayop.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, maxHeight: 300, overflowY: 'auto' }}>
+                      {detail.animals.map((a: any) => (
+                        <span
+                          key={a.id}
+                          style={{
+                            padding: '5px 11px',
+                            borderRadius: 10,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            background: isAnimalActive(a) ? 'var(--alpafarm-success-soft)' : 'var(--neu-surface-soft)',
+                            color: isAnimalActive(a) ? 'var(--alpafarm-primary)' : 'var(--alpafarm-text-secondary)',
+                            border: '1px solid var(--neu-border-light)',
+                          }}
+                        >
+                          {a.name} ({a.tag_id}) · {a.species} {a.weight_kg ? `· ${a.weight_kg}kg` : ''}
+                        </span>
+                      ))}
+                    </div>
+                  )
+                )}
+
+                {inspectTab === 'care' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 320, overflowY: 'auto', fontSize: 12 }}>
+                    <div>
+                      <strong>Kamakailang Timbang ({detail.weightRecords.length} ipinapakita)</strong>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {detail.weightRecords.slice(0, 8).map((w: any) => (
+                          <span key={w.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
+                            {formatDate(w.record_date)}: <strong>{w.weight_kg} kg</strong>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <strong>Kamakailang Gamutan ({detail.treatments?.length ?? 0} ipinapakita)</strong>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {(detail.treatments || []).slice(0, 8).map((t: any) => (
+                          <span key={t.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
+                            {t.medicine_name} ({t.dosage} {t.unit}) · {formatDate(t.start_date)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <strong>Kamakailang Bakuna ({detail.vaccinations.length} ipinapakita)</strong>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {detail.vaccinations.slice(0, 8).map((v: any) => (
+                          <span key={v.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
+                            {v.vaccine_name} · {formatDate(v.date_given)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {inspectTab === 'inventory' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 320, overflowY: 'auto', fontSize: 12 }}>
+                    <div>
+                      <strong>Stock Items ({detail.inventory?.length ?? 0})</strong>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {(detail.inventory || []).map((i: any) => (
+                          <span key={i.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
+                            {i.name}: <strong>{i.quantity} {i.unit}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <strong>Camera Gate Sessions ({detail.gateSessions?.length ?? 0})</strong>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {(detail.gateSessions || []).map((g: any) => (
+                          <span key={g.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
+                            {g.session_name || formatPhtDateTime(g.started_at)} · In {g.total_entry_count ?? 0} / Out {g.total_exit_count ?? 0}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {inspectTab === 'logs' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto', fontSize: 12 }}>
+                    {(detail.activityLogs || []).map((l: any) => (
+                      <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '6px 10px', borderRadius: 10, background: 'var(--neu-surface-soft)' }}>
+                        <span><strong>[{l.module}]</strong> {l.action} · {l.entity_name || 'Record'}</span>
+                        <span style={{ color: 'var(--alpafarm-text-secondary)', whiteSpace: 'nowrap' }}>{formatPhtDateTime(l.created_at)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setInspectUser(null)}>Isara</Button>
+          </ModalFooter>
+        </Modal>
+      )}
+
+      {/* Role change modal */}
+      {editRoleUser && (
+        <Modal open={!!editRoleUser} onClose={() => setEditRoleUser(null)} size="md">
+          <ModalHeader
+            title="Palitan ang Tungkulin"
+            subtitle={editRoleUser.email}
+            icon={<UserCog size={18} color="var(--alpafarm-primary)" />}
+          />
+          <ModalBody>
+            <div style={{ marginBottom: 14 }}>
+              <label className="form-label">Kasalukuyang Tungkulin</label>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: roleBadgeStyle(editRoleUser.role).color }}>
+                {roleBadgeStyle(editRoleUser.role).label}
+              </div>
+            </div>
+            <FormField label="Bagong Tungkulin" required>
+              <Select value={newRole} onChange={(e) => setNewRole(e.target.value as UserRole)}>
+                {ALL_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </Select>
+            </FormField>
+            {(newRole === 'super_admin' || newRole === 'system_admin') && (
+              <div style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--alpafarm-success-soft)', border: '1px solid rgba(32, 184, 106, 0.28)', marginTop: 12, fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                Ang email na ito ay ididiretso sa Admin Console kapag nag-sign in at hindi papasok sa farm dashboard.
+              </div>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setEditRoleUser(null)}>Kanselahin</Button>
+            <Button variant="primary" onClick={handleRoleChange} loading={savingRole} disabled={savingRole || (isAdminRole(newRole) && isAdminRole(editRoleUser.role)) || newRole === editRoleUser.role}>
+              Kumpirmahin
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
 
       {/* Deactivation confirm */}
       <ConfirmDialog
         open={!!confirmDeactivate}
         title={confirmDeactivate?.is_active ? 'I-deactivate ang account?' : 'I-activate ang account?'}
-        message={confirmDeactivate?.is_active ? `Mawawalan ng access si ${confirmDeactivate.email}, pero mananatili ang kanilang farm records at maaari pang maibalik ang account.` : `Maibabalik ang access ni ${confirmDeactivate?.email} sa ALPASFARM.`}
+        message={
+          confirmDeactivate?.is_active
+            ? `Mawawalan ng access si ${confirmDeactivate.email}, pero mananatili ang lahat ng farm records.`
+            : `Maibabalik ang access ni ${confirmDeactivate?.email} sa ALPASFARM.`
+        }
         confirmLabel={confirmDeactivate?.is_active ? 'I-deactivate' : 'I-activate'}
         danger={!!confirmDeactivate?.is_active}
         onConfirm={toggleAccountStatus}

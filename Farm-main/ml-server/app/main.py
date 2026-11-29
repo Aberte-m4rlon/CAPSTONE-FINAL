@@ -42,6 +42,12 @@ from app.self_learning import (
     ingest_sample as ingest_self_learning_sample,
     trigger_training_background,
 )
+from app.animal_reid import (
+    enroll_animal_image,
+    get_owner_gallery_status,
+    identify_animal_from_image,
+    remove_animal_from_gallery,
+)
 from app.activity_classifier import InvalidActivityClip, model_status as sheep_activity_model_status, predict_activity
 from app import config
 
@@ -603,4 +609,146 @@ async def analyze_animal_movement_sequence(
     raw_frames = payload.get("frames") or []
     expected_species = payload.get("expected_species")
     return await run_in_threadpool(analyze_movement_sequence, raw_frames, expected_species)
+
+
+# ── Animal Visual Re-Identification & Prototype Training ───────────────────────
+
+def _decode_data_url_image(image_str: str):
+    import base64
+    from io import BytesIO
+    from PIL import Image
+
+    raw_str = str(image_str or "").strip()
+    content_type: str | None = None
+    if "," in raw_str and raw_str.lower().startswith("data:image/"):
+        header, raw_str = raw_str.split(",", 1)
+        mime_part = header[5:].split(";", 1)[0].strip().lower()
+        content_type = "image/jpeg" if mime_part == "image/jpg" else mime_part
+
+    raw_bytes = base64.b64decode(raw_str, validate=True)
+    if not raw_bytes or len(raw_bytes) > MAX_IMAGE_BYTES:
+        raise ValueError("Invalid or oversized image payload.")
+
+    if not content_type:
+        with Image.open(BytesIO(raw_bytes)) as probe:
+            fmt = (probe.format or "").upper()
+        content_type = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}.get(fmt)
+
+    return decode_image(raw_bytes, content_type)
+
+
+@app.get("/api/v1/reid/status")
+async def reid_gallery_status(
+    owner_id: str = Query(default=""),
+    x_api_key: str | None = Header(default=None),
+):
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+    if not owner_id.strip():
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="owner_id is required.")
+    return await run_in_threadpool(get_owner_gallery_status, owner_id.strip())
+
+
+@app.post("/api/v1/reid/enroll")
+async def reid_enroll_animal(
+    request: Request,
+    x_api_key: str | None = Header(default=None),
+):
+    """Enroll an animal's profile photo or confirmed scan into the visual Re-ID prototype gallery."""
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid JSON payload.")
+
+    owner_id = str(payload.get("owner_id") or "").strip()
+    animal_id = str(payload.get("animal_id") or "").strip()
+    image_data = str(payload.get("image") or "").strip()
+    species = payload.get("species")
+    source = str(payload.get("source") or "profile_photo").strip()
+    photo_tag = payload.get("photo_tag")
+    if not owner_id or not animal_id or not image_data:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="owner_id, animal_id, and image are required.")
+
+    try:
+        img = await run_in_threadpool(_decode_data_url_image, image_data)
+        return await run_in_threadpool(
+            enroll_animal_image,
+            owner_id,
+            animal_id,
+            img,
+            species,
+            source,
+            photo_tag,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+
+@app.post("/api/v1/reid/identify")
+async def reid_identify_animal(
+    request: Request,
+    x_api_key: str | None = Header(default=None),
+):
+    """Identify which enrolled farm animal appears in the frame."""
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid JSON payload.")
+
+    owner_id = str(payload.get("owner_id") or "").strip()
+    image_data = str(payload.get("image") or "").strip()
+    expected_species = payload.get("expected_species")
+    candidate_ids = payload.get("candidate_ids")
+    if not owner_id or not image_data:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="owner_id and image are required.")
+
+    try:
+        img = await run_in_threadpool(_decode_data_url_image, image_data)
+        return await run_in_threadpool(
+            identify_animal_from_image,
+            owner_id,
+            img,
+            expected_species,
+            candidate_ids if isinstance(candidate_ids, list) else None,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+
+@app.post("/api/v1/reid/remove")
+async def reid_remove_animal(
+    request: Request,
+    x_api_key: str | None = Header(default=None),
+):
+    try:
+        verify_species_api_key(x_api_key)
+    except PermissionError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing API key.")
+    except SpeciesModelUnavailable:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Species detector is not configured.")
+    payload = await request.json()
+    owner_id = str(payload.get("owner_id") or "").strip()
+    animal_id = str(payload.get("animal_id") or "").strip()
+    if not owner_id or not animal_id:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="owner_id and animal_id are required.")
+    return await run_in_threadpool(remove_animal_from_gallery, owner_id, animal_id)
+
 

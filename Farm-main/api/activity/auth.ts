@@ -1,10 +1,17 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { applyApiCors } from '../_lib/cors';
+import { recordSecurityAlertEvent } from '../_lib/emailNotifications';
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+
+function getClientIp(req: VercelRequest): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const first = Array.isArray(fwd) ? fwd[0] : (typeof fwd === 'string' ? fwd.split(',')[0] : '');
+  return (first || req.socket?.remoteAddress || '').trim();
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyApiCors(req, res);
@@ -17,7 +24,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const action = req.body?.action;
-  if (action !== 'login' && action !== 'logout') {
+  const allowedActions = new Set(['login', 'logout', 'register', 'verify', 'password_changed']);
+  if (!allowedActions.has(action)) {
     return res.status(400).json({ error: 'Hindi valid ang authentication event.' });
   }
   const token = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
@@ -63,6 +71,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   });
   if (insertError && insertError.code !== '23505') {
     return res.status(500).json({ error: 'Hindi na-save ang authentication activity.' });
+  }
+
+  if (action === 'login' || action === 'register' || action === 'verify' || action === 'password_changed') {
+    const clientIp = getClientIp(req);
+    const eventKey = action === 'password_changed'
+      ? `security:password_changed:${authData.user.id}:${new Date().toISOString().slice(0, 16)}`
+      : `security:${action}:${sessionId}`;
+    void recordSecurityAlertEvent({
+      userId: authData.user.id,
+      action,
+      ipAddress: clientIp || undefined,
+      eventKey,
+    }).catch(() => {});
   }
 
   return res.status(200).json({ success: true });

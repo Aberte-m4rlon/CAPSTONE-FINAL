@@ -46,63 +46,67 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       switch (variant) {
         case 'primary':
           return {
-            background: 'var(--alpafarm-primary-button)',
+            background: 'var(--alpafarm-active-nav, var(--alpafarm-primary-button))',
             color: '#FFFFFF',
-            border: 'none',
-            boxShadow: '0 3px 8px rgba(45, 91, 64, 0.16)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: 'var(--neu-shadow-green, 0 4px 14px rgba(32, 184, 106, 0.25))',
           };
         case 'secondary':
           return {
-            background: 'var(--alpafarm-surface)',
+            background: 'var(--neu-surface-raised, var(--alpafarm-surface))',
             color: 'var(--alpafarm-primary-strong)',
-            border: '1px solid var(--alpafarm-border-strong)',
+            border: '1px solid var(--neu-border-light, var(--alpafarm-border-strong))',
+            boxShadow: 'var(--neu-shadow-sm)',
           };
         case 'outline':
           return {
-            background: 'transparent',
+            background: 'var(--neu-surface, transparent)',
             color: 'var(--alpafarm-primary-strong)',
-            border: '1px solid var(--alpafarm-border-strong)',
+            border: '1px solid var(--neu-border-light, var(--alpafarm-border-strong))',
+            boxShadow: 'var(--neu-shadow-xs)',
           };
         case 'ghost':
           return {
             background: 'var(--alpafarm-primary-soft)',
             color: 'var(--alpafarm-primary-strong)',
-            border: 'none',
+            border: '1px solid transparent',
+            boxShadow: 'var(--neu-shadow-xs)',
           };
         case 'danger':
           return {
-            background: 'var(--alpafarm-danger-button)',
+            background: 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
             color: '#FFFFFF',
-            border: 'none',
-            boxShadow: 'none',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: 'var(--neu-shadow-sm)',
           };
         case 'success':
           return {
-            background: 'var(--alpafarm-success-button)',
+            background: 'var(--alpafarm-active-nav, var(--alpafarm-success-button))',
             color: '#FFFFFF',
-            border: 'none',
-            boxShadow: 'none',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: 'var(--neu-shadow-green)',
           };
         case 'warning':
           return {
-            background: 'var(--alpafarm-warning-button)',
+            background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
             color: '#FFFFFF',
-            border: 'none',
-            boxShadow: 'none',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: 'var(--neu-shadow-sm)',
           };
         case 'icon':
           return {
-            background: 'var(--alpafarm-surface)',
+            background: 'var(--neu-surface-raised, var(--alpafarm-surface))',
             color: 'var(--alpafarm-primary-strong)',
-            border: '1px solid var(--alpafarm-border)',
+            border: '1px solid var(--neu-border-light, var(--alpafarm-border))',
+            boxShadow: 'var(--neu-shadow-sm)',
           };
         case 'floating':
           return {
-            background: 'var(--alpafarm-primary-button)',
+            background: 'var(--alpafarm-active-nav, var(--alpafarm-primary-button))',
             color: '#FFFFFF',
-            border: 'none',
+            border: '1px solid rgba(255, 255, 255, 0.18)',
             borderRadius: '50%',
-            boxShadow: 'var(--shadow-floating)',
+            boxShadow: 'var(--neu-shadow-green, var(--shadow-floating))',
             padding: 0,
           };
         default:

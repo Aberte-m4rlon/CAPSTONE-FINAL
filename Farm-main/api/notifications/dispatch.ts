@@ -7,7 +7,17 @@ import {
   dispatchEmail,
   buildEmailTemplate,
   normalizePhoneNumber,
+  DEFAULT_APP_ORIGIN,
 } from '../_lib/sender';
+import {
+  evaluateEmailDeliveryPolicy,
+  normalizeEmailCategory,
+  normalizeSeverity,
+  persistEmailDeliveryOutcome,
+  resolveUserEmailContext,
+  safeUpsertDeliveryRow,
+  sanitizeNotificationText,
+} from '../_lib/emailNotifications';
 
 interface DispatchRequestBody {
   userId: string;
@@ -20,6 +30,11 @@ interface DispatchRequestBody {
   link?: string;
   actionUrl?: string;
   animalId?: string;
+  animalTag?: string;
+  animalName?: string;
+  species?: string;
+  condition?: string;
+  recommendedAction?: string;
   relatedType?: string;
   relatedId?: string;
   eventKey?: string;
@@ -104,9 +119,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
+  const supabase = auth.client;
   const email = auth.user.email_confirmed_at ? auth.user.email?.trim() || '' : '';
   const phone = auth.user.phone_confirmed_at ? auth.user.phone?.trim() || '' : '';
-  if (body.recipientEmail && body.recipientEmail.trim().toLowerCase() !== email.toLowerCase()) {
+  if (body.recipientEmail && supabase) {
+    const emailCtx = await resolveUserEmailContext(supabase, body.userId);
+    const allowedEmails = [email.toLowerCase(), emailCtx.email.toLowerCase()].filter(Boolean);
+    if (!allowedEmails.includes(body.recipientEmail.trim().toLowerCase())) {
+      res.status(403).json({ error: 'Notifications may only be sent to the verified account email.' });
+      return;
+    }
+  } else if (body.recipientEmail && body.recipientEmail.trim().toLowerCase() !== email.toLowerCase()) {
     res.status(403).json({ error: 'Notifications may only be sent to the verified account email.' });
     return;
   }
@@ -143,7 +166,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ? 'warning'
       : 'normal');
 
-  const supabase = auth.client;
   const deliveries: Array<{
     channel: string;
     recipient: string;
@@ -178,67 +200,75 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // ── 2. Determine User Contact Information ─────────────────────────────────
-  // ── 3. Determine User Notification Preferences ────────────────────────────
-  // Default preferences
-  const categoryKey = type.toLowerCase();
+  const emailCtx = supabase ? await resolveUserEmailContext(supabase, userId) : null;
+  const targetEmail = emailCtx?.email || email;
+  const category = normalizeEmailCategory(type, relatedType);
+  const resolvedSeverity = normalizeSeverity(body.severity, priority);
+  const cleanTitle = sanitizeNotificationText(title);
+  const cleanMessage = sanitizeNotificationText(message);
+  const idempotencyKey = eventKey || null;
+
+  // Determine User Notification Preferences & Critical Policies
   let prefInApp = true;
   let prefSms = false;
   let prefEmail = false;
   let criticalBypass = true;
+  let prefRow: Record<string, any> | null = null;
 
-  if (categoryKey.includes('health') || categoryKey.includes('medication')) {
+  if (category === 'health' || category === 'medication' || category === 'vaccination') {
     prefSms = true;
     prefEmail = true;
-  } else if (categoryKey.includes('vaccin')) {
-    prefSms = true;
-    prefEmail = true;
-  } else if (categoryKey.includes('inventory') || categoryKey.includes('expiry')) {
-    prefEmail = true;
-  } else if (categoryKey.includes('breeding')) {
-    prefEmail = true;
-  } else if (categoryKey.includes('sale')) {
+  } else if (['inventory', 'breeding', 'sales', 'monitoring', 'security', 'system'].includes(category)) {
     prefEmail = true;
   }
 
   if (supabase) {
     try {
-      const { data: prefRow } = await supabase
+      const { data: loadedPref } = await supabase
         .from('notification_preferences')
         .select('*')
         .eq('user_id', userId)
         .maybeSingle();
 
+      prefRow = loadedPref as Record<string, any> | null;
       if (prefRow) {
         criticalBypass = prefRow.critical_bypass ?? true;
-        if (categoryKey.includes('health')) {
+        if (category === 'health') {
           prefInApp = prefRow.health_in_app ?? true;
           prefSms = prefRow.health_sms ?? true;
           prefEmail = prefRow.health_email ?? true;
-        } else if (categoryKey.includes('medication')) {
+        } else if (category === 'medication') {
           prefInApp = prefRow.medication_in_app ?? true;
           prefSms = prefRow.medication_sms ?? true;
           prefEmail = prefRow.medication_email ?? true;
-        } else if (categoryKey.includes('vaccin')) {
+        } else if (category === 'vaccination') {
           prefInApp = prefRow.vaccination_in_app ?? true;
           prefSms = prefRow.vaccination_sms ?? true;
           prefEmail = prefRow.vaccination_email ?? true;
-        } else if (categoryKey.includes('inventory') || categoryKey.includes('expiry')) {
+        } else if (category === 'monitoring') {
+          prefInApp = prefRow.monitoring_in_app ?? true;
+          prefSms = prefRow.monitoring_sms ?? false;
+          prefEmail = prefRow.monitoring_email ?? true;
+        } else if (category === 'inventory') {
           prefInApp = prefRow.inventory_in_app ?? true;
           prefSms = prefRow.inventory_sms ?? false;
           prefEmail = prefRow.inventory_email ?? true;
-        } else if (categoryKey.includes('breeding')) {
+        } else if (category === 'breeding') {
           prefInApp = prefRow.breeding_in_app ?? true;
           prefSms = prefRow.breeding_sms ?? false;
           prefEmail = prefRow.breeding_email ?? true;
-        } else if (categoryKey.includes('sale')) {
+        } else if (category === 'sales') {
           prefInApp = prefRow.sales_in_app ?? true;
           prefSms = prefRow.sales_sms ?? false;
           prefEmail = prefRow.sales_email ?? true;
+        } else if (category === 'security') {
+          prefInApp = prefRow.security_in_app ?? true;
+          prefSms = prefRow.security_sms ?? false;
+          prefEmail = prefRow.security_email ?? true;
         } else {
           prefInApp = prefRow.system_in_app ?? true;
           prefSms = prefRow.system_sms ?? false;
-          prefEmail = prefRow.system_email ?? false;
+          prefEmail = prefRow.system_email ?? true;
         }
       }
     } catch (prefErr) {
@@ -246,11 +276,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // Emergency override: Critical alerts bypass disabled channels unless explicit in request
-  const isCritical = normalizedSeverity === 'critical';
+  const emailPolicy = evaluateEmailDeliveryPolicy(prefRow, category, resolvedSeverity);
+  prefEmail = emailPolicy.allow;
+
+  const isCritical = resolvedSeverity === 'critical';
   if (isCritical && criticalBypass) {
     prefSms = true;
-    prefEmail = true;
   }
 
   // Apply explicit request channel overrides if supplied
@@ -266,11 +297,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const payload: Record<string, any> = {
         user_id: userId,
         type,
-        title,
-        description: message,
-        message,
+        title: cleanTitle,
+        description: cleanMessage,
+        message: cleanMessage,
         priority,
-        severity: normalizedSeverity,
+        severity: resolvedSeverity,
         link,
         animal_id: animalId,
         related_type: relatedType,
@@ -294,7 +325,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           status: 'delivered',
         });
 
-        // Record delivery
         await supabase.from('notification_deliveries').insert({
           user_id: userId,
           notification_id: notifData.id,
@@ -344,8 +374,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           });
         }
       } else {
-        // Format farmer-friendly SMS message
-        const smsContent = `ALPASFARM: ${title}. ${message}`;
+        const smsContent = `ALPASFARM: ${cleanTitle}. ${cleanMessage}`;
         const smsResult = await dispatchSms(normalized.e164, smsContent);
 
         deliveries.push({
@@ -373,58 +402,122 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // ── 6. Dispatch Email (if enabled and email available) ────────────────────
-  if (shouldSendEmail) {
-    if (!email) {
+  const emailIdempotencyKey = idempotencyKey || (notificationId ? `notif:${notificationId}` : null);
+  let existingEmailDeliveryId: string | undefined;
+  let alreadySentByTrigger = false;
+  if (supabase && notificationId) {
+    const { data: existingDeliv } = await supabase
+      .from('notification_deliveries')
+      .select('id, status')
+      .eq('user_id', userId)
+      .eq('notification_id', notificationId)
+      .eq('channel', 'email')
+      .maybeSingle();
+    if (existingDeliv) {
+      existingEmailDeliveryId = existingDeliv.id;
+      alreadySentByTrigger = existingDeliv.status === 'sent' || existingDeliv.status === 'delivered';
+    }
+  }
+
+  if (shouldSendEmail && !alreadySentByTrigger) {
+    if (!targetEmail) {
       deliveries.push({
         channel: 'email',
         recipient: '',
         status: 'skipped',
-        error: 'User has no email address configured in profile.',
+        error: 'User has no verified email address configured in profile.',
       });
-    } else {
-      const emailSubject = `ALPASFARM - ${title}`;
-      const fullActionUrl = link
-        ? link.startsWith('http')
-          ? link
-          : `https://alpasfarm.ph${link}`
-        : undefined;
-
-      const template = buildEmailTemplate({
-        title,
-        message,
-        relatedType: relatedType || undefined,
-        actionUrl: fullActionUrl,
-        severity: normalizedSeverity,
-      });
-
-      const emailResult = await dispatchEmail(
-        email,
-        emailSubject,
-        template.html,
-        template.text
-      );
-
-      deliveries.push({
-        channel: 'email',
-        recipient: email,
-        status: emailResult.success ? 'sent' : 'failed',
-        providerMessageId: emailResult.messageId,
-        error: emailResult.error,
-      });
-
-      if (supabase) {
-        await supabase.from('notification_deliveries').insert({
+    } else if (emailPolicy.digestHold && channels?.email === undefined && supabase) {
+      await safeUpsertDeliveryRow(
+        supabase,
+        {
           user_id: userId,
           notification_id: notificationId,
           channel: 'email',
-          recipient: email,
-          status: emailResult.success ? 'sent' : 'failed',
-          provider_message_id: emailResult.messageId || null,
-          error_message: emailResult.error || null,
-          sent_at: emailResult.success ? new Date().toISOString() : null,
+          recipient: targetEmail,
+          subject: `ALPASFARM - ${cleanTitle}`,
+          category: type,
+          severity: resolvedSeverity,
+          status: 'pending',
+          idempotency_key: emailIdempotencyKey,
+          attempt_count: 0,
+          metadata: {
+            title: cleanTitle,
+            message: cleanMessage,
+            link: link || '/daily-alerts',
+            animal_tag: body.animalTag || null,
+            animal_name: body.animalName || null,
+            species: body.species || null,
+            condition: body.condition || null,
+            recommended_action: body.recommendedAction || null,
+          },
+          updated_at: new Date().toISOString(),
+        },
+        existingEmailDeliveryId,
+      );
+      deliveries.push({ channel: 'email', recipient: targetEmail, status: 'skipped', error: 'Queued for digest delivery.' });
+    } else {
+      const emailSubject = `ALPASFARM - ${cleanTitle}`;
+      const baseOrigin = (process.env.APP_URL || process.env.VITE_APP_URL || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
+      const fullActionUrl = link
+        ? (link.startsWith('http') ? link : `${baseOrigin}${link.startsWith('/') ? '' : '/'}${link}`)
+        : `${baseOrigin}/daily-alerts`;
+
+      const template = buildEmailTemplate({
+        title: cleanTitle,
+        message: cleanMessage,
+        category: type,
+        relatedType: relatedType || undefined,
+        actionUrl: fullActionUrl,
+        severity: resolvedSeverity,
+        animalId,
+        animalTag: body.animalTag,
+        animalName: body.animalName,
+        species: body.species,
+        condition: body.condition,
+        recommendedAction: body.recommendedAction,
+      });
+
+      const emailResult = await dispatchEmail(
+        targetEmail,
+        emailSubject,
+        template.html,
+        template.text,
+        { idempotencyKey: emailIdempotencyKey || undefined },
+      );
+
+      let finalEmailStatus: 'sent' | 'failed' | 'skipped' = emailResult.success ? 'sent' : 'failed';
+      if (supabase) {
+        const persisted = await persistEmailDeliveryOutcome(supabase, {
+          deliveryId: existingEmailDeliveryId,
+          userId,
+          notificationId,
+          recipient: targetEmail,
+          subject: emailSubject,
+          categoryLabel: type,
+          severity: resolvedSeverity,
+          idempotencyKey: emailIdempotencyKey,
+          attemptCount: 1,
+          maxAttempts: 3,
+          result: emailResult,
         });
+        if (persisted.emailStatus === 'sent') finalEmailStatus = 'sent';
       }
+
+      deliveries.push({
+        channel: 'email',
+        recipient: targetEmail,
+        status: finalEmailStatus,
+        providerMessageId: emailResult.messageId,
+        error: emailResult.error,
+      });
     }
+  } else if (!shouldSendEmail && existingEmailDeliveryId && supabase) {
+    await safeUpsertDeliveryRow(
+      supabase,
+      { status: 'skipped', error_message: emailPolicy.reason || 'Disabled by user email preferences.', updated_at: new Date().toISOString() },
+      existingEmailDeliveryId,
+    );
   }
 
   res.status(200).json({

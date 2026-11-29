@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { Card } from './Card';
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, ChevronRight } from 'lucide-react';
 
 export type StatCardStatus = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
 
@@ -114,17 +114,25 @@ export function StatCard({
       variant={onClick ? 'interactive' : 'default'}
       padding="md"
       onClick={onClick}
-      className={`alpas-stat-card ${className}`}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      } : undefined}
+      className={`alpas-stat-card ${onClick ? 'is-clickable' : ''} ${className}`}
     >
       <div className="alpas-stat-header">
         <div className="alpas-stat-info">
-          <span className="alpas-stat-title" style={{ color: 'var(--alpafarm-text-secondary, #176B35)', fontWeight: 700 }}>
+          <span className="alpas-stat-title" style={{ color: 'var(--alpafarm-text-secondary, #4C6959)', fontWeight: 700 }}>
             {displayTitle}
           </span>
           {loading ? (
             <div className="alpas-stat-loading" />
           ) : (
-            <div className="alpas-stat-value" style={{ color: 'var(--alpafarm-primary, #238B45)', fontWeight: 900 }}>
+            <div className="alpas-stat-value" style={{ color: 'var(--alpafarm-primary, #238B45)', fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>
               {value}
             </div>
           )}
@@ -144,20 +152,25 @@ export function StatCard({
         )}
       </div>
 
-      {(displayDesc || effectiveTrend) && (
-        <div className="alpas-stat-footer">
-          {effectiveTrend && (
-            <span
-              className={`alpas-stat-trend ${effectiveTrend.isPositive ? 'trend-positive' : 'trend-negative'}`}
-            >
-              {effectiveTrend.isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-              {effectiveTrend.value}
-            </span>
-          )}
-          {displayDesc && (
-            <span className="alpas-stat-desc" style={{ color: '#50645A' }}>
-              {displayDesc}
-            </span>
+      {(displayDesc || effectiveTrend || onClick) && (
+        <div className="alpas-stat-footer" style={{ justifyContent: 'space-between', width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {effectiveTrend && (
+              <span
+                className={`alpas-stat-trend ${effectiveTrend.isPositive ? 'trend-positive' : 'trend-negative'}`}
+              >
+                {effectiveTrend.isPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                {effectiveTrend.value}
+              </span>
+            )}
+            {displayDesc && (
+              <span className="alpas-stat-desc" style={{ color: 'var(--alpafarm-text-secondary, #50645A)' }}>
+                {displayDesc}
+              </span>
+            )}
+          </div>
+          {onClick && (
+            <ChevronRight size={14} className="alpas-stat-chevron" aria-hidden="true" />
           )}
         </div>
       )}

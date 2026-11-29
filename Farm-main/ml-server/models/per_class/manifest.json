@@ -1,0 +1,18 @@
+{
+  "sheep": {
+    "path": "C:\\Users\\admin\\Downloads\\Farm-main-copy\\Farm-main\\ml-server\\models\\per_class\\sheep_model.pt",
+    "sha256": "d8a8da10a08b9d8927df6896abca70d97ec5bb91200a71fb56bf49f0c0fc5a9b"
+  },
+  "goat": {
+    "path": "C:\\Users\\admin\\Downloads\\Farm-main-copy\\Farm-main\\ml-server\\models\\per_class\\goat_model.pt",
+    "sha256": "ae95b282321f87713fb37aedc929e7998ff897256414741ce635234ff47e0bc7"
+  },
+  "empty_kulungan": {
+    "path": "C:\\Users\\admin\\Downloads\\Farm-main-copy\\Farm-main\\ml-server\\models\\per_class\\empty_kulungan_model.pt",
+    "sha256": "b49b1daa59981634da692984cb2014a2f88d957df3c6c770b17c8339b93a5a94"
+  },
+  "combined_goat_sheep": {
+    "path": "C:\\Users\\admin\\Downloads\\Farm-main-copy\\Farm-main\\ml-server\\models\\per_class\\combined_goat_sheep_model.pt",
+    "sha256": "ab11eb2cdd74c35ce16a3a1b1e094ce032c46bf4bbee38e1342a651e0a4842a7"
+  }
+}

@@ -10,12 +10,15 @@ import { Button } from '../components/ui/Button';
 import { Input, Select, FormField } from '../components/ui/Input';
 import { Card, CardContent } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
+import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ComboBox } from '../components/ComboBox';
 import { FilterToolbar, FilterSearch, FilterSelect } from '../components/FilterToolbar';
 import { Icons } from '../lib/icons';
 import { Plus, Pencil, Eye, Trash2, RotateCcw, QrCode, Download, Printer, SlidersHorizontal, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreVertical } from 'lucide-react';
 import { GoatIcon } from '../components/layout/GoatIcon';
 import { ageLabel } from '../lib/analytics';
+import { compressImageFile } from '../lib/myai';
+import { uploadAnimalProfilePhoto, enrollAnimalForRecognition } from '../lib/animalPhoto';
 import { getBreedsForSpecies } from '../lib/farmDefaults';
 import { generateNextAnimalId, fetchNextUniqueAnimalId, insertAnimalWithUniqueRetry, createAnimalWithInitialWeight } from '../lib/animalId';
 import QRCode from 'qrcode';
@@ -66,7 +69,7 @@ const emptyForm = {
   notes: '',
 };
 
-const APP_URL = typeof window !== 'undefined' ? window.location.origin : 'https://capstone-delta-jet.vercel.app';
+const APP_URL = typeof window !== 'undefined' ? window.location.origin : 'https://alpasfarm.tech';
 
 export function AnimalsPage() {
   const farmData = useFarmData();
@@ -80,6 +83,8 @@ export function AnimalsPage() {
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [modalPhoto, setModalPhoto] = useState<string | null>(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Animal | null>(null);
   const [qrAnimal, setQrAnimal] = useState<Animal | null>(null);
 
@@ -163,6 +168,8 @@ export function AnimalsPage() {
     const nextId = generateNextAnimalId(targetSpecies, farmData.animals);
     const nextEartagNumber = getNextEartagNumber(farmData.animals);
     setEditing(null);
+    setModalPhoto(null);
+    setProcessingPhoto(false);
     setForm({
       ...emptyForm,
       species: targetSpecies,
@@ -210,6 +217,8 @@ export function AnimalsPage() {
 
   const openEdit = (a: Animal) => {
     setEditing(a);
+    setModalPhoto(null);
+    setProcessingPhoto(false);
     setForm({
       tag_id: a.tag_id,
       eartag_number: parseEartagNumberFromAnimal(a) !== null ? String(parseEartagNumberFromAnimal(a)) : '',
@@ -287,8 +296,20 @@ export function AnimalsPage() {
     };
 
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token || '';
+      let savedAnimalId: string | null = editing?.id ?? null;
+
       if (editing) {
-        let query = supabase.from('animals').update(payload).eq('id', editing.id);
+        let uploadedPhotoUrl: string | undefined;
+        if (modalPhoto && accessToken) {
+          const uploaded = await uploadAnimalProfilePhoto(editing.id, accessToken, modalPhoto);
+          uploadedPhotoUrl = uploaded.publicUrl;
+        }
+        let query = supabase.from('animals').update({
+          ...payload,
+          ...(uploadedPhotoUrl ? { photo_url: uploadedPhotoUrl } : {}),
+        }).eq('id', editing.id);
         if (!isSuperAdmin) {
           query = query.eq('user_id', user.id);
         }
@@ -311,6 +332,17 @@ export function AnimalsPage() {
         );
 
         if (result.error) throw result.error;
+        savedAnimalId = result.animal?.id ?? null;
+
+        if (savedAnimalId && modalPhoto && accessToken) {
+          try {
+            const uploaded = await uploadAnimalProfilePhoto(savedAnimalId, accessToken, modalPhoto);
+            await supabase.from('animals').update({ photo_url: uploaded.publicUrl }).eq('id', savedAnimalId);
+          } catch (photoErr) {
+            console.warn('[AnimalsPage] Animal created, photo upload deferred:', photoErr);
+            toast('Naidagdag ang alaga, ngunit hindi na-upload ang larawan. Subukang i-upload sa profile.', 'warning');
+          }
+        }
 
         const animalTerm = form.species === 'Sheep' ? 'tupa' : 'kambing';
         if (result.initialWeightRecorded) {
@@ -327,7 +359,16 @@ export function AnimalsPage() {
           }
         }
       }
+
+      if (savedAnimalId && modalPhoto && accessToken) {
+        void enrollAnimalForRecognition(savedAnimalId, accessToken, {
+          imageDataUrl: modalPhoto,
+          source: 'profile_photo',
+        });
+      }
+
       setModalOpen(false);
+      setModalPhoto(null);
       farmData.refresh();
     } catch (error) {
       const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : '';
@@ -543,14 +584,16 @@ export function AnimalsPage() {
       {/* Table Card */}
       <Card variant="default" padding="none">
         <CardContent>
-          {filtered.length === 0 ? (
+          {farmData.loading && farmData.animals.length === 0 ? (
+            <div style={{ padding: 36 }}>
+              <LoadingSpinner text="Kinakarga ang mga alaga..." />
+            </div>
+          ) : filtered.length === 0 ? (
             <div style={{ padding: 32 }}>
               <EmptyState
                 icon={<Icons.PawPrint size={36} />}
                 title={fStatus === 'Sold' ? 'Walang naitalang nabentang kambing o tupa' : fStatus === 'Deceased' ? 'Walang naitalang namatay na hayop' : 'Walang kambing o tupa na nakatala.'}
-                description={fStatus === 'Sold' ? 'Dito lalabas ang mga kambing at tupa na naibenta na.' : fStatus === 'Deceased' ? 'Dito lalabas ang mga namatay na hayop.' : 'Magdagdag ng unang kambing o tupa para masimulan ang pagsubaybay sa bukid.'}
-                actionLabel={fStatus === 'Active' ? 'Magdagdag ng Kambing o Tupa' : undefined}
-                onAction={fStatus === 'Active' ? openAdd : undefined}
+                description={fStatus === 'Sold' ? 'Dito lalabas ang mga kambing at tupa na naibenta na.' : fStatus === 'Deceased' ? 'Dito lalabas ang mga namatay na hayop.' : 'Pindutin ang "Magdagdag ng Kambing o Tupa" sa itaas upang simulan ang pagsubaybay sa bukid.'}
               />
             </div>
           ) : (
@@ -568,14 +611,17 @@ export function AnimalsPage() {
                 </thead>
                 <tbody>
                   {pagedAnimals.map((a) => (
-                    <tr key={a.id}>
+                    <tr
+                      key={a.id}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => navigate(`/animals/${a.id}`)}
+                    >
                       <td
                         style={{
                           fontWeight: 700,
                           color: 'var(--alpafarm-text)',
                           cursor: 'pointer',
                         }}
-                        onClick={() => navigate(`/animals/${a.id}`)}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           {a.photo_url ? (
@@ -585,7 +631,7 @@ export function AnimalsPage() {
                               style={{ width: 38, height: 38, borderRadius: 10, objectFit: 'cover', border: '1px solid var(--alpafarm-border)', flexShrink: 0 }}
                             />
                           ) : (
-                            <span style={{ width: 38, height: 38, borderRadius: 10, background: '#DCFCE7', color: '#075B35', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <span style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--alpafarm-success-soft, #DCFCE7)', color: 'var(--alpafarm-primary-strong, #075B35)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                               <GoatIcon size={20} color="currentColor" />
                             </span>
                           )}
@@ -603,11 +649,11 @@ export function AnimalsPage() {
                         </div>
                       </td>
                       <td style={{ color: 'var(--alpafarm-text-secondary)' }}>
-                        <span style={{ display: 'inline-block', padding: '1px 8px', borderRadius: 9999, background: '#DCFCE7', color: '#075B35', fontSize: 11.5, fontWeight: 700 }}>
+                        <span style={{ display: 'inline-block', padding: '1px 8px', borderRadius: 9999, background: 'var(--alpafarm-success-soft, #DCFCE7)', color: 'var(--alpafarm-primary-strong, #075B35)', fontSize: 11.5, fontWeight: 700 }}>
                           {a.species === 'Goat' ? 'Kambing' : 'Tupa'}
                         </span>
                         <div style={{ fontSize: 12, marginTop: 3 }}>{[a.breed, a.sex === 'Female' ? 'Babae' : 'Lalaki'].filter(Boolean).join(' · ')}</div>
-                        <span style={{ display: 'inline-block', marginTop: 3, padding: '1px 8px', borderRadius: 9999, background: '#ECFDF5', color: '#075B35', border: '1px solid #C5E0CC', fontSize: 11.5, fontWeight: 750 }}>
+                        <span style={{ display: 'inline-block', marginTop: 3, padding: '1px 8px', borderRadius: 9999, background: 'var(--alpafarm-success-soft, #ECFDF5)', color: 'var(--alpafarm-primary-strong, #075B35)', border: '1px solid var(--alpafarm-border-strong, #C5E0CC)', fontSize: 11.5, fontWeight: 750 }}>
                           Eartag {a.eartag_number ?? '—'}
                         </span>
                       </td>
@@ -619,10 +665,10 @@ export function AnimalsPage() {
                         {animalsNeedingAttention.has(a.id) || animalsNeedingMedicine.has(a.id) ? (
                           <span className="animal-attention-badge">{animalsNeedingAttention.has(a.id) ? 'Suriin' : 'May iskedyul'}</span>
                         ) : (
-                          <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: 9999, background: '#DCFCE7', color: '#075B35', fontSize: 11.5, fontWeight: 650 }}>Wala</span>
+                          <span style={{ display: 'inline-block', padding: '2px 10px', borderRadius: 9999, background: 'var(--alpafarm-success-soft, #DCFCE7)', color: 'var(--alpafarm-primary-strong, #075B35)', fontSize: 11.5, fontWeight: 650 }}>Wala</span>
                         )}
                       </td>
-                      <td>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
                           <Button
                             variant="ghost"
@@ -659,7 +705,7 @@ export function AnimalsPage() {
                       {a.photo_url ? (
                         <img src={a.photo_url} alt={a.name || 'Alaga'} style={{ width: 46, height: 46, borderRadius: 12, objectFit: 'cover', border: '1px solid var(--alpafarm-border)', flexShrink: 0 }} />
                       ) : (
-                        <span style={{ width: 46, height: 46, borderRadius: 12, background: '#DCFCE7', color: '#075B35', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <span style={{ width: 46, height: 46, borderRadius: 12, background: 'var(--alpafarm-success-soft, #DCFCE7)', color: 'var(--alpafarm-primary-strong, #075B35)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                           <GoatIcon size={24} color="currentColor" />
                         </span>
                       )}
@@ -672,14 +718,14 @@ export function AnimalsPage() {
                         <div style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)', marginTop: 1 }}>
                           {[a.species === 'Goat' ? 'Kambing' : 'Tupa', a.breed, a.sex === 'Female' ? 'Babae' : 'Lalaki'].filter(Boolean).join(' · ')}
                         </div>
-                        <span style={{ display: 'inline-block', marginTop: 3, padding: '1px 8px', borderRadius: 9999, background: '#DCFCE7', color: '#075B35', fontSize: 11, fontWeight: 700 }}>
+                        <span style={{ display: 'inline-block', marginTop: 3, padding: '1px 8px', borderRadius: 9999, background: 'var(--alpafarm-success-soft, #DCFCE7)', color: 'var(--alpafarm-primary-strong, #075B35)', fontSize: 11, fontWeight: 700 }}>
                           Eartag {a.eartag_number ?? '—'}
                         </span>
                       </div>
                     </div>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
                       <Button variant="ghost" size="sm" onClick={() => navigate(`/animals/${a.id}`)} aria-label="Tingnan ang detalye">
-                        <Eye size={17} color="#075B35" />
+                        <Eye size={17} color="var(--alpafarm-primary-strong, #075B35)" />
                       </Button>
                       <details className="animal-actions-menu">
                         <summary aria-label="Iba pang aksyon"><MoreVertical size={16} /></summary>
@@ -702,9 +748,18 @@ export function AnimalsPage() {
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <span>Bawat pahina:</span>
                   <select
+                    className="form-select"
                     value={pageSize}
                     onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-                    style={{ padding: '4px 8px', borderRadius: 8, border: '1px solid var(--alpafarm-border)' }}
+                    style={{
+                      width: 'auto',
+                      minWidth: 74,
+                      padding: '4px 30px 4px 10px',
+                      borderRadius: 10,
+                      border: '1px solid var(--input-border)',
+                      backgroundColor: 'var(--input-bg)',
+                      color: 'var(--alpafarm-text)',
+                    }}
                   >
                     <option value={10}>10</option>
                     <option value={25}>25</option>
@@ -748,6 +803,65 @@ export function AnimalsPage() {
         />
         <ModalBody>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <FormField
+              label="Larawan ng Hayop (Opsyonal)"
+              helperText="JPG, PNG, o WebP hanggang 10 MB. Gagamitin ito para awtomatikong makilala ng AI Health Scanner."
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                {(modalPhoto || editing?.photo_url) ? (
+                  <img
+                    src={modalPhoto || editing?.photo_url || ''}
+                    alt="Preview ng larawan ng hayop"
+                    style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', border: '1px solid var(--border-light)' }}
+                  />
+                ) : (
+                  <span style={{ width: 64, height: 64, borderRadius: 14, background: 'var(--alpafarm-success-soft, #E7F7E9)', color: 'var(--alpafarm-primary-strong, #1B7A3B)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <GoatIcon size={30} color="currentColor" />
+                  </span>
+                )}
+                <div style={{ flex: 1, minWidth: 180, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={saving || processingPhoto}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                        toast('Pumili ng JPG, PNG, o WebP na larawan.', 'error');
+                        return;
+                      }
+                      if (file.size > 10 * 1024 * 1024) {
+                        toast('Hanggang 10 MB lamang ang maaaring larawan.', 'error');
+                        return;
+                      }
+                      try {
+                        setProcessingPhoto(true);
+                        const compressed = await compressImageFile(file, 1200, 0.85);
+                        setModalPhoto(compressed);
+                      } catch (err) {
+                        toast(err instanceof Error ? err.message : 'Hindi mabuksan ang larawan.', 'error');
+                      } finally {
+                        setProcessingPhoto(false);
+                      }
+                    }}
+                    style={{ width: '100%', fontSize: 13 }}
+                  />
+                  {modalPhoto && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => setModalPhoto(null)}
+                      style={{ alignSelf: 'flex-start', padding: '2px 8px', fontSize: 12 }}
+                    >
+                      Alisin ang napiling larawan
+                    </button>
+                  )}
+                </div>
+              </div>
+            </FormField>
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
               <FormField label="Numero ng Eartag" required error={errors.eartag_number} helperText="Numero sa eartag na makikita ng camera.">
                 <Input

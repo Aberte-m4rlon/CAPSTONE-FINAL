@@ -131,7 +131,6 @@ export function InventoryPage() {
 
   // Active view tab: 'all' | 'livestock' | 'health' | 'equipment'
   const [activeTab, setActiveTab] = useState<'all' | 'livestock' | 'health' | 'equipment' | 'financials'>('all');
-  const [showAnimalsRoster, setShowAnimalsRoster] = useState(false);
 
   // ── Add/Edit modal ──
   const [modalOpen, setModalOpen] = useState(false);
@@ -504,18 +503,23 @@ export function InventoryPage() {
         return;
       }
 
-      const updatedItem = { ...consumeItem, quantity: result.newStock };
-      const nextStatus = inventoryStatus(updatedItem, warningDays);
-      if (nextStatus.status !== 'OK') {
+      const notifyStockThreshold = async (itemObj: InventoryItem, newQty: number, detailNote: string) => {
+        const nextStatus = inventoryStatus({ ...itemObj, quantity: newQty }, warningDays);
+        if (nextStatus.status === 'OK') return;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const eventKey = `inv_${itemObj.id}_${nextStatus.status.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${todayStr}`;
         await createNotification(
           user?.id ?? '',
           'Inventory',
-          `${consumeItem.name}: ${nextStatus.label}`,
-          `Nagamit: ${qty} ${consumeItem.unit}. Natitirang stock: ${result.newStock} ${consumeItem.unit}.`,
+          `${itemObj.name}: ${nextStatus.label}`,
+          `${detailNote} Natitirang stock: ${newQty} ${itemObj.unit}${Number(itemObj.minimum_stock) > 0 ? ` (Minimum: ${itemObj.minimum_stock} ${itemObj.unit})` : ''}.`,
           nextStatus.status === 'Out of Stock' || nextStatus.status === 'Expired' ? 'Critical' : 'Warning',
           '/inventory',
+          eventKey,
         );
-      }
+      };
+
+      await notifyStockThreshold(consumeItem, result.newStock, `Nagamit: ${qty} ${consumeItem.unit}.`);
 
       toast(`Naitala: −${qty} ${consumeItem.unit} ng ${consumeItem.name}. Natitira: ${result.newStock} ${consumeItem.unit}.`, 'success');
       setConsumeOpen(false);
@@ -612,6 +616,19 @@ export function InventoryPage() {
       if (!result) {
         setRemoveSaving(false);
         return;
+      }
+      const remStatus = inventoryStatus({ ...removeItem, quantity: result.newStock }, warningDays);
+      if (remStatus.status !== 'OK') {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        void createNotification(
+          user?.id ?? '',
+          'Inventory',
+          `${removeItem.name}: ${remStatus.label}`,
+          `Nabawas (${removeReason}): ${qty} ${removeItem.unit}. Natitirang stock: ${result.newStock} ${removeItem.unit}.`,
+          remStatus.status === 'Out of Stock' || remStatus.status === 'Expired' ? 'Critical' : 'Warning',
+          '/inventory',
+          `inv_${removeItem.id}_${remStatus.status.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${todayStr}`,
+        ).catch(() => {});
       }
       toast(`Nabawas ang ${qty} ${removeItem.unit} mula sa ${removeItem.name}. Natitira: ${result.newStock} ${removeItem.unit}.`, 'success');
       setRemoveOpen(false);
@@ -710,6 +727,32 @@ export function InventoryPage() {
       if (error) throw error;
       if (!data?.success) throw new Error('Hindi nakumpirma ang pag-save ng item at stock history.');
 
+      const savedItemCheck = inventoryStatus(
+        {
+          id: String(data.inventory_item_id || editing?.id || form.name),
+          name: form.name.trim(),
+          category: form.category,
+          quantity: Number(form.quantity),
+          unit: form.unit.trim() || 'kg',
+          minimum_stock: Number(form.minimum_stock) || 0,
+          expiry_date: form.expiry_date || null,
+        } as InventoryItem,
+        warningDays,
+      );
+      if (savedItemCheck.status !== 'OK') {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const itemRef = String(data.inventory_item_id || editing?.id || form.name.trim().toLowerCase().replace(/\s+/g, '_'));
+        void createNotification(
+          editing?.user_id ?? user.id,
+          'Inventory',
+          `${form.name.trim()}: ${savedItemCheck.label}`,
+          `Na-update ang stock (${form.quantity} ${form.unit.trim() || 'kg'}, Minimum: ${Number(form.minimum_stock) || 0}).`,
+          savedItemCheck.status === 'Out of Stock' || savedItemCheck.status === 'Expired' ? 'Critical' : 'Warning',
+          '/inventory',
+          `inv_${itemRef}_${savedItemCheck.status.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${todayStr}`,
+        ).catch(() => {});
+      }
+
       toast(editing ? 'Matagumpay na na-update ang gamit sa imbentaryo.' : 'Matagumpay na naidagdag sa imbentaryo.', 'success');
 
       setModalOpen(false);
@@ -757,34 +800,44 @@ export function InventoryPage() {
         @media (max-width: 767px) {
           .inv-page-root .dashboard-stats.stats-grid.gen-inv-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            gap: 10px !important;
+            gap: 6px !important;
           }
           .inv-page-root .gen-inv-grid > .kpi-card {
-            padding: 12px !important;
+            padding: 8px 10px !important;
             min-width: 0 !important;
+            min-height: 0 !important;
+            border-radius: 14px !important;
           }
           .inv-page-root .gen-inv-grid > .kpi-card:last-child {
             grid-column: 1 / -1 !important;
           }
           .gen-inv-grid .kpi-top {
-            flex-direction: column !important;
-            align-items: flex-start !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
             gap: 6px !important;
+            margin-bottom: 2px !important;
           }
           .gen-inv-grid .kpi-delta {
-            white-space: normal !important;
-            overflow: visible !important;
-            text-overflow: clip !important;
-            line-height: 1.3 !important;
+            display: none !important;
           }
           .inv-tabs-bar {
             display: grid !important;
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
             width: 100% !important;
+            gap: 5px !important;
+            padding: 5px !important;
+            border-radius: 14px !important;
           }
           .inv-tabs-bar > button {
             justify-content: center !important;
             width: 100% !important;
+            padding: 7px 8px !important;
+            font-size: 12px !important;
+            border-radius: 10px !important;
+          }
+          .inv-tabs-bar > button:last-child {
+            grid-column: 1 / -1 !important;
           }
         }
       `}</style>
@@ -803,21 +856,12 @@ export function InventoryPage() {
         <div className="alerts-actions-grid">
           <button
             type="button"
-            className="alpas-btn alpas-btn-secondary"
-            onClick={() => navigate('/animals?action=add')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12.5, fontWeight: 700 }}
-          >
-            <PawPrint size={14} />
-            + Kambing / Tupa
-          </button>
-          <button
-            type="button"
             className="alpas-btn alpas-btn-primary"
             onClick={openAdd}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12.5, fontWeight: 700 }}
           >
             <Plus size={15} />
-            Magdagdag ng Item
+            Magdagdag ng Gamit
           </button>
         </div>
       </header>
@@ -854,7 +898,7 @@ export function InventoryPage() {
             <div className="kpi-value">{healthSuppliesStats.itemCount} <span style={{ fontSize: 14 }}>uri</span></div>
             <div className="kpi-label">Kalusugan at Gamot</div>
             <div className="kpi-delta up">
-              {healthSuppliesStats.medsCount} gamot · {healthSuppliesStats.vaxCount} bakuna
+              {healthSuppliesStats.medsCount} gamot · {healthSuppliesStats.vaxCount} bakuna{healthSuppliesStats.suppCount > 0 ? ` · ${healthSuppliesStats.suppCount} bitamina` : ''}
             </div>
           </div>
 
@@ -951,32 +995,33 @@ export function InventoryPage() {
         }
         @media (max-width: 767px) {
           .gen-inv-grid {
-            display: flex !important;
-            flex-wrap: nowrap !important;
-            overflow-x: auto !important;
-            gap: 8px !important;
-            padding-bottom: 4px !important;
-            -webkit-overflow-scrolling: touch;
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 6px !important;
           }
           .gen-inv-grid .kpi-card {
-            flex: 0 0 138px !important;
             padding: 8px 10px !important;
             min-height: 0 !important;
+            border-radius: 14px !important;
+          }
+          .gen-inv-grid .kpi-card:last-child {
+            grid-column: 1 / -1;
           }
           .gen-inv-grid .kpi-top {
             flex-direction: row !important;
             align-items: center !important;
+            justify-content: space-between !important;
             gap: 6px !important;
-            margin-bottom: 4px !important;
+            margin-bottom: 2px !important;
           }
           .gen-inv-grid .kpi-icon {
-            width: 24px !important;
-            height: 24px !important;
+            width: 26px !important;
+            height: 26px !important;
             flex-shrink: 0 !important;
           }
           .gen-inv-grid .kpi-value {
             font-size: 17px !important;
-            line-height: 1.1 !important;
+            line-height: 1.15 !important;
           }
           .gen-inv-grid .kpi-label {
             font-size: 10px !important;
@@ -986,12 +1031,6 @@ export function InventoryPage() {
           }
           .gen-inv-grid .kpi-delta {
             display: none !important;
-          }
-          .inv-tabs-bar {
-            flex-wrap: nowrap !important;
-            overflow-x: auto !important;
-            width: 100% !important;
-            -webkit-overflow-scrolling: touch;
           }
           .inventory-mobile-cards {
             max-height: calc(100dvh - 320px);
@@ -1005,8 +1044,9 @@ export function InventoryPage() {
           style={{
             padding: '12px 16px',
             borderRadius: 12,
-            background: 'var(--color-surface, #FFFFFF)',
-            border: '1px solid var(--color-border, #E2E8F0)',
+            background: 'var(--neu-surface, var(--color-surface, #FFFFFF))',
+            border: '1px solid var(--neu-border-light, var(--color-border, #E2E8F0))',
+            boxShadow: 'var(--neu-shadow-card)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -1015,7 +1055,7 @@ export function InventoryPage() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13, color: 'var(--color-text-primary, #0F172A)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13, color: 'var(--alpafarm-text, #0F172A)' }}>
               <AlertTriangle size={16} color="#F59E0B" />
               Mga Alerto sa Bukid:
             </div>
@@ -1093,12 +1133,11 @@ export function InventoryPage() {
           display: 'inline-flex',
           gap: 6,
           flexWrap: 'wrap',
-          padding: 5,
-          borderRadius: 14,
-          background: 'var(--alpafarm-surface-raised)',
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
-          border: '1px solid var(--alpafarm-border)',
+          padding: 6,
+          borderRadius: 18,
+          background: 'var(--neu-surface-soft, var(--alpafarm-surface-raised))',
+          boxShadow: 'var(--neu-shadow-inset)',
+          border: '1px solid var(--neu-border-light, var(--alpafarm-border))',
           width: 'fit-content',
           maxWidth: '100%',
         }}
@@ -1120,7 +1159,7 @@ export function InventoryPage() {
               alignItems: 'center',
               gap: 6,
               padding: '8px 14px',
-              borderRadius: 10,
+              borderRadius: 13,
               fontSize: 13,
               fontWeight: 700,
               cursor: 'pointer',
@@ -1132,6 +1171,96 @@ export function InventoryPage() {
           </button>
         ))}
       </div>
+
+      {/* ══════════════════════════════════════════════════════════════════════════
+          SECTION 1B: ALAGANG HAYOP (Kambing at Tupa Overview & Roster)
+          ══════════════════════════════════════════════════════════════════════════ */}
+      {activeTab === 'livestock' && (
+        <div className="card" style={{ padding: 18 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <PawPrint size={20} color="#238B45" />
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--color-text-primary, #0F172A)' }}>
+                  Bilang at Kalagayan ng mga Alaga ({livestockMetrics.total})
+                </h3>
+              </div>
+              <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--color-text-secondary, #64748B)' }}>
+                Aktibong kambing at tupa sa bukid mula sa iyong nakatalang listahan ng hayop.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="alpas-btn alpas-btn-secondary"
+              onClick={() => navigate('/animals')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', fontSize: 12.5, fontWeight: 700 }}
+            >
+              Pumunta sa Mga Hayop <ArrowRight size={14} />
+            </button>
+          </div>
+
+          <div className="dashboard-stats stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
+            <div className="kpi-card" style={{ padding: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Espesye</div>
+              <div style={{ fontSize: 19, fontWeight: 850, color: 'var(--alpafarm-text)', marginTop: 2 }}>{livestockMetrics.goats} / {livestockMetrics.sheep}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>Kambing · Tupa</div>
+            </div>
+            <div className="kpi-card" style={{ padding: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Kasarian</div>
+              <div style={{ fontSize: 19, fontWeight: 850, color: 'var(--alpafarm-text)', marginTop: 2 }}>{livestockMetrics.female} / {livestockMetrics.male}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>Babae · Lalaki</div>
+            </div>
+            <div className="kpi-card" style={{ padding: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Gulang</div>
+              <div style={{ fontSize: 19, fontWeight: 850, color: 'var(--alpafarm-text)', marginTop: 2 }}>{livestockMetrics.adult} / {livestockMetrics.young}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>Adult · Bata</div>
+            </div>
+            <div className="kpi-card" style={{ padding: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Pagpaparami</div>
+              <div style={{ fontSize: 19, fontWeight: 850, color: 'var(--alpafarm-text)', marginTop: 2 }}>{livestockMetrics.pregnant} buntis</div>
+              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>{livestockMetrics.breedingFemales} handang inahin · {livestockMetrics.expectedKidding} expected</div>
+            </div>
+          </div>
+
+          {activeAnimals.length === 0 ? (
+            <EmptyState
+              icon={<PawPrint size={32} />}
+              title="Wala pang aktibong alaga sa bukid"
+              description="Magdagdag ng kambing o tupa sa Mga Hayop upang makita rito ang kanilang listahan."
+            />
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+              {activeAnimals.slice(0, 60).map((animal) => (
+                <button
+                  key={animal.id}
+                  type="button"
+                  className="inventory-mobile-card"
+                  onClick={() => navigate(`/animals/${animal.id}`)}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 12px', textAlign: 'left', cursor: 'pointer', width: '100%' }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--alpafarm-success-soft, #DCFCE7)', color: 'var(--alpafarm-primary-strong, #075B35)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <GoatIcon size={18} color="currentColor" />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 750, fontSize: 13.5, color: 'var(--alpafarm-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {animal.name || animal.tag_id}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>
+                        {animal.species === 'Goat' ? 'Kambing' : 'Tupa'} · {animal.eartag_number ? `Eartag ${animal.eartag_number}` : animal.tag_id}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary)' }}>
+                        {animal.date_of_birth ? ageLabel(animal.date_of_birth) : 'Walang edad'} · {animal.weight_kg ? `${animal.weight_kg} kg` : 'Walang timbang'}
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight size={15} style={{ flexShrink: 0, color: 'var(--alpafarm-text-secondary)' }} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════════════════
           SECTION 2: FARM STOCKS & RESOURCES (Gamot, Kagamitan, Supplies)
@@ -1150,10 +1279,6 @@ export function InventoryPage() {
                 Gamot, bakuna, kagamitan, at iba pang kasangkapan para sa pagpapatakbo ng bukid.
               </p>
             </div>
-
-            <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}>
-              <Plus size={14} /> Magdagdag ng Stock
-            </button>
           </div>
 
           {/* Filters */}
@@ -1292,7 +1417,7 @@ export function InventoryPage() {
                           <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 5 }}>
                             {[
                               { fn: () => openConsume(i), title: 'Itala ang nagamit (Gamitin)', color: '#EF4444', bg: 'rgba(239,68,68,0.1)', icon: <TrendingDown size={15} /> },
-                              { fn: () => openStockIn(i), title: 'Dagdagan ang stock', color: '#16A34A', bg: 'rgba(22,163,74,0.12)', icon: <TrendingUp size={15} /> },
+                              { fn: () => openStockIn(i), title: 'Dagdagan ang stock', color: 'var(--alpafarm-primary-strong, #16A34A)', bg: 'var(--alpafarm-success-soft, rgba(22,163,74,0.12))', icon: <TrendingUp size={15} /> },
                               { fn: () => openRemove(i), title: 'Tapon / Bawas (Spoilage)', color: '#D97706', bg: 'rgba(245,158,11,0.12)', icon: <PackageX size={15} /> },
                               { fn: () => openHistory(i), title: 'Kasaysayan ng stock', color: 'var(--alpafarm-text, #334155)', bg: 'var(--alpafarm-surface-soft, rgba(15,23,42,0.06))', icon: <History size={15} /> },
                               { fn: () => openEdit(i), title: 'I-edit', color: 'var(--alpafarm-text, #334155)', bg: 'var(--alpafarm-surface-soft, rgba(15,23,42,0.06))', icon: <Pencil size={15} /> },
@@ -1385,20 +1510,21 @@ export function InventoryPage() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 12, marginBottom: 12 }} className="inv-main-expense">
             {[
-              { label: 'Kabuuang Binili (Total Purchased)', value: summary.totalSpent, color: '#176B35' },
-              { label: 'Kabuuang Nagamit (Total Consumed)', value: summary.totalConsumedValue, color: '#50645A' },
-              { label: 'Kasalukuyang Halaga (Stock Asset Value)', value: summary.currentInventoryValue, color: '#238B45' },
+              { label: 'Kabuuang Binili (Total Purchased)', value: summary.totalSpent, color: 'var(--alpafarm-primary-strong, #176B35)' },
+              { label: 'Kabuuang Nagamit (Total Consumed)', value: summary.totalConsumedValue, color: 'var(--alpafarm-text-secondary, #50645A)' },
+              { label: 'Kasalukuyang Halaga (Stock Asset Value)', value: summary.currentInventoryValue, color: 'var(--alpafarm-primary, #238B45)' },
             ].map((e) => (
               <div
                 key={e.label}
                 style={{
                   padding: '14px 16px',
-                  borderRadius: 12,
-                  background: 'var(--color-surface-elevated, #F8FAFC)',
-                  border: '1px solid var(--color-border, #E2E8F0)',
+                  borderRadius: 16,
+                  background: 'var(--neu-surface-soft, var(--color-surface-elevated, #F8FAFC))',
+                  boxShadow: 'var(--neu-shadow-inset)',
+                  border: '1px solid var(--neu-border-subtle, var(--color-border, #E2E8F0))',
                 }}
               >
-                <div style={{ fontSize: 11, color: 'var(--color-text-secondary, #64748B)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: 6 }}>
+                <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary, #64748B)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: 6 }}>
                   {e.label}
                 </div>
                 <div style={{ fontSize: 18, fontWeight: 900, color: e.color }}>
@@ -1842,19 +1968,20 @@ export function InventoryPage() {
                 {(() => {
                   const tots = itemTotals(historyItem.id, allTx);
                   return [
-                    { label: 'Kasalukuyang Stock', value: `${historyItem.quantity} ${historyItem.unit}`, color: '#238B45' },
-                    { label: 'Kabuuang Idinagdag', value: `+${tots.totalAdded} ${historyItem.unit}`, color: '#16A34A' },
-                    { label: 'Kabuuang Nagamit', value: `−${tots.totalConsumed} ${historyItem.unit}`, color: '#EF4444' },
-                    { label: 'Kabuuang Nabawas', value: `−${tots.totalRemoved} ${historyItem.unit}`, color: '#F59E0B' },
+                    { label: 'Kasalukuyang Stock', value: `${historyItem.quantity} ${historyItem.unit}`, color: 'var(--alpafarm-primary, #238B45)' },
+                    { label: 'Kabuuang Idinagdag', value: `+${tots.totalAdded} ${historyItem.unit}`, color: 'var(--alpafarm-primary-strong, #16A34A)' },
+                    { label: 'Kabuuang Nagamit', value: `−${tots.totalConsumed} ${historyItem.unit}`, color: 'var(--alpafarm-danger, #EF4444)' },
+                    { label: 'Kabuuang Nabawas', value: `−${tots.totalRemoved} ${historyItem.unit}`, color: 'var(--alpafarm-warning, #F59E0B)' },
                   ].map((s) => (
                     <div
                       key={s.label}
                       style={{
                         flex: '1 1 100px',
                         padding: '10px 14px',
-                        borderRadius: 12,
-                        background: 'var(--color-surface-elevated, #F8FAFC)',
-                        border: '1px solid var(--color-border, #E2E8F0)',
+                        borderRadius: 14,
+                        background: 'var(--neu-surface-soft, var(--color-surface-elevated, #F8FAFC))',
+                        boxShadow: 'var(--neu-shadow-inset)',
+                        border: '1px solid var(--neu-border-subtle, var(--color-border, #E2E8F0))',
                         textAlign: 'center',
                       }}
                     >

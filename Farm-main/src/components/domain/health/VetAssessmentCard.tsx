@@ -1,26 +1,31 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Info,
+  PackageCheck,
   Pill,
   Save,
   ShieldAlert,
   Camera,
+  HeartPulse,
 } from 'lucide-react';
 import type {
+  InventoryItem,
   VetAssessment,
   VetRiskLevel,
   VetObservedSymptom,
   VetPossibleCondition,
 } from '../../../types';
+import { buildDiseaseCarePlan } from '../../../lib/healthMedicationAdvisor';
 import { Button } from '../../ui/Button';
 import './VetAssessmentCard.css';
 
 export interface VetAssessmentCardProps {
   assessment: VetAssessment;
+  inventoryItems?: InventoryItem[];
   onSave?: () => Promise<void>;
   onCreateTreatment?: () => void;
   onStartVideoConfirmation?: () => void;
@@ -30,6 +35,7 @@ export interface VetAssessmentCardProps {
 
 export function VetAssessmentCard({
   assessment,
+  inventoryItems = [],
   onSave,
   onCreateTreatment,
   onStartVideoConfirmation,
@@ -37,6 +43,10 @@ export function VetAssessmentCard({
   isSaved = false,
 }: VetAssessmentCardProps) {
   const [showFullDetails, setShowFullDetails] = useState(false);
+  const carePlan = useMemo(
+    () => buildDiseaseCarePlan(assessment, inventoryItems),
+    [assessment, inventoryItems],
+  );
 
   const riskBadgeStyle = (risk: VetRiskLevel) => {
     switch (risk) {
@@ -244,6 +254,67 @@ export function VetAssessmentCard({
               <li key={idx}>{action}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {/* Disease-Specific Medication & First-Aid Recommendations (ONLY after Final Result) */}
+      {carePlan && assessment.isFinalAssessment && (
+        <div className="vet-medication-panel">
+          <div className="vet-medication-head">
+            <div className="vet-medication-title-row">
+              <Pill size={16} />
+              <strong>Rekomendadong Gamot at Pangunang Lunas</strong>
+            </div>
+            <span className="vet-medication-condition">{carePlan.conditionLabel}</span>
+          </div>
+
+          <div className="vet-med-list">
+            {carePlan.medications.map((med, idx) => (
+              <div key={idx} className="vet-med-item">
+                <div className="vet-med-top">
+                  <strong className="vet-med-name">{med.name}</strong>
+                  {med.matchedInventory ? (
+                    <span className={`vet-med-stock-pill ${med.matchedInventory.quantity > 0 ? 'in-stock' : 'out-stock'}`}>
+                      <PackageCheck size={12} />
+                      {med.matchedInventory.quantity > 0
+                        ? `May stock: ${med.matchedInventory.quantity} ${med.matchedInventory.unit}`
+                        : `Ubos sa Imbentaryo`}
+                    </span>
+                  ) : (
+                    <span className="vet-med-stock-pill unlinked">I-check sa Imbentaryo</span>
+                  )}
+                </div>
+                <p className="vet-med-purpose">{med.purpose}</p>
+                <p className="vet-med-usage">Gabay: {med.usageNote}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="vet-firstaid-box">
+            <div className="vet-firstaid-title">
+              <HeartPulse size={14} />
+              <strong>Pangunang Lunas (First Aid)</strong>
+            </div>
+            <ul className="vet-firstaid-list">
+              {carePlan.firstAidSteps.map((step, idx) => (
+                <li key={idx}>{step}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="vet-vet-note">{carePlan.vetWarning}</div>
+        </div>
+      )}
+
+      {carePlan && !assessment.isFinalAssessment && (
+        <div className="vet-insufficient-banner" style={{ background: 'rgba(14, 165, 233, 0.08)', borderColor: 'rgba(14, 165, 233, 0.35)', color: 'var(--text, #0f172a)' }}>
+          <Info size={18} style={{ flexShrink: 0, color: '#0284c7' }} />
+          <div>
+            <strong style={{ display: 'block', marginBottom: 2 }}>Kailangan Muna ng Video para sa Final Result</strong>
+            <span style={{ fontSize: 12.5 }}>
+              Pagkatapos makakuha o mag-upload ng video, awtomatikong magsa-scan ang AI para sa Final Result at ipapakita ang rekomendadong gamot at pangunang lunas.
+            </span>
+          </div>
         </div>
       )}
 

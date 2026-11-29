@@ -1,4 +1,4 @@
-path: C:/Users/admin/Downloads/Farm-main/Farm-main/ml-server/datasets/sheep_goat_combined_20261102
+path: ../../../datasets/sheep_goat_combined_20261102
 train: images/train
 val: images/val
 test: images/test

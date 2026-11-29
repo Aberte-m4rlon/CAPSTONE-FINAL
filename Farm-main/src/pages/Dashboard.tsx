@@ -1,19 +1,22 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
   ChevronRight,
   Clock,
   HeartPulse,
   Leaf,
   LineChart,
+  Scale,
   Sprout,
   Syringe,
   TrendingUp,
 } from 'lucide-react';
 import { useFarmData } from '../lib/useFarmData';
 import { useGateMonitoringSummary } from '../lib/useGateMonitoringSummary';
+import { computeSalesAnalytics, inventoryStatus, vaccinationStatusFromDue } from '../lib/analytics';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
@@ -36,10 +39,15 @@ function SheepSilhouetteDeco() {
   );
 }
 
+function formatPeso(value: number): string {
+  return `₱${Math.round(value).toLocaleString('en-PH')}`;
+}
+
 export function Dashboard() {
   const farmData = useFarmData();
   const gate = useGateMonitoringSummary();
   const navigate = useNavigate();
+  const [selectedSalesMonthKey, setSelectedSalesMonthKey] = useState<string | null>(null);
 
   const activeAnimals = useMemo(
     () => farmData.animals.filter(isAnimalActive),
@@ -71,6 +79,38 @@ export function Dashboard() {
     ...openGateAlerts.filter((alert) => alert.alert_type === 'movement_observation').map((alert) => alert.animal_id),
   ]);
 
+  const salesAnalytics = useMemo(() => computeSalesAnalytics(farmData.sales), [farmData.sales]);
+  const vaccineDueDays = farmData.settings?.vaccine_due_days ?? 30;
+  const vaccStats = useMemo(() => {
+    let upToDate = 0;
+    let dueSoon = 0;
+    let overdue = 0;
+    for (const v of farmData.vaccinations) {
+      const s = vaccinationStatusFromDue(v.next_due_date, vaccineDueDays);
+      if (s === 'Up to Date') upToDate += 1;
+      else if (s === 'Due Soon') dueSoon += 1;
+      else if (s === 'Overdue') overdue += 1;
+    }
+    const scheduled = upToDate + dueSoon + overdue;
+    const compliancePct = scheduled > 0 ? Math.round((upToDate / scheduled) * 100) : 100;
+    return { upToDate, dueSoon, overdue, scheduled, compliancePct };
+  }, [farmData.vaccinations, vaccineDueDays]);
+
+  const goatCount = activeAnimals.filter((a) => (a.species || '').toLowerCase() === 'goat').length;
+  const sheepCount = activeAnimals.filter((a) => (a.species || '').toLowerCase() === 'sheep').length;
+  const goatSharePct = activeAnimals.length > 0 ? (goatCount / activeAnimals.length) * 100 : 0;
+  const sheepSharePct = activeAnimals.length > 0 ? (sheepCount / activeAnimals.length) * 100 : 0;
+  const healthRatePct = activeAnimals.length > 0
+    ? Math.max(0, Math.round(((activeAnimals.length - attentionAnimalIds.size) / activeAnimals.length) * 100))
+    : 100;
+  const pregnantCount = farmData.breedingRecords.filter((r) => r.status === 'Pregnant').length;
+  const warningDays = farmData.settings?.expiry_warning_days ?? 15;
+  const stockAlertsCount = useMemo(
+    () => farmData.inventory.filter((item) => inventoryStatus(item, warningDays).status !== 'OK').length,
+    [farmData.inventory, warningDays],
+  );
+  const gateEntriesToday = gate.dailyMetrics?.total_entry_count ?? 0;
+
   if (farmData.loading) {
     return (
       <div className="farmer-dashboard-loading">
@@ -85,7 +125,7 @@ export function Dashboard() {
         <section className="dash-hero-card">
           <div className="dash-hero-content">
             <h1>
-              Kalagayan <span>ng Bukid</span>
+              Kalagayan ng Bukid
             </h1>
             <p>Tingnan ang katayuan at mga kailangang asikasuhin para sa iyong mga alaga.</p>
           </div>
@@ -110,14 +150,54 @@ export function Dashboard() {
     ? `${attentionAnimalIds.size} kailangang suriin`
     : 'Walang kailangang suriin';
 
+  const herdAnalyticsRows = [
+    {
+      key: 'species',
+      label: 'Kambing vs Tupa',
+      detail: `${goatCount} Kambing · ${sheepCount} Tupa`,
+      pct: goatSharePct,
+      secondPct: sheepSharePct,
+      route: '/animals',
+      color: 'var(--alpafarm-primary)',
+    },
+    {
+      key: 'health',
+      label: 'Kalusugan ng Kawan',
+      detail: `${healthRatePct}% maayos · ${farmData.cameraHealthScreenings.length} AI scan`,
+      pct: healthRatePct,
+      route: '/health-screening',
+      color: healthRatePct < 80 ? '#D97706' : 'var(--alpafarm-primary)',
+    },
+    {
+      key: 'vaccine',
+      label: 'Iskedyul ng Bakuna',
+      detail: vaccStats.scheduled > 0
+        ? `${vaccStats.upToDate} ayos · ${vaccStats.dueSoon} malapit · ${vaccStats.overdue} lampas`
+        : 'Walang nakatakdang bakuna',
+      pct: vaccStats.compliancePct,
+      route: '/vaccinations',
+      color: vaccStats.overdue > 0 ? '#DC2626' : vaccStats.dueSoon > 0 ? '#D97706' : 'var(--alpafarm-primary)',
+    },
+    {
+      key: 'stock',
+      label: 'Stock at Gate Activity',
+      detail: `${farmData.inventory.length} stock (${stockAlertsCount} paubos) · ${gateEntriesToday} gate pumasok`,
+      pct: farmData.inventory.length > 0
+        ? Math.max(0, Math.round(((farmData.inventory.length - stockAlertsCount) / farmData.inventory.length) * 100))
+        : 100,
+      route: '/inventory',
+      color: stockAlertsCount > 0 ? '#D97706' : 'var(--alpafarm-leaf, #268C45)',
+    },
+  ];
+
   return (
     <main className="dash-page">
       {/* ── Hero Banner matching Reference Image ── */}
       <section className="dash-hero-card">
         <div className="dash-hero-content">
           <h1>
-            Kalagayan <span>ng Bukid</span>
-            <Sprout size={26} className="dash-hero-sprout" aria-hidden="true" />
+            Kalagayan ng Bukid
+            <Sprout size={28} className="dash-hero-sprout" aria-hidden="true" />
           </h1>
           <p>Tingnan ang katayuan at mga kailangang asikasuhin para sa iyong mga alaga.</p>
           <button
@@ -152,12 +232,11 @@ export function Dashboard() {
             </div>
           </div>
           {/* Decorative Ascending Bars */}
-          <svg className="dash-card-deco-bars" viewBox="0 0 96 64" fill="currentColor" aria-hidden="true">
-            <rect x="6" y="42" width="10" height="22" rx="4" />
-            <rect x="24" y="34" width="10" height="30" rx="4" />
-            <rect x="42" y="25" width="10" height="39" rx="4" />
-            <rect x="60" y="16" width="10" height="48" rx="4" />
-            <rect x="78" y="6" width="10" height="58" rx="4" />
+          <svg className="dash-card-deco-bars" viewBox="0 0 88 64" fill="currentColor" aria-hidden="true">
+            <rect x="8" y="42" width="12" height="22" rx="6" />
+            <rect x="28" y="31" width="12" height="33" rx="6" />
+            <rect x="48" y="20" width="12" height="44" rx="6" />
+            <rect x="68" y="8" width="12" height="56" rx="6" />
           </svg>
           <span className="dash-card-arrow" aria-hidden="true">
             <ChevronRight size={14} strokeWidth={2.8} />
@@ -167,16 +246,16 @@ export function Dashboard() {
         {/* Card 2: Health Status */}
         <button
           type="button"
-          className={`dash-stat-card ${needsCheck ? 'is-pink' : 'is-green'}`}
+          className="dash-stat-card is-orange"
           onClick={() => navigate('/health-screening')}
         >
           <span className="dash-stat-icon">
-            <AlertTriangle size={26} strokeWidth={2.2} />
+            <AlertTriangle size={27} strokeWidth={2.2} />
           </span>
           <div className="dash-stat-body">
             <div className="dash-stat-value">{healthHeadline}</div>
             <div className="dash-stat-label">Kalusugan</div>
-            <div className="dash-stat-sub">
+            <div className={`dash-stat-sub ${needsCheck ? 'is-orange-sub' : ''}`}>
               {needsCheck ? <Clock size={14} strokeWidth={2.3} /> : <CheckCircle2 size={14} strokeWidth={2.3} />}
               <span>{healthDetail}</span>
             </div>
@@ -194,7 +273,7 @@ export function Dashboard() {
         {/* Card 3: Deceased Goats */}
         <button
           type="button"
-          className={`dash-stat-card ${deceasedGoats > 0 ? 'is-pink' : 'is-green'}`}
+          className="dash-stat-card is-pink"
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
@@ -213,7 +292,7 @@ export function Dashboard() {
         {/* Card 4: Deceased Sheep */}
         <button
           type="button"
-          className={`dash-stat-card ${deceasedSheep > 0 ? 'is-pink' : 'is-green'}`}
+          className="dash-stat-card is-purple"
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
@@ -232,7 +311,7 @@ export function Dashboard() {
         {/* Card 5: Total Deaths (Full-Width) */}
         <button
           type="button"
-          className={`dash-stat-card ${currentMortalityRecords.length > 0 ? 'is-pink' : 'is-green'}`}
+          className="dash-stat-card is-blue"
           onClick={() => navigate('/mortality')}
         >
           <span className="dash-stat-icon">
@@ -245,14 +324,170 @@ export function Dashboard() {
           {/* Decorative Flowing Wave */}
           <svg className="dash-card-deco-wave" viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true">
             <path
-              d="M0 68C95 36 165 82 260 54C355 26 430 14 520 42C560 54 585 40 600 28V90H0V68Z"
+              d="M0 90C115 84 195 44 285 50C375 56 445 14 535 20C568 22 588 18 600 12V90H0Z"
               fill="currentColor"
             />
           </svg>
-          <span className="dash-card-arrow" aria-hidden="true">
-            <ChevronRight size={14} strokeWidth={2.8} />
-          </span>
         </button>
+      </section>
+
+      {/* ── Analytics Section (Connected to Live Farm System Modules) ── */}
+      <section className="dash-analytics-card" aria-labelledby="dash-analytics-title">
+        <div className="sales-analytics-heading">
+          <div className="dash-analytics-title-wrap">
+            <span className="dash-analytics-icon">
+              <BarChart3 size={18} strokeWidth={2.2} />
+            </span>
+            <div>
+              <h2 id="dash-analytics-title">Analytics ng Bukid</h2>
+              <p>Live na buod ng benta, kawan, bakuna, at operasyon mula sa buong sistema.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="dash-vaccine-pill"
+            onClick={() => navigate('/reports')}
+          >
+            <span>Mga Ulat</span>
+            <ChevronRight size={13} strokeWidth={2.6} />
+          </button>
+        </div>
+
+        {/* Connected Analytics Metric Strip */}
+        <div className="dash-analytics-kpis">
+          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/sales')}>
+            <span className="dash-analytics-kpi-label">Kabuuang Benta</span>
+            <strong className="dash-analytics-kpi-val">{formatPeso(salesAnalytics.totalRevenue)}</strong>
+            <span className="dash-analytics-kpi-sub">{farmData.sales.length} naitalang benta</span>
+          </button>
+          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/health-screening')}>
+            <span className="dash-analytics-kpi-label">Kalusugan Rate</span>
+            <strong className="dash-analytics-kpi-val">{healthRatePct}%</strong>
+            <span className="dash-analytics-kpi-sub">{farmData.cameraHealthScreenings.length} AI scan</span>
+          </button>
+          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/vaccinations')}>
+            <span className="dash-analytics-kpi-label">Bakuna at Pag-aanak</span>
+            <strong className="dash-analytics-kpi-val">
+              {vaccStats.overdue > 0 ? `${vaccStats.overdue} lampas` : `${vaccStats.upToDate} ayos`}
+            </strong>
+            <span className="dash-analytics-kpi-sub">{pregnantCount} buntis · {vaccStats.scheduled} iskedyul</span>
+          </button>
+          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/livestock-monitoring')}>
+            <span className="dash-analytics-kpi-label">Timbang at Gate</span>
+            <strong className="dash-analytics-kpi-val">{farmData.weightRecords.length} timbang</strong>
+            <span className="dash-analytics-kpi-sub">{gateEntriesToday} pumasok sa gate</span>
+          </button>
+        </div>
+
+        {/* Connected Analytics Charts Grid */}
+        <div className="sales-analytics-grid">
+          {/* Monthly Sales Trend Chart */}
+          <div className="sales-analytics-panel dash-analytics-panel">
+            <button
+              type="button"
+              className="sales-analytics-panel-title dash-analytics-panel-btn"
+              onClick={() => navigate('/sales')}
+            >
+              <div>
+                <strong>Benta bawat buwan (Huling 6 na buwan)</strong>
+                <span>Aktuwal na kita mula sa talaan ng pagbebenta</span>
+              </div>
+              <TrendingUp size={18} aria-hidden="true" />
+            </button>
+
+            {farmData.sales.length === 0 ? (
+              <div className="sales-analytics-empty">
+                Wala pang naitalang benta para maipakita ang buwanang trend.
+              </div>
+            ) : (
+              <>
+              <div className="sales-month-chart" role="img" aria-label="Bar chart ng kabuuang benta sa huling anim na buwan">
+                {salesAnalytics.months.map((month) => {
+                  const barHeight = salesAnalytics.maxMonthlyRevenue
+                    ? Math.max(month.revenue ? 8 : 3, (month.revenue / salesAnalytics.maxMonthlyRevenue) * 100)
+                    : 3;
+                  const isSelected = selectedSalesMonthKey === month.key;
+                  return (
+                    <div
+                      className={`sales-month-column${isSelected ? ' is-selected' : ''}`}
+                      key={month.key}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedSalesMonthKey((cur) => (cur === month.key ? null : month.key))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedSalesMonthKey((cur) => (cur === month.key ? null : month.key));
+                        }
+                      }}
+                      title={`${month.label}: ${formatPeso(month.revenue)}, ${month.count} benta`}
+                    >
+                      <strong className="sales-month-value">{month.revenue ? formatPeso(month.revenue) : '₱0'}</strong>
+                      <div className="sales-month-track">
+                        <div className="sales-month-bar" style={{ height: `${barHeight}%` }} />
+                      </div>
+                      <span>{month.label}</span>
+                      <small>{month.count} benta</small>
+                    </div>
+                  );
+                })}
+              </div>
+              {selectedSalesMonthKey && (() => {
+                const picked = salesAnalytics.months.find((m) => m.key === selectedSalesMonthKey);
+                if (!picked) return null;
+                return (
+                  <div style={{ marginTop: 10, padding: '10px 14px', borderRadius: 12, background: 'var(--neu-surface-soft)', border: '1px solid var(--neu-border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12.5 }}>
+                    <span>
+                      <strong>{picked.label}</strong>: {formatPeso(picked.revenue)} mula sa <strong>{picked.count}</strong> naibenta
+                    </span>
+                    <button type="button" className="dash-vaccine-pill" onClick={() => navigate('/sales')}>
+                      <span>Buksan ang Benta</span>
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                );
+              })()}
+              </>
+            )}
+          </div>
+
+          {/* Herd, Health, Vaccination & Inventory Analytics */}
+          <div className="sales-analytics-panel dash-analytics-panel">
+            <div className="sales-analytics-panel-title">
+              <div>
+                <strong>Katayuan ng Kawan at Operasyon</strong>
+                <span>Pindutin ang bawat kategorya para tingnan ang buong talaan</span>
+              </div>
+              <Scale size={18} aria-hidden="true" />
+            </div>
+
+            <div className="dash-analytics-bars">
+              {herdAnalyticsRows.map((row) => (
+                <button
+                  key={row.key}
+                  type="button"
+                  className="dash-analytics-row"
+                  onClick={() => navigate(row.route)}
+                >
+                  <div className="sales-species-row-heading">
+                    <strong>{row.label}</strong>
+                    <span>{row.detail}</span>
+                  </div>
+                  <div
+                    className="sales-species-track"
+                    role="progressbar"
+                    aria-label={row.label}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(row.pct)}
+                  >
+                    <div style={{ width: `${Math.min(100, Math.max(0, row.pct))}%`, background: row.color }} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </section>
     </main>
   );

@@ -514,3 +514,50 @@ test('leaves overlapping ear zones and QR-sized body regions unassigned', () => 
   assert.equal(matchQrToEarTrack({ x1: 0.44, y1: 0.18, x2: 0.47, y2: 0.21 }, overlappingTracks), undefined);
   assert.equal(matchQrToEarTrack({ x1: 0.2, y1: 0.72, x2: 0.55, y2: 0.87 }, overlappingTracks), undefined);
 });
+
+const crossingValidationSource = await readFile(new URL('../api/_lib/cameraCrossingValidation.ts', import.meta.url), 'utf8');
+const crossingValidationCompiled = ts.transpileModule(crossingValidationSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const { validateCrossings, partitionCrossings } = await import(
+  'data:text/javascript;base64,' + Buffer.from(crossingValidationCompiled).toString('base64')
+);
+
+test('accepts sensitive camera crossing hysteresis margins (>= 0.001) and quarantines isolated invalid items', () => {
+  const validSensitive = {
+    session_id: '42adb488-ee80-4524-b733-53de2a01eec1',
+    event_key: 'bb2ba69e-f1f7-4ffb-9cac-517b729f2955',
+    tracking_id: 'T-005',
+    animal_type: 'sheep',
+    direction: 'entry',
+    event_type: 'ENTRY',
+    crossing_direction: 'bottom-to-top',
+    previous_side: 'bottom',
+    current_side: 'top',
+    previous_centroid: { x: 0.32, y: 0.585 },
+    current_centroid: { x: 0.29, y: 0.473 },
+    line_y: 0.57,
+    crossing_margin: 0.005,
+    frame_width: 640,
+    frame_height: 360,
+    minimum_displacement_px: 4.0,
+    track_state: 'ACTIVE',
+    validation_status: 'confirmed',
+    confidence: 0.1581,
+    config_revision: 73,
+  };
+  assert.equal(validateCrossings([validSensitive])?.length, 1);
+
+  const belowMinimum = {
+    ...validSensitive,
+    event_key: 'cc2ba69e-f1f7-4ffb-9cac-517b729f2956',
+    crossing_margin: 0.0005,
+  };
+  assert.equal(validateCrossings([validSensitive, belowMinimum]), null);
+  const partitioned = partitionCrossings([validSensitive, belowMinimum]);
+  assert.equal(partitioned?.valid.length, 1);
+  assert.deepEqual(partitioned?.invalid, [{
+    event_key: 'cc2ba69e-f1f7-4ffb-9cac-517b729f2956',
+    reason: 'invalid_crossing_evidence',
+  }]);
+});

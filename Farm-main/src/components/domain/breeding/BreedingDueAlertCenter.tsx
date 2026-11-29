@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button';
 import { FormField, Input, Select } from '../../ui/Input';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../ui/Modal';
 import { formatBreedingDate, localDateKey } from '../../../lib/breedingWorkflow';
+import { syncUserBreedingDueAlertsIfNeeded } from '../../../lib/breedingAlertClient';
 import type { Animal, BreedingDueAlert, BreedingRecord, Sex, Species } from '../../../types';
 import './BreedingDueAlertCenter.css';
 
@@ -70,7 +71,7 @@ function tomorrowKey(): string {
 export function BreedingDueAlertCenter() {
   const { user } = useAuth();
   const farmData = useFarmData();
-  const { refresh: refreshNotifications } = useNotifications();
+  const { refresh: refreshNotifications, dispatchNotification } = useNotifications();
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -179,8 +180,8 @@ export function BreedingDueAlertCenter() {
     if (!user?.id) return;
     let active = true;
     const initialize = async () => {
-      // The persistent API worker runs this every minute; this call also makes first-page-load alerts prompt.
-      await supabase.rpc('sync_breeding_due_alerts');
+      // Only run sync_breeding_due_alerts when pending state transitions exist so mount doesn't log no-op alerts.
+      await syncUserBreedingDueAlertsIfNeeded(user.id);
       if (active) await refreshDueAlerts();
     };
     void initialize();
@@ -354,11 +355,31 @@ export function BreedingDueAlertCenter() {
       const result = data as { already_recorded?: boolean; outcome?: string; newborns?: Array<{ tag_id: string }>; newborn_count?: number };
       if (result?.already_recorded) {
         toast('Na-save na ang resulta noon. Hindi na gumawa ng dobleng newborn.', 'info');
-      } else if (outcome === 'successful') {
-        const ids = (result?.newborns ?? []).map((newborn) => newborn.tag_id).filter(Boolean).join(', ');
-        toast(`Naitala ang panganganak${ids ? ` at ang bagong alaga (${ids})` : ''}.`, 'success');
       } else {
-        toast('Naitala ang resulta. Walang ginawang bagong alaga.', 'success');
+        const spLabel = current.mother.species === 'Sheep' ? 'Tupa' : 'Kambing';
+        if (outcome === 'successful') {
+          const ids = (result?.newborns ?? []).map((newborn) => newborn.tag_id).filter(Boolean).join(', ');
+          toast(`Naitala ang panganganak${ids ? ` at ang bagong alaga (${ids})` : ''}.`, 'success');
+        } else {
+          toast('Naitala ang resulta. Walang ginawang bagong alaga.', 'success');
+        }
+        void dispatchNotification({
+          type: 'Breeding',
+          title: `Tala ng Panganganak (${outcome === 'successful' ? 'Matagumpay' : 'May Abiso'}): ${current.mother.name}`,
+          message: outcome === 'successful'
+            ? `Nanganak si ${current.mother.name} (${current.mother.tag_id}) noong ${birthDate}.${result?.newborn_count ? ` Bagong silang: ${result.newborn_count}.` : ''}`
+            : `Naitala ang resulta ng pagbubuntis ni ${current.mother.name} (${failedResult}) noong ${resultDate}.`,
+          priority: outcome === 'failed' ? 'Warning' : 'Success',
+          severity: outcome === 'failed' ? 'warning' : 'info',
+          link: `/animals/${current.mother.id}`,
+          animalId: current.mother.id,
+          animalTag: current.mother.tag_id,
+          animalName: current.mother.name,
+          species: spLabel,
+          relatedType: 'breeding',
+          relatedId: current.breeding.id,
+          eventKey: `birth_recorded_${current.breeding.id}`,
+        }).catch(() => {});
       }
       setAlerts((rows) => rows.filter((row) => row.breeding.id !== current.breeding.id));
       setCurrent(null);

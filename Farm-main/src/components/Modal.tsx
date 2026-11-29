@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Icons } from '../lib/icons';
+import { useModalFeedbackLifecycle } from '../lib/modalFeedback';
+import { ModalStatusBanner, ModalSuccessOverlay } from './ui/ModalStatusFeedback';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -16,6 +18,7 @@ interface ModalProps {
 // ── Body scroll lock (Ref-counted for nested modals) ──────────────────────────
 let openLegacyModalCount = 0;
 let prevLegacyBodyOverflow = '';
+let nextLegacyModalSeq = 10000;
 
 function useScrollLock(active: boolean) {
   useEffect(() => {
@@ -24,6 +27,7 @@ function useScrollLock(active: boolean) {
       prevLegacyBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       document.body.classList.add('modal-open');
+      document.body.setAttribute('data-modal-open', 'true');
     }
     openLegacyModalCount++;
 
@@ -32,6 +36,7 @@ function useScrollLock(active: boolean) {
       if (openLegacyModalCount === 0) {
         document.body.style.overflow = prevLegacyBodyOverflow;
         document.body.classList.remove('modal-open');
+        document.body.removeAttribute('data-modal-open');
       }
     };
   }, [active]);
@@ -39,7 +44,12 @@ function useScrollLock(active: boolean) {
 
 // ── Modal ─────────────────────────────────────────────────────────────────────
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: ModalProps) {
-  useScrollLock(open);
+  const idRef = useRef<number | null>(null);
+  if (idRef.current === null) idRef.current = nextLegacyModalSeq++;
+  const { rendered, phase, feedback, animKind, animKey, dismissFeedback } =
+    useModalFeedbackLifecycle(open, idRef.current);
+
+  useScrollLock(rendered);
 
   // Keyboard: Escape closes
   useEffect(() => {
@@ -49,21 +59,26 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
     return () => window.removeEventListener('keydown', handler);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
-  const sizeClass = `modal-${size}`;   // modal-sm / modal-md / modal-lg / modal-xl
+  const sizeClass = `modal-${size}`;
+  const phaseClass = `alpas-modal-phase-${phase}`;
+  const animClass = animKind ? `alpas-modal-anim-${animKind}-${animKey % 2 === 0 ? 'a' : 'b'}` : '';
+  const isExiting = phase === 'exiting' || phase === 'exiting-success';
 
   return (
     <div
-      className="modal-overlay"
-      onClick={onClose}
+      className={`modal-overlay ${phaseClass}`}
+      onClick={!isExiting ? onClose : undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
+      style={{ pointerEvents: isExiting ? 'none' : 'auto' }}
     >
       <div
-        className={`modal ${sizeClass}`}
+        className={`modal ${sizeClass} ${phaseClass} ${animClass} ${feedback ? `has-feedback-${feedback.type}` : ''}`}
         onClick={(e) => e.stopPropagation()}
+        style={{ position: 'relative' }}
       >
         {/* ── Header ── */}
         <div className="modal-header">
@@ -77,6 +92,12 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
           </button>
         </div>
 
+        {feedback && phase !== 'exiting-success' && (
+          <div className="alpas-modal-feedback-slot">
+            <ModalStatusBanner feedback={feedback} onDismiss={dismissFeedback} />
+          </div>
+        )}
+
         {/* ── Body (scrolls) ── */}
         <div className="modal-body">
           {children}
@@ -87,6 +108,10 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
           <div className="modal-footer">
             {footer}
           </div>
+        )}
+
+        {phase === 'exiting-success' && (
+          <ModalSuccessOverlay message={feedback?.message} />
         )}
       </div>
     </div>
@@ -115,7 +140,12 @@ export function ConfirmDialog({
   onCancel,
   danger = true,
 }: ConfirmDialogProps) {
-  useScrollLock(open);
+  const idRef = useRef<number | null>(null);
+  if (idRef.current === null) idRef.current = nextLegacyModalSeq++;
+  const { rendered, phase, feedback, animKind, animKey, dismissFeedback } =
+    useModalFeedbackLifecycle(open, idRef.current);
+
+  useScrollLock(rendered);
 
   useEffect(() => {
     if (!open) return;
@@ -124,19 +154,25 @@ export function ConfirmDialog({
     return () => window.removeEventListener('keydown', handler);
   }, [open, onCancel]);
 
-  if (!open) return null;
+  if (!rendered) return null;
+
+  const phaseClass = `alpas-modal-phase-${phase}`;
+  const animClass = animKind ? `alpas-modal-anim-${animKind}-${animKey % 2 === 0 ? 'a' : 'b'}` : '';
+  const isExiting = phase === 'exiting' || phase === 'exiting-success';
 
   return (
     <div
-      className="modal-overlay"
-      onClick={onCancel}
+      className={`modal-overlay ${phaseClass}`}
+      onClick={!isExiting ? onCancel : undefined}
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="confirm-title"
+      style={{ pointerEvents: isExiting ? 'none' : 'auto' }}
     >
       <div
-        className="modal modal-sm"
+        className={`modal modal-sm ${phaseClass} ${animClass} ${danger ? 'alpas-modal-variant-danger' : 'alpas-modal-variant-warning'}`}
         onClick={(e) => e.stopPropagation()}
+        style={{ position: 'relative' }}
       >
         <div className="modal-header">
           <h3 id="confirm-title">{title}</h3>
@@ -144,6 +180,11 @@ export function ConfirmDialog({
             <Icons.X size={16} />
           </button>
         </div>
+        {feedback && phase !== 'exiting-success' && (
+          <div className="alpas-modal-feedback-slot">
+            <ModalStatusBanner feedback={feedback} onDismiss={dismissFeedback} />
+          </div>
+        )}
         <div className="modal-body">
           <p style={{ fontSize: 14, lineHeight: 1.6, margin: 0 }}>{message}</p>
         </div>
@@ -157,6 +198,9 @@ export function ConfirmDialog({
             {confirmLabel}
           </button>
         </div>
+        {phase === 'exiting-success' && (
+          <ModalSuccessOverlay message={feedback?.message} />
+        )}
       </div>
     </div>
   );

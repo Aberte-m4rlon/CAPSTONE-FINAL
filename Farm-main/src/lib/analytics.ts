@@ -1,5 +1,6 @@
 import type {
   Animal,
+  AnimalSale,
   WeightRecord,
   Settings,
   BreedingRecord,
@@ -321,4 +322,59 @@ export function assessBreedingReadiness(
   }
 
   return { recommendation: 'Not Ready', reasons: ['Unknown sex or unassigned status.'] };
+}
+
+export interface SalesAnalyticsMonth {
+  key: string;
+  label: string;
+  count: number;
+  revenue: number;
+  received: number;
+}
+
+export interface SalesAnalyticsSummary {
+  months: SalesAnalyticsMonth[];
+  maxMonthlyRevenue: number;
+  goats: { count: number; revenue: number; share: number };
+  sheep: { count: number; revenue: number; share: number };
+  totalRevenue: number;
+}
+
+/** Compute 6-month sales trend and species breakdown from recorded animal sales. */
+export function computeSalesAnalytics(sales: AnimalSale[]): SalesAnalyticsSummary {
+  const now = new Date();
+  const months: SalesAnalyticsMonth[] = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    return {
+      key,
+      label: new Intl.DateTimeFormat('fil-PH', { month: 'short' }).format(date),
+      count: 0,
+      revenue: 0,
+      received: 0,
+    };
+  });
+  const monthly = new Map(months.map((month) => [month.key, month]));
+  for (const sale of sales) {
+    const key = String(sale.sale_date || '').slice(0, 7);
+    const month = monthly.get(key);
+    if (!month) continue;
+    month.count += 1;
+    month.revenue += Number(sale.selling_price || 0);
+    month.received += Number(sale.amount_received || 0);
+  }
+  const maxMonthlyRevenue = Math.max(0, ...months.map((month) => month.revenue));
+  const goats = sales.filter((sale) => sale.species === 'Goat');
+  const sheep = sales.filter((sale) => sale.species === 'Sheep');
+  const sumRevenue = (items: AnimalSale[]) => items.reduce((sum, sale) => sum + Number(sale.selling_price || 0), 0);
+  const totalSpeciesCount = goats.length + sheep.length;
+  const totalRevenue = sumRevenue(sales);
+
+  return {
+    months,
+    maxMonthlyRevenue,
+    goats: { count: goats.length, revenue: sumRevenue(goats), share: totalSpeciesCount ? (goats.length / totalSpeciesCount) * 100 : 0 },
+    sheep: { count: sheep.length, revenue: sumRevenue(sheep), share: totalSpeciesCount ? (sheep.length / totalSpeciesCount) * 100 : 0 },
+    totalRevenue,
+  };
 }

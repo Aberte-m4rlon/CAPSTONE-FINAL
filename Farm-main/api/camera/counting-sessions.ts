@@ -17,7 +17,7 @@ function countingDatabaseErrorMessage(message: string, fallback: string): string
     return 'Hindi naka-configure ang counting database access sa server. Itakda ang SUPABASE_SERVICE_ROLE_KEY at i-deploy muli.';
   }
   if (/schema cache|(?:relation|column|function) .* does not exist|\b(?:42P01|42703|PGRST202|PGRST204|PGRST205)\b/i.test(message)) {
-    return 'Hindi tugma ang counting database sa app. Ilapat ang pinakabagong Supabase migrations para sa camera counting, saka subukan muli.';
+    return 'Hindi tugma ang counting database sa app. Ilapat ang Supabase migration (hal. 20261110100000_archive_camera_counting_sessions.sql), saka subukan muli.';
   }
   return fallback;
 }
@@ -114,9 +114,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       res.status(/not found/i.test(message) ? 404 : 409).json({ error: message });
       return;
     }
-    console.error('Could not update camera counting session.', error);
+    const userMessage = countingDatabaseErrorMessage(message, 'Hindi na-save ang counting session. Subukan muli kapag maayos ang koneksyon.');
+    if (/schema cache|(?:relation|column|function) .* does not exist|\b(?:42P01|42703|PGRST202|PGRST204|PGRST205)\b/i.test(message)) {
+      console.warn('Counting database migration pending:', message);
+    } else {
+      console.error('Could not update camera counting session.', error);
+    }
     res.status(503).json({
-      error: countingDatabaseErrorMessage(message, 'Hindi na-save ang counting session. Subukan muli kapag maayos ang koneksyon.'),
+      error: userMessage,
     });
   }
 }

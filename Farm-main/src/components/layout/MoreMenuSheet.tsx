@@ -13,6 +13,11 @@ export interface MoreMenuSheetProps {
 const PRIMARY_DESTINATIONS = new Set(['/dashboard', '/super-admin', '/animals', '/daily-alerts']);
 
 const DESCRIPTIONS: Record<string, string> = {
+  '/admin': 'Pangkalahatang buod at estadistika ng sistema',
+  '/admin/users': 'Mga rehistradong user, bukid, at pamamahala ng role',
+  '/admin/data': 'Kabuuang bilang ng datos sa lahat ng module',
+  '/admin/system': 'Kalusugan ng server, seguridad, at antas ng tungkulin',
+  '/admin/settings': 'Profile, password, at tema ng admin account',
   '/livestock-monitoring': 'Bilangin ang mga hayop na dumadaan sa gate',
   '/inventory': 'Gamot, bakuna, at iba pang gamit',
   '/breeding': 'Pagbubuntis at panganganak',
@@ -22,7 +27,6 @@ const DESCRIPTIONS: Record<string, string> = {
   '/reports': 'Mga buod ng tala sa bukid',
   '/myai': 'Magtanong tungkol sa bukid',
   '/activity-log': 'Mga pagbabagong ginawa sa talaan',
-  '/admin': 'Mga taong may access sa bukid',
   '/settings': 'Account at detalye ng bukid',
   '/archived-records': 'Tingnan o ibalik ang mga itinagong tala',
 };
@@ -47,7 +51,10 @@ export function MoreMenuSheet({ isOpen, onClose, role, getBadge }: MoreMenuSheet
 
   if (!isOpen) return null;
 
-  const menuItems = getNavItemsForRole(role).filter((item) => !PRIMARY_DESTINATIONS.has(item.to));
+  const isAdmin = role === 'super_admin' || role === 'system_admin';
+  const menuItems = getNavItemsForRole(role).filter((item) =>
+    isAdmin ? !['/admin', '/admin/users', '/admin/data', '/admin/system'].includes(item.to) : !PRIMARY_DESTINATIONS.has(item.to),
+  );
   const handleSelect = (to: string) => {
     onClose();
     navigate(to);

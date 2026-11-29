@@ -29,6 +29,7 @@ import {
   calculatePricePerKg,
   recordAnimalSale,
 } from '../lib/sales';
+import { computeSalesAnalytics } from '../lib/analytics';
 import type { AnimalSale, PaymentStatus } from '../types';
 import { useToast } from '../components/ui/Toast';
 import { Card, CardContent } from '../components/ui/Card';
@@ -119,41 +120,7 @@ export function SalesPage() {
     return calculateSalesMetrics(sales);
   }, [sales]);
 
-  const salesAnalytics = useMemo(() => {
-    const now = new Date();
-    const months = Array.from({ length: 6 }, (_, index) => {
-      const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      return {
-        key,
-        label: new Intl.DateTimeFormat('fil-PH', { month: 'short' }).format(date),
-        count: 0,
-        revenue: 0,
-        received: 0,
-      };
-    });
-    const monthly = new Map(months.map((month) => [month.key, month]));
-    for (const sale of sales) {
-      const key = String(sale.sale_date || '').slice(0, 7);
-      const month = monthly.get(key);
-      if (!month) continue;
-      month.count += 1;
-      month.revenue += Number(sale.selling_price || 0);
-      month.received += Number(sale.amount_received || 0);
-    }
-    const maxMonthlyRevenue = Math.max(0, ...months.map((month) => month.revenue));
-    const goats = sales.filter((sale) => sale.species === 'Goat');
-    const sheep = sales.filter((sale) => sale.species === 'Sheep');
-    const sumRevenue = (items: AnimalSale[]) => items.reduce((sum, sale) => sum + Number(sale.selling_price || 0), 0);
-    const totalSpeciesCount = goats.length + sheep.length;
-
-    return {
-      months,
-      maxMonthlyRevenue,
-      goats: { count: goats.length, revenue: sumRevenue(goats), share: totalSpeciesCount ? goats.length / totalSpeciesCount * 100 : 0 },
-      sheep: { count: sheep.length, revenue: sumRevenue(sheep), share: totalSpeciesCount ? sheep.length / totalSpeciesCount * 100 : 0 },
-    };
-  }, [sales]);
+  const salesAnalytics = useMemo(() => computeSalesAnalytics(sales), [sales]);
 
   const formatPeso = (value: number) => `₱${value.toLocaleString('en-PH', { maximumFractionDigits: 0 })}`;
 
@@ -573,19 +540,21 @@ export function SalesPage() {
                   Uri:
                 </label>
                 <select
+                  className="form-select"
                   value={speciesFilter}
                   onChange={(e) => setSpeciesFilter(e.target.value)}
                   style={{
+                    width: 'auto',
+                    minWidth: '140px',
                     height: '40px',
-                    padding: '0 28px 0 12px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--color-border, rgba(35, 139, 69, 0.20))',
-                    background: 'var(--input-bg, rgba(255, 255, 255, 0.85))',
-                    color: 'var(--input-text, var(--color-text-primary, #0F172A))',
+                    padding: '0 34px 0 12px',
+                    borderRadius: '12px',
+                    border: '1px solid var(--input-border, rgba(35, 139, 69, 0.20))',
+                    backgroundColor: 'var(--input-bg, #FFFFFF)',
+                    color: 'var(--alpafarm-text, #123B26)',
                     fontSize: '13px',
                     fontWeight: 600,
                     cursor: 'pointer',
-                    outline: 'none',
                   }}
                 >
                   <option value="all">Lahat ng Uri</option>
@@ -600,19 +569,21 @@ export function SalesPage() {
                   Bayad:
                 </label>
                 <select
+                  className="form-select"
                   value={paymentFilter}
                   onChange={(e) => setPaymentFilter(e.target.value)}
                   style={{
+                    width: 'auto',
+                    minWidth: '150px',
                     height: '40px',
-                    padding: '0 28px 0 12px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--color-border, rgba(35, 139, 69, 0.20))',
-                    background: 'var(--input-bg, rgba(255, 255, 255, 0.85))',
-                    color: 'var(--input-text, var(--color-text-primary, #0F172A))',
+                    padding: '0 34px 0 12px',
+                    borderRadius: '12px',
+                    border: '1px solid var(--input-border, rgba(35, 139, 69, 0.20))',
+                    backgroundColor: 'var(--input-bg, #FFFFFF)',
+                    color: 'var(--alpafarm-text, #123B26)',
                     fontSize: '13px',
                     fontWeight: 600,
                     cursor: 'pointer',
-                    outline: 'none',
                   }}
                 >
                   <option value="all">Lahat ng Status</option>
@@ -701,10 +672,8 @@ export function SalesPage() {
                 description={
                   searchQuery || speciesFilter !== 'all' || paymentFilter !== 'all'
                     ? 'Walang tumutugma sa iyong filter o hinahanap.'
-                    : 'Wala pang naibentang kambing o tupa. Kapag nagbenta ka ng kambing o tupa, lalabas dito ang detalye ng benta.'
+                    : 'Wala pang naibentang kambing o tupa. Gamitin ang "Magbenta ng Kambing o Tupa" sa itaas kapag may benta.'
                 }
-                actionLabel="Magbenta ng Kambing o Tupa"
-                onAction={handleOpenModal}
               />
             </div>
           ) : (
@@ -922,6 +891,7 @@ export function SalesPage() {
                   Pumili ng Kambing o Tupa na Ibebenta <span style={{ color: 'var(--color-danger, #EF4444)' }}>*</span>
                 </label>
                 <select
+                  className="form-select"
                   value={selectedAnimalId}
                   onChange={(e) => {
                     setSelectedAnimalId(e.target.value);
@@ -936,11 +906,11 @@ export function SalesPage() {
                   style={{
                     width: '100%',
                     height: '42px',
-                    padding: '0 12px',
-                    borderRadius: '10px',
-                    border: '1px solid var(--color-border, rgba(35, 139, 69, 0.20))',
-                    background: 'var(--input-bg, rgba(255, 255, 255, 0.90))',
-                    color: 'var(--input-text, var(--color-text-primary, #0F172A))',
+                    padding: '0 36px 0 12px',
+                    borderRadius: '12px',
+                    border: '1px solid var(--input-border, rgba(35, 139, 69, 0.20))',
+                    backgroundColor: 'var(--input-bg, #FFFFFF)',
+                    color: 'var(--alpafarm-text, #123B26)',
                     fontSize: '13.5px',
                     outline: 'none',
                     boxSizing: 'border-box',
@@ -1303,10 +1273,11 @@ export function SalesPage() {
                         padding: '9px 6px',
                         fontSize: '12px',
                         fontWeight: paymentStatus === st ? 800 : 600,
-                        borderRadius: '10px',
-                        border: paymentStatus === st ? '2px solid var(--color-primary, #238B45)' : '1px solid var(--color-border, rgba(35, 139, 69, 0.20))',
-                        background: paymentStatus === st ? 'var(--color-primary-soft, #EAF6ED)' : 'var(--input-bg, rgba(255, 255, 255, 0.90))',
-                        color: paymentStatus === st ? 'var(--color-primary, #238B45)' : 'var(--color-text-secondary, #475569)',
+                        borderRadius: '12px',
+                        border: paymentStatus === st ? '2px solid var(--alpafarm-primary, #238B45)' : '1px solid var(--neu-border-light, rgba(35, 139, 69, 0.20))',
+                        background: paymentStatus === st ? 'var(--alpafarm-success-soft, #EAF6ED)' : 'var(--neu-surface-raised, var(--input-bg))',
+                        boxShadow: paymentStatus === st ? 'var(--neu-shadow-inset)' : 'var(--neu-shadow-xs)',
+                        color: paymentStatus === st ? 'var(--alpafarm-primary-strong, #238B45)' : 'var(--alpafarm-text-secondary, #475569)',
                         cursor: 'pointer',
                         transition: 'all 0.15s ease',
                       }}
@@ -1537,14 +1508,14 @@ export function SalesPage() {
                 style={{
                   padding: '12px 14px',
                   borderRadius: '12px',
-                  background: 'rgba(59, 130, 246, 0.08)',
+                  background: 'var(--alpafarm-info-soft, rgba(59, 130, 246, 0.08))',
                   border: '1px solid rgba(59, 130, 246, 0.25)',
                   fontSize: '12px',
-                  color: '#1E40AF',
+                  color: 'var(--alpafarm-info, #1E40AF)',
                 }}
               >
                 <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                  <Info size={14} color="#2563EB" />
+                  <Info size={14} color="var(--alpafarm-info, #2563EB)" />
                   Ano ang mangyayari pagkatapos kumpirmahin:
                 </div>
                 <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.5 }}>

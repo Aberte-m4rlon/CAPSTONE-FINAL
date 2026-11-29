@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, useEffect, type ReactNode } from 'react';
 import { Check, X, AlertTriangle, Info } from 'lucide-react';
+import { publishModalFeedback } from '../../lib/modalFeedback';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'danger';
 
@@ -80,12 +81,10 @@ function ToastItem({ toast: t, onRemove }: { toast: Toast; onRemove: () => void 
         gap: 12,
         padding: '12px 16px',
         borderRadius: 'var(--radius-lg, 16px)',
-        background: 'var(--color-surface, #FFFFFF)',
+        background: 'var(--neu-surface-raised, var(--color-surface, #FFFFFF))',
         border: `1px solid ${border}`,
-        boxShadow: 'var(--shadow-lg, 0 16px 36px rgba(15, 23, 42, 0.16))',
-        backdropFilter: 'var(--glass-blur, blur(16px))',
-        WebkitBackdropFilter: 'var(--glass-blur, blur(16px))',
-        color: 'var(--color-text-primary, #0F172A)',
+        boxShadow: 'var(--neu-shadow-raised, 0 16px 36px rgba(15, 23, 42, 0.16))',
+        color: 'var(--alpafarm-text, var(--color-text-primary, #0F172A))',
         fontSize: '13.5px',
         fontWeight: 600,
         minWidth: 260,
@@ -124,6 +123,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const toast = useCallback((message: string, type: ToastType = 'success') => {
     const normalizedType = type === 'danger' ? 'error' : type;
+    if (
+      typeof document !== 'undefined' &&
+      (document.body.hasAttribute('data-modal-open') || document.body.classList.contains('modal-open'))
+    ) {
+      publishModalFeedback(normalizedType, message);
+    }
     const id = Math.random().toString(36).slice(2);
     setToasts((prev) => [...prev, { id, message, type: normalizedType }]);
     setTimeout(() => {

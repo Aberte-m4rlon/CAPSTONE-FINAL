@@ -1,6 +1,6 @@
 export async function recordAuthenticationActivity(
   accessToken: string,
-  action: 'login' | 'logout',
+  action: 'login' | 'logout' | 'register' | 'verify' | 'password_changed',
 ): Promise<void> {
   try {
     const response = await fetch('/api/activity/auth', {

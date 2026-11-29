@@ -32,7 +32,6 @@ export function DailyAlertsPage() {
   const farmData = useFarmData();
   const {
     notifications,
-    unreadCount,
     loading: notificationsLoading,
     handleNotificationClick,
     markAsRead,
@@ -103,9 +102,24 @@ export function DailyAlertsPage() {
     [rawAlerts, settings?.farm_name]
   );
 
+  const unreadAlertCount = useMemo(() => {
+    return alertsWithReadState.filter((a) => !a.isRead).length;
+  }, [alertsWithReadState]);
+
   const urgentCount = useMemo(() => {
     return alertsWithReadState.filter((a) => a.priority === 'Critical' || a.priority === 'Warning').length;
   }, [alertsWithReadState]);
+
+  const findMatchingNotificationIds = (alert: (typeof alertsWithReadState)[0]) => {
+    const typeKey = alert.type.toLowerCase();
+    const matched = notifications
+      .filter((n) => (n.type || '').toLowerCase() === typeKey && n.title === alert.title)
+      .map((n) => n.id);
+    if (alert.matchingNotif && !matched.includes(alert.matchingNotif.id)) {
+      matched.push(alert.matchingNotif.id);
+    }
+    return matched;
+  };
 
   const handleSendPushNotifications = async () => {
     setSending(true);
@@ -141,7 +155,7 @@ export function DailyAlertsPage() {
     }
   };
 
-  if (farmData.loading) {
+  if (farmData.loading || notificationsLoading) {
     return <LoadingSpinner text="Kinakarga ang mga paalala..." fullScreen />;
   }
 
@@ -204,7 +218,7 @@ export function DailyAlertsPage() {
               variant="secondary"
               size="sm"
               onClick={() => void handleMarkAllRead()}
-              disabled={unreadCount === 0 && alertsWithReadState.every((a) => a.isRead)}
+              disabled={unreadAlertCount === 0}
               leftIcon={<CheckCircle2 size={14} />}
             >
               Nabasa Lahat
@@ -233,6 +247,14 @@ export function DailyAlertsPage() {
               leftIcon={<Copy size={14} />}
             >
               Kopyahin
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate('/settings?tab=notifications')}
+              leftIcon={<Mail size={14} />}
+            >
+              Email Settings
             </Button>
           </div>
         )}
@@ -265,7 +287,7 @@ export function DailyAlertsPage() {
           </span>
           <div>
             <div className="animals-kpi-label">DI PA NABASA</div>
-            <div className="animals-kpi-value">{unreadCount}</div>
+            <div className="animals-kpi-value">{unreadAlertCount}</div>
             <div className="animals-kpi-desc">Di pa nababasa</div>
           </div>
         </button>
@@ -275,12 +297,12 @@ export function DailyAlertsPage() {
           onClick={() => setPriorityFilter(priorityFilter === 'Urgent' ? 'All' : 'Urgent')}
           className={`animals-kpi-card ${priorityFilter === 'Urgent' ? 'is-selected' : ''}`}
         >
-          <span className="animals-kpi-icon" style={{ background: '#FEE2E2', color: '#DC2626' }}>
+          <span className="animals-kpi-icon" style={{ background: 'var(--alpafarm-danger-soft, #FEE2E2)', color: 'var(--alpafarm-danger, #DC2626)' }}>
             <AlertTriangle size={20} />
           </span>
           <div>
-            <div className="animals-kpi-label" style={{ color: '#DC2626' }}>AKSYON</div>
-            <div className="animals-kpi-value" style={{ color: '#DC2626' }}>{urgentCount}</div>
+            <div className="animals-kpi-label" style={{ color: 'var(--alpafarm-danger, #DC2626)' }}>AKSYON</div>
+            <div className="animals-kpi-value" style={{ color: 'var(--alpafarm-danger, #DC2626)' }}>{urgentCount}</div>
             <div className="animals-kpi-desc">Kailangang aksyonan</div>
           </div>
         </button>
@@ -347,7 +369,7 @@ export function DailyAlertsPage() {
                       width: 36,
                       height: 36,
                       borderRadius: '10px',
-                      background: isUnread ? 'rgba(67, 160, 71, 0.12)' : 'rgba(0, 0, 0, 0.04)',
+                      background: isUnread ? 'var(--alpafarm-success-soft, rgba(67, 160, 71, 0.12))' : 'var(--neu-surface-soft, rgba(0, 0, 0, 0.04))',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -428,7 +450,8 @@ export function DailyAlertsPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              void markAsRead(alert.matchingNotif!.id);
+                              const ids = findMatchingNotificationIds(alert);
+                              void Promise.all(ids.map((id) => markAsRead(id)));
                               toast('Minarkahan bilang nabasa.', 'success');
                             }}
                             style={{
@@ -450,7 +473,8 @@ export function DailyAlertsPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              void deleteNotification(alert.matchingNotif!.id);
+                              const ids = findMatchingNotificationIds(alert);
+                              void Promise.all(ids.map((id) => deleteNotification(id)));
                               toast('Binura ang paalala.', 'info');
                             }}
                             style={{

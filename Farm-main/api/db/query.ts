@@ -125,8 +125,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Table is not supported or not allowed.' });
   }
 
-  const isSuperAdmin = user.role === 'super_admin';
-  const isAdmin = isSuperAdmin || user.role === 'system_admin';
+  const isAdmin = user.role === 'super_admin' || user.role === 'system_admin';
+  const isSuperAdmin = isAdmin;
 
   try {
     switch (req.method) {

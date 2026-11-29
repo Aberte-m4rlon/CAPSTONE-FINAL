@@ -1,6 +1,23 @@
-import { useEffect, Children, isValidElement, type ReactNode, type HTMLAttributes } from 'react';
-import { X } from 'lucide-react';
+import { createContext, useContext, useEffect, useId, useRef, Children, isValidElement, type ReactNode, type HTMLAttributes } from 'react';
+import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { Button } from './Button';
+import {
+  useModalFeedbackLifecycle,
+  type ModalAnimationPhase,
+  type ModalFeedbackEvent,
+  type ModalFeedbackType,
+} from '../../lib/modalFeedback';
+import {
+  ModalStatusBanner,
+  ModalSuccessOverlay,
+  useModalValidationFeedback,
+} from './ModalStatusFeedback';
+
+const ModalStatusContext = createContext<{
+  feedback: ModalFeedbackEvent | null;
+  dismissFeedback: () => void;
+  phase: ModalAnimationPhase;
+} | null>(null);
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 
@@ -14,6 +31,7 @@ export interface ModalProps {
   size?: ModalSize;
   closeOnEsc?: boolean;
   closeOnOverlayClick?: boolean;
+  feedback?: { type: ModalFeedbackType; message: string } | null;
   className?: string;
   role?: string;
   'aria-labelledby'?: string;
@@ -25,6 +43,7 @@ export interface ModalProps {
 let openModalCount = 0;
 let prevBodyOverflow = '';
 let prevBodyPaddingRight = '';
+let nextUiModalSeq = 1;
 
 function useScrollLock(active: boolean) {
   useEffect(() => {
@@ -68,9 +87,29 @@ export function Modal({
   size = 'md',
   closeOnEsc = true,
   closeOnOverlayClick = true,
+  feedback: explicitFeedback,
   className = '',
+  role = 'dialog',
 }: ModalProps) {
-  useScrollLock(open);
+  const reactId = useId();
+  const modalIdRef = useRef<number | null>(null);
+  if (modalIdRef.current === null) {
+    modalIdRef.current = nextUiModalSeq++;
+  }
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  const {
+    rendered,
+    phase,
+    feedback,
+    animKind,
+    animKey,
+    triggerFeedback,
+    dismissFeedback,
+  } = useModalFeedbackLifecycle(open, modalIdRef.current, explicitFeedback);
+
+  useScrollLock(rendered);
+  useModalValidationFeedback(open && rendered, dialogRef, triggerFeedback, dismissFeedback);
 
   // Keyboard Escape Handler
   useEffect(() => {
@@ -82,7 +121,7 @@ export function Modal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, closeOnEsc, onClose]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const getMaxWidth = (): string => {
     switch (size) {
@@ -113,63 +152,75 @@ export function Modal({
     );
   });
 
+  const phaseClass = `alpas-modal-phase-${phase}`;
+  const feedbackAnimClass = animKind
+    ? `alpas-modal-anim-${animKind}-${animKey % 2 === 0 ? 'a' : 'b'}`
+    : '';
+  const isExiting = phase === 'exiting' || phase === 'exiting-success';
+
   return (
     <div
-      className="alpas-modal-overlay"
-      onClick={closeOnOverlayClick ? onClose : undefined}
-      role="dialog"
+      id={`alpas-modal-${reactId}`}
+      className={`alpas-modal-overlay ${phaseClass}`}
+      onClick={!isExiting && closeOnOverlayClick ? onClose : undefined}
+      role={role}
       aria-modal="true"
       style={{
         position: 'fixed',
         inset: 0,
         zIndex: 9999,
-        background: 'rgba(6, 18, 32, 0.78)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
+        background: 'rgba(10, 14, 20, 0.58)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 'max(8px, env(safe-area-inset-top, 8px)) max(8px, env(safe-area-inset-right, 8px)) max(8px, env(safe-area-inset-bottom, 8px)) max(8px, env(safe-area-inset-left, 8px))',
-        animation: 'fadeIn 0.2s ease-out',
         boxSizing: 'border-box',
+        pointerEvents: isExiting ? 'none' : 'auto',
       }}
     >
       <div
-        className={`alpas-modal alpas-modal-${size} ${className}`}
+        ref={dialogRef}
+        className={`alpas-modal alpas-modal-${size} ${phaseClass} ${feedbackAnimClass} ${feedback ? `has-feedback-${feedback.type}` : ''} ${className}`}
         onClick={(e) => e.stopPropagation()}
         style={{
+          position: 'relative',
           width: '100%',
           maxWidth: getMaxWidth(),
           maxHeight: 'min(92dvh, calc(100dvh - 24px))',
-          background: 'var(--color-surface, #FFFFFF)',
-          border: '1px solid var(--color-border, rgba(226, 232, 240, 0.95))',
-          borderRadius: 'clamp(16px, 3.5vw, 24px)',
-          boxShadow: 'var(--shadow-modal, 0 24px 64px rgba(15, 23, 42, 0.25))',
+          background: 'var(--neu-surface, var(--color-surface, #FFFFFF))',
+          border: '1px solid var(--neu-border-light, var(--color-border, rgba(226, 232, 240, 0.95)))',
+          borderRadius: 'clamp(18px, 3.5vw, 26px)',
+          boxShadow: 'var(--neu-shadow-modal, var(--shadow-modal, 0 24px 64px rgba(15, 23, 42, 0.25)))',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
           boxSizing: 'border-box',
-          animation: 'slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >
-        {/* If title or subtitle prop is supplied, render standard props-driven layout */}
-        {(title || subtitle) ? (
-          <>
-            <ModalHeader onClose={onClose} subtitle={subtitle}>
-              {title}
-            </ModalHeader>
-            <ModalBody>{children}</ModalBody>
-            {footer && <ModalFooter>{footer}</ModalFooter>}
-          </>
-        ) : hasCompoundContent ? (
-          /* Compound components already contain ModalHeader, ModalBody, ModalFooter as direct flex children */
-          children
-        ) : (
-          /* Simple children without title/compound headers */
-          <>
-            <ModalBody>{children}</ModalBody>
-            {footer && <ModalFooter>{footer}</ModalFooter>}
-          </>
+        <ModalStatusContext.Provider value={{ feedback, dismissFeedback, phase }}>
+          {/* If title or subtitle prop is supplied, render standard props-driven layout */}
+          {(title || subtitle) ? (
+            <>
+              <ModalHeader onClose={onClose} subtitle={subtitle}>
+                {title}
+              </ModalHeader>
+              <ModalBody>{children}</ModalBody>
+              {footer && <ModalFooter>{footer}</ModalFooter>}
+            </>
+          ) : hasCompoundContent ? (
+            /* Compound components already contain ModalHeader, ModalBody, ModalFooter as direct flex children */
+            children
+          ) : (
+            /* Simple children without title/compound headers */
+            <>
+              <ModalBody>{children}</ModalBody>
+              {footer && <ModalFooter>{footer}</ModalFooter>}
+            </>
+          )}
+        </ModalStatusContext.Provider>
+
+        {phase === 'exiting-success' && (
+          <ModalSuccessOverlay message={feedback?.message} />
         )}
       </div>
     </div>
@@ -204,10 +255,10 @@ export function ModalHeader({
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '14px 18px',
-        borderBottom: '1px solid var(--color-border-light, rgba(226, 232, 240, 0.8))',
+        borderBottom: '1px solid var(--neu-border-subtle, var(--color-border-light, rgba(226, 232, 240, 0.8)))',
         position: 'sticky',
         top: 0,
-        background: 'var(--color-surface, #FFFFFF)',
+        background: 'var(--neu-surface, var(--color-surface, #FFFFFF))',
         flexShrink: 0,
         zIndex: 20,
         ...style,
@@ -270,10 +321,11 @@ export function ModalHeader({
             minHeight: 36,
             width: 36,
             height: 36,
-            borderRadius: 'var(--radius-sm, 10px)',
-            background: 'var(--color-surface, rgba(148, 163, 184, 0.12))',
-            border: 'none',
-            color: 'var(--color-text-secondary, #475569)',
+            borderRadius: '12px',
+            background: 'var(--neu-surface-raised, rgba(148, 163, 184, 0.12))',
+            border: '1px solid var(--neu-border-light, transparent)',
+            boxShadow: 'var(--neu-shadow-xs)',
+            color: 'var(--alpafarm-text-secondary, #475569)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -297,6 +349,8 @@ export function ModalBody({
   onFocusCapture,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
+  const statusCtx = useContext(ModalStatusContext);
+
   // Mobile virtual keyboard auto-centering
   const handleFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
     onFocusCapture?.(e);
@@ -335,6 +389,11 @@ export function ModalBody({
       }}
       {...props}
     >
+      {statusCtx?.feedback && statusCtx.phase !== 'exiting-success' && (
+        <div style={{ marginBottom: 12 }}>
+          <ModalStatusBanner feedback={statusCtx.feedback} onDismiss={statusCtx.dismissFeedback} />
+        </div>
+      )}
       {children}
     </div>
   );
@@ -356,8 +415,8 @@ export function ModalFooter({
         justifyContent: 'flex-end',
         gap: '10px',
         padding: '12px 18px max(14px, env(safe-area-inset-bottom, 14px))',
-        borderTop: '1px solid var(--color-border-light, rgba(226, 232, 240, 0.8))',
-        background: 'var(--color-surface, #FFFFFF)',
+        borderTop: '1px solid var(--neu-border-subtle, var(--color-border-light, rgba(226, 232, 240, 0.8)))',
+        background: 'var(--neu-surface, var(--color-surface, #FFFFFF))',
         flexShrink: 0,
         position: 'sticky',
         bottom: 0,
@@ -398,6 +457,7 @@ export function ConfirmDialog({
   loading = false,
 }: ConfirmDialogProps) {
   const effectiveVariant = danger ? 'danger' : (variant ?? 'danger');
+  const isWarningOrDanger = effectiveVariant === 'warning' || effectiveVariant === 'danger';
 
   return (
     <Modal
@@ -405,6 +465,8 @@ export function ConfirmDialog({
       onClose={onCancel}
       title={title}
       size="sm"
+      role="alertdialog"
+      className={isWarningOrDanger ? 'alpas-modal-anim-warning-a' : ''}
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
@@ -420,8 +482,26 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--color-text-secondary, #475569)' }}>
-        {message}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+        <span
+          className={`alpas-confirm-icon-pulse ${effectiveVariant === 'danger' ? 'is-danger' : ''}`}
+          aria-hidden="true"
+          style={
+            effectiveVariant === 'primary'
+              ? {
+                  background: 'var(--alpafarm-primary-soft)',
+                  color: 'var(--alpafarm-primary-strong)',
+                  borderColor: 'rgba(32, 184, 106, 0.3)',
+                  animation: 'none',
+                }
+              : undefined
+          }
+        >
+          {isWarningOrDanger ? <AlertTriangle size={19} /> : <CheckCircle2 size={19} />}
+        </span>
+        <div style={{ fontSize: '14px', lineHeight: 1.55, color: 'var(--alpafarm-text-secondary, #475569)', flex: 1 }}>
+          {message}
+        </div>
       </div>
     </Modal>
   );

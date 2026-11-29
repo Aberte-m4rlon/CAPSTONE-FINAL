@@ -2,15 +2,20 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
+  Building2,
   CalendarDays,
   Dna,
   Heart,
   Leaf,
+  Mail,
+  MapPin,
   Palette,
   PawPrint,
+  Phone,
   QrCode,
   ShieldCheck,
   Tag,
+  User,
 } from 'lucide-react';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 
@@ -25,6 +30,11 @@ interface PublicAnimalData {
   photo_url: string | null;
   current_status: string;
   birth_count: number;
+  owner_name?: string | null;
+  farm_name?: string | null;
+  owner_phone?: string | null;
+  owner_email?: string | null;
+  farm_location?: string | null;
 }
 
 function speciesLabel(species: string): string {
@@ -143,10 +153,10 @@ export function PublicAnimalPage() {
               }}
             />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '0.04em', color: '#004B32', lineHeight: 1.1 }}>
+              <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '0.04em', color: 'var(--alpafarm-text, #004B32)', lineHeight: 1.1 }}>
                 ALPAS FARM
               </div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--secondary-text, #58786B)' }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--alpafarm-text-secondary, #58786B)' }}>
                 Digital Livestock Passport
               </div>
             </div>
@@ -159,9 +169,9 @@ export function PublicAnimalPage() {
               gap: 5,
               padding: '5px 11px',
               borderRadius: 9999,
-              background: 'rgba(232, 248, 232, 0.88)',
-              border: '1px solid rgba(8, 120, 63, 0.22)',
-              color: '#08783F',
+              background: 'var(--alpafarm-success-soft, rgba(232, 248, 232, 0.88))',
+              border: '1px solid rgba(32, 184, 106, 0.25)',
+              color: 'var(--alpafarm-primary-strong, #08783F)',
               fontSize: 11.5,
               fontWeight: 700,
               flexShrink: 0,
@@ -265,13 +275,11 @@ export function PublicAnimalPage() {
                   style={{
                     flex: 1,
                     minWidth: 0,
-                    background: 'rgba(255, 255, 255, 0.78)',
-                    backdropFilter: 'blur(14px)',
-                    WebkitBackdropFilter: 'blur(14px)',
-                    border: '1px solid rgba(255, 255, 255, 0.85)',
+                    background: 'var(--neu-surface, rgba(255, 255, 255, 0.90))',
+                    border: '1px solid var(--alpafarm-border-strong, rgba(255, 255, 255, 0.85))',
                     borderRadius: 18,
                     padding: '10px 14px',
-                    boxShadow: '0 8px 20px rgba(0, 60, 35, 0.12)',
+                    boxShadow: 'var(--neu-shadow-raised, 0 8px 20px rgba(0, 60, 35, 0.12))',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -280,7 +288,7 @@ export function PublicAnimalPage() {
                         margin: 0,
                         fontSize: 'clamp(1.25rem, 4vw, 1.65rem)',
                         fontWeight: 800,
-                        color: '#123E2C',
+                        color: 'var(--alpafarm-text, #123E2C)',
                         lineHeight: 1.15,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -307,8 +315,8 @@ export function PublicAnimalPage() {
                       {statusLabel(animal.current_status)}
                     </span>
                   </div>
-                  <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 650, color: '#58786B', display: 'flex', flexWrap: 'wrap', gap: '4px 8px' }}>
-                    <span style={{ color: '#08783F', fontWeight: 700 }}>Eartag {animal.tag_id}</span>
+                  <div style={{ marginTop: 4, fontSize: 12.5, fontWeight: 650, color: 'var(--alpafarm-text-secondary, #58786B)', display: 'flex', flexWrap: 'wrap', gap: '4px 8px' }}>
+                    <span style={{ color: 'var(--alpafarm-primary-strong, #08783F)', fontWeight: 700 }}>Eartag {animal.tag_id}</span>
                     <span>•</span>
                     <span>{speciesLabel(animal.species)}</span>
                   </div>
@@ -316,16 +324,16 @@ export function PublicAnimalPage() {
               </div>
             </div>
 
-            {/* ── Body: Frosted Detail Cards ── */}
+            {/* ── Body: Neumorphic Detail Cards ── */}
             <div style={{ padding: '20px clamp(16px, 4vw, 26px) 24px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: '#08783F', fontSize: 12.5, fontWeight: 700, marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--alpafarm-primary-strong, #08783F)', fontSize: 12.5, fontWeight: 700, marginBottom: 14 }}>
                 <ShieldCheck size={16} />
                 <span>Pampublikong Profile ng Hayop</span>
               </div>
 
               <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 10, margin: 0 }}>
                 <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#E8F8E8', color: '#08783F', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'var(--alpafarm-success-soft, #E8F8E8)', color: 'var(--alpafarm-primary-strong, #08783F)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <PawPrint size={18} />
                   </span>
                   <div style={{ minWidth: 0 }}>
@@ -335,7 +343,7 @@ export function PublicAnimalPage() {
                 </div>
 
                 <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#E3F2FD', color: '#2196F3', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'var(--alpafarm-info-soft, #E3F2FD)', color: 'var(--alpafarm-blue, #2196F3)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Dna size={18} />
                   </span>
                   <div style={{ minWidth: 0 }}>
@@ -345,7 +353,7 @@ export function PublicAnimalPage() {
                 </div>
 
                 <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#F3E8FF', color: '#8054E8', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'rgba(167, 139, 250, 0.16)', color: 'var(--alpafarm-purple, #8054E8)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Tag size={17} />
                   </span>
                   <div style={{ minWidth: 0 }}>
@@ -356,7 +364,7 @@ export function PublicAnimalPage() {
 
                 {animal.date_of_birth && (
                   <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#FFF3E0', color: '#F57C00', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'var(--alpafarm-warning-soft, #FFF3E0)', color: 'var(--alpafarm-warning, #F57C00)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <CalendarDays size={17} />
                     </span>
                     <div style={{ minWidth: 0 }}>
@@ -368,7 +376,7 @@ export function PublicAnimalPage() {
 
                 {/female|inahin|babae/i.test(animal.sex) && (
                   <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span style={{ width: 38, height: 38, borderRadius: '9999px', background: '#FFEBEE', color: '#E53945', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'var(--alpafarm-danger-soft, #FFEBEE)', color: 'var(--alpafarm-danger, #E53945)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <Heart size={17} />
                     </span>
                     <div style={{ minWidth: 0 }}>
@@ -399,6 +407,95 @@ export function PublicAnimalPage() {
                     {animal.color_markings}
                   </span>
                 </div>
+              )}
+
+              {(animal.owner_name || animal.farm_name || animal.owner_phone || animal.owner_email || animal.farm_location) && (
+                <section
+                  aria-label="Impormasyon ng May-ari"
+                  style={{
+                    marginTop: 18,
+                    paddingTop: 16,
+                    borderTop: '1px solid var(--alpafarm-border, rgba(18, 62, 44, 0.12))',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--alpafarm-primary-strong, #08783F)', fontSize: 12.5, fontWeight: 700, marginBottom: 12 }}>
+                    <User size={15} />
+                    <span>May-ari at Impormasyon sa Pakikipag-ugnayan</span>
+                  </div>
+
+                  <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, margin: 0 }}>
+                    {(animal.owner_name || animal.farm_name) && (
+                      <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'var(--alpafarm-success-soft, #E8F8E8)', color: 'var(--alpafarm-primary-strong, #08783F)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <Building2 size={17} />
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>May-ari / Bukid</dt>
+                          <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 13.5, overflowWrap: 'anywhere' }}>
+                            {animal.owner_name || animal.farm_name}
+                            {animal.owner_name && animal.farm_name && animal.farm_name !== animal.owner_name ? (
+                              <span style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--secondary-text, #58786B)', marginTop: 1 }}>
+                                {animal.farm_name}
+                              </span>
+                            ) : null}
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+
+                    {animal.owner_phone && (
+                      <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'var(--alpafarm-info-soft, #E3F2FD)', color: 'var(--alpafarm-blue, #1976D2)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <Phone size={17} />
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Telepono / Mobile</dt>
+                          <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>
+                            <a
+                              href={`tel:${animal.owner_phone.replace(/[^\d+]/g, '') || animal.owner_phone}`}
+                              style={{ color: 'var(--alpafarm-primary-strong, #08783F)', textDecoration: 'none' }}
+                            >
+                              {animal.owner_phone}
+                            </a>
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+
+                    {animal.owner_email && (
+                      <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'rgba(167, 139, 250, 0.16)', color: 'var(--alpafarm-purple, #8054E8)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <Mail size={17} />
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Email</dt>
+                          <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 13.5, overflowWrap: 'anywhere' }}>
+                            <a
+                              href={`mailto:${animal.owner_email}`}
+                              style={{ color: 'var(--alpafarm-primary-strong, #08783F)', textDecoration: 'none' }}
+                            >
+                              {animal.owner_email}
+                            </a>
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+
+                    {animal.farm_location && (
+                      <div className="glass-light" style={{ padding: '13px 15px', borderRadius: 18, display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span style={{ width: 38, height: 38, borderRadius: '9999px', background: 'var(--alpafarm-warning-soft, #FFF3E0)', color: 'var(--alpafarm-warning, #F57C00)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          <MapPin size={17} />
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Lokasyon ng Bukid</dt>
+                          <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 13.5, overflowWrap: 'anywhere' }}>
+                            {animal.farm_location}
+                          </dd>
+                        </div>
+                      </div>
+                    )}
+                  </dl>
+                </section>
               )}
             </div>
           </article>

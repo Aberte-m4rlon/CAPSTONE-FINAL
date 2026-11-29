@@ -54,10 +54,12 @@ export function FormField({
 
       {error ? (
         <p
+          role="alert"
+          className="alpas-field-error-text"
           style={{
             margin: '4px 0 0 0',
             fontSize: '12px',
-            fontWeight: 500,
+            fontWeight: 600,
             color: 'var(--color-danger, #EF4444)',
           }}
         >
@@ -139,9 +141,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             fontSize: '13.5px',
             fontFamily: 'inherit',
             color: 'var(--input-text, var(--text-primary, #174B2A))',
-            background: 'var(--input-bg, rgba(255, 255, 255, 0.80))',
-            border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'var(--input-border, rgba(35, 139, 69, 0.15))'}`,
-            borderRadius: 'var(--radius-md, 12px)',
+            background: 'var(--neu-surface-soft, var(--input-bg, rgba(255, 255, 255, 0.80)))',
+            border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'var(--neu-border-subtle, var(--input-border, rgba(35, 139, 69, 0.15)))'}`,
+            borderRadius: '14px',
+            boxShadow: 'var(--neu-shadow-inset)',
             outline: 'none',
             transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
             opacity: disabled ? 0.6 : 1,
@@ -267,9 +270,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           fontSize: '13.5px',
           fontFamily: 'inherit',
           color: 'var(--input-text, var(--text-primary, #174B2A))',
-          background: 'var(--input-bg, rgba(255, 255, 255, 0.80))',
-          border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'var(--input-border, rgba(35, 139, 69, 0.15))'}`,
-          borderRadius: 'var(--radius-md, 12px)',
+          background: 'var(--neu-surface-soft, var(--input-bg, rgba(255, 255, 255, 0.80)))',
+          border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'var(--neu-border-subtle, var(--input-border, rgba(35, 139, 69, 0.15)))'}`,
+          borderRadius: '14px',
+          boxShadow: 'var(--neu-shadow-inset)',
           outline: 'none',
           transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
           opacity: disabled ? 0.6 : 1,
@@ -319,9 +323,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             fontSize: '13.5px',
             fontFamily: 'inherit',
             color: 'var(--input-text, var(--color-text-primary, #174B2A))',
-            background: 'var(--input-bg, var(--color-surface-solid, #FFFFFF))',
-            border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'var(--input-border, var(--color-border, rgba(35, 139, 69, 0.20)))'}`,
-            borderRadius: 'var(--radius-md, 12px)',
+            background: 'var(--neu-surface-raised, var(--input-bg, #FFFFFF))',
+            border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'var(--neu-border-light, var(--input-border, rgba(35, 139, 69, 0.20)))'}`,
+            borderRadius: '14px',
+            boxShadow: 'var(--neu-shadow-sm)',
             outline: 'none',
             appearance: 'none',
             WebkitAppearance: 'none',

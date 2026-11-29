@@ -4,6 +4,8 @@ export * from './StatCard';
 export * from './Input';
 export * from './Badge';
 export * from './Modal';
+export * from './ModalStatusFeedback';
+export { publishModalFeedback, type ModalFeedbackType, type ModalFeedbackEvent } from '../../lib/modalFeedback';
 export * from './Toast';
 export * from './LoadingSpinner';
 export * from './Skeleton';

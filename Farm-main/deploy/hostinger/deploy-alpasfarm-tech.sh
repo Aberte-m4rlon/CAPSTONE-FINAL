@@ -75,10 +75,19 @@ echo "==> Extracting release source into ${RELEASE_DIR}..."
 mkdir -p "${RELEASE_DIR}"
 extract_zip "${SOURCE_ZIP}" "${RELEASE_DIR}"
 
-# Copy latest compose and mysql schemas
+# Copy compose, backend API, frontend source, and deploy tooling to app dir so Docker builds use the new release
 cp "${RELEASE_DIR}/compose.hostinger.yml" "${APP_DIR}/compose.hostinger.yml"
-mkdir -p "${APP_DIR}/mysql"
-cp -r "${RELEASE_DIR}/mysql/." "${APP_DIR}/mysql/" 2>/dev/null || true
+for item in package.json package-lock.json index.html vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json; do
+  if [[ -f "${RELEASE_DIR}/${item}" ]]; then
+    cp "${RELEASE_DIR}/${item}" "${APP_DIR}/${item}"
+  fi
+done
+for dir in api src public scripts deploy mysql; do
+  if [[ -d "${RELEASE_DIR}/${dir}" ]]; then
+    mkdir -p "${APP_DIR}/${dir}"
+    cp -r "${RELEASE_DIR}/${dir}/." "${APP_DIR}/${dir}/"
+  fi
+done
 
 # Extract UI bundle
 echo "==> Extracting compiled UI assets..."

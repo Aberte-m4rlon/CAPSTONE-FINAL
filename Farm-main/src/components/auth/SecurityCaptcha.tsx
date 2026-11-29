@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { setPendingCaptchaProof } from '../../lib/mysqlClient';
+import { useTheme } from '../../context/ThemeContext';
 
 export interface CaptchaValue {
   token: string;
@@ -93,6 +94,7 @@ export async function verifyCaptchaOnServer(captchaToken: string, captchaAnswer:
 }
 
 export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: SecurityCaptchaProps) {
+  const { darkMode } = useTheme();
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -133,6 +135,7 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
     if (!TURNSTILE_SITE_KEY || useFallbackSvg) return;
 
     let cancelled = false;
+    setTurnstileReady(false);
     onChangeRef.current({ token: '', answer: '' });
 
     void loadTurnstileScript().then((api) => {
@@ -154,7 +157,7 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
       containerRef.current.innerHTML = '';
       widgetIdRef.current = api.render(containerRef.current, {
         sitekey: TURNSTILE_SITE_KEY,
-        theme: 'light',
+        theme: darkMode ? 'dark' : 'light',
         size: 'flexible',
         callback: (cfToken: string) => {
           onChangeRef.current({ token: cfToken, answer: '__turnstile__' });
@@ -180,7 +183,7 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
         widgetIdRef.current = null;
       }
     };
-  }, [useFallbackSvg]);
+  }, [useFallbackSvg, darkMode]);
 
   // Reset Turnstile widget when refreshKey increments
   useEffect(() => {
@@ -203,44 +206,20 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
 
   if (!useFallbackSvg && TURNSTILE_SITE_KEY) {
     return (
-      <div
-        style={{
-          marginBottom: 15,
-          padding: '10px 12px',
-          borderRadius: 16,
-          background: 'rgba(255, 255, 255, 0.65)',
-          border: '1px solid rgba(8, 120, 63, 0.20)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 11.5,
-              fontWeight: 700,
-              color: '#123E2C',
-              textTransform: 'uppercase',
-              letterSpacing: '0.4px',
-            }}
-          >
-            <ShieldCheck size={14} color="#08783F" />
+      <div className="auth-captcha-box">
+        <div className="auth-captcha-head">
+          <span className="auth-captcha-title">
+            <ShieldCheck size={14} />
             Cloudflare Security Check
           </span>
           {!turnstileReady && (
-            <span style={{ fontSize: 11, color: '#58786B', fontWeight: 600 }}>Naglo-load…</span>
+            <span className="auth-captcha-status">Naglo-load…</span>
           )}
         </div>
         <div
           ref={containerRef}
+          className="auth-captcha-turnstile-wrap"
           style={{
-            minHeight: 65,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
             opacity: disabled ? 0.65 : 1,
             pointerEvents: disabled ? 'none' : 'auto',
           }}
@@ -250,73 +229,27 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
   }
 
   return (
-    <div
-      style={{
-        marginBottom: 15,
-        padding: '12px 14px',
-        borderRadius: 16,
-        background: 'rgba(255, 255, 255, 0.65)',
-        border: '1px solid rgba(8, 120, 63, 0.20)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: 11.5,
-            fontWeight: 700,
-            color: '#123E2C',
-            textTransform: 'uppercase',
-            letterSpacing: '0.4px',
-          }}
-        >
-          <ShieldCheck size={14} color="#08783F" />
+    <div className="auth-captcha-box">
+      <div className="auth-captcha-head">
+        <span className="auth-captcha-title">
+          <ShieldCheck size={14} />
           Security CAPTCHA
         </span>
         <button
           type="button"
+          className="auth-captcha-refresh"
           onClick={() => { void loadSvgCaptcha(); }}
           disabled={disabled || loading}
           aria-label="Palitan ang CAPTCHA"
           title="Palitan ang CAPTCHA"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            border: '1px solid rgba(8, 120, 63, 0.20)',
-            background: 'rgba(232, 248, 232, 0.85)',
-            color: '#08783F',
-            borderRadius: 9999,
-            padding: '3px 9px',
-            fontSize: 11,
-            fontWeight: 700,
-            cursor: disabled || loading ? 'not-allowed' : 'pointer',
-          }}
         >
           <RefreshCw size={11} />
           <span>Bago</span>
         </button>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div
-          style={{
-            width: 164,
-            height: 46,
-            borderRadius: 12,
-            border: '1px solid rgba(8, 120, 63, 0.18)',
-            background: '#F0FDF4',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'hidden',
-            flexShrink: 0,
-          }}
-        >
+      <div className="auth-captcha-fallback-row">
+        <div className="auth-captcha-svg-frame">
           {svg ? (
             <img
               src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`}
@@ -324,7 +257,7 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
               style={{ width: 164, height: 46, display: 'block', userSelect: 'none' }}
             />
           ) : (
-            <span style={{ fontSize: 11, color: '#58786B', fontWeight: 600 }}>
+            <span className="auth-captcha-status">
               {loading ? 'Kumukuha…' : 'CAPTCHA'}
             </span>
           )}
@@ -339,26 +272,17 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
           disabled={disabled}
           placeholder="Ilagay ang code"
           aria-label="Security CAPTCHA code"
+          className="auth-captcha-input"
           onChange={(e) => {
             const next = e.target.value.toUpperCase();
             setAnswer(next);
             onChangeRef.current({ token, answer: next });
           }}
           style={{
-            flex: '1 1 120px',
-            minWidth: 110,
-            height: 46,
-            padding: '0 12px',
-            borderRadius: 12,
-            border: '1px solid rgba(8, 120, 63, 0.22)',
-            background: 'rgba(255, 255, 255, 0.88)',
-            color: '#123E2C',
             fontSize: answer ? 15 : 13,
-            fontWeight: answer ? 800 : 500,
+            fontWeight: answer ? 800 : 550,
             letterSpacing: answer ? '0.16em' : '0.01em',
             textTransform: answer ? 'uppercase' : 'none',
-            outline: 'none',
-            fontFamily: 'inherit',
           }}
         />
       </div>

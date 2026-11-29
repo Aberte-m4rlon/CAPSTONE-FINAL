@@ -339,7 +339,7 @@ export function ReportsPage() {
           .map((e) => ({
             Petsa: formatShortDate(e.created_at.slice(0, 10)),
             Uri: e.direction === 'entry' ? 'Pagpasok' : 'Paglabas',
-            Detalye: `${animalName(e.animal_id)} · Gate ${e.gate_id}`,
+            Detalye: `${animalName(e.animal_id)}${e.eartag_number ? ` · Eartag ${e.eartag_number}` : ''} · Main Gate`,
             Halaga: e.eartag_verified ? 'Na-verify' : 'Pending',
           }));
       case 'counting':
@@ -524,16 +524,21 @@ export function ReportsPage() {
             <span>Mga Uri ng Ulat</span>
           </div>
           <select
+            className="form-select"
             aria-label="Iba pang uri ng ulat"
             value={reportType}
             onChange={(e) => { setReportType(e.target.value as SubReportType); setPage(1); }}
             style={{
-              padding: '5px 10px',
+              width: 'auto',
+              minWidth: 185,
+              maxWidth: '100%',
+              padding: '6px 34px 6px 14px',
               borderRadius: 9999,
               border: '1px solid var(--input-border)',
-              fontSize: 12,
+              fontSize: 12.5,
               fontWeight: 600,
-              background: 'var(--input-bg)',
+              backgroundColor: 'var(--input-bg)',
+              color: 'var(--alpafarm-text)',
             }}
           >
             {Object.entries(SUB_REPORT_LABELS).map(([k, label]) => (
@@ -594,8 +599,8 @@ export function ReportsPage() {
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', width: 'auto' }}>
+            <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', flex: '1 1 140px' }}>
               <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--alpafarm-text-muted)', pointerEvents: 'none' }} />
               <input
                 type="search"
@@ -608,7 +613,8 @@ export function ReportsPage() {
                   borderRadius: 9999,
                   border: '1px solid var(--input-border)',
                   fontSize: 12,
-                  width: 140,
+                  width: '100%',
+                  minWidth: 130,
                 }}
               />
             </div>
@@ -644,7 +650,7 @@ export function ReportsPage() {
           />
         ) : (
           <>
-            <div className="reports-table-wrap">
+            <div className="reports-table-wrap report-table-desktop">
               <table className="reports-table">
                 <thead>
                   <tr>
@@ -676,6 +682,47 @@ export function ReportsPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="report-cards-mobile" aria-label="Listahan ng ulat sa mobile">
+              {pagedData.map((row, idx) => {
+                const titleHeader = headers.find((h) => h === 'Detalye' || h === 'Hayop' || h === 'Pangalan' || h === 'Gamot o Gamit' || h === 'Layunin') ?? headers[1] ?? headers[0];
+                const highlightHeader = headers.find((h) => h === 'Halaga' || h === 'Katayuan' || h === 'Status');
+                const cardTitle = row[titleHeader] ? String(row[titleHeader]) : `Talaan #${idx + 1}`;
+                const highlightVal = highlightHeader && row[highlightHeader] ? String(row[highlightHeader]) : null;
+                const detailHeaders = headers.filter((h) => h !== titleHeader && h !== highlightHeader);
+                return (
+                  <article key={idx} className="report-mobile-card">
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: detailHeaders.length > 0 ? 10 : 0 }}>
+                      <h3 style={{ margin: 0 }}>{cardTitle}</h3>
+                      {highlightVal && (
+                        <span style={{
+                          flexShrink: 0,
+                          padding: '3px 9px',
+                          borderRadius: 9999,
+                          fontSize: 11.5,
+                          fontWeight: 750,
+                          background: 'var(--alpafarm-success-soft, #EAF6ED)',
+                          color: 'var(--alpafarm-primary-strong, #176B35)',
+                          whiteSpace: 'nowrap',
+                        }}>
+                          {highlightVal}
+                        </span>
+                      )}
+                    </div>
+                    {detailHeaders.length > 0 && (
+                      <dl>
+                        {detailHeaders.map((h) => (
+                          <div key={h}>
+                            <dt>{h}</dt>
+                            <dd>{row[h] === null || row[h] === undefined || row[h] === '' ? '—' : String(row[h])}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </article>
+                );
+              })}
             </div>
 
             {totalPages > 1 && (

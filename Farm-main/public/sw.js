@@ -1,7 +1,7 @@
 // ALPASFARM Progressive Web App Service Worker
-// Version: 5.0.0
-const CACHE_NAME = 'alpasfarm-shell-v5';
-const STATIC_CACHE = 'alpasfarm-static-v5';
+// Version: 7.0.0
+const CACHE_NAME = 'alpasfarm-shell-v7';
+const STATIC_CACHE = 'alpasfarm-static-v7';
 
 // Static assets forming the core application shell
 const APP_SHELL = [
@@ -18,8 +18,9 @@ const APP_SHELL = [
   '/icons/favicon-32.png?v=3'
 ];
 
-// Installation: Cache App Shell
+// Installation: Cache App Shell and activate immediately so stale auth scripts are purged
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(APP_SHELL);
@@ -74,10 +75,16 @@ self.addEventListener('fetch', (event) => {
   // =========================================================================
   const isSupabase = url.hostname.includes('supabase.co');
   const isLocalApi = url.pathname.startsWith('/api/');
+  const isAuthRedirectFlow = url.pathname.startsWith('/api/auth/');
   const isAuthOrPrivate =
     url.pathname.includes('/auth/v1/') ||
     url.pathname.includes('/rest/v1/') ||
     url.pathname.includes('/storage/v1/');
+
+  // Never intercept OAuth / auth API redirects so browsers handle 302s and HttpOnly cookies natively
+  if (isAuthRedirectFlow) {
+    return;
+  }
 
   if (isSupabase || isLocalApi || isAuthOrPrivate) {
     // Network-only, bypass cache completely

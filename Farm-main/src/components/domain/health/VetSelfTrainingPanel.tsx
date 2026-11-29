@@ -317,9 +317,10 @@ export function VetSelfTrainingPanel() {
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <select
+              className="form-select"
               value={speciesFilter}
               onChange={(e) => setSpeciesFilter(e.target.value as any)}
-              style={{ padding: '4px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)' }}
+              style={{ width: 'auto', minWidth: 120, padding: '5px 30px 5px 10px', borderRadius: 8, fontSize: 12.5, border: '1px solid var(--input-border)', backgroundColor: 'var(--input-bg)', color: 'var(--alpafarm-text)' }}
             >
               <option value="all">Lahat ng Uri</option>
               <option value="goat">Kambing</option>
@@ -327,9 +328,10 @@ export function VetSelfTrainingPanel() {
             </select>
 
             <select
+              className="form-select"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              style={{ padding: '4px 8px', borderRadius: 6, fontSize: 12, border: '1px solid var(--border)' }}
+              style={{ width: 'auto', minWidth: 140, padding: '5px 30px 5px 10px', borderRadius: 8, fontSize: 12.5, border: '1px solid var(--input-border)', backgroundColor: 'var(--input-bg)', color: 'var(--alpafarm-text)' }}
             >
               <option value="all">Lahat ng Status</option>
               <option value="pending_review">Pending Review</option>

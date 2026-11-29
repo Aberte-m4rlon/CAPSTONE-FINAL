@@ -196,14 +196,17 @@ export function HealthCaseModal({
               Alaga (Kambing o Tupa) *
             </label>
             <select
+              className="alpas-select"
               value={selectedAnimalId}
               onChange={(e) => setSelectedAnimalId(e.target.value)}
               required
               style={{
                 width: '100%',
-                padding: '9px 12px',
-                borderRadius: '8px',
-                border: '1px solid var(--border, #d1d5db)',
+                padding: '9px 32px 9px 12px',
+                borderRadius: '10px',
+                border: '1px solid var(--input-border, rgba(18, 59, 38, 0.16))',
+                background: 'var(--input-bg, #FFFFFF)',
+                color: 'var(--alpafarm-text, #123B26)',
                 fontSize: 14,
                 fontWeight: 600,
               }}
@@ -269,13 +272,16 @@ export function HealthCaseModal({
                 Lebel ng Kalubhaan (Severity) *
               </label>
               <select
+                className="alpas-select"
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as CaseSeverity)}
                 style={{
                   width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border, #d1d5db)',
+                  padding: '9px 32px 9px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--input-border, rgba(18, 59, 38, 0.16))',
+                  background: 'var(--input-bg, #FFFFFF)',
+                  color: 'var(--alpafarm-text, #123B26)',
                   fontSize: 13,
                   fontWeight: 600,
                 }}
@@ -292,13 +298,16 @@ export function HealthCaseModal({
                 Katayuan ng Kaso (Status) *
               </label>
               <select
+                className="alpas-select"
                 value={caseStatus}
                 onChange={(e) => setCaseStatus(e.target.value as CaseStatus)}
                 style={{
                   width: '100%',
-                  padding: '9px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border, #d1d5db)',
+                  padding: '9px 32px 9px 12px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--input-border, rgba(18, 59, 38, 0.16))',
+                  background: 'var(--input-bg, #FFFFFF)',
+                  color: 'var(--alpafarm-text, #123B26)',
                   fontSize: 13,
                   fontWeight: 600,
                 }}

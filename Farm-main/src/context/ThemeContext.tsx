@@ -32,6 +32,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('theme', newTheme);
       document.documentElement.setAttribute('data-theme', newTheme);
       document.documentElement.style.colorScheme = newTheme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', newTheme === 'dark' ? '#171C24' : '#EEF3F1');
     } catch {
       // Ignore storage errors in restricted contexts
     }
@@ -46,10 +48,30 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try {
       document.documentElement.setAttribute('data-theme', theme);
       document.documentElement.style.colorScheme = theme;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#171C24' : '#EEF3F1');
     } catch {
       // Ignore in non-browser environments
     }
   }, [theme]);
+
+  // Follow OS prefers-color-scheme changes automatically if user has not saved an explicit override
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onSystemChange = (e: MediaQueryListEvent) => {
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved !== 'dark' && saved !== 'light') {
+          setThemeState(e.matches ? 'dark' : 'light');
+        }
+      } catch {
+        setThemeState(e.matches ? 'dark' : 'light');
+      }
+    };
+    mq.addEventListener('change', onSystemChange);
+    return () => mq.removeEventListener('change', onSystemChange);
+  }, []);
 
   // Synchronize across tabs or windows if storage changes
   useEffect(() => {

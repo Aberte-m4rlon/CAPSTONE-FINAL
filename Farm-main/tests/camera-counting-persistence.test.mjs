@@ -8,8 +8,14 @@ const supabaseStub = 'data:text/javascript,' + encodeURIComponent(
   'export function getSupabaseServer(){return null;}'
   + 'export function getSupabaseServiceRole(){return globalThis.__cameraCountingClient ?? null;}',
 );
+const emailStub = 'data:text/javascript,' + encodeURIComponent(
+  'export async function recordAndSendAutomatedNotification(){return {sent:false};}'
+  + 'export async function reportSystemServiceState(){return {ok:true};}',
+);
 const compiled = ts.transpileModule(
-  source.replace("from './supabaseServer'", `from '${supabaseStub}'`),
+  source
+    .replace("from './supabaseServer'", `from '${supabaseStub}'`)
+    .replace("from './emailNotifications'", `from '${emailStub}'`),
   { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
 ).outputText;
 const {
@@ -479,4 +485,76 @@ test('uses the active farm owner for local gateway requests unless production ow
   assert.equal(cameraGatewayOwnerId(), 'configured-production-owner');
   if (previousOwner === undefined) delete process.env.CAMERA_OWNER_USER_ID;
   else process.env.CAMERA_OWNER_USER_ID = previousOwner;
+});
+
+test('archives and restores counting sessions via activity_logs fallback when archived_at column is absent', async () => {
+  const ownerId = '11111111-1111-4111-8111-111111111111';
+  const sessionId = event.session_id;
+  const activityRows = [];
+
+  const mockBuilder = (table) => {
+    const state = { filters: {}, isUpdate: false, isInsert: false, payload: null, selectCols: '' };
+    const builder = {
+      select(cols) { state.selectCols = String(cols ?? ''); return builder; },
+      update(payload) { state.isUpdate = true; state.payload = payload; return builder; },
+      insert(payload) { state.isInsert = true; state.payload = payload; return builder; },
+      eq(col, val) { state.filters[col] = val; return builder; },
+      neq(col, val) { state.filters[`neq:${col}`] = val; return builder; },
+      in() { return builder; },
+      is() { return builder; },
+      not() { return builder; },
+      order() { return builder; },
+      limit() { return builder; },
+      maybeSingle() { return Promise.resolve(resolveQuery()); },
+      then(onFulfilled, onRejected) {
+        return Promise.resolve(resolveQuery()).then(onFulfilled, onRejected);
+      },
+    };
+
+    function resolveQuery() {
+      if (table === 'counting_sessions') {
+        if (state.isUpdate || state.selectCols.includes('archived_at')) {
+          return { data: null, error: { code: '42703', message: 'column counting_sessions.archived_at does not exist' } };
+        }
+        return { data: { id: sessionId, status: 'ENDED', occupancy_anomaly_count: 0 }, error: null };
+      }
+      if (table === 'activity_logs') {
+        if (state.isInsert) {
+          activityRows.unshift({
+            ...state.payload,
+            created_at: new Date().toISOString(),
+          });
+          return { data: state.payload, error: null };
+        }
+        return {
+          data: activityRows.filter((r) => !state.filters.entity_id || r.entity_id === state.filters.entity_id),
+          error: null,
+        };
+      }
+      return { data: [], error: null };
+    }
+
+    return builder;
+  };
+
+  reset({
+    rpc: async (name) => {
+      if (name === 'list_camera_counting_session_progress') {
+        return {
+          data: [{ id: sessionId, user_id: ownerId, status: 'ENDED', started_at: '2026-10-01T10:00:00Z' }],
+          error: null,
+        };
+      }
+      return { data: null, error: null };
+    },
+    from: mockBuilder,
+  });
+
+  await setCameraCountingSessionArchived(ownerId, sessionId, true);
+  let overview = await loadCameraCountingOverview(ownerId);
+  assert.equal(Boolean(overview.sessions[0].archived_at), true);
+
+  await setCameraCountingSessionArchived(ownerId, sessionId, false);
+  overview = await loadCameraCountingOverview(ownerId);
+  assert.equal(overview.sessions[0].archived_at, null);
 });
