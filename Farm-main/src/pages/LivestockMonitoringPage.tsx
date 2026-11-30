@@ -3432,6 +3432,34 @@ export function LivestockMonitoringPage() {
               </button>
               {farmGateSettingsError && <span className="gate-count-settings-status is-error" role="alert">{farmGateSettingsError}</span>}
             </div>
+            <div className="gate-farmer-camera-actions gate-counting-actions">
+              {activeFarmCountingSession ? (
+                <Button variant="outline" size="lg" fullWidth onClick={() => setShowFarmEndCountConfirm(true)} disabled={!canEditFarmGateSettings || farmCountingSaving} leftIcon={<Pause size={17} />}>
+                  Cancel Night Count
+                </Button>
+              ) : (
+                <>
+                  <label className="gate-counting-period-select">
+                    <span>Counting period</span>
+                    <select className="form-select" value={farmCountingPeriodHours} onChange={(event) => setFarmCountingPeriodHours(Number(event.target.value))} disabled={farmCountingSaving} style={{ width: 'auto', minWidth: 124, paddingRight: 32, backgroundColor: 'var(--input-bg)', color: 'var(--alpafarm-text)' }}>
+                      {[6, 8, 10, 12, 14, 16, 18].map((hours) => <option key={hours} value={hours}>{hours} hours</option>)}
+                    </select>
+                  </label>
+                  <Button size="lg" fullWidth onClick={() => { void handleStartFarmCount(); }} loading={farmCountingSaving} disabled={!canEditFarmGateSettings} leftIcon={<Play size={17} />}>
+                    Magsimula ng Bagong Bilangan
+                  </Button>
+                </>
+              )}
+              {cameraIsLive ? (
+                <Button variant="secondary" size="lg" fullWidth onClick={() => { void stopCameraTest(); }} leftIcon={<Pause size={17} />}>
+                  Close CCTV
+                </Button>
+              ) : cameraState === 'error' ? (
+                <Button variant="outline" size="lg" fullWidth onClick={() => { void startScanner('', 'farm'); }} disabled={!user} leftIcon={<RefreshCw size={17} />}>
+                  Retry camera connection
+                </Button>
+              ) : <small>Camera preview starts automatically when this page opens.</small>}
+            </div>
           </Card>
 
           <Card className="gate-cctv-summary-panel gate-counting-session-panel">
@@ -3507,39 +3535,10 @@ export function LivestockMonitoringPage() {
                   {activeGoats.length} Kambing · {activeSheep.length} Tupa mula sa database ng <em>Mga Hayop</em>
                 </small>
                 <small style={{ color: 'var(--gate-muted)', display: 'block', borderTop: '1px solid var(--gate-border, #e2e8f0)', paddingTop: 6, marginTop: 4 }}>
-                  Aktibo na ang real-time detection sa video stream sa kaliwa. Pindutin ang <strong>Magsimula ng Bagong Bilangan</strong> upang simulan ang overnight count.
+                  Aktibo na ang real-time detection sa video stream. Pindutin ang <strong>Magsimula ng Bagong Bilangan</strong> sa tab na Live Camera upang simulan ang overnight count.
                 </small>
               </div>
             )}
-
-            <div className="gate-farmer-camera-actions gate-counting-actions">
-              {activeFarmCountingSession ? (
-                <Button variant="outline" size="lg" fullWidth onClick={() => setShowFarmEndCountConfirm(true)} disabled={!canEditFarmGateSettings || farmCountingSaving} leftIcon={<Pause size={17} />}>
-                  Cancel Night Count
-                </Button>
-              ) : (
-                <>
-                  <label className="gate-counting-period-select">
-                    <span>Counting period</span>
-                    <select className="form-select" value={farmCountingPeriodHours} onChange={(event) => setFarmCountingPeriodHours(Number(event.target.value))} disabled={farmCountingSaving} style={{ width: 'auto', minWidth: 124, paddingRight: 32, backgroundColor: 'var(--input-bg)', color: 'var(--alpafarm-text)' }}>
-                      {[6, 8, 10, 12, 14, 16, 18].map((hours) => <option key={hours} value={hours}>{hours} hours</option>)}
-                    </select>
-                  </label>
-                  <Button size="lg" fullWidth onClick={() => { void handleStartFarmCount(); }} loading={farmCountingSaving} disabled={!canEditFarmGateSettings} leftIcon={<Play size={17} />}>
-                    Magsimula ng Bagong Bilangan
-                  </Button>
-                </>
-              )}
-              {cameraIsLive ? (
-                <Button variant="secondary" size="lg" fullWidth onClick={() => { void stopCameraTest(); }} leftIcon={<Pause size={17} />}>
-                  Close CCTV
-                </Button>
-              ) : cameraState === 'error' ? (
-                <Button variant="outline" size="lg" fullWidth onClick={() => { void startScanner('', 'farm'); }} disabled={!user} leftIcon={<RefreshCw size={17} />}>
-                  Retry camera connection
-                </Button>
-              ) : <small>Camera preview starts automatically when this page opens.</small>}
-            </div>
 
             <div className="gate-counting-history">
               <div className="gate-history-section-tabs" role="tablist" aria-label="Counting history sections">

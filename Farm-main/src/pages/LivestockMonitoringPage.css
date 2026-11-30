@@ -1243,9 +1243,9 @@ html[data-theme="dark"] .gate-farmer-live-pill { background: rgba(32, 184, 106, 
 .gate-cctv-recent-crossings ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .gate-cctv-recent-crossings li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 9px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface-soft); color: var(--gate-ink); font-size: 10px; }
 .gate-cctv-recent-crossings time { flex: 0 0 auto; color: var(--gate-muted); font-variant-numeric: tabular-nums; }
-.gate-cctv-summary-panel .gate-farmer-camera-actions { margin-top: 0; }
-.gate-cctv-summary-panel .gate-farmer-camera-actions .btn { width: 100%; }
-.gate-cctv-summary-panel .gate-farmer-camera-actions button:focus-visible { outline: 2px solid var(--gate-green); outline-offset: 2px; }
+.gate-cctv-camera-panel .gate-farmer-camera-actions { margin-top: 0; }
+.gate-cctv-camera-panel .gate-farmer-camera-actions .btn { width: 100%; }
+.gate-cctv-camera-panel .gate-farmer-camera-actions button:focus-visible { outline: 2px solid var(--gate-green); outline-offset: 2px; }
 
 .gate-counting-session-panel { grid-template-columns: minmax(0, 1fr); }
 .gate-count-session-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--gate-border); border-radius: 10px; background: var(--alpafarm-surface-soft); color: var(--gate-ink); font-size: 10px; font-weight: 850; }
@@ -1349,7 +1349,7 @@ html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #5E
   .gate-cctv-flow-heading { align-self: end; }
   .gate-cctv-flow-counts { grid-column: 1 / -1; }
   .gate-cctv-flow-footnote { grid-column: 1 / -1; }
-  .gate-cctv-summary-panel .gate-farmer-camera-actions { grid-column: 1 / -1; }
+  .gate-cctv-camera-panel .gate-farmer-camera-actions { grid-column: 1 / -1; }
 }
 @media (max-width: 600px) {
   .gate-cctv-count-page { gap: 12px; }
@@ -1368,7 +1368,7 @@ html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #5E
   .gate-cctv-summary-panel .gate-cctv-total-count,
   .gate-cctv-flow-counts,
   .gate-cctv-flow-footnote,
-  .gate-cctv-summary-panel .gate-farmer-camera-actions { grid-column: 1; }
+  .gate-cctv-camera-panel .gate-farmer-camera-actions { grid-column: 1; }
 }
 
 .gate-cctv-count-page { gap: 12px; }

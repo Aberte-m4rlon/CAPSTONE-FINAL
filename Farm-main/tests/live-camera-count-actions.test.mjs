@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+function readRepoFile(relPath) {
+  return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+}
+
+test('Start Count actions render inside the Live Camera panel, not the history panel', () => {
+  const source = readRepoFile('src/pages/LivestockMonitoringPage.tsx');
+  const cameraPanel = source.indexOf('<Card className="gate-farmer-camera-section gate-cctv-camera-panel">');
+  const summaryPanel = source.indexOf('<Card className="gate-cctv-summary-panel gate-counting-session-panel">');
+  const actions = source.indexOf('<div className="gate-farmer-camera-actions gate-counting-actions">', cameraPanel);
+  const startButton = source.indexOf('Magsimula ng Bagong Bilangan', cameraPanel);
+
+  assert.ok(cameraPanel > -1, 'the live camera panel must exist');
+  assert.ok(summaryPanel > cameraPanel, 'the count/history panel must follow the live camera panel');
+  assert.ok(actions > cameraPanel && actions < summaryPanel, 'count actions must be inside the live camera panel');
+  assert.ok(startButton > actions && startButton < summaryPanel, 'the Start Count button must be inside the live camera panel');
+  assert.ok(
+    source.indexOf('<div className="gate-farmer-camera-actions gate-counting-actions">', summaryPanel) === -1,
+    'the count/history panel must no longer own the Start Count actions',
+  );
+  assert.ok(
+    source.includes('sa tab na Live Camera upang simulan ang overnight count'),
+    'history empty state must redirect the farmer to the Live Camera tab',
+  );
+});
+
+test('Mobile tabs keep Live Camera and Bilangan & Kasaysayan distinct', () => {
+  const source = readRepoFile('src/pages/LivestockMonitoringPage.tsx');
+  const tabs = source.indexOf('className="breeding-main-tabs gate-mobile-tabs"');
+  const tabBlock = source.slice(tabs, source.indexOf('<section className="gate-cctv-workspace"', tabs));
+
+  assert.ok(
+    tabBlock.includes('Live Camera') && tabBlock.includes('Bilangan &amp; Kasaysayan'),
+    'mobile tabs must still expose both sections',
+  );
+  assert.ok(
+    tabBlock.includes("setGateMobileTab('camera')") && tabBlock.includes("setGateMobileTab('history')"),
+    'each mobile tab must switch the visible workspace panel',
+  );
+});
+
+test('Count action styling follows the live camera panel', () => {
+  const css = readRepoFile('src/pages/LivestockMonitoringPage.css');
+
+  assert.ok(
+    css.includes('.gate-cctv-camera-panel .gate-farmer-camera-actions .btn { width: 100%; }') &&
+    css.includes('.gate-cctv-camera-panel .gate-farmer-camera-actions button:focus-visible'),
+    'full-width buttons and focus rings must be scoped to the camera panel after the move',
+  );
+  assert.ok(
+    !css.includes('.gate-cctv-summary-panel .gate-farmer-camera-actions'),
+    'old history-panel action styles must be removed',
+  );
+});
