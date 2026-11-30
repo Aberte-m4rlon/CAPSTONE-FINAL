@@ -168,13 +168,13 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
       }}
       title={alt}
     >
-      <span className="alpas-logo-art">
+      <span className="alpas-logo-art alpas-logo-animated-art">
         <img
           src={LOGO_SRC}
           alt={alt}
           width={256}
           height={256}
-          className="alpas-official-logo-img alpas-logo-animated-img"
+          className="alpas-official-logo-img"
           loading="eager"
           decoding="async"
           fetchPriority="high"

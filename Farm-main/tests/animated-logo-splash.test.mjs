@@ -21,7 +21,9 @@ test('Official AlpasFarm artwork is restored everywhere', () => {
   );
   assert.ok(logo.includes('src="/icons/icon-192.png?v=3"'), 'mobile header must use the original official artwork');
   assert.equal((logo.match(/className="alpas-logo-animated-img"/g) || []).length, 2, 'emblem and mobile-header imgs must be animated');
-  assert.equal((logo.match(/alpas-logo-animated-img/g) || []).length, 3, 'all three logo slots must be animated');
+  assert.equal((logo.match(/alpas-logo-animated-img/g) || []).length, 2, 'only compact logo slots animate the image itself');
+  assert.ok(logo.includes('className="alpas-logo-art alpas-logo-animated-art"'), 'full logo lockup must animate as one piece');
+  assert.ok(!logo.includes('alpas-official-logo-img alpas-logo-animated-img'), 'full image must not float away from its tagline');
   assert.ok(!logo.includes('alpasfarm-logo-animated.svg'), 'hand-drawn replacement logo must be gone');
 
   const favicon = readRepoFile('public/favicon.svg');
@@ -32,8 +34,11 @@ test('Official AlpasFarm artwork is restored everywhere', () => {
 test('Animation is applied without altering the official logo artwork', () => {
   const css = readRepoFile('src/alpasfarm-theme.css');
 
-  assert.ok(css.includes('.alpas-logo-animated-img {'), 'official logo must have an animation class');
-  assert.ok(css.includes('alpasLogoFloat') && css.includes('alpasLogoGlow'), 'float and glow keyframes must exist');
+  assert.ok(css.includes('.alpas-logo-animated-art {') && css.includes('.alpas-logo-animated-img {'), 'logo lockup and compact slots must both animate');
+  assert.ok(css.includes('alpasLogoFloat') && css.includes('alpasLogoFloatCompact') && css.includes('alpasLogoGlow'), 'smooth continuous keyframes must exist');
+  assert.ok(css.includes('animation: alpasLogoFloat 4.8s linear infinite'), 'full logo float must be continuous');
+  assert.ok(css.includes('animation: alpasLogoFloatCompact 4.8s linear infinite'), 'compact logo float must be continuous');
+  assert.ok(css.includes('translate3d') && css.includes('scale3d'), 'motion must use compositor-friendly transforms');
   assert.ok(!css.includes('clip-path: none !important'), 'original tagline crop must stay intact');
   assert.ok(!css.includes('alpasLogoBreathe'), 'old replacement-logo animation must be gone');
 });
@@ -42,6 +47,7 @@ test('Opening splash uses the official logo with the app name and cleans itself 
   const splash = readRepoFile('src/components/common/AppSplash.tsx');
 
   assert.ok(splash.includes('/icons/icon-256.webp?v=4'), 'splash must use the official logo');
+  assert.ok(splash.includes('className="alpas-splash__emblem-float"'), 'splash logo must have its own continuous float layer');
   assert.ok(!splash.includes('alpasfarm-logo-animated.svg'), 'splash must not use the hand-drawn logo');
   assert.ok(splash.includes('ALPAS FARM') && splash.includes('SMART LIVESTOCK MANAGEMENT SYSTEM'), 'splash must show app name and system name');
   assert.ok(splash.includes("'(prefers-reduced-motion: reduce)'") && splash.includes("return 'hidden'"), 'reduced motion must skip the splash');
@@ -58,7 +64,11 @@ test('Splash is mounted at the app root and styled for light and dark themes', (
 
   assert.ok(css.includes('.alpas-splash {') && css.includes('z-index: 10000'), 'splash must be a top-level overlay');
   assert.ok(css.includes('[data-theme="dark"] .alpas-splash'), 'splash must follow dark mode');
-  assert.ok(css.includes('@keyframes alpasSplashLogoGlow'), 'splash logo must glow gently');
+  assert.ok(css.includes('@keyframes alpasSplashGlow'), 'splash logo must glow gently');
+  assert.ok(css.includes('@keyframes alpasTextEnter'), 'splash text must stagger smoothly');
+  assert.ok(css.includes('.alpas-splash__name {') && css.includes('0.26s both'), 'app name enters smoothly');
+  assert.ok(css.includes('.alpas-splash__tagline {') && css.includes('0.4s both'), 'tagline enters smoothly after the name');
+  assert.ok(css.includes('.alpas-logo-animated-art::after,'), 'reduced motion must cover the logo glow');
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), 'animations must respect reduced motion');
 
   const html = readRepoFile('index.html');
