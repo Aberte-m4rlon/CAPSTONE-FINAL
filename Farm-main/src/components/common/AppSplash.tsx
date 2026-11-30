@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 type SplashPhase = 'visible' | 'leaving' | 'hidden';
 
-const SPLASH_HOLD_MS = 1750;
-const SPLASH_EXIT_MS = 520;
+const SPLASH_HOLD_MS = 6200;
+const SPLASH_EXIT_MS = 900;
 const SPLASH_VIDEO_SRC = '/brand/alpasfarm-intro.mp4';
 
 /**

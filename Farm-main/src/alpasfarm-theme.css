@@ -6640,7 +6640,7 @@ html[data-theme="dark"] .settings-notice.error {
   text-align: center;
   color: #FFFFFF;
   background: radial-gradient(circle at 50% 38%, #118A51 0%, #075B35 46%, #04301D 100%);
-  animation: alpasSplashIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: alpasSplashIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: opacity;
 }
 
