@@ -23,7 +23,7 @@ export interface AlpasFarmLogoProps {
   tabIndex?: number;
 }
 
-const LOGO_SRC = '/alpasfarm-logo-animated.svg?v=1';
+const LOGO_SRC = '/icons/icon-256.webp?v=4';
 const DEFAULT_ALT = 'ALPASFARM – Smart Livestock Management System';
 
 export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
@@ -40,7 +40,7 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
   if (variant === 'emblem' || size === 'sidebar-collapsed') {
     return (
       <div
-        className={`alpas-logo-emblem-wrap ${className}`}
+        className={`alpas-logo-emblem-wrap alpas-logo-animated-wrap ${className}`}
         onClick={onClick}
         role={role || (onClick ? 'button' : undefined)}
         tabIndex={tabIndex ?? (onClick ? 0 : undefined)}
@@ -62,6 +62,7 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
         <img
           src={LOGO_SRC}
           alt={alt}
+          className="alpas-logo-animated-img"
           loading="eager"
           decoding="async"
           style={{
@@ -95,8 +96,9 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
         title={alt}
       >
         <img
-          src={LOGO_SRC}
+          src="/icons/icon-192.png?v=3"
           alt="ALPAS FARM"
+          className="alpas-logo-animated-img"
           loading="eager"
           decoding="async"
           style={{
@@ -172,7 +174,7 @@ export const AlpasFarmLogo: React.FC<AlpasFarmLogoProps> = ({
           alt={alt}
           width={256}
           height={256}
-          className="alpas-official-logo-img alpas-official-logo-img--animated"
+          className="alpas-official-logo-img alpas-logo-animated-img"
           loading="eager"
           decoding="async"
           fetchPriority="high"

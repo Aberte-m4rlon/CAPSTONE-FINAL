@@ -40,7 +40,7 @@ export function AppSplash() {
     >
       <div className="alpas-splash__aura" aria-hidden="true" />
       <div className="alpas-splash__emblem" aria-hidden="true">
-        <img src="/alpasfarm-logo-animated.svg?v=1" alt="" fetchPriority="high" />
+        <img src="/icons/icon-256.webp?v=4" alt="" fetchPriority="high" />
       </div>
       <div className="alpas-splash__brand">
         <span className="alpas-splash__name">ALPAS FARM</span>
