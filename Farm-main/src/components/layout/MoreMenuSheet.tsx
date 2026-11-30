@@ -10,7 +10,13 @@ export interface MoreMenuSheetProps {
   getBadge: (to: string) => number;
 }
 
-const PRIMARY_DESTINATIONS = new Set(['/dashboard', '/super-admin', '/animals', '/daily-alerts']);
+const PRIMARY_DESTINATIONS = new Set([
+  '/dashboard',
+  '/super-admin',
+  '/animals',
+  '/livestock-monitoring',
+  '/health-screening',
+]);
 
 const DESCRIPTIONS: Record<string, string> = {
   '/admin': 'Pangkalahatang buod at estadistika ng sistema',
@@ -19,6 +25,8 @@ const DESCRIPTIONS: Record<string, string> = {
   '/admin/system': 'Kalusugan ng server, seguridad, at antas ng tungkulin',
   '/admin/settings': 'Profile, password, at tema ng admin account',
   '/livestock-monitoring': 'Bilangin ang mga hayop na dumadaan sa gate',
+  '/health-screening': 'AI health scan para sa kambing o tupa',
+  '/daily-alerts': 'Mga alerto at paalala sa bukid',
   '/inventory': 'Gamot, bakuna, at iba pang gamit',
   '/breeding': 'Pagbubuntis at panganganak',
   '/vaccinations': 'Mga bakuna at petsa ng susunod na turok',

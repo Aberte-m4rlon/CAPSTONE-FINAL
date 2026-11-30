@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Home, Bell, BarChart2, LayoutGrid, Users, Database, ShieldCheck } from 'lucide-react';
+import { Home, ScanLine, Stethoscope, LayoutGrid, Users, Database, ShieldCheck } from 'lucide-react';
 import { GoatIcon } from './GoatIcon';
 import { MobileNavItem } from './MobileNavItem';
 import { MoreMenuSheet } from './MoreMenuSheet';
@@ -79,12 +79,13 @@ export function MobileBottomNav({ role, getBadge }: MobileBottomNavProps) {
     location.pathname === '/dashboard' ||
     location.pathname === '/';
   const isAnimalsActive = location.pathname.startsWith('/animals');
-  const isAlertsActive =
-    location.pathname.startsWith('/daily-alerts') ||
-    location.pathname.startsWith('/notifications') ||
-    location.pathname.startsWith('/alerts');
-  const isReportsActive = location.pathname.startsWith('/reports');
-  const isMoreRouteActive = !isDashboardActive && !isAnimalsActive && !isAlertsActive && !isReportsActive;
+  const isCameraActive =
+    location.pathname.startsWith('/livestock-monitoring') ||
+    location.pathname.startsWith('/camera-screening');
+  const isHealthScanActive =
+    location.pathname.startsWith('/health-screening') ||
+    location.pathname.startsWith('/camera-screening');
+  const isMoreRouteActive = !isDashboardActive && !isAnimalsActive && !isCameraActive && !isHealthScanActive;
 
   const alertBadgeCount =
     getBadge('/daily-alerts') || getBadge('/notifications') || getBadge('/alerts');
@@ -107,23 +108,25 @@ export function MobileBottomNav({ role, getBadge }: MobileBottomNavProps) {
         />
 
         <MobileNavItem
-          to="/daily-alerts"
-          label="Paalala"
-          icon={<Bell size={20} strokeWidth={2.2} />}
-          badge={alertBadgeCount}
-          isActive={isAlertsActive && !moreMenuOpen}
+          to="/livestock-monitoring"
+          label="Camera"
+          icon={<ScanLine size={20} strokeWidth={2.2} />}
+          isActive={isCameraActive && !moreMenuOpen}
+          ariaLabel="Camera Gate"
         />
 
         <MobileNavItem
-          to="/reports"
-          label="Ulat"
-          icon={<BarChart2 size={20} strokeWidth={2.2} />}
-          isActive={isReportsActive && !moreMenuOpen}
+          to="/health-screening"
+          label="AI Scan"
+          icon={<Stethoscope size={20} strokeWidth={2.2} />}
+          isActive={isHealthScanActive && !moreMenuOpen}
+          ariaLabel="AI Health Scanner"
         />
 
         <MobileNavItem
           label="Iba Pa"
           icon={<LayoutGrid size={20} strokeWidth={2.2} />}
+          badge={alertBadgeCount}
           isActive={moreMenuOpen || isMoreRouteActive}
           onClick={() => setMoreMenuOpen((prev) => !prev)}
           ariaLabel="Buksan ang iba pang mga pahina"

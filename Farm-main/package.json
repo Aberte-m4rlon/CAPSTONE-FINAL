@@ -25,7 +25,8 @@
     "test:ai-chat": "node --test tests/ai-conversation-isolation.test.mjs",
     "test:logout": "node --test tests/logout-confirmation.test.mjs",
     "test:notifications-ui": "node --test tests/notification-dropdown-mobile.test.mjs",
-    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat && npm run test:logout && npm run test:notifications-ui"
+    "test:mobile-nav": "node --test tests/mobile-nav-shortcuts.test.mjs",
+    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat && npm run test:logout && npm run test:notifications-ui && npm run test:mobile-nav"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
