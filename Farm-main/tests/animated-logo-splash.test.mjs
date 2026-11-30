@@ -38,6 +38,9 @@ test('Animation is applied without altering the official logo artwork', () => {
   assert.ok(css.includes('alpasLogoFloat') && css.includes('alpasLogoFloatCompact') && css.includes('alpasLogoGlow'), 'smooth continuous keyframes must exist');
   assert.ok(css.includes('animation: alpasLogoFloat 4.8s linear infinite'), 'full logo float must be continuous');
   assert.ok(css.includes('animation: alpasLogoFloatCompact 4.8s linear infinite'), 'compact logo float must be continuous');
+  assert.ok(css.includes('.alpas-logo-animated-art::before,') && css.includes('alpasIdleShine'), 'quiet idle shine must exist');
+  assert.ok(css.includes("mask: url('/icons/icon-256.webp?v=4') center / contain no-repeat"), 'shine must be masked to the official artwork');
+  assert.ok(css.includes('animation: alpasIdleShine 6s linear infinite'), 'shine must stay idle between sweeps');
   assert.ok(css.includes('translate3d') && css.includes('scale3d'), 'motion must use compositor-friendly transforms');
   assert.ok(!css.includes('clip-path: none !important'), 'original tagline crop must stay intact');
   assert.ok(!css.includes('alpasLogoBreathe'), 'old replacement-logo animation must be gone');
@@ -68,7 +71,9 @@ test('Splash is mounted at the app root and styled for light and dark themes', (
   assert.ok(css.includes('@keyframes alpasTextEnter'), 'splash text must stagger smoothly');
   assert.ok(css.includes('.alpas-splash__name {') && css.includes('0.26s both'), 'app name enters smoothly');
   assert.ok(css.includes('.alpas-splash__tagline {') && css.includes('0.4s both'), 'tagline enters smoothly after the name');
+  assert.ok(css.includes('.alpas-logo-animated-art::before,'), 'reduced motion must cover the logo shine');
   assert.ok(css.includes('.alpas-logo-animated-art::after,'), 'reduced motion must cover the logo glow');
+  assert.ok(css.includes('.alpas-splash__emblem-float::before,'), 'reduced motion must cover the splash shine');
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), 'animations must respect reduced motion');
 
   const html = readRepoFile('index.html');

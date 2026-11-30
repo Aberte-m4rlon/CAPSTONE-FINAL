@@ -6573,6 +6573,25 @@ html[data-theme="dark"] .settings-notice.error {
   background: radial-gradient(ellipse at center, rgba(140, 230, 172, 0.24) 0%, rgba(140, 230, 172, 0) 70%);
 }
 
+/* Quiet idle shine — inspired by svg-animation.com's wordmark pattern, adapted
+   to the official raster mark with a CSS alpha mask so the artwork is unchanged. */
+.alpas-logo-animated-art::before,
+.alpas-splash__emblem-float::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.78) 50%, transparent 68%);
+  clip-path: inset(0 0 12.5% 0);
+  -webkit-mask: url('/icons/icon-256.webp?v=4') center / contain no-repeat;
+  mask: url('/icons/icon-256.webp?v=4') center / contain no-repeat;
+  transform: translate3d(-130%, 0, 0);
+  opacity: 0;
+  animation: alpasIdleShine 6s linear infinite;
+  will-change: transform, opacity;
+}
+
 /* Approximated sine curves keep motion continuous — no stop at the midpoint. */
 @keyframes alpasLogoFloat {
   0%, 100% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
@@ -6789,14 +6808,23 @@ html[data-theme="dark"] .settings-notice.error {
   to { transform: scale3d(1, 1, 1); }
 }
 
+@keyframes alpasIdleShine {
+  0%, 78% { transform: translate3d(-130%, 0, 0); opacity: 0; }
+  82% { opacity: 1; }
+  90% { transform: translate3d(130%, 0, 0); opacity: 1; }
+  94%, 100% { transform: translate3d(130%, 0, 0); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .alpas-logo-animated-art,
+  .alpas-logo-animated-art::before,
   .alpas-logo-animated-art::after,
   .alpas-logo-animated-img,
   .alpas-splash,
   .alpas-splash__aura,
   .alpas-splash__emblem,
   .alpas-splash__emblem-float,
+  .alpas-splash__emblem-float::before,
   .alpas-splash__emblem-float::after,
   .alpas-splash__emblem img,
   .alpas-splash__name,
