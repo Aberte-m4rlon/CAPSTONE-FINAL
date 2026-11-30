@@ -4,6 +4,7 @@ type SplashPhase = 'visible' | 'leaving' | 'hidden';
 
 const SPLASH_HOLD_MS = 1750;
 const SPLASH_EXIT_MS = 520;
+const SPLASH_VIDEO_SRC = '/brand/alpasfarm-intro.mp4';
 
 /**
  * Branded opening animation shown once on a full app load.
@@ -16,6 +17,7 @@ export function AppSplash() {
     }
     return 'visible';
   });
+  const [videoFailed, setVideoFailed] = useState(false);
 
   useEffect(() => {
     if (phase !== 'visible') return;
@@ -39,9 +41,22 @@ export function AppSplash() {
       aria-label="ALPASFARM is opening"
     >
       <div className="alpas-splash__aura" aria-hidden="true" />
-      <div className="alpas-splash__emblem" aria-hidden="true">
+      <div className="alpas-splash__emblem alpas-splash__emblem--video" aria-hidden="true">
         <span className="alpas-splash__emblem-float">
-          <img src="/icons/icon-256.webp?v=4" alt="" fetchPriority="high" />
+          <img className="alpas-splash__still" src="/icons/icon-256.webp?v=4" alt="" fetchPriority="high" />
+          {!videoFailed && (
+            <video
+              className="alpas-splash__video"
+              src={SPLASH_VIDEO_SRC}
+              poster="/icons/icon-256.webp?v=4"
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              onError={() => setVideoFailed(true)}
+            />
+          )}
         </span>
       </div>
       <div className="alpas-splash__brand">

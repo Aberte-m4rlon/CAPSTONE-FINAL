@@ -6698,6 +6698,29 @@ html[data-theme="dark"] .settings-notice.error {
   filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.34));
 }
 
+.alpas-splash__emblem--video {
+  width: clamp(220px, 64vw, 420px);
+  aspect-ratio: 16 / 9;
+}
+
+.alpas-splash__still,
+.alpas-splash__video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.alpas-splash__video {
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.34));
+}
+
+.alpas-splash__emblem--video .alpas-splash__emblem-float::before {
+  display: none;
+}
+
 .alpas-splash__brand {
   position: relative;
   display: flex;
@@ -6827,6 +6850,7 @@ html[data-theme="dark"] .settings-notice.error {
   .alpas-splash__emblem-float::before,
   .alpas-splash__emblem-float::after,
   .alpas-splash__emblem img,
+  .alpas-splash__video,
   .alpas-splash__name,
   .alpas-splash__tagline,
   .alpas-splash__brand,

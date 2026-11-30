@@ -50,8 +50,18 @@ test('Opening splash uses the official logo with the app name and cleans itself 
   const splash = readRepoFile('src/components/common/AppSplash.tsx');
 
   assert.ok(splash.includes('/icons/icon-256.webp?v=4'), 'splash must use the official logo');
+  assert.ok(splash.includes("const SPLASH_VIDEO_SRC = '/brand/alpasfarm-intro.mp4';"), 'user-supplied intro animation must be used');
+  assert.ok(splash.includes('className="alpas-splash__emblem alpas-splash__emblem--video"'), 'splash emblem must host the animation');
+  assert.ok(splash.includes('poster="/icons/icon-256.webp?v=4"'), 'official logo must remain the animation poster');
+  assert.ok(
+    splash.includes('autoPlay') && splash.includes('muted') && splash.includes('playsInline') && splash.includes('loop'),
+    'intro animation must autoplay inline without sound',
+  );
+  assert.ok(splash.includes('onError={() => setVideoFailed(true)}'), 'video failure must fall back to the official logo');
   assert.ok(splash.includes('className="alpas-splash__emblem-float"'), 'splash logo must have its own continuous float layer');
   assert.ok(!splash.includes('alpasfarm-logo-animated.svg'), 'splash must not use the hand-drawn logo');
+  const introVideo = path.join(ROOT, 'public/brand/alpasfarm-intro.mp4');
+  assert.ok(fs.existsSync(introVideo) && fs.statSync(introVideo).size > 100000, 'intro animation asset must be committed');
   assert.ok(splash.includes('ALPAS FARM') && splash.includes('SMART LIVESTOCK MANAGEMENT SYSTEM'), 'splash must show app name and system name');
   assert.ok(splash.includes("'(prefers-reduced-motion: reduce)'") && splash.includes("return 'hidden'"), 'reduced motion must skip the splash');
   assert.ok(splash.includes('window.setTimeout') && splash.includes('window.clearTimeout'), 'splash must auto-dismiss and clear timers');
@@ -71,9 +81,12 @@ test('Splash is mounted at the app root and styled for light and dark themes', (
   assert.ok(css.includes('@keyframes alpasTextEnter'), 'splash text must stagger smoothly');
   assert.ok(css.includes('.alpas-splash__name {') && css.includes('0.26s both'), 'app name enters smoothly');
   assert.ok(css.includes('.alpas-splash__tagline {') && css.includes('0.4s both'), 'tagline enters smoothly after the name');
+  assert.ok(css.includes('.alpas-splash__emblem--video {') && css.includes('.alpas-splash__video {'), 'splash must be sized for the video intro');
+  assert.ok(css.includes('.alpas-splash__emblem--video .alpas-splash__emblem-float::before {'), 'logo-shaped shine must not sit over the video');
   assert.ok(css.includes('.alpas-logo-animated-art::before,'), 'reduced motion must cover the logo shine');
   assert.ok(css.includes('.alpas-logo-animated-art::after,'), 'reduced motion must cover the logo glow');
   assert.ok(css.includes('.alpas-splash__emblem-float::before,'), 'reduced motion must cover the splash shine');
+  assert.ok(css.includes('.alpas-splash__video,'), 'reduced motion must cover the video intro');
   assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), 'animations must respect reduced motion');
 
   const html = readRepoFile('index.html');

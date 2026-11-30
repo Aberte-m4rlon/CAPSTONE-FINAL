@@ -82,3 +82,6 @@ ml-server/.test-tmp/
 *.py[cod]
 
 .vercel
+
+# User-supplied brand intro animation
+!public/brand/alpasfarm-intro.mp4
