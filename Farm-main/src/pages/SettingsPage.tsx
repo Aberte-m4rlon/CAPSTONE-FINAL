@@ -1,17 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
 import { isAdminRole, getRoleLabel, useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/Toast';
 import { recordAuthenticationActivity } from '../lib/authActivity';
-import { KeyRound, Eye, EyeOff, User, Building2, ShieldCheck, Camera, MapPin, Phone, Mail, Save } from 'lucide-react';
+import { KeyRound, Eye, EyeOff, User, Building2, ShieldCheck, Camera, MapPin, Phone, Mail, Save, Trash2 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
 import { NotificationPreferencesCard } from '../components/domain/notifications/NotificationPreferencesCard';
 import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 import { getFarmCameraGateSettings, saveFarmCameraGateSettings } from '../lib/gateDetection';
+import { removeFarmerAvatar, uploadFarmerAvatar } from '../lib/userAvatar';
 
 type SettingsTab = 'account' | 'farm' | 'notifications' | 'cctv' | 'advanced';
 
@@ -43,6 +44,37 @@ export function SettingsPage() {
   const [showPw, setShowPw] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
   const [pwError, setPwError] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  // ── Farmer Profile Picture ───────────────────────────────────────────────────
+  const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || uploadingAvatar) return;
+
+    setUploadingAvatar(true);
+    try {
+      await uploadFarmerAvatar(file);
+      toast('Na-update ang profile picture.', 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Hindi nai-upload ang profile picture.', 'danger');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleAvatarRemove = async () => {
+    if (uploadingAvatar) return;
+    setUploadingAvatar(true);
+    try {
+      await removeFarmerAvatar();
+      toast('Tinanggal ang profile picture.', 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Hindi matanggal ang profile picture.', 'danger');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   // ── Change Password ──────────────────────────────────────────────────────────
   const handleChangePassword = async () => {
@@ -266,6 +298,9 @@ export function SettingsPage() {
     .slice(0, 2)
     .map((part: string) => part[0]?.toUpperCase() || '')
     .join('') || 'AF';
+  const avatarUrl = typeof user?.user_metadata?.avatar_url === 'string'
+    ? user.user_metadata.avatar_url as string
+    : '';
 
   return (
     <div className="settings-page-wrap" style={{ maxWidth: 960, margin: '0 auto', width: '100%' }}>
@@ -279,9 +314,24 @@ export function SettingsPage() {
       {/* ── Farmer Profile Summary Hero Card ── */}
       <Card variant="glass" padding="md" className="settings-card settings-hero-card" style={{ marginBottom: 14 }}>
         <div className="farmer-profile-hero">
-          <div className="farmer-profile-avatar" aria-hidden="true">
-            {initials}
-          </div>
+          <label
+            className={`farmer-profile-avatar farmer-profile-avatar-editable${uploadingAvatar ? ' is-uploading' : ''}`}
+            title={uploadingAvatar ? 'Nina-upload ang profile picture…' : 'Pindutin para palitan ang profile picture'}
+          >
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={`Profile picture ni ${displayName}`} />
+            ) : (
+              <span aria-hidden="true">{initials}</span>
+            )}
+            <span className="farmer-profile-avatar-camera" aria-hidden="true"><Camera size={14} /></span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleAvatarUpload}
+              disabled={uploadingAvatar}
+              aria-label="Mag-upload ng profile picture"
+            />
+          </label>
           <div className="farmer-profile-meta">
             <div className="farmer-profile-name-row">
               <h2 className="farmer-profile-name">{displayName}</h2>
@@ -294,6 +344,19 @@ export function SettingsPage() {
               {user?.email && <span><Mail size={13} /> {user.email}</span>}
               {contactNumber && <span><Phone size={13} /> {contactNumber}</span>}
               {farmLocation && <span><MapPin size={13} /> {farmLocation}</span>}
+            </div>
+            <div className="farmer-profile-avatar-actions">
+              <small>{uploadingAvatar ? 'Nina-upload ang larawan…' : 'Pindutin ang larawan para palitan.'}</small>
+              {avatarUrl && (
+                <button
+                  type="button"
+                  className="farmer-profile-remove-photo"
+                  onClick={handleAvatarRemove}
+                  disabled={uploadingAvatar}
+                >
+                  <Trash2 size={13} /> Tanggalin
+                </button>
+              )}
             </div>
           </div>
           <div className="farmer-profile-stats">
