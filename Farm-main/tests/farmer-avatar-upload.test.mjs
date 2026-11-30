@@ -50,6 +50,19 @@ test('Avatar API is authenticated and isolated by verified user id', () => {
   );
 });
 
+test('Hostinger API server exposes the avatar route with a bounded body', () => {
+  const server = readRepoFile('deploy/hostinger/api-server.mjs');
+
+  assert.ok(
+    server.includes("['/api/user/avatar', 'user/avatar.mjs']"),
+    'the Hostinger API server must map /api/user/avatar to the built handler',
+  );
+  assert.ok(
+    server.includes("requestUrl.pathname === '/api/user/avatar' ? 3 * 1024 * 1024"),
+    'avatar JSON bodies need a dedicated cap close to the compressed image limit',
+  );
+});
+
 test('Avatar storage helper uses a dedicated public bucket with a hard size limit', () => {
   const helper = readRepoFile('api/_lib/userAvatar.ts');
 
