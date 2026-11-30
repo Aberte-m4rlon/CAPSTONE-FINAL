@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth, defaultRouteForRole, isAdminRole, type UserRole } from './lib/auth';
 import { ToastProvider, ErrorBoundary } from './components/ui';
+import { AppSplash } from './components/common/AppSplash';
 import { AuthPage } from './pages/AuthPage';
 
 const AppShell = lazy(() => import('./components/AppShell').then((m) => ({ default: m.AppShell })));
@@ -206,26 +207,29 @@ import { OfflineIndicator, UpdatePrompt } from './components/pwa';
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <PwaProvider>
-        <ThemeProvider>
-          <AuthProvider>
-            <ToastProvider>
-              <NotificationProvider>
-                <FarmDataProvider>
-                  <BrowserRouter>
-                    <OfflineIndicator />
-                    <UpdatePrompt />
-                    <Suspense fallback={<div className="loading-center"><div className="spinner" /></div>}>
-                      <AppRoutes />
-                    </Suspense>
-                  </BrowserRouter>
-                </FarmDataProvider>
-              </NotificationProvider>
-            </ToastProvider>
-          </AuthProvider>
-        </ThemeProvider>
-      </PwaProvider>
-    </ErrorBoundary>
+    <>
+      <AppSplash />
+      <ErrorBoundary>
+        <PwaProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <ToastProvider>
+                <NotificationProvider>
+                  <FarmDataProvider>
+                    <BrowserRouter>
+                      <OfflineIndicator />
+                      <UpdatePrompt />
+                      <Suspense fallback={<div className="loading-center"><div className="spinner" /></div>}>
+                        <AppRoutes />
+                      </Suspense>
+                    </BrowserRouter>
+                  </FarmDataProvider>
+                </NotificationProvider>
+              </ToastProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </PwaProvider>
+      </ErrorBoundary>
+    </>
   );
 }

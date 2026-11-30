@@ -6536,3 +6536,160 @@ html[data-theme="dark"] .settings-notice.error {
     -webkit-overflow-scrolling: touch !important;
   }
 }
+
+/* ==================================================
+   ANIMATED BRAND LOGO + OPENING SPLASH
+   ================================================== */
+.alpas-official-logo-img--animated {
+  clip-path: none !important;
+  animation: alpasLogoBreathe 3.6s ease-in-out infinite;
+  filter: drop-shadow(0 6px 14px rgba(5, 70, 40, 0.18));
+}
+
+@keyframes alpasLogoBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+
+.alpas-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 32px;
+  overflow: hidden;
+  text-align: center;
+  color: #FFFFFF;
+  background: radial-gradient(circle at 50% 38%, #118A51 0%, #075B35 46%, #04301D 100%);
+  animation: alpasSplashIn 0.32s ease-out both;
+}
+
+.alpas-splash--leaving {
+  pointer-events: none;
+  animation: alpasSplashOut 0.52s ease-in both;
+}
+
+.alpas-splash__aura {
+  position: absolute;
+  width: min(82vw, 460px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(168, 240, 196, 0.26) 0%, rgba(168, 240, 196, 0) 68%);
+  animation: alpasAuraPulse 2.6s ease-in-out infinite;
+}
+
+.alpas-splash__emblem {
+  position: relative;
+  width: clamp(112px, 30vw, 176px);
+  aspect-ratio: 1;
+  animation:
+    alpasEmblemEnter 0.72s cubic-bezier(0.16, 1, 0.3, 1) both,
+    alpasEmblemFloat 2.8s ease-in-out 0.72s infinite;
+}
+
+.alpas-splash__emblem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.34));
+}
+
+.alpas-splash__brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: alpasBrandEnter 0.6s ease-out 0.34s both;
+}
+
+.alpas-splash__name {
+  font-size: clamp(30px, 8vw, 52px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+}
+
+.alpas-splash__tagline {
+  color: #C9F2D8;
+  font-size: clamp(9px, 2.4vw, 12px);
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  line-height: 1.4;
+}
+
+.alpas-splash__track {
+  position: relative;
+  width: min(220px, 60vw);
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  animation: alpasBrandEnter 0.5s ease-out 0.5s both;
+}
+
+.alpas-splash__track span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #8CE6AC, #F2FFF6);
+  animation: alpasSplashProgress 1.75s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+[data-theme="dark"] .alpas-splash {
+  background: radial-gradient(circle at 50% 38%, #0B5538 0%, #073225 48%, #021B12 100%);
+}
+
+@keyframes alpasSplashIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes alpasSplashOut {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.04); }
+}
+
+@keyframes alpasAuraPulse {
+  0%, 100% { transform: scale(0.9); opacity: 0.7; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+
+@keyframes alpasEmblemEnter {
+  from { opacity: 0; transform: translateY(20px) scale(0.82); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes alpasEmblemFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes alpasBrandEnter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes alpasSplashProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alpas-official-logo-img--animated,
+  .alpas-splash,
+  .alpas-splash__aura,
+  .alpas-splash__emblem,
+  .alpas-splash__brand,
+  .alpas-splash__track,
+  .alpas-splash__track span {
+    animation: none !important;
+  }
+}
