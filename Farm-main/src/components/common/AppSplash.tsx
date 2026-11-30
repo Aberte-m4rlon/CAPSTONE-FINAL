@@ -10,23 +10,24 @@ const SPLASH_EXIT_MS = 520;
  * Route changes do not replay it because App stays mounted.
  */
 export function AppSplash() {
-  const [phase, setPhase] = useState<SplashPhase>('visible');
+  const [phase, setPhase] = useState<SplashPhase>(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return 'hidden';
+    }
+    return 'visible';
+  });
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setPhase('hidden');
-      return;
-    }
-
+    if (phase !== 'visible') return;
     const holdTimer = window.setTimeout(() => setPhase('leaving'), SPLASH_HOLD_MS);
-    const finishTimer = window.setTimeout(() => setPhase('hidden'), SPLASH_HOLD_MS + SPLASH_EXIT_MS);
-    return () => {
-      window.clearTimeout(holdTimer);
-      window.clearTimeout(finishTimer);
-    };
-  }, []);
+    return () => window.clearTimeout(holdTimer);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== 'leaving') return;
+    const finishTimer = window.setTimeout(() => setPhase('hidden'), SPLASH_EXIT_MS);
+    return () => window.clearTimeout(finishTimer);
+  }, [phase]);
 
   if (phase === 'hidden') return null;
 
