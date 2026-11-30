@@ -6430,3 +6430,43 @@ html[data-theme="dark"] .settings-notice.error {
     content: none !important;
   }
 }
+
+/* ── Mobile notification dropdown ───────────────────────────────────────────
+   On phones the bell sits near the right edge. Anchoring a 340px panel to it
+   pushes the panel off the left side of the viewport, so use a fixed sheet
+   below the sticky header instead. */
+@media (max-width: 767px) {
+  .notif-dropdown {
+    position: fixed !important;
+    top: calc(68px + env(safe-area-inset-top, 0px)) !important;
+    left: max(8px, env(safe-area-inset-left, 8px)) !important;
+    right: max(8px, env(safe-area-inset-right, 8px)) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 84px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    z-index: 1000 !important;
+  }
+
+  .notif-dropdown .pd-header {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .notif-dropdown .pd-header > div:last-child {
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+  }
+
+  .notif-dropdown .notif-dropdown-list {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+}

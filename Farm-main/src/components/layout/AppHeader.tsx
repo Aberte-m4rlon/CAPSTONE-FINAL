@@ -422,7 +422,7 @@ export function AppHeader({
                   )}
                 </div>
               </div>
-              <div style={{ maxHeight: 360, overflowY: 'auto', padding: '4px 6px' }}>
+              <div className="notif-dropdown-list" style={{ maxHeight: 360, overflowY: 'auto', padding: '4px 6px' }}>
                 {notifications.length === 0 && (
                   <div className="search-empty" style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--alpafarm-text-secondary)', fontSize: 13 }}>
                     Wala pang paalala.
