@@ -6,10 +6,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useFarmData } from '../lib/useFarmData';
 import { useGateMonitoringSummary } from '../lib/useGateMonitoringSummary';
 import {
-  type MyAIConversation, type MyAIMessage, type AIStatus,
-  checkAIStatus, buildFarmContext, streamChat,
-  loadConversations, saveConversations, newConversation,
+  type MyAIMessage, type AIStatus,
+  checkAIStatus, buildFarmContext, streamChat, newConversation,
 } from '../lib/myai';
+import { useUserConversations } from '../lib/useUserConversations';
 import { AIFloatingButton } from './ai/AIFloatingButton';
 import { AIChat } from './ai/AIChat';
 
@@ -28,12 +28,8 @@ export function FloatingAICloud() {
   const [aiStatus, setAiStatus] = useState<AIStatus>('checking');
   const [retryCount, setRetryCount] = useState(0);
 
-  // Conversations
-  const [conversations, setConversations] = useState<MyAIConversation[]>(() => loadConversations());
-  const [activeId, setActiveId] = useState<string | null>(() => {
-    const c = loadConversations();
-    return c.length > 0 ? c[0].id : null;
-  });
+  // Conversations are scoped to the signed-in user by useUserConversations.
+  const { conversations, setConversations, activeId, setActiveId, removeConversation } = useUserConversations();
   const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamText] = useState('');
 
@@ -75,11 +71,6 @@ export function FloatingAICloud() {
     };
   }, []);
 
-  // Persist Conversations
-  useEffect(() => {
-    saveConversations(conversations);
-  }, [conversations]);
-
   // Conversation Management
   const handleNewConv = () => {
     const c = newConversation();
@@ -88,11 +79,7 @@ export function FloatingAICloud() {
   };
 
   const handleDelConv = (id: string) => {
-    setConversations((p) => p.filter((c) => c.id !== id));
-    if (activeId === id) {
-      const r = conversations.filter((c) => c.id !== id);
-      setActiveId(r.length > 0 ? r[0].id : null);
-    }
+    removeConversation(id);
   };
 
   const handleSelectConv = (id: string) => {

@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const routeFiles = new Map([
   ['/api/ai/chat', 'ai/chat.mjs'],
+  ['/api/ai/conversations', 'ai/conversations.mjs'],
   ['/api/auth/sms', 'auth/sms.mjs'],
   ['/api/activity/auth', 'activity/auth.mjs'],
   ['/api/admin/users', 'admin/users.mjs'],
@@ -130,7 +131,8 @@ const server = createServer(async (req, res) => {
     if (!isRawLivestockImage && !isRawCameraFrame) {
       const maxBodyBytes = isGatewayDetection || requestUrl.pathname.startsWith('/api/notifications/') ? 64 * 1024
           : requestUrl.pathname === '/api/ai/chat' ? 4 * 1024 * 1024
-            : MAX_JSON_BODY_BYTES;
+            : requestUrl.pathname === '/api/ai/conversations' ? 5 * 1024 * 1024
+              : MAX_JSON_BODY_BYTES;
       req.body = await parseJsonBody(req, maxBodyBytes);
     }
     const moduleUrl = pathToFileURL(join(root, 'hostinger-api', routeFile)).href;

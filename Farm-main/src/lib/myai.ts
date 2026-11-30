@@ -730,23 +730,157 @@ async function* _streamOllama(
   }
 }
 
-// ── Conversation storage (localStorage) ──────────────────────────────────────
-const STORAGE_KEY = 'myai_conversations';
+// ── Conversation storage (per-user local cache + private Supabase storage) ──
+const STORAGE_KEY_PREFIX = 'myai_conversations';
+const LEGACY_STORAGE_KEY = 'myai_conversations';
+const CONVERSATIONS_ENDPOINT = '/api/ai/conversations';
+const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
+const MAX_LOCAL_CONVERSATIONS = 50;
 
-export function loadConversations(): MyAIConversation[] {
+function conversationStorageKey(userId: string | null): string | null {
+  return userId && SAFE_ID.test(userId) ? `${STORAGE_KEY_PREFIX}:${userId}` : null;
+}
+
+function normalizeTimestamp(value: unknown): number {
+  const parsed = typeof value === 'number' ? value : Date.parse(String(value ?? ''));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : Date.now();
+}
+
+function normalizeConversation(value: unknown): MyAIConversation | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  if (typeof input.id !== 'string' || !SAFE_ID.test(input.id)) return null;
+
+  const rawMessages = Array.isArray(input.messages) ? input.messages.slice(-120) : [];
+  const messages: MyAIMessage[] = [];
+  for (const item of rawMessages) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const message = item as Record<string, unknown>;
+    const role = message.role === 'user' || message.role === 'assistant' || message.role === 'system'
+      ? message.role
+      : null;
+    if (!role) continue;
+    const content = typeof message.content === 'string' ? message.content : '';
+    const image = typeof message.image === 'string' && /^data:image\//i.test(message.image)
+      ? message.image
+      : undefined;
+    if (!content.trim() && !image) continue;
+    messages.push({
+      id: typeof message.id === 'string' && SAFE_ID.test(message.id)
+        ? message.id
+        : `msg-${messages.length}-${normalizeTimestamp(message.timestamp)}`,
+      role,
+      content,
+      image,
+      timestamp: normalizeTimestamp(message.timestamp),
+    });
+  }
+
+  const updatedAt = normalizeTimestamp(input.updatedAt);
+  return {
+    id: input.id,
+    title: typeof input.title === 'string' && input.title.trim()
+      ? input.title.trim().slice(0, 200)
+      : 'Pag-uusap',
+    messages,
+    createdAt: normalizeTimestamp(input.createdAt) || updatedAt,
+    updatedAt,
+  };
+}
+
+export function loadConversations(userId: string | null = null): MyAIConversation[] {
+  const key = conversationStorageKey(userId);
+  if (!key) return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
-    return JSON.parse(raw) as MyAIConversation[];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(normalizeConversation)
+      .filter((conv): conv is MyAIConversation => !!conv)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, MAX_LOCAL_CONVERSATIONS);
   } catch {
     return [];
   }
 }
 
-export function saveConversations(convs: MyAIConversation[]): void {
+export function saveConversations(convs: MyAIConversation[], userId: string | null = null): void {
+  const key = conversationStorageKey(userId);
+  if (!key) return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(convs.slice(0, 50)));
+    localStorage.setItem(
+      key,
+      JSON.stringify(convs.slice(0, MAX_LOCAL_CONVERSATIONS)),
+    );
   } catch { /* storage full */ }
+}
+
+/** The old global key mixed every account in one browser. Never restore it. */
+export function clearLegacyConversations(): void {
+  try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* ignore */ }
+}
+
+async function conversationAuthHeaders(): Promise<Record<string, string>> {
+  const accessToken = await getSupabaseAccessToken();
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${accessToken}`,
+  };
+}
+
+export async function loadRemoteConversations(): Promise<MyAIConversation[]> {
+  const resp = await fetch(CONVERSATIONS_ENDPOINT, {
+    method: 'GET',
+    headers: await conversationAuthHeaders(),
+  });
+  if (!resp.ok) throw new Error(`Conversation sync failed (${resp.status}).`);
+  const data = (await resp.json()) as { conversations?: unknown[] };
+  if (!Array.isArray(data.conversations)) throw new Error('Invalid conversation response.');
+  return data.conversations
+    .map(normalizeConversation)
+    .filter((conv): conv is MyAIConversation => !!conv)
+    .slice(0, MAX_LOCAL_CONVERSATIONS);
+}
+
+export async function saveRemoteConversation(conversation: MyAIConversation): Promise<void> {
+  const payload = normalizeConversation(conversation);
+  if (!payload) throw new Error('Invalid conversation.');
+  const resp = await fetch(CONVERSATIONS_ENDPOINT, {
+    method: 'PUT',
+    headers: await conversationAuthHeaders(),
+    body: JSON.stringify({ conversation: payload }),
+  });
+  if (!resp.ok) throw new Error(`Conversation save failed (${resp.status}).`);
+}
+
+export async function deleteRemoteConversation(id: string): Promise<void> {
+  if (!SAFE_ID.test(id)) return;
+  const resp = await fetch(`${CONVERSATIONS_ENDPOINT}?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: await conversationAuthHeaders(),
+  });
+  if (!resp.ok) throw new Error(`Conversation delete failed (${resp.status}).`);
+}
+
+/** Local cache is fastest; the server copy wins when it is newer. */
+export function mergeConversations(
+  local: MyAIConversation[],
+  remote: MyAIConversation[],
+): MyAIConversation[] {
+  const byId = new Map<string, MyAIConversation>();
+  for (const conv of [...local, ...remote]) {
+    const normalized = normalizeConversation(conv);
+    if (!normalized) continue;
+    const previous = byId.get(normalized.id);
+    if (!previous || normalized.updatedAt >= previous.updatedAt) {
+      byId.set(normalized.id, normalized);
+    }
+  }
+  return [...byId.values()]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_LOCAL_CONVERSATIONS);
 }
 
 export function newConversation(firstMessage?: string): MyAIConversation {

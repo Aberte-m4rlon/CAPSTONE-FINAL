@@ -19,7 +19,6 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
-  Moon,
   Package,
   PawPrint,
   RefreshCw,
@@ -28,7 +27,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Stethoscope,
-  Sun,
   Syringe,
   User,
   UserCog,
@@ -229,7 +227,7 @@ const CHART_METRIC_OPTIONS: Array<{ key: ChartMetricKey; label: string; color: s
 
 export function AdminPage() {
   const { user, profile, role, signOut } = useAuth();
-  const { darkMode, theme, setTheme } = useTheme();
+  const { darkMode } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -577,7 +575,7 @@ export function AdminPage() {
       <div className="admin-header-bar">
         <div style={{ minWidth: 0, flex: '1 1 260px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: 22, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 9, margin: 0, color: 'var(--alpafarm-text)' }}>
+            <h1 style={{ fontSize: 'clamp(18px, 4vw, 22px)', fontWeight: 900, display: 'flex', alignItems: 'center', gap: 9, margin: 0, color: 'var(--alpafarm-text)' }}>
               <ShieldCheck size={22} color="var(--alpafarm-primary)" />
               AlpasFarm Admin Console
             </h1>
@@ -595,7 +593,7 @@ export function AdminPage() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="admin-header-actions">
           <Button variant="secondary" size="sm" onClick={exportSystemCsv} disabled={loading} leftIcon={<Download size={14} />}>
             I-export ang Data Summary
           </Button>
@@ -642,7 +640,7 @@ export function AdminPage() {
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 11px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 11.5, fontWeight: 700, marginBottom: 10 }}>
                 <Activity size={13} /> Live Database Monitoring
               </div>
-              <h2 style={{ fontSize: 24, fontWeight: 900, margin: '0 0 6px', lineHeight: 1.2, color: '#FFFFFF' }}>
+              <h2 style={{ fontSize: 'clamp(19px, 5vw, 24px)', fontWeight: 900, margin: '0 0 6px', lineHeight: 1.2, color: '#FFFFFF' }}>
                 Kabuuang Kalagayan at Datos ng Platform
               </h2>
               <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'rgba(255,255,255,0.9)', lineHeight: 1.5 }}>
@@ -678,7 +676,7 @@ export function AdminPage() {
               <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'rgba(255,255,255,0.85)' }}>
                 Kabuuang Data Records
               </span>
-              <div style={{ fontSize: 42, fontWeight: 900, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', color: '#FFFFFF' }}>
+              <div style={{ fontSize: 'clamp(30px, 10vw, 42px)', fontWeight: 900, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', color: '#FFFFFF' }}>
                 {loading ? '—' : summaryStats.grandTotalRecords.toLocaleString()}
               </div>
               <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.9)', display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
@@ -754,7 +752,7 @@ export function AdminPage() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+              <div className="admin-filter-row" style={{ marginBottom: 14 }}>
                 {CHART_METRIC_OPTIONS.map((opt) => (
                   <button
                     key={opt.key}
@@ -872,44 +870,73 @@ export function AdminPage() {
             ) : topFarms.length === 0 ? (
               <EmptyState icon={<Users size={30} />} title="Wala pang aktibong bukid" description="Wala pang naitalang records sa mga bukid." />
             ) : (
-              <div className="table-wrap" style={{ boxShadow: 'none', border: 'none' }}>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Bukid / Account</th>
-                      <th style={{ textAlign: 'center' }}>Hayop</th>
-                      <th style={{ textAlign: 'center' }}>Timbang</th>
-                      <th style={{ textAlign: 'center' }}>AI Scans</th>
-                      <th style={{ textAlign: 'center' }}>Gamot & Bakuna</th>
-                      <th style={{ textAlign: 'center' }}>Imbentaryo</th>
-                      <th style={{ textAlign: 'center' }}>Gate Events</th>
-                      <th style={{ textAlign: 'right' }}>Kabuuang Records</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {topFarms.map((u) => {
-                      const b = u.record_breakdown;
-                      return (
-                        <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => void openFarmInspector(u)}>
-                          <td>
-                            <div style={{ fontWeight: 700, fontSize: 13 }}>{u.farm_name || u.full_name || u.email}</div>
-                            <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>{u.email}</div>
-                          </td>
-                          <td style={{ textAlign: 'center', fontWeight: 700 }}>{u.animal_count}</td>
-                          <td style={{ textAlign: 'center' }}>{b?.weights ?? 0}</td>
-                          <td style={{ textAlign: 'center' }}>{b?.screenings ?? 0}</td>
-                          <td style={{ textAlign: 'center' }}>{(b?.treatments ?? 0) + (b?.vaccinations ?? 0)}</td>
-                          <td style={{ textAlign: 'center' }}>{b?.inventory ?? 0}</td>
-                          <td style={{ textAlign: 'center' }}>{b?.cameraGate ?? 0}</td>
-                          <td style={{ textAlign: 'right', fontWeight: 900, color: 'var(--alpafarm-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                            {(u.total_records ?? 0).toLocaleString()}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div className="table-wrap report-table-desktop" style={{ boxShadow: 'none', border: 'none' }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Bukid / Account</th>
+                        <th style={{ textAlign: 'center' }}>Hayop</th>
+                        <th style={{ textAlign: 'center' }}>Timbang</th>
+                        <th style={{ textAlign: 'center' }}>AI Scans</th>
+                        <th style={{ textAlign: 'center' }}>Gamot & Bakuna</th>
+                        <th style={{ textAlign: 'center' }}>Imbentaryo</th>
+                        <th style={{ textAlign: 'center' }}>Gate Events</th>
+                        <th style={{ textAlign: 'right' }}>Kabuuang Records</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {topFarms.map((u) => {
+                        const b = u.record_breakdown;
+                        return (
+                          <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => void openFarmInspector(u)}>
+                            <td>
+                              <div style={{ fontWeight: 700, fontSize: 13 }}>{u.farm_name || u.full_name || u.email}</div>
+                              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>{u.email}</div>
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 700 }}>{u.animal_count}</td>
+                            <td style={{ textAlign: 'center' }}>{b?.weights ?? 0}</td>
+                            <td style={{ textAlign: 'center' }}>{b?.screenings ?? 0}</td>
+                            <td style={{ textAlign: 'center' }}>{(b?.treatments ?? 0) + (b?.vaccinations ?? 0)}</td>
+                            <td style={{ textAlign: 'center' }}>{b?.inventory ?? 0}</td>
+                            <td style={{ textAlign: 'center' }}>{b?.cameraGate ?? 0}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 900, color: 'var(--alpafarm-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                              {(u.total_records ?? 0).toLocaleString()}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="report-cards-mobile">
+                  {topFarms.map((u) => {
+                    const b = u.record_breakdown;
+                    return (
+                      <article
+                        key={u.id}
+                        className="report-mobile-card"
+                        onClick={() => void openFarmInspector(u)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <h3>{u.farm_name || u.full_name || u.email}</h3>
+                        <p style={{ margin: '0 0 10px', fontSize: 11.5, color: 'var(--alpafarm-text-secondary)', overflowWrap: 'anywhere' }}>
+                          {u.email}
+                        </p>
+                        <dl>
+                          <div><dt>Hayop</dt><dd>{u.animal_count}</dd></div>
+                          <div><dt>Timbang</dt><dd>{b?.weights ?? 0}</dd></div>
+                          <div><dt>AI Scans</dt><dd>{b?.screenings ?? 0}</dd></div>
+                          <div><dt>Gamot & Bakuna</dt><dd>{(b?.treatments ?? 0) + (b?.vaccinations ?? 0)}</dd></div>
+                          <div><dt>Imbentaryo</dt><dd>{b?.inventory ?? 0}</dd></div>
+                          <div><dt>Gate Events</dt><dd>{b?.cameraGate ?? 0}</dd></div>
+                          <div><dt>Kabuuang Records</dt><dd style={{ color: 'var(--alpafarm-primary)', fontWeight: 900 }}>{(u.total_records ?? 0).toLocaleString()}</dd></div>
+                        </dl>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </Card>
         </>
@@ -1104,7 +1131,7 @@ export function AdminPage() {
                   Kabuuang <strong>{summaryStats.grandTotalRecords.toLocaleString()}</strong> live records sa 19 tables ng ALPASFARM
                 </p>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <div className="admin-filter-row">
                 {([
                   ['all', 'Lahat'],
                   ['operations', 'Kalusugan & Timbang'],
@@ -1205,35 +1232,53 @@ export function AdminPage() {
             {filteredActivity.length === 0 ? (
               <EmptyState icon={<History size={30} />} title="Walang katugmang log" description="Walang activity record na tugma sa napiling filter." />
             ) : (
-              <div className="table-wrap" style={{ boxShadow: 'none', border: 'none' }}>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Petsa / Oras (PHT)</th>
-                      <th>Account / Bukid</th>
-                      <th>Module</th>
-                      <th>Gawain</th>
-                      <th>Detalye</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredActivity.map((log) => (
-                      <tr key={log.id}>
-                        <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{formatPhtDateTime(log.created_at)}</td>
-                        <td>
-                          <div style={{ fontWeight: 600, fontSize: 12.5 }}>{log.actor_name || log.farm_email || 'System'}</div>
-                          {log.farm_name && <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary)' }}>{log.farm_name}</div>}
-                        </td>
-                        <td><Badge variant="success" size="sm">{log.module}</Badge></td>
-                        <td style={{ fontSize: 12.5, fontWeight: 600 }}>{log.action}</td>
-                        <td style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>{log.entity_name || '—'}</td>
-                        <td><Badge variant={log.status === 'success' ? 'success' : 'warning'} size="sm">{log.status || 'success'}</Badge></td>
+              <>
+                <div className="table-wrap report-table-desktop" style={{ boxShadow: 'none', border: 'none' }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Petsa / Oras (PHT)</th>
+                        <th>Account / Bukid</th>
+                        <th>Module</th>
+                        <th>Gawain</th>
+                        <th>Detalye</th>
+                        <th>Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {filteredActivity.map((log) => (
+                        <tr key={log.id}>
+                          <td style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{formatPhtDateTime(log.created_at)}</td>
+                          <td>
+                            <div style={{ fontWeight: 600, fontSize: 12.5 }}>{log.actor_name || log.farm_email || 'System'}</div>
+                            {log.farm_name && <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary)' }}>{log.farm_name}</div>}
+                          </td>
+                          <td><Badge variant="success" size="sm">{log.module}</Badge></td>
+                          <td style={{ fontSize: 12.5, fontWeight: 600 }}>{log.action}</td>
+                          <td style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>{log.entity_name || '—'}</td>
+                          <td><Badge variant={log.status === 'success' ? 'success' : 'warning'} size="sm">{log.status || 'success'}</Badge></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="report-cards-mobile">
+                  {filteredActivity.map((log) => (
+                    <article key={log.id} className="report-mobile-card">
+                      <h3>{log.action}</h3>
+                      <p style={{ margin: '0 0 10px', fontSize: 11.5, color: 'var(--alpafarm-text-secondary)', overflowWrap: 'anywhere' }}>
+                        {log.actor_name || log.farm_email || 'System'}{log.farm_name ? ` · ${log.farm_name}` : ''}
+                      </p>
+                      <dl>
+                        <div><dt>Petsa / Oras</dt><dd>{formatPhtDateTime(log.created_at)}</dd></div>
+                        <div><dt>Module</dt><dd>{log.module}</dd></div>
+                        <div><dt>Detalye</dt><dd>{log.entity_name || '—'}</dd></div>
+                        <div><dt>Status</dt><dd>{log.status || 'success'}</dd></div>
+                      </dl>
+                    </article>
+                  ))}
+                </div>
+              </>
             )}
           </Card>
         </>
@@ -1256,7 +1301,7 @@ export function AdminPage() {
             ].map((row) => (
               <div key={row.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '12px 0', borderBottom: '1px solid var(--neu-border-subtle)' }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700 }}>{row.label}</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 800, color: row.ok === null ? '#F59E0B' : row.ok ? '#16A34A' : '#EF4444' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 800, color: row.ok === null ? 'var(--alpafarm-warning)' : row.ok ? 'var(--alpafarm-success)' : 'var(--alpafarm-danger)' }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'currentColor' }} />
                   {row.status}
                 </span>
@@ -1317,31 +1362,6 @@ export function AdminPage() {
           </Card>
 
           <Card variant="glass" padding="lg">
-            <h2 style={{ margin: '0 0 14px', fontSize: 16.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-              {darkMode ? <Moon size={18} color="var(--alpafarm-primary)" /> : <Sun size={18} color="var(--alpafarm-primary)" />} Tema ng Admin Console
-            </h2>
-            <p style={{ fontSize: 12.5, color: 'var(--alpafarm-text-secondary)', marginTop: 0 }}>
-              Pumili ng komportableng hitsura para sa pagbabantay ng sistema.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 18 }}>
-              <button
-                type="button"
-                className={`admin-table-tile ${theme === 'light' ? 'is-selected' : ''}`}
-                onClick={() => setTheme('light')}
-              >
-                <Sun size={18} color="var(--alpafarm-primary)" />
-                <strong>Maliwanag (Light)</strong>
-              </button>
-              <button
-                type="button"
-                className={`admin-table-tile ${theme === 'dark' ? 'is-selected' : ''}`}
-                onClick={() => setTheme('dark')}
-              >
-                <Moon size={18} color="var(--alpafarm-primary)" />
-                <strong>Madilim (Dark)</strong>
-              </button>
-            </div>
-
             <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7 }}>
               <KeyRound size={16} color="var(--alpafarm-primary)" /> Palitan ang Password
             </h3>

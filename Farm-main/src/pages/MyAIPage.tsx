@@ -8,11 +8,11 @@ import { Button } from '../components/ui/Button';
 import { useFarmData } from '../lib/useFarmData';
 import { useGateMonitoringSummary } from '../lib/useGateMonitoringSummary';
 import {
-  type MyAIConversation, type MyAIMessage, type AIStatus,
+  type MyAIMessage, type AIStatus,
   checkAIStatus, buildFarmContext, streamChat,
-  loadConversations, saveConversations, newConversation,
-  compressImageFile,
+  newConversation, compressImageFile,
 } from '../lib/myai';
+import { useUserConversations } from '../lib/useUserConversations';
 
 function fmt(text: string): ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
@@ -68,11 +68,7 @@ export function MyAIPage() {
   const gateMonitoring = useGateMonitoringSummary();
 
   const [aiStatus, setAiStatus] = useState<AIStatus>('checking');
-  const [conversations, setConversations] = useState<MyAIConversation[]>(() => loadConversations());
-  const [activeId, setActiveId] = useState<string | null>(() => {
-    const list = loadConversations();
-    return list.length > 0 ? list[0].id : null;
-  });
+  const { conversations, setConversations, activeId, setActiveId, removeConversation } = useUserConversations();
 
   const [input, setInput] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
@@ -98,10 +94,6 @@ export function MyAIPage() {
     void checkStatus();
   }, [checkStatus]);
 
-  useEffect(() => {
-    saveConversations(conversations);
-  }, [conversations]);
-
   const activeConv = conversations.find((c) => c.id === activeId) ?? null;
 
   useEffect(() => {
@@ -117,13 +109,7 @@ export function MyAIPage() {
   };
 
   const handleDeleteChat = (id: string) => {
-    setConversations((prev) => {
-      const remaining = prev.filter((c) => c.id !== id);
-      if (activeId === id) {
-        setActiveId(remaining.length > 0 ? remaining[0].id : null);
-      }
-      return remaining;
-    });
+    removeConversation(id);
   };
 
   const handleSend = async (textToSend?: string) => {

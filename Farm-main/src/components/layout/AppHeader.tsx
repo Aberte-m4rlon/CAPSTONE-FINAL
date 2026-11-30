@@ -611,6 +611,7 @@ export function AppHeader({
                 className="pd-item"
                 onClick={() => {
                   toggleTheme();
+                  setProfileOpen(false);
                 }}
               >
                 {darkMode ? <Sun size={16} /> : <Moon size={16} />}

@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+function readRepoFile(relPath) {
+  return fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+}
+
+test('AI conversation local cache is keyed by the authenticated user id', () => {
+  const myai = readRepoFile('src/lib/myai.ts');
+  assert.ok(
+    myai.includes("const STORAGE_KEY_PREFIX = 'myai_conversations'") &&
+    myai.includes('`${STORAGE_KEY_PREFIX}:${userId}`'),
+    'localStorage keys must include the signed-in Supabase user id',
+  );
+  assert.ok(
+    myai.includes('export function clearLegacyConversations()') &&
+    myai.includes('localStorage.removeItem(LEGACY_STORAGE_KEY)'),
+    'the old browser-global conversation key must be discarded, never inherited by another account',
+  );
+  assert.ok(
+    myai.includes("const CONVERSATIONS_ENDPOINT = '/api/ai/conversations'") &&
+    myai.includes('export async function loadRemoteConversations()') &&
+    myai.includes('export async function saveRemoteConversation(') &&
+    myai.includes('export async function deleteRemoteConversation('),
+    'conversations must sync through the authenticated server API',
+  );
+  assert.ok(
+    myai.includes('export function mergeConversations('),
+    'local cache and server copy must be merged per conversation id',
+  );
+});
+
+test('AI conversation hook scopes loading, saving and deletion to the signed-in user', () => {
+  const hook = readRepoFile('src/lib/useUserConversations.ts');
+  assert.ok(
+    hook.includes('const { user } = useAuth()') &&
+    hook.includes('const userId = user?.id ?? null'),
+    'the hook must derive the scope from the authenticated user',
+  );
+  assert.ok(
+    hook.includes('loadConversations(userId)') &&
+    hook.includes('saveConversations(conversations, userId)') &&
+    hook.includes('if (userId) {\n      void deleteRemoteConversation(id)'),
+    'cache and remote writes must be guarded by the user id',
+  );
+  assert.ok(
+    hook.includes('clearLegacyConversations()'),
+    'the hook must remove the old shared browser key on load',
+  );
+
+  const floating = readRepoFile('src/components/FloatingAICloud.tsx');
+  assert.ok(
+    floating.includes('useUserConversations()') &&
+    !floating.includes('loadConversations()') &&
+    !floating.includes('saveConversations(conversations)'),
+    'the floating AI chat must use the per-user conversation hook',
+  );
+});
+
+test('AI conversation API verifies the bearer and isolates every storage path by user id', () => {
+  const api = readRepoFile('api/ai/conversations.ts');
+  assert.ok(
+    api.includes('authenticateSupabaseRequest(req.headers.authorization)'),
+    'every conversation request must verify the Supabase bearer token',
+  );
+  assert.ok(
+    api.includes('getSupabaseServiceRole()') &&
+    api.includes('const userId = auth.user.id'),
+    'storage access must use the server service role with a verified user scope',
+  );
+  assert.ok(
+    api.includes('`${userId}/${payload.id}.json`') &&
+    api.includes('`${userId}/${id}.json`') &&
+    api.includes("storage.list(userId"),
+    'all reads, writes and deletes must stay under the user-specific path',
+  );
+  assert.ok(
+    api.includes('const BUCKET = \'alpasfarm-ai-conversations\'') &&
+    api.includes('public: false'),
+    'conversation storage must be a private bucket',
+  );
+
+  const routeMap = readRepoFile('deploy/hostinger/api-server.mjs');
+  assert.ok(
+    routeMap.includes("['/api/ai/conversations', 'ai/conversations.mjs']"),
+    'Hostinger API server must register the conversation storage route',
+  );
+});

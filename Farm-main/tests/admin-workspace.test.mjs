@@ -87,3 +87,40 @@ test('Admin API exposes comprehensive system-wide table counts, per-user breakdo
     'AdminPage.tsx must render interactive system data counts, charts, and table tiles',
   );
 });
+
+test('Admin workspace uses responsive layout classes, mobile cards, and one global theme control', () => {
+  const adminPageSrc = readRepoFile('src/pages/AdminPage.tsx');
+  assert.ok(
+    adminPageSrc.includes('className="admin-header-actions"') &&
+    adminPageSrc.includes('className="admin-filter-row"'),
+    'admin header actions and filter chips must use responsive layout classes',
+  );
+  assert.ok(
+    adminPageSrc.includes('report-table-desktop') &&
+    adminPageSrc.includes('className="report-cards-mobile"'),
+    'admin tables must switch to readable cards on phones',
+  );
+  assert.ok(
+    !adminPageSrc.includes("theme === 'light' ? 'is-selected'") &&
+    !adminPageSrc.includes("setTheme('dark')"),
+    'AdminPage must not duplicate the global theme toggle',
+  );
+  assert.ok(
+    adminPageSrc.includes("color: row.ok === null ? 'var(--alpafarm-warning)' : row.ok ? 'var(--alpafarm-success)' : 'var(--alpafarm-danger)'"),
+    'admin system status colors must use dark-mode-aware theme tokens',
+  );
+
+  const themeCss = readRepoFile('src/alpasfarm-theme.css');
+  assert.ok(
+    themeCss.includes('.admin-header-actions') &&
+    themeCss.includes('.admin-nav-pills') && themeCss.includes('overflow-x: auto') &&
+    themeCss.includes('.admin-filter-row'),
+    'admin CSS must provide scrollable nav/filters and stacked header actions',
+  );
+
+  const headerSrc = readRepoFile('src/components/layout/AppHeader.tsx');
+  assert.ok(
+    headerSrc.includes('toggleTheme();') && headerSrc.includes('setProfileOpen(false);'),
+    'the single global theme toggle must close the profile dropdown after use',
+  );
+});

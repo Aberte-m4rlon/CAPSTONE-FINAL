@@ -5390,16 +5390,34 @@ select:-webkit-autofill {
   gap: 14px;
 }
 
-.admin-nav-pills {
+.admin-header-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-nav-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
   gap: 6px;
   padding: 5px;
   border-radius: 18px;
   background: var(--neu-surface-soft);
   border: 1px solid var(--neu-border-light);
   box-shadow: var(--neu-shadow-inset);
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.admin-nav-pills::-webkit-scrollbar,
+.admin-filter-row::-webkit-scrollbar {
+  display: none;
 }
 
 .admin-nav-pill {
@@ -5415,6 +5433,8 @@ select:-webkit-autofill {
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
   transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -5474,8 +5494,15 @@ select:-webkit-autofill {
 
 .admin-data-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 12px;
+}
+
+.admin-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .admin-table-tile {
@@ -5556,9 +5583,43 @@ select:-webkit-autofill {
     padding: 18px;
     border-radius: 22px;
   }
+  .admin-header-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-header-actions > button {
+    width: 100%;
+  }
+  .admin-nav-pills {
+    border-radius: 14px;
+    padding: 4px;
+  }
   .admin-nav-pill {
     padding: 8px 12px;
     font-size: 12px;
+  }
+  .admin-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 2px;
+  }
+  .admin-filter-chip {
+    flex: 0 0 auto;
+  }
+  .admin-hero-total-box {
+    padding: 16px;
+  }
+  .admin-shell .alpas-card {
+    padding: 16px !important;
+    border-radius: 18px !important;
+  }
+  .admin-shell h1,
+  .admin-shell h2,
+  .admin-shell h3 {
+    overflow-wrap: anywhere;
   }
 }
 
