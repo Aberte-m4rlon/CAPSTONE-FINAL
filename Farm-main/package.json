@@ -23,7 +23,8 @@
     "test:email": "node --test tests/automated-email-notifications.test.mjs",
     "test:admin": "node --test tests/admin-workspace.test.mjs",
     "test:ai-chat": "node --test tests/ai-conversation-isolation.test.mjs",
-    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat"
+    "test:logout": "node --test tests/logout-confirmation.test.mjs",
+    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat && npm run test:logout"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",

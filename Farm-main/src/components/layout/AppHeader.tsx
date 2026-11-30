@@ -22,6 +22,7 @@ import {
 import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AlpasFarmLogo } from '../common/AlpasFarmLogo';
+import { ConfirmDialog } from '../ui/Modal';
 import { InstallButton } from '../pwa';
 import { isAnimalActive } from '../../lib/animalLifecycle';
 import type { Animal, InventoryItem, Vaccination, BreedingRecord, Notification } from '../../types';
@@ -81,6 +82,8 @@ export function AppHeader({
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const searchRef       = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
@@ -222,8 +225,14 @@ export function AppHeader({
 
   const handleSignOut = async () => {
     setProfileOpen(false);
-    await signOut();
-    navigate('/login', { replace: true });
+    setLogoutConfirmOpen(false);
+    setSigningOut(true);
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const getNotificationIcon = (type: string) => {
@@ -629,7 +638,14 @@ export function AppHeader({
                 <span>Mga Setting</span>
               </button>
               <InstallButton variant="menuitem" onSuccess={() => setProfileOpen(false)} />
-              <button type="button" className="pd-item text-danger" onClick={handleSignOut}>
+              <button
+                type="button"
+                className="pd-item text-danger"
+                onClick={() => {
+                  setProfileOpen(false);
+                  setLogoutConfirmOpen(true);
+                }}
+              >
                 <LogOut size={16} />
                 <span>Mag-logout</span>
               </button>
@@ -670,6 +686,18 @@ export function AppHeader({
 
       {renderSearchDropdown()}
     </div>
+
+    <ConfirmDialog
+      open={logoutConfirmOpen}
+      title="Mag-logout ka na ba?"
+      message="Sigurado ka bang gusto mong lumabas sa account mo? Kailangan mong mag-sign in muli para ma-access ang ALPASFARM."
+      confirmLabel="Oo, mag-logout"
+      cancelLabel="Huwag muna"
+      danger
+      loading={signingOut}
+      onConfirm={() => { void handleSignOut(); }}
+      onCancel={() => setLogoutConfirmOpen(false)}
+    />
   </div>
   );
 }

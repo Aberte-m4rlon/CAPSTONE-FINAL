@@ -267,6 +267,8 @@ export function AdminPage() {
   const [savingName, setSavingName] = useState(false);
   const [pwForm, setPwForm] = useState({ newPw: '', confirm: '' });
   const [savingPw, setSavingPw] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('q');
@@ -369,6 +371,17 @@ export function AdminPage() {
       toast(`Naipadala na ang password reset email sa ${email}.`, 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Hindi naipadala ang password reset.', 'danger');
+    }
+  };
+
+  const handleAdminSignOut = async () => {
+    setLogoutConfirmOpen(false);
+    setSigningOut(true);
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } finally {
+      setSigningOut(false);
     }
   };
 
@@ -1369,7 +1382,12 @@ export function AdminPage() {
               <Input type="password" placeholder="Bagong password (8+ karakter)" value={pwForm.newPw} onChange={(e) => setPwForm((p) => ({ ...p, newPw: e.target.value }))} />
               <Input type="password" placeholder="Kumpirmahin ang password" value={pwForm.confirm} onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))} />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                <Button variant="danger" size="sm" leftIcon={<LogOut size={14} />} onClick={() => { void signOut().then(() => navigate('/login', { replace: true })); }}>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<LogOut size={14} />}
+                  onClick={() => setLogoutConfirmOpen(true)}
+                >
                   Mag-logout
                 </Button>
                 <Button variant="primary" size="sm" onClick={handleAdminPasswordChange} loading={savingPw}>
@@ -1596,6 +1614,19 @@ export function AdminPage() {
         danger={!!confirmDeactivate?.is_active}
         onConfirm={toggleAccountStatus}
         onCancel={() => setConfirmDeactivate(null)}
+      />
+
+      {/* Logout confirm */}
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="Mag-logout ka na ba?"
+        message="Sigurado ka bang gusto mong lumabas sa Admin Console? Kailangan mong mag-sign in muli para makabalik."
+        confirmLabel="Oo, mag-logout"
+        cancelLabel="Huwag muna"
+        danger
+        loading={signingOut}
+        onConfirm={() => { void handleAdminSignOut(); }}
+        onCancel={() => setLogoutConfirmOpen(false)}
       />
     </div>
   );
