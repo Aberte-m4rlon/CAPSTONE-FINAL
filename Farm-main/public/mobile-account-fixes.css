@@ -1,0 +1,64 @@
+/* Keep the account control usable on narrow screens and prevent its menu from
+   being clipped by the sticky header or mobile viewport edges. */
+@media (max-width: 767px) {
+  .topbar {
+    overflow: visible !important;
+    gap: clamp(4px, 2vw, 10px) !important;
+  }
+
+  .topbar .page-title-section {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .actions-section.topbar-right {
+    display: flex !important;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 6px !important;
+    min-width: max-content;
+    margin-left: auto;
+  }
+
+  .profile-menu {
+    position: relative !important;
+    z-index: 10011 !important;
+    flex: 0 0 auto;
+  }
+
+  .profile-pill-btn {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    padding: 4px 8px 4px 5px !important;
+    touch-action: manipulation;
+  }
+
+  .profile-dropdown {
+    position: fixed !important;
+    inset-block-start: calc(env(safe-area-inset-top, 0px) + 64px) !important;
+    inset-inline-start: auto !important;
+    inset-inline-end: max(12px, env(safe-area-inset-right, 12px)) !important;
+    width: min(280px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 84px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    z-index: 10012 !important;
+  }
+}
+
+/* Uploaded farmer photos should fill the round account avatar without distortion. */
+.profile-pill-btn .profile-avatar {
+  overflow: hidden !important;
+  flex: 0 0 auto;
+}
+
+.profile-pill-btn .profile-avatar img {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  border-radius: 50% !important;
+}
