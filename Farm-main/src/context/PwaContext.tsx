@@ -1,4 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import {
+  OFFLINE_CHANGE_EVENT,
+  getOfflineSyncState,
+  type OfflineSyncState,
+} from '../lib/offlineStore';
+import { syncPendingOfflineChanges } from '../lib/supabase';
 
 export interface PwaContextType {
   isOnline: boolean;
@@ -8,6 +14,10 @@ export interface PwaContextType {
   promptInstall: () => Promise<boolean>;
   applyUpdate: () => void;
   recentlyReconnected: boolean;
+  pendingSyncCount: number;
+  isSyncing: boolean;
+  lastSyncedAt: string | null;
+  syncNow: () => Promise<void>;
 }
 
 const PwaContext = createContext<PwaContextType>({
@@ -18,6 +28,10 @@ const PwaContext = createContext<PwaContextType>({
   promptInstall: async () => false,
   applyUpdate: () => {},
   recentlyReconnected: false,
+  pendingSyncCount: 0,
+  isSyncing: false,
+  lastSyncedAt: null,
+  syncNow: async () => {},
 });
 
 export function PwaProvider({ children }: { children: React.ReactNode }) {
@@ -28,6 +42,14 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
   const [hasUpdate, setHasUpdate] = useState<boolean>(false);
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
+  const syncNow = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    await syncPendingOfflineChanges().catch(() => {});
+  }, []);
 
   // 1. Standalone & Installed Detection
   useEffect(() => {
@@ -93,7 +115,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // 3. Online / Offline Network Listeners
+  // 3. Online / Offline Network Listeners + Auto-Sync
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -102,10 +124,11 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     const handleOnline = () => {
       setIsOnline(true);
       setRecentlyReconnected(true);
+      void syncPendingOfflineChanges().catch(() => {});
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         setRecentlyReconnected(false);
-      }, 4000);
+      }, 4500);
     };
 
     const handleOffline = () => {
@@ -120,6 +143,30 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  // 3b. Offline Queue & Sync Status Subscription
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const applyState = (state: OfflineSyncState) => {
+      setPendingSyncCount(state.pendingCount);
+      setIsSyncing(state.isSyncing);
+      setLastSyncedAt(state.lastSyncedAt);
+    };
+
+    void getOfflineSyncState().then(applyState);
+
+    const handleOfflineChange = (event: Event) => {
+      const detail = (event as CustomEvent<OfflineSyncState>).detail;
+      if (detail) applyState(detail);
+      else void getOfflineSyncState().then(applyState);
+    };
+
+    window.addEventListener(OFFLINE_CHANGE_EVENT, handleOfflineChange);
+    return () => {
+      window.removeEventListener(OFFLINE_CHANGE_EVENT, handleOfflineChange);
     };
   }, []);
 
@@ -203,6 +250,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         promptInstall,
         applyUpdate,
         recentlyReconnected,
+        pendingSyncCount,
+        isSyncing,
+        lastSyncedAt,
+        syncNow,
       }}
     >
       {children}

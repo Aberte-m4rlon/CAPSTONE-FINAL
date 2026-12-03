@@ -1,7 +1,7 @@
 // ALPASFARM Progressive Web App Service Worker
-// Version: 8.0.0
-const CACHE_NAME = 'alpasfarm-shell-v8';
-const STATIC_CACHE = 'alpasfarm-static-v8';
+// Version: 9.0.0
+const CACHE_NAME = 'alpasfarm-shell-v9';
+const STATIC_CACHE = 'alpasfarm-static-v9';
 
 // Static assets forming the core application shell
 const APP_SHELL = [
@@ -18,15 +18,44 @@ const APP_SHELL = [
   '/icons/favicon-32.png?v=3'
 ];
 
-// Installation: Cache App Shell and activate immediately so stale auth scripts are purged
+// Installation: Cache App Shell + all built JS/CSS route chunks so every farm page works offline
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_SHELL);
-    }).catch((err) => {
-      console.warn('[SW] Pre-caching error (non-fatal):', err);
-    })
+    (async () => {
+      try {
+        const shellCache = await caches.open(CACHE_NAME);
+        await shellCache.addAll(APP_SHELL);
+      } catch (err) {
+        console.warn('[SW] Pre-caching app shell error (non-fatal):', err);
+      }
+      try {
+        const manifestRes = await fetch('/offline-assets.json', { cache: 'no-store' });
+        if (manifestRes.ok) {
+          const manifest = await manifestRes.json();
+          const assets = Array.isArray(manifest?.assets) ? manifest.assets : [];
+          if (assets.length > 0) {
+            const staticCache = await caches.open(STATIC_CACHE);
+            // Cache in batches so one missing/slow asset never blocks the rest
+            const BATCH = 10;
+            for (let i = 0; i < assets.length; i += BATCH) {
+              const slice = assets.slice(i, i + BATCH);
+              await Promise.allSettled(
+                slice.map(async (assetUrl) => {
+                  const cached = await staticCache.match(assetUrl);
+                  if (!cached) {
+                    const res = await fetch(assetUrl);
+                    if (res.ok) await staticCache.put(assetUrl, res);
+                  }
+                })
+              );
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[SW] Pre-caching route chunks skipped (non-fatal):', err);
+      }
+    })()
   );
 });
 

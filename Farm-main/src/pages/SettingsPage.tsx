@@ -233,10 +233,7 @@ export function SettingsPage() {
 
   const handleSave = async () => {
     if (!user) return;
-    if (!navigator.onLine) {
-      toast('Walang internet connection. Kailangan ng internet para ma-save ang pagbabagong ito.', 'danger');
-      return;
-    }
+    const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
     setSaving(true);
     try {
       if (farmData.settings && !farmData.settings.id.startsWith('default-settings-')) {
@@ -249,6 +246,11 @@ export function SettingsPage() {
       } else {
         const { error } = await supabase.from('settings').insert({ ...form, user_id: user.id });
         if (error) throw error;
+      }
+      if (isOfflineNow) {
+        await farmData.refresh();
+        toast('Na-save offline ang farm settings. Awtomatikong isi-sync pagbalik ng internet.', 'success');
+        return;
       }
       // Update owner profile & public privacy settings
       const { error: authError } = await supabase.auth.updateUser({

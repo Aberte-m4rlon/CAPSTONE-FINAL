@@ -118,8 +118,28 @@ function localApiPlugin() {
   };
 }
 
+function offlinePrecacheManifestPlugin() {
+  return {
+    name: 'offline-precache-manifest',
+    apply: 'build' as const,
+    writeBundle(options: { dir?: string }, bundle: Record<string, { fileName?: string }>) {
+      const outDir = options.dir || path.resolve(process.cwd(), 'dist');
+      const assets = Object.values(bundle)
+        .map((chunk) => chunk?.fileName)
+        .filter((name): name is string => Boolean(name && /^assets\/.+\.(js|css)$/.test(name)))
+        .map((name) => `/${name}`)
+        .sort();
+      fs.writeFileSync(
+        path.join(outDir, 'offline-assets.json'),
+        JSON.stringify({ version: 'v9', generatedAt: new Date().toISOString(), assets }, null, 2),
+        'utf8',
+      );
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), localApiPlugin()],
+  plugins: [react(), localApiPlugin(), offlinePrecacheManifestPlugin()],
   server: {
     host: true,
     port: 5173,

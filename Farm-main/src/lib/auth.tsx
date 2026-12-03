@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from './supabase';
+import { supabase, supabaseEndpoints } from './supabase';
 import { buildOAuthRedirectUrl } from './supabaseConfig';
 import {
   consumeGoogleBridgeSession,
@@ -9,6 +9,54 @@ import {
 } from './googleAuthClient';
 import { isSupabaseAuthUserId } from './supabaseIdentity';
 import { recordAuthenticationActivity } from './authActivity';
+import { clearOfflineUserData, setOfflineActiveUser } from './offlineStore';
+
+const OFFLINE_PROFILE_PREFIX = 'alpasfarm_offline_profile:';
+
+function readCachedProfile(userId: string): UserProfile | null {
+  if (typeof window === 'undefined' || !userId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${OFFLINE_PROFILE_PREFIX}${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as UserProfile;
+    return parsed && parsed.id === userId ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(profile: UserProfile): void {
+  if (typeof window === 'undefined' || !profile?.id) return;
+  try {
+    window.localStorage.setItem(`${OFFLINE_PROFILE_PREFIX}${profile.id}`, JSON.stringify(profile));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearCachedProfile(userId?: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (userId) {
+      window.localStorage.removeItem(`${OFFLINE_PROFILE_PREFIX}${userId}`);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function readPersistedSupabaseSessionOffline(): Session | null {
+  if (typeof window === 'undefined' || navigator.onLine !== false) return null;
+  try {
+    const raw = window.localStorage.getItem(supabaseEndpoints.storageKey);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Session & { currentSession?: Session };
+    const candidate = parsed?.user ? parsed : parsed?.currentSession;
+    return candidate?.user && candidate?.access_token ? candidate : null;
+  } catch {
+    return null;
+  }
+}
 
 // ─── Role definitions ─────────────────────────────────────────────────────────
 export type UserRole = 'super_admin' | 'system_admin' | 'farm_manager';
@@ -167,6 +215,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { id: userId, role: fallbackRole, full_name: null, is_active: true };
     }
 
+    const cachedProfile = readCachedProfile(userId);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && cachedProfile) {
+      return cachedProfile;
+    }
+
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -174,9 +227,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq('id', userId)
         .maybeSingle();
 
-      // Table doesn't exist or any DB error → use email fallback
+      // Table doesn't exist or any DB error → prefer cached verified profile, else email fallback
       if (error) {
-        return { id: userId, role: fallbackRole, full_name: null, is_active: true };
+        return cachedProfile ?? { id: userId, role: fallbackRole, full_name: null, is_active: true };
       }
 
       if (!data) {
@@ -187,11 +240,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             .insert({ id: userId, role: fallbackRole, full_name: null, is_active: true })
             .select('id, role, full_name, is_active')
             .maybeSingle();
-          if (inserted) return inserted as UserProfile;
+          if (inserted) {
+            writeCachedProfile(inserted as UserProfile);
+            return inserted as UserProfile;
+          }
         } catch {
           // Insert failed (table may not exist) — fall through to fallback
         }
-        return { id: userId, role: fallbackRole, full_name: null, is_active: true };
+        return cachedProfile ?? { id: userId, role: fallbackRole, full_name: null, is_active: true };
       }
 
       // Row exists in DB — enforce super_admin for configured super-admin emails
@@ -202,9 +258,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? 'system_admin'
           : (data.role as UserRole);
 
-      return { ...(data as UserProfile), role: resolvedRole };
+      const resolved: UserProfile = { ...(data as UserProfile), role: resolvedRole };
+      writeCachedProfile(resolved);
+      return resolved;
     } catch {
-      return { id: userId, role: fallbackRole, full_name: null, is_active: true };
+      return cachedProfile ?? { id: userId, role: fallbackRole, full_name: null, is_active: true };
     }
   };
 
@@ -240,6 +298,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               if (linkType === 'recovery') {
                 setIsPasswordRecovery(true);
               }
+              setOfflineActiveUser(data.user.id);
               const p = await fetchProfile(data.user.id, data.user.email);
               if (!mounted) return;
               setProfile(p);
@@ -251,23 +310,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     // 4. Supabase session listener (for OAuth, email recovery, and persisted sessions)
+    const applySession = async (sess: Session | null) => {
+      if (!mounted) return;
+      if (sess?.user) {
+        setOfflineActiveUser(sess.user.id);
+        const p = await fetchProfile(sess.user.id, sess.user.email);
+        if (!mounted) return;
+        setProfile(p);
+        setSession(sess);
+      } else if (sess) {
+        setSession(sess);
+      } else {
+        setOfflineActiveUser(null);
+      }
+      if (mounted) setLoading(false);
+    };
+
     supabase.auth
       .getSession()
       .then(async ({ data }) => {
-        if (!mounted) return;
-        const sess = data.session;
-        if (sess?.user) {
-          const p = await fetchProfile(sess.user.id, sess.user.email);
-          if (!mounted) return;
-          setProfile(p);
-          setSession(sess);
-        } else if (sess) {
-          setSession(sess);
-        }
-        if (mounted) setLoading(false);
+        const sess = data.session ?? readPersistedSupabaseSessionOffline();
+        await applySession(sess);
       })
-      .catch(() => {
-        if (mounted) setLoading(false);
+      .catch(async () => {
+        const offlineSess = readPersistedSupabaseSessionOffline();
+        if (offlineSess) {
+          await applySession(offlineSess);
+        } else if (mounted) {
+          setLoading(false);
+        }
       });
 
     const { data: sub } = supabase.auth.onAuthStateChange(async (event, newSession) => {
@@ -283,10 +354,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         && newSession.access_token !== lastRecordedToken
       ) {
         lastRecordedToken = newSession.access_token;
-        void recordAuthenticationActivity(newSession.access_token, 'login');
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          void recordAuthenticationActivity(newSession.access_token, 'login');
+        }
       }
       if (newSession) {
         if (newSession.user) {
+          setOfflineActiveUser(newSession.user.id);
           const p = await fetchProfile(newSession.user.id, newSession.user.email);
           if (!mounted) return;
           setProfile(p);
@@ -294,7 +368,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(newSession);
         setLoading(false);
       } else {
+        // When offline, ignore failed background token refresh null events unless explicit SIGNED_OUT
+        if (event !== 'SIGNED_OUT' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+          const offlineSess = readPersistedSupabaseSessionOffline();
+          if (offlineSess) {
+            await applySession(offlineSess);
+            return;
+          }
+        }
         lastRecordedToken = null;
+        setOfflineActiveUser(null);
         setProfile(null);
         setSession(null);
         setLoading(false);
@@ -568,8 +651,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ── Sign out ─────────────────────────────────────────────────────────────────
   const signOut = async () => {
     const token = session?.access_token;
-    if (token) await recordAuthenticationActivity(token, 'logout');
+    const currentUserId = session?.user?.id ?? profile?.id ?? null;
+    if (token && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      await recordAuthenticationActivity(token, 'logout');
+    }
     localStorage.removeItem('alpas_phone_user');
+    clearCachedProfile(currentUserId);
+    await clearOfflineUserData(currentUserId);
     setIsPasswordRecovery(false);
     setProfile(null);
     setSession(null);

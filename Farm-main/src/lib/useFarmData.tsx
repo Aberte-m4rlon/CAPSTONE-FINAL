@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { supabase } from './supabase';
+import { supabase, syncPendingOfflineChanges } from './supabase';
 import { isSupabaseAuthUserId } from './supabaseIdentity';
 import { isAdminRole, useAuth } from './auth';
 import type {
@@ -30,6 +30,15 @@ import type {
 } from '../types';
 import { fetchUserSales } from './sales';
 import { isAnimalDeceased } from './animalLifecycle';
+import {
+  OFFLINE_CHANGE_EVENT,
+  applyMutationToSnapshot,
+  isLikelyNetworkError,
+  listQueuedMutations,
+  loadOfflineFarmSnapshot,
+  saveOfflineFarmSnapshot,
+  type OfflineFarmSnapshot,
+} from './offlineStore';
 
 export interface FarmData {
   animals: Animal[];
@@ -54,6 +63,8 @@ export interface FarmData {
   settings: Settings | null;
   loading: boolean;
   loadError: string | null;
+  isOfflineData: boolean;
+  lastSyncedAt: string | null;
   refresh: () => Promise<void>;
 }
 
@@ -80,6 +91,8 @@ const EMPTY: FarmData = {
   settings: null,
   loading: true,
   loadError: null,
+  isOfflineData: false,
+  lastSyncedAt: null,
   refresh: async () => {},
 };
 
@@ -109,6 +122,19 @@ function excludeArchived<T extends object>(rows: T[] | null): T[] {
   return (rows ?? []).filter((row) => !(row as { archived_at?: string | null }).archived_at);
 }
 
+function enrichAnimalsWithSales(rawAnimals: Animal[], salesData: AnimalSale[]): Animal[] {
+  const soldAnimalIds = new Set(salesData.map((s) => s.animal_id));
+  return rawAnimals.map((a) => {
+    const isSold = Boolean(soldAnimalIds.has(a.id) || a.status === 'Sold' || a.is_sold);
+    return {
+      ...a,
+      archived: Boolean(a.archived),
+      status: isSold ? 'Sold' : (isAnimalDeceased(a) ? 'Deceased' : (a.archived ? 'Archived' : (a.status || 'Active'))),
+      is_sold: isSold,
+    };
+  });
+}
+
 const FarmDataContext = createContext<FarmData>(EMPTY);
 
 export function FarmDataProvider({ children }: { children: ReactNode }) {
@@ -116,9 +142,28 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<FarmData>(EMPTY);
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedUserIdRef = useRef<string | null>(null);
+  const hasCachedSnapshotRef = useRef(false);
 
   const isSuperAdmin = profile?.role === 'super_admin';
   const isAdminAccount = isAdminRole(profile?.role ?? null);
+
+  const hydrateFromCache = useCallback(async (userId: string, refreshFn: () => Promise<void>): Promise<boolean> => {
+    const cached = await loadOfflineFarmSnapshot(userId);
+    if (!cached) return false;
+    hasCachedSnapshotRef.current = true;
+    loadedUserIdRef.current = userId;
+    const snap = cached.snapshot;
+    setData({
+      ...snap,
+      animals: enrichAnimalsWithSales(snap.animals ?? [], snap.sales ?? []),
+      loading: false,
+      loadError: null,
+      isOfflineData: typeof navigator !== 'undefined' && navigator.onLine === false,
+      lastSyncedAt: cached.updatedAt,
+      refresh: refreshFn,
+    });
+    return true;
+  }, []);
 
   const refresh = useCallback(async () => {
     if (authLoading) {
@@ -128,12 +173,14 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
 
     if (!user || isAdminAccount) {
       loadedUserIdRef.current = null;
+      hasCachedSnapshotRef.current = false;
       setData({ ...EMPTY, loading: false });
       return;
     }
 
     if (!isSupabaseAuthUserId(user.id)) {
       loadedUserIdRef.current = null;
+      hasCachedSnapshotRef.current = false;
       setData({
         ...EMPTY,
         loading: false,
@@ -143,11 +190,33 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // Hydrate cached offline snapshot immediately on first load for this user so offline & slow farm signal open instantly
     if (loadedUserIdRef.current !== user.id) {
-      setData((previous) => ({ ...previous, loading: true, loadError: null }));
+      const hydrated = await hydrateFromCache(user.id, refresh);
+      if (!hydrated) {
+        setData((previous) => ({ ...previous, loading: true, loadError: null }));
+      }
+    }
+
+    // If offline right now, serve the per-user IndexedDB snapshot cleanly without triggering network failures
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const hydrated = await hydrateFromCache(user.id, refresh);
+      if (!hydrated) {
+        setData((previous) => ({
+          ...previous,
+          loading: false,
+          isOfflineData: true,
+          loadError: 'Offline mode: Buksan muna ang app nang may internet isang beses para ma-download ang datos ng iyong bukid sa device.',
+          refresh,
+        }));
+      }
+      return;
     }
 
     try {
+      // Replay any offline farm mutations queued while disconnected before pulling fresh authoritative state
+      await syncPendingOfflineChanges(user.id).catch(() => {});
+
       let animalsQ = supabase.from('animals').select('*').order('created_at', { ascending: false });
       let healthQ = supabase.from('health_records').select('*').order('record_date', { ascending: false });
       let cameraHealthScreeningsQ = supabase.from('camera_health_screenings')
@@ -237,6 +306,10 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
       const queryResults = [animalsRes, healthRes, weightRes, breedingRes, vaccRes, inventoryRes, invTxRes, invUsageRes, notifRes, recRes, settingsRes, mortalityRes] as Array<{ error?: unknown }>;
       const failedQuery = queryResults.find((result) => Boolean(result.error));
       if (failedQuery) {
+        if (isLikelyNetworkError(failedQuery.error) && (hasCachedSnapshotRef.current || await hydrateFromCache(user.id, refresh))) {
+          setData((previous) => ({ ...previous, loading: false, isOfflineData: true, loadError: null }));
+          return;
+        }
         console.error('Failed to refresh farm data; keeping last successful data.');
         setData((previous) => ({ ...previous, loading: false, loadError: farmDataErrorMessage(failedQuery.error) }));
         return;
@@ -257,22 +330,10 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
       };
 
       const salesData = (salesRes as AnimalSale[]) ?? [];
-      const soldAnimalIds = new Set(salesData.map((s) => s.animal_id));
-
       const rawAnimals = (animalsRes.data as Animal[]) ?? [];
-      const enrichedAnimals: Animal[] = rawAnimals.map((a) => {
-        const isSold = Boolean(soldAnimalIds.has(a.id) || a.status === 'Sold' || a.is_sold);
-        return {
-          ...a,
-          archived: Boolean(a.archived),
-          status: isSold ? 'Sold' : (isAnimalDeceased(a) ? 'Deceased' : (a.archived ? 'Archived' : (a.status || 'Active'))),
-          is_sold: isSold,
-        };
-      });
 
-      loadedUserIdRef.current = user.id;
-      setData({
-        animals: enrichedAnimals,
+      let snapshot: OfflineFarmSnapshot = {
+        animals: enrichAnimalsWithSales(rawAnimals, salesData),
         healthRecords: excludeArchived(healthRes.data as HealthRecord[] | null),
         cameraHealthScreenings: cameraHealthScreeningsData ?? [],
         cameraHealthScreeningsAvailable: cameraHealthScreeningsData !== null,
@@ -292,20 +353,67 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
         sales: salesData,
         mortalityRecords: (mortalityRes.data as MortalityRecord[]) ?? [],
         settings: (settingsRes.data as Settings) ?? fallbackSettings,
+      };
+
+      // Re-apply any still-pending offline mutations on top so local unsynced changes remain visible
+      const stillPending = await listQueuedMutations(user.id);
+      for (const mut of stillPending) {
+        snapshot = applyMutationToSnapshot(snapshot, mut).snapshot;
+      }
+      snapshot.animals = enrichAnimalsWithSales(snapshot.animals, snapshot.sales);
+
+      const syncedAt = new Date().toISOString();
+      await saveOfflineFarmSnapshot(user.id, snapshot, syncedAt);
+      hasCachedSnapshotRef.current = true;
+      loadedUserIdRef.current = user.id;
+
+      setData({
+        ...snapshot,
         loading: false,
         loadError: null,
+        isOfflineData: false,
+        lastSyncedAt: syncedAt,
         refresh,
       });
     } catch (err) {
+      if (isLikelyNetworkError(err) && (hasCachedSnapshotRef.current || await hydrateFromCache(user.id, refresh))) {
+        setData((prev) => ({ ...prev, loading: false, isOfflineData: true, loadError: null }));
+        return;
+      }
       console.error('Error fetching farm data:', farmDataErrorMessage(err));
       setData((prev) => ({ ...prev, loading: false, loadError: farmDataErrorMessage(err) }));
     }
-  }, [user, authLoading, isSuperAdmin, isAdminAccount, profile?.full_name]);
+  }, [user, authLoading, isSuperAdmin, isAdminAccount, profile?.full_name, hydrateFromCache]);
 
   // Initial load
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Instant UI refresh when an offline write updates the local IndexedDB snapshot,
+  // plus automatic background sync & refresh whenever internet returns.
+  useEffect(() => {
+    if (!user || isAdminAccount || typeof window === 'undefined') return;
+
+    const handleOfflineChange = () => {
+      if (navigator.onLine === false) {
+        void hydrateFromCache(user.id, refresh);
+      }
+    };
+
+    const handleOnline = () => {
+      void syncPendingOfflineChanges(user.id).finally(() => {
+        void refresh();
+      });
+    };
+
+    window.addEventListener(OFFLINE_CHANGE_EVENT, handleOfflineChange);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener(OFFLINE_CHANGE_EVENT, handleOfflineChange);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [user, isAdminAccount, hydrateFromCache, refresh]);
 
   // Realtime multi-table listener to keep state instantly synced across all tabs / devices
   // Scoped to current user's user_id so changes from other farms are ignored
