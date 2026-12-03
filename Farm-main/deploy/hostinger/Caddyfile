@@ -1,4 +1,18 @@
 {$ALPAS_DOMAIN}, www.{$ALPAS_DOMAIN} {
-	encode zstd gzip
-	reverse_proxy web:80
+	handle /api/camera/stream* {
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle /api/camera/gateway/frame* {
+		reverse_proxy api:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:80
+	}
 }

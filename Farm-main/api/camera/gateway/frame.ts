@@ -7,6 +7,7 @@ import {
   cameraGatewayConfigured,
   getCameraGatewayState,
   isLocalGatewayTestRequest,
+  notifyCameraFrameListeners,
   persistCameraGatewayHeartbeat,
   setCameraCorsHeaders,
 } from '../../_lib/cameraGateway';
@@ -92,6 +93,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   state.frame = frame;
   state.receivedAt = Date.now();
   state.sequence += 1;
+  notifyCameraFrameListeners();
   triggerServerFallbackDetection();
   const ownerId = cameraGatewayOwnerId();
   if (!isLocalGatewayTestRequest(req)) {

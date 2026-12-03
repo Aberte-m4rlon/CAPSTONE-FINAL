@@ -20,6 +20,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   }
   state.activeStreams += 1;
 
+  // Disable Nagle's algorithm so every JPEG frame flushes immediately over TCP
+  res.socket?.setNoDelay?.(true);
+
   res.statusCode = 200;
   res.setHeader('Content-Type', `multipart/x-mixed-replace; boundary=${CAMERA_STREAM_BOUNDARY}`);
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -27,30 +30,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   res.setHeader('X-Accel-Buffering', 'no');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Connection', 'keep-alive');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
 
   let lastSequence = -1;
   let closed = false;
   let released = false;
   let lastWriteAt = Date.now();
+  let waitingDrain = false;
+
   const writeNextFrame = () => {
     // Drop intermediate frames when a slow connection cannot drain the last
     // write. Otherwise Node queues old JPEGs and the viewer watches the camera
     // catch up in slow motion instead of seeing the newest frame.
-    if (closed || res.writableEnded || res.writableNeedDrain) return;
+    if (closed || res.writableEnded || res.writableNeedDrain || waitingDrain) return;
     const frame = state.frame;
     const now = Date.now();
     if (!frame || now - state.receivedAt > 12_000 || state.sequence === lastSequence) {
-      // Keep Cloudflare HTTP/2 connection alive with periodic no-op comments
-      // when no new frame has arrived for over 2.5 seconds
-      if (now - lastWriteAt >= 2_500) {
-        lastWriteAt = now;
-        try {
-          res.write(Buffer.from(': keepalive\r\n\r\n'));
-        } catch {
-          close();
-          if (!res.writableEnded) res.end();
-        }
-      }
       return;
     }
     try {
@@ -60,7 +57,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       lastWriteAt = now;
       const ok = res.write(packet);
       if (!ok && typeof res.once === 'function') {
-        res.once('drain', () => { /* resumed */ });
+        waitingDrain = true;
+        res.once('drain', () => {
+          waitingDrain = false;
+          writeNextFrame();
+        });
       }
     } catch {
       close();
@@ -68,14 +69,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
   };
 
-  const interval = setInterval(writeNextFrame, 40);
+  const keepaliveTimer = setInterval(() => {
+    if (closed || res.writableEnded || res.writableNeedDrain || waitingDrain) return;
+    const now = Date.now();
+    if (now - lastWriteAt >= 2_500) {
+      lastWriteAt = now;
+      try {
+        res.write(Buffer.from(': keepalive\r\n\r\n'));
+      } catch {
+        close();
+        if (!res.writableEnded) res.end();
+      }
+    }
+  }, 1_000);
+
   const close = () => {
     if (released) return;
     released = true;
     closed = true;
+    state.frameListeners.delete(writeNextFrame);
     state.activeStreams = Math.max(0, state.activeStreams - 1);
-    clearInterval(interval);
+    clearInterval(keepaliveTimer);
   };
+
+  state.frameListeners.add(writeNextFrame);
   res.on('close', close);
   res.on('finish', close);
   writeNextFrame();

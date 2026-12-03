@@ -174,6 +174,7 @@ interface CameraGatewayState {
   lastHeartbeatPersistedAt: number;
   lastCameraHeartbeatAttemptAt: number;
   activeStreams: number;
+  frameListeners: Set<() => void>;
   tickets: Map<string, { userId: string; expiresAt: number }>;
   cameraOwnerId: string | null;
   activeSession: CameraCountingProgress | null;
@@ -199,6 +200,7 @@ export function getCameraGatewayState(): CameraGatewayState {
     lastHeartbeatPersistedAt: 0,
     lastCameraHeartbeatAttemptAt: 0,
     activeStreams: 0,
+    frameListeners: new Set(),
     tickets: new Map(),
     cameraOwnerId: null,
     activeSession: null,
@@ -217,6 +219,7 @@ export function getCameraGatewayState(): CameraGatewayState {
   };
   const state = runtimeGlobal.__alpasfarmCameraGatewayV2;
   state.cameraOwnerId ??= null;
+  state.frameListeners ??= new Set();
   state.serverCount ??= null;
   state.serverCountReceivedAt ??= 0;
   state.lastGatewayNonEmptyAt ??= 0;
@@ -234,6 +237,17 @@ export function getCameraGatewayState(): CameraGatewayState {
   state.sessions ??= [];
   state.events ??= [];
   return state;
+}
+
+export function notifyCameraFrameListeners(): void {
+  const state = getCameraGatewayState();
+  for (const listener of state.frameListeners) {
+    try {
+      listener();
+    } catch {
+      // Listener cleans itself up on close
+    }
+  }
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
