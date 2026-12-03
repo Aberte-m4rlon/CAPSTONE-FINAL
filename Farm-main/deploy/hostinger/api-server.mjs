@@ -81,7 +81,9 @@ function makeVercelResponse(res) {
     get statusCode() { return res.statusCode; },
     set statusCode(code) { res.statusCode = code; },
     get headersSent() { return res.headersSent; },
+    get writableEnded() { return res.writableEnded; },
     get writableNeedDrain() { return res.writableNeedDrain; },
+    get socket() { return res.socket; },
     status(code) {
       res.statusCode = code;
       return adapter;
@@ -93,6 +95,9 @@ function makeVercelResponse(res) {
     getHeader(name) {
       return res.getHeader(name);
     },
+    flushHeaders() {
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    },
     json(value) {
       sendJson(res, res.statusCode || 200, value);
       return adapter;
@@ -100,6 +105,10 @@ function makeVercelResponse(res) {
     write(chunk) { return res.write(chunk); },
     on(event, listener) {
       res.on(event, listener);
+      return adapter;
+    },
+    once(event, listener) {
+      res.once(event, listener);
       return adapter;
     },
     end(chunk) {
