@@ -167,6 +167,10 @@ interface CameraGatewayState {
   count: CameraCountPayload | null;
   countReceivedAt: number;
   countSequence: number;
+  serverCount: CameraCountPayload | null;
+  serverCountReceivedAt: number;
+  lastGatewayNonEmptyAt: number;
+  lastClientPollAt: number;
   lastHeartbeatPersistedAt: number;
   lastCameraHeartbeatAttemptAt: number;
   activeStreams: number;
@@ -187,7 +191,11 @@ export function getCameraGatewayState(): CameraGatewayState {
     sequence: 0,
     count: null,
     countReceivedAt: 0,
-    countSequence: 0,
+    countSequence: Math.floor(Date.now() / 1000),
+    serverCount: null,
+    serverCountReceivedAt: 0,
+    lastGatewayNonEmptyAt: 0,
+    lastClientPollAt: 0,
     lastHeartbeatPersistedAt: 0,
     lastCameraHeartbeatAttemptAt: 0,
     activeStreams: 0,
@@ -209,6 +217,10 @@ export function getCameraGatewayState(): CameraGatewayState {
   };
   const state = runtimeGlobal.__alpasfarmCameraGatewayV2;
   state.cameraOwnerId ??= null;
+  state.serverCount ??= null;
+  state.serverCountReceivedAt ??= 0;
+  state.lastGatewayNonEmptyAt ??= 0;
+  state.lastClientPollAt ??= 0;
   state.inMemoryDailyMetrics ??= {
     day: new Date().toISOString().slice(0, 10),
     entry_count: 0,
@@ -860,7 +872,7 @@ export async function loadCameraCountingOverview(
 ): Promise<CameraCountingOverview> {
   const state = getCameraGatewayState();
   if (!(process.env.CAMERA_OWNER_USER_ID || '').trim()) state.cameraOwnerId = userId;
-  const isDev = process.env.NODE_ENV !== 'production' || !process.env.VERCEL;
+  const isDev = process.env.NODE_ENV !== 'production';
   const client = getSupabaseServiceRole();
   const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -1095,7 +1107,7 @@ export async function setCameraCountingSessionArchived(
 }
 
 export async function startCameraCountingSession(userId: string, periodHours: number): Promise<string> {
-  const isDev = process.env.NODE_ENV !== 'production' || !process.env.VERCEL;
+  const isDev = process.env.NODE_ENV !== 'production';
   const client = getSupabaseServiceRole();
   const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -1188,7 +1200,7 @@ export async function finishCameraCountingSession(
   sessionId: string,
   status: 'CANCELLED',
 ): Promise<void> {
-  const isDev = process.env.NODE_ENV !== 'production' || !process.env.VERCEL;
+  const isDev = process.env.NODE_ENV !== 'production';
   const client = getSupabaseServiceRole();
   const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -1267,7 +1279,7 @@ export async function authenticateCameraOwner(
   res: VercelResponse,
 ): Promise<string | null> {
   const ownerId = (process.env.CAMERA_OWNER_USER_ID || '').trim();
-  const isDev = process.env.NODE_ENV !== 'production' || !process.env.VERCEL;
+  const isDev = process.env.NODE_ENV !== 'production';
 
   const token = readBearerToken(req);
   if (!token && !isDev) {
@@ -1307,7 +1319,7 @@ export async function authenticateCameraSettingsEditor(
   res: VercelResponse,
 ): Promise<string | null> {
   const ownerId = (process.env.CAMERA_OWNER_USER_ID || '').trim();
-  const isDev = process.env.NODE_ENV !== 'production' || !process.env.VERCEL;
+  const isDev = process.env.NODE_ENV !== 'production';
 
   const token = readBearerToken(req);
   if (!token && !isDev) {
@@ -1357,7 +1369,7 @@ export async function authenticateCameraSettingsEditor(
 export function cameraGatewayConfigured(): boolean {
   const token = (process.env.CAMERA_GATEWAY_TOKEN || '').trim();
   if (token.length < 32) return false;
-  const isDev = process.env.NODE_ENV !== 'production' || !process.env.VERCEL;
+  const isDev = process.env.NODE_ENV !== 'production';
   if (isDev) return true;
   return Boolean((process.env.CAMERA_OWNER_USER_ID || '').trim());
 }
@@ -1375,14 +1387,54 @@ export function activeCameraFrame(): Buffer | null {
 export function storeCameraCount(count: CameraCountPayload): void {
   const state = getCameraGatewayState();
   const { crossings: _crossings, config_revision: _configRevision, ...visibleCount } = count;
+  const now = Date.now();
+  if (Array.isArray(visibleCount.predictions) && visibleCount.predictions.length > 0) {
+    state.lastGatewayNonEmptyAt = now;
+  }
   state.count = visibleCount;
-  state.countReceivedAt = Date.now();
+  state.countReceivedAt = now;
+  state.countSequence += 1;
+}
+
+export function storeServerFallbackCount(count: CameraCountPayload): void {
+  const state = getCameraGatewayState();
+  const { crossings: _crossings, config_revision: _configRevision, ...visibleCount } = count;
+  state.serverCount = visibleCount;
+  state.serverCountReceivedAt = Date.now();
   state.countSequence += 1;
 }
 
 export function activeCameraCount(): CameraCountPayload | null {
   const state = getCameraGatewayState();
-  return state.count && Date.now() - state.countReceivedAt <= CAMERA_FRAME_MAX_AGE_MS * 2
+  const now = Date.now();
+  const maxAge = CAMERA_FRAME_MAX_AGE_MS * 2;
+  const gatewayFresh = Boolean(state.count && now - state.countReceivedAt <= maxAge);
+  const gatewayHasRecentPredictions = now - (state.lastGatewayNonEmptyAt || 0) <= 3_000;
+  const serverFresh = Boolean(state.serverCount && now - (state.serverCountReceivedAt || 0) <= maxAge);
+  const serverRoboflowPrimary = Boolean((process.env.ROBOFLOW_API_KEY || '').trim());
+
+  if (serverRoboflowPrimary && serverFresh && state.serverCount) {
+    return {
+      ...state.serverCount,
+      frame_sequence: state.countSequence,
+      detected_at: new Date(state.serverCountReceivedAt).toISOString(),
+    };
+  }
+  if (gatewayFresh && gatewayHasRecentPredictions && state.count) {
+    return {
+      ...state.count,
+      frame_sequence: state.countSequence,
+      detected_at: new Date(state.countReceivedAt).toISOString(),
+    };
+  }
+  if (serverFresh && state.serverCount) {
+    return {
+      ...state.serverCount,
+      frame_sequence: state.countSequence,
+      detected_at: new Date(state.serverCountReceivedAt).toISOString(),
+    };
+  }
+  return gatewayFresh && state.count
     ? {
       ...state.count,
       frame_sequence: state.countSequence,

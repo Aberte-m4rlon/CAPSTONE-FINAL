@@ -212,39 +212,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let mounted = true;
 
-    // Check local storage for phone session fallback
-    const savedPhoneSession = localStorage.getItem('alpas_phone_user');
-    if (savedPhoneSession) {
-      try {
-        const parsed = JSON.parse(savedPhoneSession);
-        if (parsed?.id) {
-          setSession({
-            user: {
-              id: parsed.id,
-              phone: parsed.phone,
-              email: `${parsed.phone.replace(/[^0-9]/g, '')}@alpasfarm.local`,
-              app_metadata: {},
-              user_metadata: { full_name: parsed.full_name },
-              aud: 'authenticated',
-              created_at: new Date().toISOString(),
-            } as any,
-            access_token: 'local-token',
-            refresh_token: 'local-refresh',
-            expires_in: 86400,
-            token_type: 'bearer',
-          });
-          setProfile({
-            id: parsed.id,
-            role: parsed.role || 'farm_manager',
-            full_name: parsed.full_name,
-            phone: parsed.phone,
-            is_active: true,
-          });
-          setLoading(false);
-        }
-      } catch {
-        localStorage.removeItem('alpas_phone_user');
-      }
+    // Clear any stale legacy phone session key (SMS/Phone auth is disabled).
+    try {
+      localStorage.removeItem('alpas_phone_user');
+    } catch {
+      // ignore storage errors
     }
 
     let lastRecordedToken: string | null = null;
@@ -323,11 +295,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       } else {
         lastRecordedToken = null;
-        const hasPhoneSession = localStorage.getItem('alpas_phone_user');
-        if (!hasPhoneSession) {
-          setProfile(null);
-          setSession(null);
-        }
+        setProfile(null);
+        setSession(null);
         setLoading(false);
       }
     });

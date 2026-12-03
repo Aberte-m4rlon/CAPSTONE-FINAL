@@ -81,7 +81,7 @@ export function MoreMenuSheet({ isOpen, onClose, role, getBadge }: MoreMenuSheet
         <div className="bottom-sheet-header">
           <div>
             <h2 className="bottom-sheet-title">Iba Pa</h2>
-            <p className="bottom-sheet-subtitle">Mga module at setting ng bukid</p>
+            <p className="bottom-sheet-subtitle">{isAdmin ? 'Mga module at setting ng admin' : 'Mga module at setting ng bukid'}</p>
           </div>
           <button type="button" className="bottom-sheet-close-btn" onClick={onClose} aria-label="Isara ang menu">
             <X size={20} />

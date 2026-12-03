@@ -1613,3 +1613,140 @@ html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #5E
     max-height: 280px;
   }
 }
+
+/* Expandable fullscreen & mobile landscape CCTV live preview */
+.gate-preview-controls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gate-preview-controls.is-expanded {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: auto;
+  z-index: 12;
+}
+
+.gate-preview-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.gate-preview-action-btn:hover {
+  background: rgba(15, 23, 42, 0.96);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.gate-preview-action-btn:active {
+  transform: scale(0.97);
+}
+
+.gate-preview-action-btn:focus-visible {
+  outline: 2px solid #4ade80;
+  outline-offset: 2px;
+}
+
+.gate-preview-controls.is-expanded .gate-preview-action-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.gate-cctv-workspace[data-preview-expanded="true"],
+.gate-cctv-workspace[data-preview-expanded="true"] .gate-cctv-camera-panel {
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  overflow: visible !important;
+  contain: none !important;
+}
+
+.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: #060d09 !important;
+  z-index: 10050 !important;
+}
+
+.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded.is-rotated {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
+  transform-origin: center center !important;
+}
+
+.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded.is-rotated .gate-preview-controls.is-expanded {
+  top: calc(12px + env(safe-area-inset-right, 0px));
+  right: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded .gate-video-mounted video,
+.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded .gate-video-mounted .gate-farm-camera-stream {
+  border-radius: 0 !important;
+  background: #060d09;
+}
+
+.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded .gate-stream-pills-bar {
+  max-width: calc(100% - 190px);
+}
+
+@media (min-width: 901px) {
+  .gate-preview-rotate-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .gate-preview-controls:not(.is-expanded) {
+    right: 8px;
+    bottom: 8px;
+  }
+  .gate-preview-controls:not(.is-expanded) .gate-preview-action-btn {
+    min-height: 30px;
+    padding: 5px 9px;
+    font-size: 10px;
+    gap: 5px;
+  }
+}
+
+body.cctv-preview-expanded .mobile-bottom-nav,
+body.cctv-preview-expanded .app-header,
+body.cctv-preview-expanded .alpas-floating-ai-btn {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}

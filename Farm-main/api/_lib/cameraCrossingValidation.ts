@@ -106,6 +106,7 @@ export function partitionCrossings(value: unknown): PartitionedCrossings | null 
 }
 
 export function validateCrossings(value: unknown): CameraEventIngress[] | null {
+  if (Array.isArray(value) && value.length === 0) return [];
   const partitioned = partitionCrossings(value);
   if (!partitioned || partitioned.invalid.length > 0) return null;
   return partitioned.valid;

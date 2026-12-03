@@ -58,10 +58,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
+  const existingMetadata =
+    auth.user.user_metadata && typeof auth.user.user_metadata === 'object'
+      ? { ...(auth.user.user_metadata as Record<string, unknown>) }
+      : {};
+
   if (req.method === 'DELETE') {
     await removeUserAvatarObjects(client, userId);
     const { error } = await client.auth.admin.updateUserById(auth.user.id, {
-      data: { avatar_url: null, avatar_path: null },
+      user_metadata: { ...existingMetadata, avatar_url: null, avatar_path: null, picture: null },
     });
     if (error) {
       console.error('[user-avatar] Metadata reset failed:', error.message);
@@ -96,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   }
 
   const { error: metadataError } = await client.auth.admin.updateUserById(auth.user.id, {
-    data: { avatar_url: publicData.publicUrl, avatar_path: path },
+    user_metadata: { ...existingMetadata, avatar_url: publicData.publicUrl, avatar_path: path },
   });
   if (metadataError) {
     await client.storage.from(USER_AVATAR_BUCKET).remove([path]);

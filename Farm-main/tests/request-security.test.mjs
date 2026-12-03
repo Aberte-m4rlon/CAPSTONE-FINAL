@@ -174,3 +174,18 @@ test('Public animal profile owner contact respects Settings privacy preferences'
   const pageSrc = await readFile(new URL('../src/pages/PublicAnimalPage.tsx', import.meta.url), 'utf8');
   assert.ok(pageSrc.includes('animal.owner_phone') && pageSrc.includes('animal.owner_email') && pageSrc.includes('animal.farm_location'));
 });
+
+test('camera gateway auth does not treat non-Vercel production hosts as dev and auth ignores localStorage phone spoofing', async () => {
+  const gatewaySrc = await readFile(new URL('../api/_lib/cameraGateway.ts', import.meta.url), 'utf8');
+  assert.ok(
+    !gatewaySrc.includes("process.env.NODE_ENV !== 'production' || !process.env.VERCEL"),
+    'production on Hostinger must never fall back to dev camera auth just because VERCEL is unset',
+  );
+
+  const authSrc = await readFile(new URL('../src/lib/auth.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    !authSrc.includes("localStorage.getItem('alpas_phone_user')"),
+    'auth bootstrap must not restore fake sessions from localStorage alpas_phone_user',
+  );
+});
+

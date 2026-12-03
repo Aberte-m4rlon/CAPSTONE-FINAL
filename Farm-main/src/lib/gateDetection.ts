@@ -286,9 +286,9 @@ export async function getFarmCameraCount(): Promise<FarmCameraCountResult> {
       prediction.bbox.x1 < 0 || prediction.bbox.y1 < 0 || prediction.bbox.x2 <= prediction.bbox.x1 ||
       prediction.bbox.y2 <= prediction.bbox.y1 || prediction.bbox.x2 > data.image.width ||
       prediction.bbox.y2 > data.image.height
-    ) || (data.recent_crossings !== undefined && (!Array.isArray(data.recent_crossings) || data.recent_crossings.length > 20 || data.recent_crossings.some((crossing) =>
+    ) || (data.recent_crossings !== undefined && (!Array.isArray(data.recent_crossings) || data.recent_crossings.length > 50 || data.recent_crossings.some((crossing) =>
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(crossing.event_key) ||
-      !/^T-[0-9]{3,12}$/.test(crossing.tracking_id) ||
+      !/^(?:T-)?[A-Za-z0-9_-]{1,36}$/.test(crossing.tracking_id) ||
       (crossing.species_detected !== 'goat' && crossing.species_detected !== 'sheep') ||
       (crossing.direction !== 'entry' && crossing.direction !== 'exit') ||
       !Number.isFinite(crossing.confidence) || crossing.confidence < 0 || crossing.confidence > 1 ||

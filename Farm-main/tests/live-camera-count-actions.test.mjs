@@ -61,3 +61,30 @@ test('Count action styling follows the live camera panel', () => {
     'old history-panel action styles must be removed',
   );
 });
+
+test('Live CCTV preview exposes mobile expand/fullscreen and rotate controls without unmounting the stream', () => {
+  const source = readRepoFile('src/pages/LivestockMonitoringPage.tsx');
+  const css = readRepoFile('src/pages/LivestockMonitoringPage.css');
+
+  const frameStart = source.indexOf('gate-video-frame gate-farmer-video-frame${cameraPreviewExpanded');
+  const counterStart = source.indexOf('<div className="gate-cctv-counter"', frameStart);
+  assert.ok(frameStart > -1 && counterStart > frameStart, 'the farm CCTV video frame must toggle is-expanded in place');
+
+  const frameBlock = source.slice(frameStart, counterStart);
+  assert.ok(frameBlock.includes('gate-preview-expand-btn'), 'CCTV preview must render an expand/collapse button');
+  assert.ok(frameBlock.includes('gate-preview-rotate-btn'), 'expanded mobile CCTV preview must offer a landscape rotate button');
+  assert.ok(frameBlock.includes('Palakihin') && frameBlock.includes('Isara'), 'expand toggle must have clear Tagalog labels');
+  assert.ok(source.includes("document.body.classList.add('cctv-preview-expanded')"), 'fullscreen preview must lock chrome via body class');
+
+  assert.ok(
+    css.includes('.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded') &&
+    css.includes('position: fixed !important;') &&
+    css.includes('height: 100dvh !important;'),
+    'expanded CCTV preview must fill the full mobile viewport',
+  );
+  assert.ok(
+    css.includes('.gate-cctv-camera-panel .gate-farmer-video-frame.is-expanded.is-rotated') &&
+    css.includes('rotate(90deg) !important;'),
+    'rotated fullscreen preview must support mobile landscape orientation',
+  );
+});

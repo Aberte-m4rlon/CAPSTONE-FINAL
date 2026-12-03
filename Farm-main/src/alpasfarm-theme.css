@@ -1020,9 +1020,13 @@ textarea::placeholder {
   background: var(--neu-surface) !important;
   border-top: 1px solid var(--neu-border-light) !important;
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.08) !important;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  grid-template-columns: none !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(0, 1fr) !important;
   align-items: center !important;
-  padding: 6px 6px max(8px, env(safe-area-inset-bottom, 0px)) !important;
+  justify-items: center !important;
+  padding: 6px 8px !important;
+  bottom: max(12px, calc(8px + env(safe-area-inset-bottom, 0px))) !important;
 }
 
 @media (min-width: 768px) {
@@ -1046,6 +1050,10 @@ textarea::placeholder {
 }
 
 .mobile-bottom-nav .mobile-nav-item {
+  width: 100% !important;
+  max-width: 84px !important;
+  min-width: 0 !important;
+  justify-self: center !important;
   border-radius: 16px !important;
   transition: background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease !important;
 }
@@ -3524,7 +3532,8 @@ select:-webkit-autofill {
   }
 
   .mobile-bottom-nav {
-    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
+    padding: 6px 8px !important;
+    bottom: max(12px, calc(8px + env(safe-area-inset-bottom, 0px))) !important;
   }
 
   .dash-hero-card {
@@ -6514,7 +6523,7 @@ html[data-theme="dark"] .settings-notice.error {
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
-    z-index: 1000 !important;
+    z-index: 1100 !important;
   }
 
   .notif-dropdown .pd-header {

@@ -18,10 +18,13 @@ import {
   LoaderCircle,
   LogIn,
   LogOut,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   QrCode,
   RefreshCw,
+  RotateCw,
   Search,
   ShieldCheck,
   Tag,
@@ -336,6 +339,8 @@ export function LivestockMonitoringPage() {
   const [farmCompletionPopup, setFarmCompletionPopup] = useState<CameraCountingSession | null>(null);
   const [farmHistoryTab, setFarmHistoryTab] = useState<'active' | 'archived'>('active');
   const [gateMobileTab, setGateMobileTab] = useState<'camera' | 'history'>('camera');
+  const [cameraPreviewExpanded, setCameraPreviewExpanded] = useState(false);
+  const [cameraPreviewRotated, setCameraPreviewRotated] = useState(false);
   const [gateHistorySectionTab, setGateHistorySectionTab] = useState<'sessions' | 'crossings'>('sessions');
   const [farmHistorySearch, setFarmHistorySearch] = useState('');
   const [farmHistoryPageSize, setFarmHistoryPageSize] = useState(8);
@@ -664,8 +669,7 @@ export function LivestockMonitoringPage() {
     const frame = cameraFrameRef.current;
     if (!frame) return;
     if (typeof ResizeObserver === 'undefined') {
-      const rect = frame.getBoundingClientRect();
-      setCameraFrameSize({ width: rect.width, height: rect.height });
+      setCameraFrameSize({ width: frame.clientWidth, height: frame.clientHeight });
       return;
     }
     const observer = new ResizeObserver(([entry]) => {
@@ -676,6 +680,52 @@ export function LivestockMonitoringPage() {
     observer.observe(frame);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (gateMobileTab !== 'camera' && cameraPreviewExpanded) {
+      setCameraPreviewExpanded(false);
+      setCameraPreviewRotated(false);
+    }
+  }, [gateMobileTab, cameraPreviewExpanded]);
+
+  useEffect(() => {
+    if (!cameraPreviewExpanded) {
+      setCameraPreviewRotated(false);
+    }
+    const measureFrame = () => {
+      const frame = cameraFrameRef.current;
+      if (!frame) return;
+      const width = frame.clientWidth;
+      const height = frame.clientHeight;
+      if (width > 0 && height > 0) {
+        setCameraFrameSize((current) => current.width === width && current.height === height ? current : { width, height });
+      }
+    };
+    const rafId = window.requestAnimationFrame(measureFrame);
+    if (!cameraPreviewExpanded) {
+      return () => window.cancelAnimationFrame(rafId);
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.body.classList.add('cctv-preview-expanded');
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setCameraPreviewExpanded(false);
+        setCameraPreviewRotated(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', measureFrame);
+    window.addEventListener('orientationchange', measureFrame);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      document.body.style.overflow = previousOverflow;
+      document.body.classList.remove('cctv-preview-expanded');
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', measureFrame);
+      window.removeEventListener('orientationchange', measureFrame);
+    };
+  }, [cameraPreviewExpanded, cameraPreviewRotated]);
 
   useEffect(() => {
     if (!user) return;
@@ -702,7 +752,7 @@ export function LivestockMonitoringPage() {
       }
     };
     void refreshSettings();
-    const timer = window.setInterval(() => { void refreshSettings(); }, 5_000);
+    const timer = window.setInterval(() => { void refreshSettings(); }, 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
@@ -829,7 +879,7 @@ export function LivestockMonitoringPage() {
       }
     };
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 2_500);
+    const timer = window.setInterval(() => { void refresh(); }, 6_000);
     const refreshWhenVisible = () => {
       if (document.visibilityState === 'visible') void refresh();
     };
@@ -2535,8 +2585,8 @@ export function LivestockMonitoringPage() {
       if (disposed) return;
       const elapsed = performance.now() - startedAt;
       const pauseRemaining = Math.max(0, detectionPauseUntilRef.current - Date.now());
-      const targetInterval = cameraSource === 'farm' ? 90 : DETECTION_INTERVAL_MS;
-      scanTimer = window.setTimeout(scanLoop, pauseRemaining || Math.max(50, targetInterval - elapsed));
+      const targetInterval = cameraSource === 'farm' ? 320 : DETECTION_INTERVAL_MS;
+      scanTimer = window.setTimeout(scanLoop, pauseRemaining || Math.max(80, targetInterval - elapsed));
     };
     void scanLoop();
     return () => {
@@ -3128,9 +3178,15 @@ export function LivestockMonitoringPage() {
           </button>
         </div>
 
-        <section className="gate-cctv-workspace" data-mobile-tab={gateMobileTab} aria-label="Live CCTV at bilang ng mga hayop">
+        <section className="gate-cctv-workspace" data-mobile-tab={gateMobileTab} data-preview-expanded={cameraPreviewExpanded ? 'true' : undefined} aria-label="Live CCTV at bilang ng mga hayop">
           <Card className="gate-farmer-camera-section gate-cctv-camera-panel">
-            <div className="gate-video-frame gate-farmer-video-frame" ref={cameraFrameRef}>
+            <div
+              className={`gate-video-frame gate-farmer-video-frame${cameraPreviewExpanded ? ' is-expanded' : ''}${cameraPreviewExpanded && cameraPreviewRotated ? ' is-rotated' : ''}`}
+              ref={cameraFrameRef}
+              role={cameraPreviewExpanded ? 'dialog' : undefined}
+              aria-modal={cameraPreviewExpanded ? true : undefined}
+              aria-label={cameraPreviewExpanded ? 'Pinalaking CCTV live preview' : undefined}
+            >
               <div id={SCANNER_ID} className={cameraState === 'off' || cameraState === 'error' ? 'gate-video-hidden' : 'gate-video-mounted'}>
                 {farmCameraStreamActive && (
                   <img
@@ -3339,7 +3395,7 @@ export function LivestockMonitoringPage() {
                             boxSizing: 'border-box',
                             pointerEvents: 'none',
                             boxShadow: `0 0 8px ${themeColor}66`,
-                            transition: 'left 0.10s ease-out, top 0.10s ease-out, width 0.10s ease-out, height 0.10s ease-out',
+                            transition: 'left 0.24s linear, top 0.24s linear, width 0.24s linear, height 0.24s linear',
                             willChange: 'left, top, width, height',
                           }}
                         >
@@ -3381,6 +3437,41 @@ export function LivestockMonitoringPage() {
                   </div>
                 </div>
               )}
+              <div className={`gate-preview-controls${cameraPreviewExpanded ? ' is-expanded' : ''}`}>
+                {cameraPreviewExpanded && (
+                  <button
+                    type="button"
+                    className="gate-preview-action-btn gate-preview-rotate-btn"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setCameraPreviewRotated((prev) => !prev);
+                    }}
+                    aria-label={cameraPreviewRotated ? 'Ibalik sa portrait ang CCTV preview' : 'I-rotate sa landscape ang CCTV preview'}
+                    title={cameraPreviewRotated ? 'Portrait' : 'Landscape'}
+                  >
+                    <RotateCw size={15} />
+                    <span>{cameraPreviewRotated ? 'Portrait' : 'I-rotate'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="gate-preview-action-btn gate-preview-expand-btn"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setCameraPreviewExpanded((prev) => {
+                      const next = !prev;
+                      if (!next) setCameraPreviewRotated(false);
+                      return next;
+                    });
+                  }}
+                  aria-expanded={cameraPreviewExpanded}
+                  aria-label={cameraPreviewExpanded ? 'Isara ang pinalaking CCTV preview' : 'Palakihin ang CCTV live preview'}
+                  title={cameraPreviewExpanded ? 'Isara ang fullscreen' : 'Palakihin ang preview'}
+                >
+                  {cameraPreviewExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  <span>{cameraPreviewExpanded ? 'Isara' : 'Palakihin'}</span>
+                </button>
+              </div>
             </div>
             <div className="gate-cctv-counter" aria-live="polite">
               <span>RETURNED / EXPECTED</span>

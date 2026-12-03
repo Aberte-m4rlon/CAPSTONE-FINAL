@@ -39,14 +39,14 @@ test('Avatar API is authenticated and isolated by verified user id', () => {
   );
   assert.ok(
     route.includes('auth.admin.updateUserById(auth.user.id') &&
-    route.includes('avatar_url: publicData.publicUrl') &&
-    route.includes('avatar_path: path'),
-    'the published URL must be saved in that user’s auth metadata',
+    route.includes('user_metadata: { ...existingMetadata, avatar_url: publicData.publicUrl, avatar_path: path }') &&
+    !route.includes('data: { avatar_url:'),
+    'the published URL must be saved in that user’s auth user_metadata (GoTrue Admin API ignores data)',
   );
   assert.ok(
     route.includes('removeUserAvatarObjects(client, userId, path)') &&
-    route.includes('data: { avatar_url: null, avatar_path: null }'),
-    'replace and delete must clean up the user’s old pictures',
+    route.includes('user_metadata: { ...existingMetadata, avatar_url: null, avatar_path: null, picture: null }'),
+    'replace and delete must clean up the user’s old pictures and clear metadata',
   );
 });
 
@@ -119,10 +119,13 @@ test('Settings profile card exposes an upload control and a remove action', () =
     'farmers need a real file picker on their profile card',
   );
   assert.ok(
-    settings.includes('<img src={avatarUrl} alt={`Profile picture ni ${displayName}`} />') &&
+    settings.includes('src={avatarUrl}') &&
+    settings.includes('alt={`Profile picture ni ${displayName}`}') &&
+    settings.includes('referrerPolicy="no-referrer"') &&
+    settings.includes('onError={() => setAvatarLoadFailed(true)}') &&
     settings.includes('onClick={handleAvatarRemove}') &&
     settings.includes('<Trash2 size={13} /> Tanggalin'),
-    'the card must preview the saved photo and allow removing it',
+    'the card must preview the saved photo with error fallback and allow removing it',
   );
   assert.ok(
     theme.includes('.farmer-profile-avatar-editable {') &&

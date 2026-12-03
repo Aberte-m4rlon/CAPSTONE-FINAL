@@ -113,7 +113,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   try {
     const session = await findSessionOwner(sessionId);
-    if (!session) { res.status(404).json({ error: 'Counting session was not found.' }); return; }
+    if (!session) {
+      if (body.action === 'status') {
+        res.status(200).json({ ok: true, ignored: true, reason: 'session_not_found' });
+        return;
+      }
+      res.status(404).json({ error: 'Counting session was not found.' });
+      return;
+    }
     const configuredOwnerId = cameraGatewayOwnerId();
     if (configuredOwnerId && configuredOwnerId !== session.userId) {
       res.status(403).json({ error: 'Camera gateway is not authorized for this recording owner.' });

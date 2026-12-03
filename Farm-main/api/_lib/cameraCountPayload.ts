@@ -29,12 +29,21 @@ export function validateCameraCountPayload(value: unknown): CameraCountPayload |
     const numY2 = y2 as number;
     const frameW = width as number;
     const frameH = height as number;
+    const rawTrackingId = item.tracking_id;
+    const normalizedTrackingId = rawTrackingId === undefined || rawTrackingId === null
+      ? undefined
+      : typeof rawTrackingId === 'number' && Number.isFinite(rawTrackingId)
+        ? String(rawTrackingId)
+        : typeof rawTrackingId === 'string'
+          ? rawTrackingId
+          : null;
     if ((item.class !== 'goat' && item.class !== 'sheep' && item.class !== 'unknown')
       || typeof item.confidence !== 'number' || !Number.isFinite(item.confidence) || item.confidence < 0 || item.confidence > 1
       || ![numX1, numY1, numX2, numY2].every((coordinate) => typeof coordinate === 'number' && Number.isFinite(coordinate))
       || numX1 < -2.0 || numY1 < -2.0 || numX2 <= numX1 || numY2 <= numY1
       || numX2 > frameW + 2.0 || numY2 > frameH + 2.0
-      || (item.tracking_id !== undefined && (typeof item.tracking_id !== 'string' || !/^[A-Za-z0-9_-]{1,36}$/.test(item.tracking_id)))) return null;
+      || normalizedTrackingId === null
+      || (normalizedTrackingId !== undefined && !/^[A-Za-z0-9_-]{1,36}$/.test(normalizedTrackingId))) return null;
     const safeX1 = Math.max(0, Math.min(frameW - 1, numX1));
     const safeY1 = Math.max(0, Math.min(frameH - 1, numY1));
     const safeX2 = Math.min(frameW, Math.max(safeX1 + 1, numX2));
@@ -43,12 +52,12 @@ export function validateCameraCountPayload(value: unknown): CameraCountPayload |
       class: item.class,
       confidence: item.confidence,
       bbox: { x1: safeX1, y1: safeY1, x2: safeX2, y2: safeY2 },
-      ...(typeof item.tracking_id === 'string' ? { tracking_id: item.tracking_id } : {}),
+      ...(normalizedTrackingId !== undefined ? { tracking_id: normalizedTrackingId } : {}),
     });
   }
   const configRevision = input.config_revision;
   if (configRevision !== undefined && (!Number.isSafeInteger(configRevision) || (configRevision as number) < 0)) return null;
-  const crossings = validateCrossings(input.crossings ?? []);
+  const crossings = input.crossings === undefined ? [] : validateCrossings(input.crossings);
   if (!crossings) return null;
   if (input.success !== true || !Number.isInteger(input.animal_count)
     || (input.animal_count as number) < 0 || (input.animal_count as number) > 50

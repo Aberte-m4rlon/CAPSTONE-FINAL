@@ -256,8 +256,15 @@ export function AppHeader({
     }
   };
 
-  const initials  = user?.email ? user.email[0].toUpperCase() : 'F';
-  const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
+  const displayLabel = (user?.user_metadata?.full_name || user?.email || 'F').trim();
+  const initials = displayLabel ? displayLabel[0].toUpperCase() : 'F';
+  const rawAvatarUrl = user?.user_metadata?.avatar_url;
+  const avatarUrl = (rawAvatarUrl === undefined ? user?.user_metadata?.picture : rawAvatarUrl) as string | undefined;
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [avatarUrl]);
 
   const groupedResults = searchResults.reduce<Record<string, SearchResult[]>>((acc, r) => {
     (acc[r.type] ??= []).push(r);
@@ -370,7 +377,11 @@ export function AppHeader({
           <button
             type="button"
             className="topbar-icon-btn notif-bell-btn"
-            onClick={() => setNotifOpen((open) => !open)}
+            onClick={() => {
+              setProfileOpen(false);
+              setSearchOpen(false);
+              setNotifOpen((open) => !open);
+            }}
             aria-label={unreadCount > 0 ? `Mga paalala, may kailangang tingnan` : 'Mga paalala'}
             aria-haspopup="dialog"
             aria-expanded={notifOpen}
@@ -579,16 +590,22 @@ export function AppHeader({
           <button
             type="button"
             className="profile-pill-btn"
-            onClick={() => setProfileOpen(!profileOpen)}
+            onClick={() => {
+              setNotifOpen(false);
+              setSearchOpen(false);
+              setProfileOpen((open) => !open);
+            }}
             aria-label="User profile"
             aria-expanded={profileOpen}
             title={user?.user_metadata?.full_name || user?.email || 'User Profile'}
           >
             <span className="profile-avatar">
-              {avatarUrl ? (
+              {avatarUrl && !avatarLoadFailed ? (
                 <img
                   src={avatarUrl}
                   alt="avatar"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarLoadFailed(true)}
                   style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
                 />
               ) : (

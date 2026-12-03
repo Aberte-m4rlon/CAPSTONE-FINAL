@@ -45,6 +45,8 @@ export function SettingsPage() {
   const [savingPw, setSavingPw] = useState(false);
   const [pwError, setPwError] = useState('');
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarOverride, setAvatarOverride] = useState<string | null | undefined>(undefined);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
 
   // ── Farmer Profile Picture ───────────────────────────────────────────────────
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -54,7 +56,11 @@ export function SettingsPage() {
 
     setUploadingAvatar(true);
     try {
-      await uploadFarmerAvatar(file);
+      const result = await uploadFarmerAvatar(file);
+      if (result.avatarUrl) {
+        setAvatarLoadFailed(false);
+        setAvatarOverride(result.avatarUrl);
+      }
       toast('Na-update ang profile picture.', 'success');
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Hindi nai-upload ang profile picture.', 'danger');
@@ -68,6 +74,8 @@ export function SettingsPage() {
     setUploadingAvatar(true);
     try {
       await removeFarmerAvatar();
+      setAvatarOverride(null);
+      setAvatarLoadFailed(false);
       toast('Tinanggal ang profile picture.', 'success');
     } catch (error) {
       toast(error instanceof Error ? error.message : 'Hindi matanggal ang profile picture.', 'danger');
@@ -298,9 +306,14 @@ export function SettingsPage() {
     .slice(0, 2)
     .map((part: string) => part[0]?.toUpperCase() || '')
     .join('') || 'AF';
-  const avatarUrl = typeof user?.user_metadata?.avatar_url === 'string'
+  const sessionAvatarUrl = typeof user?.user_metadata?.avatar_url === 'string'
     ? user.user_metadata.avatar_url as string
     : '';
+  const avatarUrl = avatarOverride !== undefined ? (avatarOverride || '') : sessionAvatarUrl;
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [avatarUrl]);
 
   return (
     <div className="settings-page-wrap" style={{ maxWidth: 960, margin: '0 auto', width: '100%' }}>
@@ -318,8 +331,13 @@ export function SettingsPage() {
             className={`farmer-profile-avatar farmer-profile-avatar-editable${uploadingAvatar ? ' is-uploading' : ''}`}
             title={uploadingAvatar ? 'Nina-upload ang profile picture…' : 'Pindutin para palitan ang profile picture'}
           >
-            {avatarUrl ? (
-              <img src={avatarUrl} alt={`Profile picture ni ${displayName}`} />
+            {avatarUrl && !avatarLoadFailed ? (
+              <img
+                src={avatarUrl}
+                alt={`Profile picture ni ${displayName}`}
+                referrerPolicy="no-referrer"
+                onError={() => setAvatarLoadFailed(true)}
+              />
             ) : (
               <span aria-hidden="true">{initials}</span>
             )}

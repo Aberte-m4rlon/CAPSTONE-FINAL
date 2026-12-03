@@ -10,6 +10,7 @@ import {
   persistCameraGatewayHeartbeat,
   setCameraCorsHeaders,
 } from '../../_lib/cameraGateway';
+import { triggerServerFallbackDetection } from '../../_lib/cameraServerDetector';
 
 export const config = { api: { bodyParser: false }, maxDuration: 10 };
 
@@ -91,6 +92,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   state.frame = frame;
   state.receivedAt = Date.now();
   state.sequence += 1;
+  triggerServerFallbackDetection();
   const ownerId = cameraGatewayOwnerId();
   if (!isLocalGatewayTestRequest(req)) {
     void persistCameraGatewayHeartbeat(ownerId ?? undefined).catch((error) => {

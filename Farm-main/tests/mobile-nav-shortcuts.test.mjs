@@ -70,3 +70,47 @@ test('Daily alerts and reports stay reachable from the Iba Pa sheet', () => {
     'the More sheet still sources Paalala and Ulat from the shared navigation config',
   );
 });
+
+test('Mobile bottom navbar adapts dynamically to 4-tab and 5-tab accounts without leaving an empty right column', () => {
+  const theme = readRepoFile('src/alpasfarm-theme.css');
+  const mobileFixes = readRepoFile('public/mobile-account-fixes.css');
+
+  assert.ok(
+    !theme.includes('grid-template-columns: repeat(5, minmax(0, 1fr))'),
+    'alpasfarm-theme.css must not hardcode a 5-column mobile bottom nav grid',
+  );
+  assert.ok(
+    theme.includes('grid-auto-flow: column !important;') &&
+    theme.includes('grid-auto-columns: minmax(0, 1fr) !important;') &&
+    theme.includes('justify-items: center !important;') &&
+    theme.includes('justify-self: center !important;'),
+    'alpasfarm-theme.css must size and center mobile bottom nav items dynamically for any tab count',
+  );
+  assert.ok(
+    mobileFixes.includes('nav.mobile-bottom-nav {') &&
+    mobileFixes.includes('grid-template-columns: none !important;') &&
+    mobileFixes.includes('grid-auto-flow: column !important;') &&
+    mobileFixes.includes('grid-auto-columns: minmax(0, 1fr) !important;') &&
+    mobileFixes.includes('nav.mobile-bottom-nav .mobile-nav-item {'),
+    'public/mobile-account-fixes.css must also enforce dynamic centered bottom nav columns with higher specificity',
+  );
+});
+
+test('Mobile header dropdowns do not clash in z-index and account avatars fall back cleanly', () => {
+  const mobileFixes = readRepoFile('public/mobile-account-fixes.css');
+  const header = readRepoFile('src/components/layout/AppHeader.tsx');
+
+  assert.ok(
+    !mobileFixes.includes('z-index: 10011') &&
+    mobileFixes.includes('.profile-dropdown:not(.notif-dropdown)'),
+    'profile menu must not sit above notification/bottom sheets or override notif-dropdown positioning',
+  );
+  assert.ok(
+    header.includes('referrerPolicy="no-referrer"') &&
+    header.includes('onError={() => setAvatarLoadFailed(true)}') &&
+    header.includes('setProfileOpen(false);') &&
+    header.includes('setNotifOpen(false);'),
+    'AppHeader must protect OAuth/uploaded avatars with fallback initials and keep bell/profile menus mutually exclusive',
+  );
+});
+

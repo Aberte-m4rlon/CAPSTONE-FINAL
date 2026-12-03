@@ -52,3 +52,7 @@ test('rejects a trajectory that only approaches the line', () => {
 test('rejects duplicate event IDs in one batch', () => {
   assert.equal(validateCrossings([crossing, crossing]), null);
 });
+
+test('accepts an empty crossings list for live detection frames with no crossings', () => {
+  assert.deepEqual(validateCrossings([]), []);
+});

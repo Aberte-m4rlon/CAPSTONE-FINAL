@@ -7,6 +7,7 @@ import {
   loadCameraGateDailyMetrics,
   setCameraCorsHeaders,
 } from '../_lib/cameraGateway';
+import { triggerServerFallbackDetection } from '../_lib/cameraServerDetector';
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   applyApiCors(req, res);
@@ -16,6 +17,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   if (req.method !== 'GET') { res.status(405).json({ error: 'Method not allowed.' }); return; }
   const userId = await authenticateCameraOwner(req, res);
   if (!userId) return;
+  const gatewayState = getCameraGatewayState();
+  const fallbackPromise = triggerServerFallbackDetection({ clientPoll: true });
+  if (!gatewayState.serverCount && Date.now() - (gatewayState.lastGatewayNonEmptyAt || 0) > 3_000) {
+    await Promise.race([fallbackPromise, new Promise((resolve) => setTimeout(resolve, 1_200))]);
+  }
   const count = activeCameraCount();
   if (!count) {
     res.status(503).json({ error: 'Camera count is not available.' });
@@ -37,7 +43,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       goat_exits_total: 0,
       sheep_entries_total: sheep,
       sheep_exits_total: 0,
-      recent_crossings: metrics.recent_crossings || [],
+      recent_crossings: (metrics.recent_crossings || []).slice(0, 20),
       active_session: session ? {
         ...session,
         entered_total: entries,

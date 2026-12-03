@@ -9,6 +9,7 @@ import {
   startCameraCountingSession,
 } from '../_lib/cameraGateway';
 import { loadCameraRecordingSummaries, upsertCameraSessionRecording, updateCameraSessionRecordingStatus } from '../_lib/cameraRecordings';
+import { resetServerDetectorTracks } from '../_lib/cameraServerDetector';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -69,6 +70,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       && Object.keys(body).every((key) => key === 'action' || key === 'period_hours')
       && Number.isInteger(body.period_hours) && Number(body.period_hours) >= 1 && Number(body.period_hours) <= 24) {
       const sessionId = await startCameraCountingSession(userId, Number(body.period_hours));
+      resetServerDetectorTracks();
       try {
         await upsertCameraSessionRecording({
           sessionId,

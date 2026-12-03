@@ -20,7 +20,10 @@ async function refreshAvatarSession(): Promise<void> {
   // The API saves the URL in auth metadata, so pull the refreshed user object
   // into the app immediately instead of waiting for the next token refresh.
   try {
-    await supabase.auth.refreshSession();
+    await Promise.race([
+      supabase.auth.refreshSession(),
+      new Promise<void>((resolve) => { setTimeout(resolve, 5000); }),
+    ]);
   } catch {
     // Non-blocking: the URL is already persisted server-side.
   }
