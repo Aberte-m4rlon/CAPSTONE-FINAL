@@ -466,6 +466,7 @@ async function requestVisionJson(args: {
   prompt: string;
   signal: AbortSignal;
   maxTokens: number;
+  allowRetry?: boolean;
 }): Promise<Record<string, unknown>> {
   const isGemini = args.provider === 'gemini';
   const body = JSON.stringify(isGemini
@@ -516,10 +517,12 @@ async function requestVisionJson(args: {
       'User-Agent': 'AlpasFarm-Veterinary-Scanner/2.0',
     };
 
+  const canRetry = args.allowRetry !== false;
   let response: Response;
   for (let attempt = 0; ; attempt += 1) {
     response = await fetch(url, { method: 'POST', headers, signal: args.signal, body });
     if (response.ok) break;
+    if (!canRetry) break;
     if (response.status === 429 && attempt < 1) {
       const waitSec = Math.min(visionRetryAfter(response) ?? 2, 3);
       await new Promise((resolve) => setTimeout(resolve, waitSec * 1000));
@@ -863,6 +866,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     const groqApiKey = process.env.GROQ_API_KEY?.trim();
     const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
     const visionProviders: Array<{ provider: VisionProvider; apiKey: string; model: string }> = [];
+    const groqProvider = groqApiKey
+      ? {
+          provider: 'groq' as const,
+          apiKey: groqApiKey,
+          model: process.env.GROQ_VISION_MODEL?.trim() || 'qwen/qwen3.8-27b',
+        }
+      : null;
 
     if (geminiApiKey) {
       const normalizeVisionModel = (value: string) => value.trim().replace(/^models\//, '');
@@ -872,30 +882,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         candidateModels.push(rawGeminiModel);
       }
       for (const fallback of [
-        'gemini-3.8-flash',
-        'gemini-3.6-flash',
         'gemini-3.5-flash-lite',
-        'gemini-3.1-flash-lite',
         'gemini-3-flash-preview',
+        'gemini-3.1-flash-lite',
+        'gemini-3.8-flash',
       ]) {
         if (!candidateModels.includes(fallback)) {
           candidateModels.push(fallback);
         }
       }
-      for (const model of candidateModels) {
+      // Try primary Gemini first, then immediately fall back to fast Groq Vision
+      // before trying slower/overloaded secondary Gemini models.
+      const [primaryGemini, ...secondaryGemini] = candidateModels;
+      if (primaryGemini) {
+        visionProviders.push({
+          provider: 'gemini',
+          apiKey: geminiApiKey,
+          model: primaryGemini,
+        });
+      }
+      if (groqProvider) {
+        visionProviders.push(groqProvider);
+      }
+      for (const model of secondaryGemini) {
         visionProviders.push({
           provider: 'gemini',
           apiKey: geminiApiKey,
           model,
         });
       }
-    }
-    if (groqApiKey) {
-      visionProviders.push({
-        provider: 'groq',
-        apiKey: groqApiKey,
-        model: process.env.GROQ_VISION_MODEL?.trim() || 'qwen/qwen3.8-27b',
-      });
+    } else if (groqProvider) {
+      visionProviders.push(groqProvider);
     }
 
     // ── STAGE 0/1: LIGHTWEIGHT MULTI-FRAME SPECIES CONFIRMATION ─────────────
@@ -1022,13 +1039,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
       // Lightweight Vision fallback when YOLO is inconclusive (e.g., tight close-up)
       if (visionProviders.length > 0) {
-        for (const provider of visionProviders) {
+        const speciesProviders = groqProvider
+          ? [groqProvider, ...visionProviders.filter((p) => p !== groqProvider)]
+          : visionProviders;
+        const speciesDeadline = Date.now() + 11_000;
+        for (const provider of speciesProviders) {
+          const remainingMs = speciesDeadline - Date.now();
+          if (remainingMs < 1_500) break;
           try {
             const spRes = await requestVisionJson({
               ...provider,
               images: checkFrames.slice(0, 1),
-              signal: AbortSignal.timeout(8_000),
-              maxTokens: 120,
+              signal: AbortSignal.timeout(Math.min(5_500, remainingMs)),
+              maxTokens: 220,
+              allowRetry: false,
               instruction: `Identify whether a domestic GOAT ("goat") or SHEEP ("sheep") is clearly and consistently visible across all frames.
 Rules:
 - Humans/faces/hands/clothing or dogs/cats/cars/empty walls MUST return {"animal_visible":false,"human_detected":true_or_false,"species":"unsupported","confidence":0.95,"image_clear":true}.
@@ -1160,15 +1184,34 @@ Rules:
 - Emergency: if severe respiratory distress, open-mouth breathing with distress, inability to stand, or severe weakness is clearly seen, set "urgent_emergency":true.
 Return ONLY valid JSON:
 {"animal_visible":bool,"human_detected":bool,"species":"goat"|"sheep"|"unsupported"|"unknown","urgent_emergency":bool,"suspicious_movement":bool,"observations":["Tagalog"],"initial_assessment":"Tagalog","reasoning":"Tagalog","walking_and_movement":"Tagalog","body_posture":"Tagalog","activity_and_behavior":"Tagalog","respiratory_behavior":"Tagalog","requested_evidence_types":["walking"|"breathing"|"eye"|"nose"|"mouth"|"skin_body"]}`;
-          const mvResult = await requestVisionJson({
-            ...visionProviders[0],
-            images: mvFrames,
-            signal: AbortSignal.timeout(15_000),
-            maxTokens: 750,
-            instruction: mvInstruction,
-            prompt: `Observe ${mvFrames.length} sequential frame(s) for movement/posture/activity/breathing and verify goat vs sheep.`,
-          });
-          movementModel = `hybrid:opencv+${visionProviders[0].provider}`;
+          let mvResult: Record<string, unknown> | null = null;
+          let activeMvProvider: { provider: VisionProvider; model: string } | null = null;
+          let lastMvErr: unknown = null;
+          const mvDeadline = Date.now() + 24_000;
+          for (const candidate of visionProviders) {
+            const remainingMs = mvDeadline - Date.now();
+            if (remainingMs < 3_000) break;
+            try {
+              mvResult = await requestVisionJson({
+                ...candidate,
+                images: mvFrames,
+                signal: AbortSignal.timeout(Math.min(11_000, remainingMs)),
+                maxTokens: 750,
+                allowRetry: false,
+                instruction: mvInstruction,
+                prompt: `Observe ${mvFrames.length} sequential frame(s) for movement/posture/activity/breathing and verify goat vs sheep.`,
+              });
+              activeMvProvider = candidate;
+              break;
+            } catch (err) {
+              lastMvErr = err;
+              console.warn(`[health-screen] movement ${candidate.provider}:${candidate.model} failed:`, err instanceof Error ? err.message : err);
+            }
+          }
+          if (!mvResult || !activeMvProvider) {
+            throw lastMvErr instanceof Error ? lastMvErr : new Error('Vision API unavailable');
+          }
+          movementModel = `hybrid:opencv+${activeMvProvider.provider}`;
           const mvSp = String(mvResult.species || '').toLowerCase();
           const isUnsupportedOrHuman = mvSp === 'unsupported' || mvResult.human_detected === true;
           if (isUnsupportedOrHuman || mvResult.animal_visible === false) {
@@ -1415,14 +1458,21 @@ Return ONLY valid JSON:
     let activeVision: { provider: VisionProvider; model: string } | null = null;
     let lastVisionError: unknown;
 
+    const totalVisionDeadline = Date.now() + 36_000;
     for (let index = 0; index < visionProviders.length; index += 1) {
+      const remainingMs = totalVisionDeadline - Date.now();
+      if (remainingMs < 3_000) break;
       const candidate = visionProviders[index];
+      const perProviderTimeoutMs = candidate.provider === 'groq'
+        ? 14_000
+        : (hasVideoEvidence ? 16_000 : 12_000);
       try {
         result = await requestVisionJson({
           ...candidate,
           images,
-          signal: AbortSignal.timeout(hasVideoEvidence ? 30_000 : 22_000),
+          signal: AbortSignal.timeout(Math.min(perProviderTimeoutMs, remainingMs)),
           maxTokens: 1650,
+          allowRetry: index === visionProviders.length - 1,
           instruction,
           prompt,
         });
@@ -1430,7 +1480,7 @@ Return ONLY valid JSON:
         break;
       } catch (error) {
         lastVisionError = error;
-        console.warn(`[health-screen] ${candidate.provider} failed:`, error instanceof Error ? error.message : error);
+        console.warn(`[health-screen] ${candidate.provider}:${candidate.model} failed:`, error instanceof Error ? error.message : error);
       }
     }
 

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { applyApiCors } from '../_lib/cors';
+import { verifyJwtToken } from '../_lib/mysqlAuth';
 
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } }, maxDuration: 60 };
 
@@ -23,19 +24,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
   const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
-  if (!supabaseUrl || !anonKey) {
-    respondError(res, 503, 'Hindi available ang AI service sa ngayon.');
-    return;
-  }
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
-  const supabase = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const supabase = supabaseUrl && (serviceRoleKey || anonKey)
+    ? createClient(supabaseUrl, serviceRoleKey || anonKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    : null;
 
   try {
-    const { data: authData, error: authError } = await supabase.auth.getUser(token);
-    if (authError || !authData.user) { respondError(res, 401, 'Nag-expire ang session. Mag-sign in muli.'); return; }
+    let userId: string | null = null;
+    const jwtPayload = verifyJwtToken(token);
+    if (jwtPayload?.sub) {
+      userId = jwtPayload.sub;
+    } else if (supabase) {
+      try {
+        const { data: authData } = await supabase.auth.getUser(token);
+        if (authData?.user) userId = authData.user.id;
+      } catch {
+        // Fall through to 401 below
+      }
+    }
+    if (!userId) { respondError(res, 401, 'Nag-expire ang session. Mag-sign in muli.'); return; }
 
     const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as {
       animalId?: string;
@@ -58,12 +69,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     let recentTreatments: any[] = [];
     let activeAlerts: any[] = [];
 
-    if (animalId) {
+    if (animalId && supabase) {
       const { data: animalData } = await supabase
         .from('animals')
         .select('*')
         .eq('id', animalId)
-        .eq('user_id', authData.user.id)
+        .eq('user_id', userId)
         .maybeSingle();
       animal = animalData;
 
@@ -72,7 +83,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           .from('camera_health_screenings')
           .select('id,prediction,visible_status,risk_level,observed_concern,affected_area,recommendation,indicators,symptoms,frame_observations,possible_conditions,created_at')
           .eq('animal_id', animalId)
-          .eq('user_id', authData.user.id)
+          .eq('user_id', userId)
           .order('created_at', { ascending: false })
           .limit(5);
         recentScreenings = screenings || [];
@@ -81,7 +92,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           .from('health_cases')
           .select('*')
           .eq('animal_id', animalId)
-          .eq('user_id', authData.user.id)
+          .eq('user_id', userId)
           .order('date_reported', { ascending: false })
           .limit(3);
         recentCases = cases || [];
@@ -90,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           .from('treatment_records')
           .select('*')
           .eq('animal_id', animalId)
-          .eq('user_id', authData.user.id)
+          .eq('user_id', userId)
           .order('start_date', { ascending: false })
           .limit(5);
         recentTreatments = treatments || [];
@@ -99,7 +110,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           .from('health_alerts')
           .select('*')
           .eq('animal_id', animalId)
-          .eq('user_id', authData.user.id)
+          .eq('user_id', userId)
           .eq('is_resolved', false)
           .limit(5);
         activeAlerts = alerts || [];
@@ -179,59 +190,69 @@ Keep answers well-formatted with markdown bullet points, clear headings, and a r
     let aiResponseText = '';
 
     if (geminiKey) {
-      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent`;
-      const geminiBody = JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [
-          ...(body.conversationHistory || []).map((msg) => ({
-            role: msg.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: msg.content }],
-          })),
-          { role: 'user', parts: [{ text: question }] },
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 2048,
-        },
-      });
+      try {
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent`;
+        const geminiBody = JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [
+            ...(body.conversationHistory || []).map((msg) => ({
+              role: msg.role === 'assistant' ? 'model' : 'user',
+              parts: [{ text: msg.content }],
+            })),
+            { role: 'user', parts: [{ text: question }] },
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 2048,
+          },
+        });
 
-      const resp = await fetch(geminiUrl, {
-        method: 'POST',
-        headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
-        body: geminiBody,
-      });
+        const resp = await fetch(geminiUrl, {
+          method: 'POST',
+          headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
+          body: geminiBody,
+          signal: AbortSignal.timeout(12_000),
+        });
 
-      if (resp.ok) {
-        const data = await resp.json() as any;
-        aiResponseText = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('').trim();
+        if (resp.ok) {
+          const data = await resp.json() as any;
+          aiResponseText = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join('').trim();
+        }
+      } catch (err) {
+        console.warn('[vet-assistant] Gemini failed, falling back to Groq:', err instanceof Error ? err.message : err);
       }
     }
 
     if (!aiResponseText && groqKey) {
-      const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
-      const groqBody = JSON.stringify({
-        model: process.env.GROQ_MODEL?.trim() || 'qwen/qwen3.8-27b',
-        temperature: 0.2,
-        max_tokens: 2048,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...(body.conversationHistory || []).map((msg) => ({
-            role: msg.role === 'assistant' ? 'assistant' : 'user',
-            content: msg.content,
-          })),
-          { role: 'user', content: question },
-        ],
-      });
+      try {
+        const groqUrl = 'https://api.groq.com/openai/v1/chat/completions';
+        const groqBody = JSON.stringify({
+          model: process.env.GROQ_MODEL?.trim() || 'qwen/qwen3.8-27b',
+          temperature: 0.2,
+          max_tokens: 2048,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...(body.conversationHistory || []).map((msg) => ({
+              role: msg.role === 'assistant' ? 'assistant' : 'user',
+              content: msg.content,
+            })),
+            { role: 'user', content: question },
+          ],
+        });
 
-      const resp = await fetch(groqUrl, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${groqKey}`, 'Content-Type': 'application/json' },
-        body: groqBody,
-      });
+        const resp = await fetch(groqUrl, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${groqKey}`, 'Content-Type': 'application/json' },
+          body: groqBody,
+          signal: AbortSignal.timeout(12_000),
+        });
 
-      if (resp.ok) {
-        const data = await resp.json() as any;
-        aiResponseText = data?.choices?.[0]?.message?.content?.trim() || '';
+        if (resp.ok) {
+          const data = await resp.json() as any;
+          aiResponseText = data?.choices?.[0]?.message?.content?.trim() || '';
+        }
+      } catch (err) {
+        console.warn('[vet-assistant] Groq failed:', err instanceof Error ? err.message : err);
       }
     }
 
