@@ -88,3 +88,33 @@ test('Live CCTV preview exposes mobile expand/fullscreen and rotate controls wit
     'rotated fullscreen preview must support mobile landscape orientation',
   );
 });
+
+test('Start Count uses a styled confirmation modal and no native browser alert/confirm/prompt calls remain in src/', () => {
+  const source = readRepoFile('src/pages/LivestockMonitoringPage.tsx');
+  assert.ok(
+    source.includes('showFarmStartCountConfirm') && source.includes('gate-count-start-title'),
+    'Start Count must render a styled confirmation modal dialog',
+  );
+  assert.ok(
+    !source.includes('window.confirm('),
+    'LivestockMonitoringPage must not use native window.confirm',
+  );
+
+  const srcRoot = path.join(ROOT, 'src');
+  const violations = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (/\.(ts|tsx|js|jsx)$/.test(entry.name)) {
+        const text = fs.readFileSync(full, 'utf8');
+        if (/\bwindow\.(alert|confirm|prompt)\s*\(/.test(text)) {
+          violations.push(path.relative(ROOT, full));
+        }
+      }
+    }
+  };
+  walk(srcRoot);
+  assert.deepEqual(violations, [], 'No native window.alert/confirm/prompt dialogs should remain in src/');
+});

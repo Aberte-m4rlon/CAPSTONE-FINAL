@@ -335,6 +335,7 @@ export function LivestockMonitoringPage() {
   const [farmCountingSaving, setFarmCountingSaving] = useState(false);
   const [farmCountingPeriodHours, setFarmCountingPeriodHours] = useState(12);
   const [selectedFarmSessionId, setSelectedFarmSessionId] = useState('');
+  const [showFarmStartCountConfirm, setShowFarmStartCountConfirm] = useState(false);
   const [showFarmEndCountConfirm, setShowFarmEndCountConfirm] = useState(false);
   const [farmCompletionPopup, setFarmCompletionPopup] = useState<CameraCountingSession | null>(null);
   const [farmHistoryTab, setFarmHistoryTab] = useState<'active' | 'archived'>('active');
@@ -412,16 +413,18 @@ export function LivestockMonitoringPage() {
     };
   }, [cameraSource, farmDetailsOpen, selectedFarmSessionId]);
   useEffect(() => {
-    if (!farmDetailsOpen && !farmArchiveTarget) return;
+    if (!farmDetailsOpen && !farmArchiveTarget && !showFarmStartCountConfirm && !showFarmEndCountConfirm) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !farmCountingSaving) {
         setFarmDetailsOpen(false);
         setFarmArchiveTarget(null);
+        setShowFarmStartCountConfirm(false);
+        setShowFarmEndCountConfirm(false);
       }
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [farmArchiveTarget, farmCountingSaving, farmDetailsOpen]);
+  }, [farmArchiveTarget, farmCountingSaving, farmDetailsOpen, showFarmEndCountConfirm, showFarmStartCountConfirm]);
   const [farmCameraLastConnectedAt, setFarmCameraLastConnectedAt] = useState<string | null>(null);
   const [farmCameraServerActive, setFarmCameraServerActive] = useState(false);
   const [farmGatewayOnline, setFarmGatewayOnline] = useState<boolean | null>(null);
@@ -2721,16 +2724,17 @@ export function LivestockMonitoringPage() {
 
   const handleStartFarmCount = useCallback(async () => {
     if (!user || !canEditFarmGateSettings || farmCountingOverview?.active_session || farmCountingSaving) return;
-    if (!window.confirm(`Magsimula ng bagong overnight count na tatagal ng ${farmCountingPeriodHours} oras? Kukunin ang expected count mula sa kasalukuyang aktibong kambing at tupa sa database.`)) return;
     setFarmCountingSaving(true);
     setFarmCountingError('');
     try {
       const overview = await startFarmCountingSession(farmCountingPeriodHours);
       setFarmCountingOverview(overview);
       setSelectedFarmSessionId(overview.active_session?.id ?? overview.selected_session_id ?? '');
+      setShowFarmStartCountConfirm(false);
       setShowFarmEndCountConfirm(false);
       toast(`Nagsimula ang overnight count. Magpapatuloy ito nang ${farmCountingPeriodHours} oras.`, 'success');
     } catch (error) {
+      setShowFarmStartCountConfirm(false);
       setFarmCountingError(error instanceof Error ? error.message : 'Hindi nasimulan ang counting session.');
     } finally {
       setFarmCountingSaving(false);
@@ -3536,7 +3540,7 @@ export function LivestockMonitoringPage() {
                       {[6, 8, 10, 12, 14, 16, 18].map((hours) => <option key={hours} value={hours}>{hours} hours</option>)}
                     </select>
                   </label>
-                  <Button size="lg" fullWidth onClick={() => { void handleStartFarmCount(); }} loading={farmCountingSaving} disabled={!canEditFarmGateSettings} leftIcon={<Play size={17} />}>
+                  <Button size="lg" fullWidth onClick={() => setShowFarmStartCountConfirm(true)} loading={farmCountingSaving} disabled={!canEditFarmGateSettings} leftIcon={<Play size={17} />}>
                     Magsimula ng Bagong Bilangan
                   </Button>
                 </>
@@ -3786,6 +3790,32 @@ export function LivestockMonitoringPage() {
             )}
           </Card>
         </section>
+
+        {showFarmStartCountConfirm && !activeFarmCountingSession && (
+          <div
+            className="gate-counting-dialog-backdrop"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !farmCountingSaving) {
+                setShowFarmStartCountConfirm(false);
+              }
+            }}
+          >
+            <section className="gate-counting-dialog" role="dialog" aria-modal="true" aria-labelledby="gate-count-start-title">
+              <Play size={30} aria-hidden="true" />
+              <h2 id="gate-count-start-title">Magsimula ng bagong overnight count?</h2>
+              <p>Tatagal ito nang <strong>{farmCountingPeriodHours} oras</strong>. Kukunin ang expected count mula sa kasalukuyang aktibong kambing at tupa sa iyong database ({farmAnimals.length} aktibo).</p>
+              <p>Awtomatikong bibilangin ng CCTV gate camera ang mga papasok at lalabas na hayop sa loob ng counting period.</p>
+              <div>
+                <Button variant="outline" onClick={() => setShowFarmStartCountConfirm(false)} disabled={farmCountingSaving}>
+                  Kanselahin
+                </Button>
+                <Button onClick={() => { void handleStartFarmCount(); }} loading={farmCountingSaving} disabled={!canEditFarmGateSettings} leftIcon={<Play size={16} />}>
+                  Simulan ang Bilangan
+                </Button>
+              </div>
+            </section>
+          </div>
+        )}
 
         {showFarmEndCountConfirm && activeFarmCountingSession && (
           <div className="gate-counting-dialog-backdrop">
