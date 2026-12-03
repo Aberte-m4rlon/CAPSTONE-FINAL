@@ -25,84 +25,6 @@ interface RawMlResponse {
   night_mode?: unknown;
 }
 
-interface FilteredDetection {
-  species: 'goat' | 'sheep';
-  confidence: number;
-  bbox: { x1: number; y1: number; x2: number; y2: number };
-  cx: number;
-  cy: number;
-}
-
-interface ServerTrack {
-  id: string;
-  species: 'goat' | 'sheep';
-  goatVotes: number;
-  sheepVotes: number;
-  confidence: number;
-  bbox: { x1: number; y1: number; x2: number; y2: number };
-  cx: number;
-  cy: number;
-  hits: number;
-  misses: number;
-  lastSeenAt: number;
-  outsideCentroid: { x: number; y: number } | null;
-  countedEntry: boolean;
-}
-
-interface ServerDetectorRuntime {
-  inFlight: boolean;
-  lastRunAt: number;
-  lastProcessedFrameSeq: number;
-  nextTrackNumber: number;
-  tracks: Map<string, ServerTrack>;
-  cachedSettings: CameraGateSettings | null;
-  cachedSettingsAt: number;
-  lastSessionSyncAt: number;
-  lastSummaryLogAt: number;
-  lastErrorLogAt: number;
-}
-
-const runtimeGlobal = globalThis as typeof globalThis & {
-  __alpasfarmCameraServerDetectorV1?: ServerDetectorRuntime;
-};
-
-function getDetectorRuntime(): ServerDetectorRuntime {
-  runtimeGlobal.__alpasfarmCameraServerDetectorV1 ??= {
-    inFlight: false,
-    lastRunAt: 0,
-    lastProcessedFrameSeq: 0,
-    nextTrackNumber: 101,
-    tracks: new Map(),
-    cachedSettings: null,
-    cachedSettingsAt: 0,
-    lastSessionSyncAt: 0,
-    lastSummaryLogAt: 0,
-    lastErrorLogAt: 0,
-  };
-  return runtimeGlobal.__alpasfarmCameraServerDetectorV1;
-}
-
-export function resetServerDetectorTracks(): void {
-  const rt = getDetectorRuntime();
-  rt.tracks.clear();
-}
-
-function computeIoU(
-  a: { x1: number; y1: number; x2: number; y2: number },
-  b: { x1: number; y1: number; x2: number; y2: number },
-): { iou: number; containment: number } {
-  const areaA = Math.max(1, (a.x2 - a.x1) * (a.y2 - a.y1));
-  const areaB = Math.max(1, (b.x2 - b.x1) * (b.y2 - b.y1));
-  const iw = Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1));
-  const ih = Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
-  const inter = iw * ih;
-  if (inter <= 0) return { iou: 0, containment: 0 };
-  return {
-    iou: inter / (areaA + areaB - inter),
-    containment: inter / Math.min(areaA, areaB),
-  };
-}
-
 interface RawRoboflowPrediction {
   x?: unknown;
   y?: unknown;
@@ -119,6 +41,108 @@ interface RawRoboflowResponse {
   model_version?: unknown;
 }
 
+interface Box2D {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface FilteredDetection {
+  species: 'goat' | 'sheep';
+  confidence: number;
+  bbox: Box2D;
+  cx: number;
+  cy: number;
+}
+
+interface ServerTrack {
+  id: string;
+  species: 'goat' | 'sheep';
+  goatVotes: number;
+  sheepVotes: number;
+  confidence: number;
+  bbox: Box2D;
+  cx: number;
+  cy: number;
+  hits: number;
+  misses: number;
+  lastSeenAt: number;
+  outsideCentroid: { x: number; y: number } | null;
+  countedEntry: boolean;
+}
+
+interface RecentCountedMark {
+  x: number;
+  y: number;
+  at: number;
+}
+
+interface ServerDetectorRuntime {
+  inFlight: boolean;
+  lastRunAt: number;
+  lastProcessedFrameSeq: number;
+  nextTrackNumber: number;
+  tracks: Map<string, ServerTrack>;
+  recentCounted: RecentCountedMark[];
+  cachedSettings: CameraGateSettings | null;
+  cachedSettingsAt: number;
+  lastSummaryLogAt: number;
+  lastErrorLogAt: number;
+}
+
+// High-contrast livestock prompts + negative background/person distractors.
+// Distractors absorb people, buckets, bamboo, and fences so they never leak into goat/sheep boxes.
+const ROBOFLOW_YOLO_WORLD_PROMPTS = [
+  'goat animal',
+  'sheep animal',
+  'person',
+  'blue bucket',
+  'bamboo floor',
+  'wood fence',
+];
+
+const runtimeGlobal = globalThis as typeof globalThis & {
+  __alpasfarmCameraServerDetectorV1?: ServerDetectorRuntime;
+};
+
+function getDetectorRuntime(): ServerDetectorRuntime {
+  runtimeGlobal.__alpasfarmCameraServerDetectorV1 ??= {
+    inFlight: false,
+    lastRunAt: 0,
+    lastProcessedFrameSeq: 0,
+    nextTrackNumber: 101,
+    tracks: new Map(),
+    recentCounted: [],
+    cachedSettings: null,
+    cachedSettingsAt: 0,
+    lastSummaryLogAt: 0,
+    lastErrorLogAt: 0,
+  };
+  const rt = runtimeGlobal.__alpasfarmCameraServerDetectorV1;
+  rt.recentCounted ??= [];
+  return rt;
+}
+
+export function resetServerDetectorTracks(): void {
+  const rt = getDetectorRuntime();
+  rt.tracks.clear();
+  rt.recentCounted = [];
+}
+
+function computeIoU(a: Box2D, b: Box2D): { iou: number; containment: number } {
+  const areaA = Math.max(1, (a.x2 - a.x1) * (a.y2 - a.y1));
+  const areaB = Math.max(1, (b.x2 - b.x1) * (b.y2 - b.y1));
+  const iw = Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1));
+  const ih = Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+  const inter = iw * ih;
+  if (inter <= 0) return { iou: 0, containment: 0 };
+  return {
+    iou: inter / (areaA + areaB - inter),
+    containment: inter / Math.min(areaA, areaB),
+  };
+}
+
 function normalizeSpeciesLabel(rawLabel: unknown): 'goat' | 'sheep' | null {
   if (typeof rawLabel !== 'string') return null;
   const label = rawLabel.trim().toLowerCase();
@@ -128,7 +152,20 @@ function normalizeSpeciesLabel(rawLabel: unknown): 'goat' | 'sheep' | null {
   return null;
 }
 
-function getRoboflowConfig(): { apiKey: string; apiUrl: string; modelId: string; confidence: number; isYoloWorld: boolean; yoloWorldVersion: string } | null {
+function isPersonLabel(rawLabel: unknown): boolean {
+  if (typeof rawLabel !== 'string') return false;
+  const label = rawLabel.trim().toLowerCase();
+  return label === 'person' || label === 'human' || label === 'man' || label === 'woman';
+}
+
+function getRoboflowConfig(): {
+  apiKey: string;
+  apiUrl: string;
+  modelId: string;
+  confidence: number;
+  isYoloWorld: boolean;
+  yoloWorldVersion: string;
+} | null {
   const apiKey = (process.env.ROBOFLOW_API_KEY || '').trim();
   if (!apiKey) return null;
   const apiUrl = (process.env.ROBOFLOW_API_URL || 'https://serverless.roboflow.com').trim().replace(/\/+$/, '');
@@ -136,9 +173,9 @@ function getRoboflowConfig(): { apiKey: string; apiUrl: string; modelId: string;
   const yoloWorldMatch = modelId.match(/^yolo_world\/([A-Za-z0-9_-]+)$/i);
   const isYoloWorld = Boolean(yoloWorldMatch);
   if (!isYoloWorld && !/^[A-Za-z0-9_-]+\/[0-9]+$/.test(modelId)) return null;
-  const defaultConf = isYoloWorld ? '0.20' : '0.40';
+  const defaultConf = isYoloWorld ? '0.35' : '0.40';
   const parsedConf = Number(process.env.ROBOFLOW_CONFIDENCE_THRESHOLD || defaultConf);
-  const confidence = Number.isFinite(parsedConf) ? Math.min(0.95, Math.max(0.08, parsedConf)) : Number(defaultConf);
+  const confidence = Number.isFinite(parsedConf) ? Math.min(0.95, Math.max(0.10, parsedConf)) : Number(defaultConf);
   return {
     apiKey,
     apiUrl,
@@ -150,7 +187,6 @@ function getRoboflowConfig(): { apiKey: string; apiUrl: string; modelId: string;
 }
 
 function readJpegDimensions(buf: Buffer): { width: number; height: number } | null {
-  // Parse SOF0/SOF2 markers in JPEG header to know frame dimensions if Roboflow omits image metadata
   let offset = 2;
   while (offset + 8 < buf.length) {
     if (buf[offset] !== 0xff) break;
@@ -172,9 +208,17 @@ function readJpegDimensions(buf: Buffer): { width: number; height: number } | nu
 
 async function detectViaRoboflow(
   frameBuffer: Buffer,
-  cfg: { apiKey: string; apiUrl: string; modelId: string; confidence: number; isYoloWorld: boolean; yoloWorldVersion: string },
+  cfg: {
+    apiKey: string;
+    apiUrl: string;
+    modelId: string;
+    confidence: number;
+    isYoloWorld: boolean;
+    yoloWorldVersion: string;
+  },
 ): Promise<{
   predictions: RawMlPrediction[];
+  personBoxes: Box2D[];
   frameW: number;
   frameH: number;
   modelVersion: string;
@@ -191,9 +235,10 @@ async function detectViaRoboflow(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         image: { type: 'base64', value: base64Body },
-        text: ['goat', 'sheep'],
+        text: ROBOFLOW_YOLO_WORLD_PROMPTS,
         yolo_world_version_id: cfg.yoloWorldVersion,
-        confidence: cfg.confidence,
+        // Request slightly lower threshold so person distractors are reliably captured for suppression
+        confidence: Math.max(0.18, cfg.confidence - 0.12),
       }),
       signal: AbortSignal.timeout(8_000),
     });
@@ -223,6 +268,7 @@ async function detectViaRoboflow(
     : (jpegDims?.height ?? 360);
 
   const predictions: RawMlPrediction[] = [];
+  const personBoxes: Box2D[] = [];
   for (const item of data.predictions) {
     if (!item || typeof item !== 'object') continue;
     const cx = Number(item.x);
@@ -231,21 +277,24 @@ async function detectViaRoboflow(
     const bh = Number(item.height);
     const conf = Number(item.confidence);
     if (![cx, cy, bw, bh, conf].every(Number.isFinite) || bw <= 0 || bh <= 0) continue;
-    const species = normalizeSpeciesLabel(item.class ?? item.class_name);
+    const bbox: Box2D = {
+      x1: Math.max(0, cx - bw / 2),
+      y1: Math.max(0, cy - bh / 2),
+      x2: Math.min(frameW, cx + bw / 2),
+      y2: Math.min(frameH, cy + bh / 2),
+    };
+    const rawLabel = item.class ?? item.class_name;
+    if (isPersonLabel(rawLabel) && conf >= 0.25) {
+      personBoxes.push(bbox);
+      continue;
+    }
+    const species = normalizeSpeciesLabel(rawLabel);
     if (!species) continue;
-    predictions.push({
-      class: species,
-      confidence: conf,
-      bbox: {
-        x1: cx - bw / 2,
-        y1: cy - bh / 2,
-        x2: cx + bw / 2,
-        y2: cy + bh / 2,
-      },
-    });
+    predictions.push({ class: species, confidence: conf, bbox });
   }
   return {
     predictions,
+    personBoxes,
     frameW,
     frameH,
     modelVersion: `roboflow:${cfg.modelId}`,
@@ -256,12 +305,13 @@ async function detectViaRoboflow(
 
 function filterAndDedupePredictions(
   rawPredictions: RawMlPrediction[],
+  personBoxes: Box2D[],
   frameW: number,
   frameH: number,
   nightMode: boolean,
   explicitMinConf?: number,
 ): FilteredDetection[] {
-  const minConf = explicitMinConf ?? (nightMode ? 0.28 : 0.38);
+  const minConf = explicitMinConf ?? (nightMode ? 0.30 : 0.40);
   const frameArea = Math.max(1, frameW * frameH);
   const candidates: FilteredDetection[] = [];
 
@@ -283,23 +333,26 @@ function filterAndDedupePredictions(
     const safeY2 = Math.min(frameH, Math.max(safeY1 + 1, y2));
     const bw = safeX2 - safeX1;
     const bh = safeY2 - safeY1;
-    if (bw < 24 || bh < 24) continue;
-    if ((bw * bh) / frameArea < 0.005) continue;
+    const areaRatio = (bw * bh) / frameArea;
+    // Reject tiny noise and unrealistic full-frame boxes
+    if (bw < 28 || bh < 28 || areaRatio < 0.008 || areaRatio > 0.65) continue;
     const aspect = bw / Math.max(1, bh);
-    if (aspect < 0.35 || aspect > 4.2) continue;
+    if (aspect < 0.38 || aspect > 3.8) continue;
 
     const cx = ((safeX1 + safeX2) / 2) / frameW;
     const cy = ((safeY1 + safeY2) / 2) / frameH;
     // Exclude top ceiling/rafter strip matching camera-gateway DEFAULT_STATIC_BACKGROUND_REGIONS
     if (cy < 0.12) continue;
 
-    candidates.push({
-      species,
-      confidence: conf,
-      bbox: { x1: safeX1, y1: safeY1, x2: safeX2, y2: safeY2 },
-      cx,
-      cy,
+    const box: Box2D = { x1: safeX1, y1: safeY1, x2: safeX2, y2: safeY2 };
+    // Never box or count a human caretaker walking through the gate
+    const overlapsPerson = personBoxes.some((pBox) => {
+      const { iou, containment } = computeIoU(box, pBox);
+      return iou >= 0.22 || containment >= 0.40;
     });
+    if (overlapsPerson) continue;
+
+    candidates.push({ species, confidence: conf, bbox: box, cx, cy });
   }
 
   candidates.sort((a, b) => b.confidence - a.confidence);
@@ -362,6 +415,7 @@ async function runFallbackInferenceTick(): Promise<void> {
 
   try {
     let rawPredictions: RawMlPrediction[] | null = null;
+    let personBoxes: Box2D[] = [];
     let frameW = 640;
     let frameH = 360;
     let modelVersion = 'server-ml-fallback';
@@ -373,6 +427,7 @@ async function runFallbackInferenceTick(): Promise<void> {
       try {
         const rf = await detectViaRoboflow(frameBuffer, roboflowCfg);
         rawPredictions = rf.predictions;
+        personBoxes = rf.personBoxes;
         frameW = rf.frameW;
         frameH = rf.frameH;
         modelVersion = rf.modelVersion;
@@ -423,15 +478,18 @@ async function runFallbackInferenceTick(): Promise<void> {
     }
 
     if (rawPredictions === null) return;
-    const detections = filterAndDedupePredictions(rawPredictions, frameW, frameH, nightMode, explicitMinConf);
+    const detections = filterAndDedupePredictions(rawPredictions, personBoxes, frameW, frameH, nightMode, explicitMinConf);
 
     const ownerId = cameraGatewayOwnerId();
     const settings = await getCachedGateSettings(ownerId);
     const lineY = settings.gate_line_y;
     const topToBottom = settings.entry_flow !== 'bottom-to-top';
-    const margin = 0.02;
-    const minDispPx = 12;
+    const margin = 0.03;
+    const minDispPx = 18;
     const detectedAt = Date.now();
+
+    // Prune spatial double-count cooldown marks older than 2.5s
+    rt.recentCounted = rt.recentCounted.filter((mark) => detectedAt - mark.at <= 2_500);
 
     // Greedy association between current tracks and new detections
     const unmatchedTrackIds = new Set(rt.tracks.keys());
@@ -459,11 +517,8 @@ async function runFallbackInferenceTick(): Promise<void> {
       if (isOutside && !track.countedEntry) {
         if (!track.outsideCentroid) {
           track.outsideCentroid = { x: track.cx, y: track.cy };
-        } else {
-          // Keep the farthest clear outside point for clean displacement evidence
-          if (topToBottom ? track.cy < track.outsideCentroid.y : track.cy > track.outsideCentroid.y) {
-            track.outsideCentroid = { x: track.cx, y: track.cy };
-          }
+        } else if (topToBottom ? track.cy < track.outsideCentroid.y : track.cy > track.outsideCentroid.y) {
+          track.outsideCentroid = { x: track.cx, y: track.cy };
         }
       }
       if (
@@ -473,7 +528,14 @@ async function runFallbackInferenceTick(): Promise<void> {
         && isInside
         && Math.abs(track.cy - track.outsideCentroid.y) * frameH >= minDispPx
       ) {
+        // Prevent double-counting if the same animal briefly re-IDed right inside the gate
+        const duplicateNearby = rt.recentCounted.some(
+          (mark) => Math.hypot(mark.x - track.cx, mark.y - track.cy) <= 0.14,
+        );
         track.countedEntry = true;
+        if (duplicateNearby) return;
+        rt.recentCounted.push({ x: track.cx, y: track.cy, at: detectedAt });
+
         const crossing: CameraEventIngress = {
           session_id: state.activeSession?.status === 'ONGOING' ? state.activeSession.id : null,
           event_key: randomUUID(),
@@ -500,15 +562,22 @@ async function runFallbackInferenceTick(): Promise<void> {
       }
     };
 
+    const emaAlpha = 0.68;
     for (const pair of pairs) {
       if (!unmatchedTrackIds.has(pair.trackId) || matchedDetIndices.has(pair.detIdx)) continue;
       unmatchedTrackIds.delete(pair.trackId);
       matchedDetIndices.add(pair.detIdx);
       const track = rt.tracks.get(pair.trackId)!;
       const det = detections[pair.detIdx];
-      track.bbox = det.bbox;
-      track.cx = det.cx;
-      track.cy = det.cy;
+      // EMA smoothing removes frame-to-frame box jitter while staying responsive
+      track.bbox = {
+        x1: track.bbox.x1 * (1 - emaAlpha) + det.bbox.x1 * emaAlpha,
+        y1: track.bbox.y1 * (1 - emaAlpha) + det.bbox.y1 * emaAlpha,
+        x2: track.bbox.x2 * (1 - emaAlpha) + det.bbox.x2 * emaAlpha,
+        y2: track.bbox.y2 * (1 - emaAlpha) + det.bbox.y2 * emaAlpha,
+      };
+      track.cx = ((track.bbox.x1 + track.bbox.x2) / 2) / frameW;
+      track.cy = ((track.bbox.y1 + track.bbox.y2) / 2) / frameH;
       track.confidence = det.confidence;
       if (det.species === 'goat') track.goatVotes += 1;
       else track.sheepVotes += 1;
@@ -553,7 +622,6 @@ async function runFallbackInferenceTick(): Promise<void> {
       rt.tracks.set(id, track);
     }
 
-    // Persist any confirmed crossings through the standard gateway persistence path
     if (crossingsToPersist.length > 0 && ownerId) {
       try {
         const res = await persistCameraCountingCrossingsWithStatus(ownerId, crossingsToPersist);
@@ -565,10 +633,11 @@ async function runFallbackInferenceTick(): Promise<void> {
       }
     }
 
-    // Display tracks seen on this frame or briefly held (<= 1500ms, <= 2 misses) to avoid flicker
+    // Temporal confirmation: show immediately if confidence >= 0.65, otherwise require >= 2 hits
     const visiblePredictions: CameraCountPayload['predictions'] = [];
     for (const track of rt.tracks.values()) {
-      if (track.misses <= 2 && detectedAt - track.lastSeenAt <= 1_500) {
+      const confirmed = track.hits >= 2 || track.confidence >= 0.65;
+      if (confirmed && track.misses <= 2 && detectedAt - track.lastSeenAt <= 1_500) {
         visiblePredictions.push({
           class: track.species,
           confidence: track.confidence,
