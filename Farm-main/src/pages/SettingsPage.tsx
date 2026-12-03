@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
@@ -13,6 +13,7 @@ import { NotificationPreferencesCard } from '../components/domain/notifications/
 import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 import { getFarmCameraGateSettings, saveFarmCameraGateSettings } from '../lib/gateDetection';
 import { removeFarmerAvatar, uploadFarmerAvatar } from '../lib/userAvatar';
+import { isAnimalActive } from '../lib/animalLifecycle';
 
 type SettingsTab = 'account' | 'farm' | 'notifications' | 'cctv' | 'advanced';
 
@@ -29,7 +30,7 @@ const isSettingsTab = (value: string | null): value is SettingsTab =>
 
 export function SettingsPage() {
   const farmData = useFarmData();
-  const { user, profile } = useAuth();
+  const { user, profile, isPasswordRecovery, clearPasswordRecovery } = useAuth();
   const toast = useToast();
   const canManageCameraCounting = profile?.role === 'farm_manager' || isAdminRole(profile?.role ?? null);
   const [cameraGateLineY, setCameraGateLineY] = useState(0.55);
@@ -86,6 +87,7 @@ export function SettingsPage() {
 
   // ── Change Password ──────────────────────────────────────────────────────────
   const handleChangePassword = async () => {
+    if (savingPw) return;
     setPwError('');
     if (!pwForm.newPw) { setPwError('Kailangan ang bagong password.'); return; }
     if (pwForm.newPw.length < 8) { setPwError('Dapat may hindi bababa sa 8 karakter ang password.'); return; }
@@ -94,6 +96,9 @@ export function SettingsPage() {
     try {
       const { error } = await supabase.auth.updateUser({ password: pwForm.newPw });
       if (error) throw error;
+      if (isPasswordRecovery) {
+        clearPasswordRecovery();
+      }
       try {
         const { data: { session: curSession } } = await supabase.auth.getSession();
         if (curSession?.access_token) {
@@ -102,8 +107,10 @@ export function SettingsPage() {
       } catch { /* non-blocking security notification */ }
       toast('Matagumpay na napalitan ang password.', 'success');
       setPwForm({ current: '', newPw: '', confirm: '' });
-    } catch {
-      setPwError('Hindi napalitan ang password. Suriin ang iyong koneksyon at subukan muli.');
+    } catch (err) {
+      setPwError(err instanceof Error && err.message
+        ? err.message
+        : 'Hindi napalitan ang password. Suriin ang iyong koneksyon at subukan muli.');
     } finally {
       setSavingPw(false);
     }
@@ -112,24 +119,42 @@ export function SettingsPage() {
   // Owner & Public Profile contact & privacy state
   const location = useLocation();
   const requestedTab = new URLSearchParams(location.search).get('tab');
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => (
-    isSettingsTab(requestedTab) ? requestedTab : 'account'
-  ));
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => {
+    if (isSettingsTab(requestedTab) && (requestedTab !== 'cctv' || canManageCameraCounting)) {
+      return requestedTab;
+    }
+    return 'account';
+  });
 
   useEffect(() => {
+    if (isPasswordRecovery) {
+      setSettingsTab('account');
+      return;
+    }
     const tabParam = new URLSearchParams(location.search).get('tab');
     if (isSettingsTab(tabParam)) {
-      setSettingsTab(tabParam);
+      setSettingsTab(tabParam === 'cctv' && !canManageCameraCounting ? 'account' : tabParam);
     }
-  }, [location.search]);
+  }, [location.search, canManageCameraCounting, isPasswordRecovery]);
+
+  useEffect(() => {
+    if (settingsTab === 'cctv' && !canManageCameraCounting) {
+      setSettingsTab('account');
+    }
+  }, [settingsTab, canManageCameraCounting]);
+
   const [ownerName, setOwnerName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [farmLocation, setFarmLocation] = useState('');
   const [showContactNumber, setShowContactNumber] = useState(true);
   const [showEmail, setShowEmail] = useState(true);
   const [showFarmLocation, setShowFarmLocation] = useState(true);
+  const hydratedProfileKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
+    const profileKey = `${user?.id ?? ''}:${profile?.id ?? ''}`;
+    if (!user?.id || hydratedProfileKeyRef.current === profileKey) return;
+    hydratedProfileKeyRef.current = profileKey;
     if (profile?.full_name) {
       setOwnerName(profile.full_name);
     } else if (user?.user_metadata?.full_name) {
@@ -162,6 +187,7 @@ export function SettingsPage() {
     breeding_min_weight_kg: 25,
   });
   const [saving, setSaving] = useState(false);
+  const hydratedSettingsKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!user || !canManageCameraCounting) return;
@@ -218,21 +244,38 @@ export function SettingsPage() {
   };
 
   useEffect(() => {
-    if (farmData.settings) {
-      setForm({
-        farm_name: farmData.settings.farm_name,
-        target_weight_kg: Number(farmData.settings.target_weight_kg),
-        gestation_days: farmData.settings.gestation_days,
-        expiry_warning_days: farmData.settings.expiry_warning_days,
-        vaccine_due_days: farmData.settings.vaccine_due_days,
-        breeding_min_age_months: farmData.settings.breeding_min_age_months,
-        breeding_min_weight_kg: Number(farmData.settings.breeding_min_weight_kg),
-      });
-    }
+    if (!farmData.settings) return;
+    const settingsKey = `${farmData.settings.id}:${farmData.settings.updated_at ?? ''}`;
+    if (hydratedSettingsKeyRef.current === settingsKey) return;
+    hydratedSettingsKeyRef.current = settingsKey;
+    setForm({
+      farm_name: farmData.settings.farm_name,
+      target_weight_kg: Number(farmData.settings.target_weight_kg),
+      gestation_days: farmData.settings.gestation_days,
+      expiry_warning_days: farmData.settings.expiry_warning_days,
+      vaccine_due_days: farmData.settings.vaccine_due_days,
+      breeding_min_age_months: farmData.settings.breeding_min_age_months,
+      breeding_min_weight_kg: Number(farmData.settings.breeding_min_weight_kg),
+    });
   }, [farmData.settings]);
 
   const handleSave = async () => {
-    if (!user) return;
+    if (!user || saving) return;
+    const numericFields: Array<[keyof typeof form, string]> = [
+      ['target_weight_kg', 'Target na timbang (kg)'],
+      ['gestation_days', 'Tagal ng pagbubuntis (araw)'],
+      ['expiry_warning_days', 'Paalala bago mapaso (araw)'],
+      ['vaccine_due_days', 'Paalala sa bakuna (araw)'],
+      ['breeding_min_age_months', 'Pinakamababang edad sa pag-aanak (buwan)'],
+      ['breeding_min_weight_kg', 'Pinakamababang timbang sa pag-aanak (kg)'],
+    ];
+    for (const [key, label] of numericFields) {
+      const val = Number(form[key]);
+      if (!Number.isFinite(val) || val <= 0) {
+        toast(`Ang "${label}" ay dapat positibong numero (higit sa 0).`, 'danger');
+        return;
+      }
+    }
     const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
     setSaving(true);
     try {
@@ -293,13 +336,14 @@ export function SettingsPage() {
     <FormField label={label} hint={hint}>
       <Input
         type="number"
+        min={1}
         value={form[key]}
         onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })}
       />
     </FormField>
   );
 
-  const activeAnimals = farmData.animals.filter((a) => !a.archived && a.status !== 'Sold' && a.status !== 'Deceased');
+  const activeAnimals = farmData.animals.filter(isAnimalActive);
   const visibleSettingsTabs = SETTINGS_TABS.filter((tab) => !tab.managerOnly || canManageCameraCounting);
   const displayName = (ownerName || profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Magsasaka').trim();
   const initials = displayName
@@ -310,7 +354,9 @@ export function SettingsPage() {
     .join('') || 'AF';
   const sessionAvatarUrl = typeof user?.user_metadata?.avatar_url === 'string'
     ? user.user_metadata.avatar_url as string
-    : '';
+    : typeof user?.user_metadata?.picture === 'string'
+      ? user.user_metadata.picture as string
+      : '';
   const avatarUrl = avatarOverride !== undefined ? (avatarOverride || '') : sessionAvatarUrl;
 
   useEffect(() => {
@@ -466,11 +512,11 @@ export function SettingsPage() {
         </div>
 
         {/* Change Password is tucked away until needed to keep the page uncluttered. */}
-        <details className="settings-fold">
+        <details className="settings-fold" open={isPasswordRecovery || undefined}>
           <summary>
             <KeyRound size={15} />
             <span>Palitan ang Password</span>
-            <small>(opsyonal)</small>
+            <small>{isPasswordRecovery ? '(kailangan i-update)' : '(opsyonal)'}</small>
           </summary>
           <div className="settings-fold-body">
             <div className="settings-form-grid">

@@ -362,8 +362,8 @@ export function InventoryPage() {
       .filter((t) => (t.type === 'STOCK_IN' || t.type === 'RETURN') && new Date(t.created_at) >= monthStart)
       .reduce((s, t) => s + t.quantity, 0);
 
-    // Spend transactions
-    const spendTx = allTx.filter((t) => t.type === 'STOCK_IN' || t.type === 'RETURN');
+    // Spend transactions (only actual purchases / stock-in, not returns)
+    const spendTx = allTx.filter((t) => t.type === 'STOCK_IN');
     const totalSpent = spendTx.reduce((s, t) => s + t.quantity * (Number(t.cost_per_unit) || 0), 0);
     const spentThisMonth = spendTx
       .filter((t) => new Date(t.created_at) >= monthStart)
@@ -519,7 +519,11 @@ export function InventoryPage() {
         );
       };
 
-      await notifyStockThreshold(consumeItem, result.newStock, `Nagamit: ${qty} ${consumeItem.unit}.`);
+      try {
+        await notifyStockThreshold(consumeItem, result.newStock, `Nagamit: ${qty} ${consumeItem.unit}.`);
+      } catch {
+        // Non-blocking notification failure must not report the already-committed deduction as failed.
+      }
 
       toast(`Naitala: −${qty} ${consumeItem.unit} ng ${consumeItem.name}. Natitira: ${result.newStock} ${consumeItem.unit}.`, 'success');
       setConsumeOpen(false);
@@ -551,6 +555,10 @@ export function InventoryPage() {
     const qty = Number(stockInQty);
     if (!stockInQty || isNaN(qty) || qty <= 0) {
       toast('Maglagay ng wastong dami.', 'danger');
+      return;
+    }
+    if (stockInCost !== '' && (isNaN(Number(stockInCost)) || Number(stockInCost) < 0)) {
+      toast('Ang halaga ng bili ay hindi maaaring negatibo.', 'danger');
       return;
     }
     setStockInSaving(true);
@@ -693,8 +701,12 @@ export function InventoryPage() {
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.name.trim()) e.name = 'Pangalan ng item ay kailangan.';
-    if (!form.quantity || isNaN(Number(form.quantity)) || Number(form.quantity) < 0)
+    if (form.quantity === '' || isNaN(Number(form.quantity)) || Number(form.quantity) < 0)
       e.quantity = 'Wastong dami ay kailangan.';
+    if (form.minimum_stock !== '' && (isNaN(Number(form.minimum_stock)) || Number(form.minimum_stock) < 0))
+      e.minimum_stock = 'Hindi maaaring negatibo ang minimum stock.';
+    if (form.cost !== '' && (isNaN(Number(form.cost)) || Number(form.cost) < 0))
+      e.cost = 'Hindi maaaring negatibo ang halaga (₱).';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -932,20 +944,20 @@ export function InventoryPage() {
             </div>
           </div>
 
-          {/* 6. Low Stock */}
-          <div className="kpi-card" onClick={() => { setActiveTab('all'); setFCategory('All'); setFStatus('Low Stock'); }} style={{ cursor: 'pointer' }}>
+          {/* 6. Low Stock / Out of Stock */}
+          <div className="kpi-card" onClick={() => { setActiveTab('all'); setFCategory('All'); setFStatus(summary.outOfStock > 0 && summary.lowStock === 0 ? 'Out of Stock' : 'Low Stock'); }} style={{ cursor: 'pointer' }}>
             <div className="kpi-top">
               <div className="kpi-icon red" style={{ background: 'rgba(239, 68, 68, 0.12)', color: '#EF4444' }}>
                 <AlertTriangle size={18} />
               </div>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#EF4444' }}>Paubos na Stock</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#EF4444' }}>Paubos / Ubos</span>
             </div>
-            <div className="kpi-value" style={{ color: summary.lowStock > 0 ? '#EF4444' : undefined }}>
-              {summary.lowStock} <span style={{ fontSize: 14 }}>item</span>
+            <div className="kpi-value" style={{ color: (summary.lowStock + summary.outOfStock) > 0 ? '#EF4444' : undefined }}>
+              {summary.lowStock + summary.outOfStock} <span style={{ fontSize: 14 }}>item</span>
             </div>
             <div className="kpi-label">Kailangang Restock</div>
             <div className="kpi-delta down">
-              Mababang antas ng imbentaryo
+              {summary.outOfStock > 0 ? `${summary.outOfStock} ubos · ${summary.lowStock} mababa` : 'Mababang antas ng imbentaryo'}
             </div>
           </div>
         </div>
@@ -1039,7 +1051,7 @@ export function InventoryPage() {
       `}</style>
 
       {/* ── Active Alerts Strip ── */}
-      {(summary.lowStock > 0 || summary.expired > 0 || summary.expiring > 0) && (
+      {(summary.outOfStock > 0 || summary.lowStock > 0 || summary.expired > 0 || summary.expiring > 0) && (
         <div
           style={{
             padding: '12px 16px',
@@ -1060,6 +1072,27 @@ export function InventoryPage() {
               Mga Alerto sa Bukid:
             </div>
 
+            {summary.outOfStock > 0 && (
+              <span
+                onClick={() => { setActiveTab('all'); setFStatus('Out of Stock'); }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 10px',
+                  borderRadius: 8,
+                  background: 'rgba(239, 68, 68, 0.14)',
+                  color: 'var(--alpafarm-danger, #DC2626)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                <PackageX size={14} />
+                {summary.outOfStock} Ubos na Stock
+              </span>
+            )}
+
             {summary.lowStock > 0 && (
               <span
                 onClick={() => { setActiveTab('all'); setFStatus('Low Stock'); }}
@@ -1070,7 +1103,7 @@ export function InventoryPage() {
                   padding: '4px 10px',
                   borderRadius: 8,
                   background: 'rgba(245, 158, 11, 0.12)',
-                  color: '#D97706',
+                  color: 'var(--alpafarm-warning, #D97706)',
                   fontSize: 12,
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -1508,7 +1541,7 @@ export function InventoryPage() {
             Gastos at halaga ng imbentaryo
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 12, marginBottom: 12 }} className="inv-main-expense">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 12 }} className="inv-main-expense">
             {[
               { label: 'Kabuuang Binili (Total Purchased)', value: summary.totalSpent, color: 'var(--alpafarm-primary-strong, #176B35)' },
               { label: 'Kabuuang Nagamit (Total Consumed)', value: summary.totalConsumedValue, color: 'var(--alpafarm-text-secondary, #50645A)' },
@@ -1534,7 +1567,7 @@ export function InventoryPage() {
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 10 }} className="inv-expense-grid">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }} className="inv-expense-grid">
             {[
               { label: 'Ngayong Araw', value: summary.spentToday },
               { label: 'Ngayong Linggo', value: summary.spentThisWeek },

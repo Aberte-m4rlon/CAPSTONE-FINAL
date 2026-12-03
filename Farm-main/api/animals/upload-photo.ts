@@ -40,6 +40,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     .upload(storagePath, image.buffer, { contentType: image.contentType, upsert: false });
   if (uploadError) {
     console.error('[animal-photo] Upload failed:', uploadError.message);
+    if (/mime|content.?type|not allowed/i.test(uploadError.message || '')) {
+      res.status(422).json({ error: 'JPEG na larawan lamang ang tinatanggap para sa profile photo.' });
+      return;
+    }
     res.status(503).json({ error: 'Hindi nai-upload ang profile photo.' });
     return;
   }

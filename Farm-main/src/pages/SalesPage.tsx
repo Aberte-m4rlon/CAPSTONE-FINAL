@@ -126,19 +126,25 @@ export function SalesPage() {
 
   // Filtered sales records for the table
   const filteredSales = useMemo(() => {
+    const q = searchQuery.toLowerCase();
     return sales.filter((s) => {
       // Search filter
       const matchesSearch =
-        searchQuery === '' ||
-        s.animal_tag_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.animal_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (s.buyer_name && s.buyer_name.toLowerCase().includes(searchQuery.toLowerCase()));
+        q === '' ||
+        (s.animal_tag_id ?? '').toLowerCase().includes(q) ||
+        (s.animal_name ?? '').toLowerCase().includes(q) ||
+        (s.buyer_name ?? '').toLowerCase().includes(q);
 
       // Species filter
       const matchesSpecies = speciesFilter === 'all' || s.species === speciesFilter;
 
       // Payment filter
-      const matchesPayment = paymentFilter === 'all' || s.payment_status === paymentFilter;
+      const matchesPayment =
+        paymentFilter === 'all'
+          ? true
+          : paymentFilter === 'Unpaid'
+            ? s.payment_status === 'May Kulang' || s.payment_status === 'Pending' || Number(s.remaining_balance || 0) > 0
+            : s.payment_status === paymentFilter;
 
       return matchesSearch && matchesSpecies && matchesPayment;
     });
@@ -166,6 +172,7 @@ export function SalesPage() {
   };
 
   const handleCloseModal = () => {
+    if (submitting) return;
     setIsSellModalOpen(false);
     resetForm();
   };
@@ -199,39 +206,45 @@ export function SalesPage() {
 
   // Submit and record sale
   const handleConfirmSale = async () => {
-    if (!user || !selectedAnimal) return;
+    if (!user || !selectedAnimal || submitting) return;
     setSubmitting(true);
 
     const weightNum = parseFloat(soldWeight);
     const priceNum = parseFloat(sellingPrice);
+    const parsedBalance = parseFloat(remainingBalanceInput);
+    const safeBalance = Number.isFinite(parsedBalance) ? Math.min(priceNum, Math.max(0, parsedBalance)) : 0;
     const receivedNum = paymentStatus === 'Bayad na'
       ? priceNum
       : paymentStatus === 'Pending'
         ? 0
-        : priceNum - parseFloat(remainingBalanceInput);
+        : Math.max(0, priceNum - safeBalance);
 
-    const res = await recordAnimalSale({
-      userId: user.id,
-      isSuperAdmin,
-      animal: selectedAnimal,
-      soldWeight: weightNum,
-      sellingPrice: priceNum,
-      buyerName,
-      buyerContact,
-      paymentStatus,
-      amountReceived: receivedNum,
-      saleDate,
-      notes,
-    });
+    try {
+      const res = await recordAnimalSale({
+        userId: user.id,
+        isSuperAdmin,
+        animal: selectedAnimal,
+        soldWeight: weightNum,
+        sellingPrice: priceNum,
+        buyerName,
+        buyerContact,
+        paymentStatus,
+        amountReceived: receivedNum,
+        saleDate,
+        notes,
+      });
 
-    setSubmitting(false);
-
-    if (res.success) {
-      toast('Na-record na ang bentahan. Ang alaga ay nailipat na sa Kasaysayan ng Pagbebenta.', 'success');
-      handleCloseModal();
-      await refresh();
-    } else {
-      toast('Hindi naitala ang benta. Suriin ang mga detalye at subukan muli.', 'danger');
+      if (res.success) {
+        toast('Na-record na ang bentahan. Ang alaga ay nailipat na sa Kasaysayan ng Pagbebenta.', 'success');
+        setSubmitting(false);
+        setIsSellModalOpen(false);
+        resetForm();
+        await refresh();
+      } else {
+        toast(res.error || 'Hindi naitala ang benta. Suriin ang mga detalye at subukan muli.', 'danger');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -365,8 +378,11 @@ export function SalesPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setPaymentFilter('May Kulang')}
-            style={{ borderColor: '#D97706', color: '#D97706', fontWeight: 700, flexShrink: 0 }}
+            onClick={() => {
+              setSalesTab('history');
+              setPaymentFilter('Unpaid');
+            }}
+            style={{ borderColor: '#D97706', color: 'var(--alpafarm-warning, #D97706)', fontWeight: 700, flexShrink: 0 }}
           >
             I-filter ang May Kulang
           </Button>
@@ -587,6 +603,7 @@ export function SalesPage() {
                   }}
                 >
                   <option value="all">Lahat ng Status</option>
+                  <option value="Unpaid">May Balanse (May Kulang / Pending)</option>
                   <option value="Bayad na">Bayad na</option>
                   <option value="May Kulang">May Kulang</option>
                   <option value="Pending">Pending</option>
@@ -1103,8 +1120,8 @@ export function SalesPage() {
                   </span>
                   <input
                     type="number"
-                    step="1"
-                    min="1"
+                    step="0.01"
+                    min="0.01"
                     placeholder="Halimbawa: 6500"
                     value={sellingPrice}
                     onChange={(e) => {
@@ -1351,7 +1368,7 @@ export function SalesPage() {
                           borderRadius: '8px',
                           background: 'rgba(245, 158, 11, 0.12)',
                           border: '1px solid rgba(245, 158, 11, 0.35)',
-                          color: '#B45309',
+                          color: 'var(--alpafarm-warning, #D97706)',
                           fontSize: '13px',
                           fontWeight: 800,
                           boxSizing: 'border-box',
@@ -1486,8 +1503,8 @@ export function SalesPage() {
                   </div>
                   {paymentStatus === 'May Kulang' && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 6, borderBottom: '1px solid rgba(35, 139, 69, 0.12)' }}>
-                      <span style={{ color: '#B45309', fontWeight: 700 }}>Natitirang Kulang:</span>
-                      <strong style={{ color: '#B45309' }}>₱{remainingBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                      <span style={{ color: 'var(--alpafarm-warning, #D97706)', fontWeight: 700 }}>Natitirang Kulang:</span>
+                      <strong style={{ color: 'var(--alpafarm-warning, #D97706)' }}>₱{remainingBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 6, borderBottom: '1px solid rgba(35, 139, 69, 0.12)' }}>
@@ -1677,8 +1694,8 @@ export function SalesPage() {
                 </div>
                 {selectedSaleDetail.remaining_balance > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: 6, borderBottom: '1px solid var(--color-border, rgba(35, 139, 69, 0.10))' }}>
-                    <span style={{ color: '#B45309', fontWeight: 700 }}>Natitirang Balanse:</span>
-                    <strong style={{ color: '#B45309' }}>
+                    <span style={{ color: 'var(--alpafarm-warning, #D97706)', fontWeight: 700 }}>Natitirang Balanse:</span>
+                    <strong style={{ color: 'var(--alpafarm-warning, #D97706)' }}>
                       ₱{selectedSaleDetail.remaining_balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </strong>
                   </div>

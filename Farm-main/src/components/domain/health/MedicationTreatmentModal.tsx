@@ -52,9 +52,14 @@ const FREQUENCY_OPTIONS = [
 function mapFarmerFriendlyError(rawError?: string): string {
   if (!rawError) return 'May naganap na error sa pagtatala ng gamot. Pakisubukan muli.';
   const lower = rawError.toLowerCase();
+  if (lower.includes('expired') || lower.includes('lampas na sa bisa')) {
+    return rawError;
+  }
+  if (lower.includes('kulang') || lower.includes('insufficient') || lower.includes('stock')) {
+    return rawError;
+  }
   if (
     lower.includes('is_sold') ||
-    lower.includes('status') ||
     lower.includes('column') ||
     lower.includes('relation') ||
     lower.includes('syntax') ||
@@ -67,7 +72,7 @@ function mapFarmerFriendlyError(rawError?: string): string {
   if (lower.includes('naibenta') || lower.includes('sold') || lower.includes('naka-archive') || lower.includes('archived')) {
     return 'Hindi maaaring bigyan ng gamot ang alaga na naibenta na o naka-archive.';
   }
-  return 'Hindi naitala ang gamutan. Suriin ang impormasyon at subukan muli.';
+  return rawError.length <= 220 ? rawError : 'Hindi naitala ang gamutan. Suriin ang impormasyon at subukan muli.';
 }
 
 export function MedicationTreatmentModal({
@@ -285,6 +290,7 @@ export function MedicationTreatmentModal({
     }
 
     // STEP 6: Execute atomic medication transaction
+    if (loading || successMessage) return;
     setLoading(true);
     setErrorMessage(null);
 
@@ -330,7 +336,7 @@ export function MedicationTreatmentModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={loading ? () => {} : onClose}
       title="Bigyan ng Gamot / Gamit mula sa Imbentaryo"
       subtitle="Direktang konektado sa mga pangunahing pangangailangan ng alaga — awtomatikong mababawas ang stock"
       size="md"
@@ -349,9 +355,9 @@ export function MedicationTreatmentModal({
             style={{
               padding: '10px 14px',
               borderRadius: 10,
-              background: '#FEE2E2',
-              border: '1px solid #FCA5A5',
-              color: '#991B1B',
+              background: 'var(--alpafarm-danger-soft, #FEE2E2)',
+              border: '1px solid rgba(239, 68, 68, 0.35)',
+              color: 'var(--alpafarm-danger, #DC2626)',
               fontSize: '13px',
               display: 'flex',
               alignItems: 'center',
@@ -369,9 +375,9 @@ export function MedicationTreatmentModal({
             style={{
               padding: '10px 14px',
               borderRadius: 10,
-              background: '#DCFCE7',
-              border: '1px solid #86EFAC',
-              color: '#166534',
+              background: 'var(--alpafarm-success-soft, #DCFCE7)',
+              border: '1px solid rgba(34, 197, 94, 0.35)',
+              color: 'var(--alpafarm-primary-strong, #166534)',
               fontSize: '13px',
               display: 'flex',
               alignItems: 'center',
@@ -415,7 +421,10 @@ export function MedicationTreatmentModal({
           label="Pumili ng gamot"
           required
           value={selectedInventoryId}
-          onChange={(e) => setSelectedInventoryId(e.target.value)}
+          onChange={(e) => {
+            setSelectedInventoryId(e.target.value);
+            setDosage('');
+          }}
           disabled={loading || fetching}
           helperText={
             inventoryItems.length === 0
@@ -447,9 +456,9 @@ export function MedicationTreatmentModal({
             style={{
               padding: '12px 14px',
               borderRadius: 10,
-              background: 'var(--color-bg-secondary, #F8FAFC)',
-              border: '1px dashed var(--color-border-light, #CBD5E1)',
-              color: 'var(--color-text-secondary, #64748B)',
+              background: 'var(--alpafarm-surface-soft, #F8FAFC)',
+              border: '1px dashed var(--alpafarm-border, #CBD5E1)',
+              color: 'var(--alpafarm-text-secondary, #64748B)',
               fontSize: '13px',
               textAlign: 'center',
               display: 'flex',
@@ -458,7 +467,7 @@ export function MedicationTreatmentModal({
               gap: 8,
             }}
           >
-            <PackageCheck size={16} color="#64748B" />
+            <PackageCheck size={16} />
             <span>Piliin ang gamot para makita kung ilan ang natitira.</span>
           </div>
         ) : (
@@ -466,19 +475,19 @@ export function MedicationTreatmentModal({
             <div
               className="stock-preview-card"
               style={{
-                borderColor: isInsufficientStock ? '#EF4444' : isMinStockBreached ? '#F59E0B' : '#E2E8F0',
+                borderColor: isInsufficientStock ? '#EF4444' : isMinStockBreached ? '#F59E0B' : 'var(--alpafarm-border, #E2E8F0)',
               }}
             >
               <div className="stat-pill">
                 <span className="stat-label">Natitira</span>
-                <span className="stat-value" style={{ color: isOutOfStock ? '#EF4444' : '#166534' }}>
+                <span className="stat-value" style={{ color: isOutOfStock ? 'var(--alpafarm-danger, #EF4444)' : 'var(--alpafarm-primary, #16A34A)' }}>
                   {availableStock} {selectedItem.unit}
                 </span>
               </div>
 
               <div className="stat-pill">
                 <span className="stat-label">Gagamitin</span>
-                <span className="stat-value" style={{ color: isInsufficientStock ? '#EF4444' : '#1E293B' }}>
+                <span className="stat-value" style={{ color: isInsufficientStock ? 'var(--alpafarm-danger, #EF4444)' : 'var(--alpafarm-text, #1E293B)' }}>
                   {requestedQty} {selectedItem.unit}
                 </span>
               </div>
@@ -488,7 +497,7 @@ export function MedicationTreatmentModal({
                 <span
                   className="stat-value"
                   style={{
-                    color: isInsufficientStock ? '#EF4444' : isMinStockBreached ? '#D97706' : '#238B45',
+                    color: isInsufficientStock ? 'var(--alpafarm-danger, #EF4444)' : isMinStockBreached ? 'var(--alpafarm-warning, #D97706)' : 'var(--alpafarm-primary, #238B45)',
                   }}
                 >
                   {remainingStock} {selectedItem.unit}
@@ -500,14 +509,14 @@ export function MedicationTreatmentModal({
             {isInsufficientStock && (
               <div
                 style={{
-                  color: '#DC2626',
+                  color: 'var(--alpafarm-danger, #DC2626)',
                   fontSize: '12px',
                   fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 6,
-                  background: '#FEE2E2',
-                  border: '1px solid #FCA5A5',
+                  background: 'var(--alpafarm-danger-soft, #FEE2E2)',
+                  border: '1px solid rgba(239, 68, 68, 0.35)',
                   padding: '8px 12px',
                   borderRadius: 8,
                 }}
@@ -539,7 +548,11 @@ export function MedicationTreatmentModal({
             value={selectedItem ? selectedItem.unit : '--'}
             disabled
             readOnly
-            style={{ background: 'rgba(241, 245, 249, 0.8)', cursor: 'not-allowed' }}
+            style={{
+              background: 'var(--alpafarm-surface-soft, rgba(241, 245, 249, 0.8))',
+              color: 'var(--alpafarm-text, inherit)',
+              cursor: 'not-allowed',
+            }}
           />
         </div>
 
@@ -628,10 +641,10 @@ export function MedicationTreatmentModal({
             gap: 10,
             marginTop: 8,
             paddingTop: 12,
-            borderTop: '1px solid var(--color-border-light, #E2E8F0)',
+            borderTop: '1px solid var(--alpafarm-border, #E2E8F0)',
             position: 'sticky',
             bottom: 0,
-            background: 'var(--color-surface, #FFFFFF)',
+            background: 'var(--alpafarm-surface, #FFFFFF)',
             zIndex: 10,
             paddingBottom: 'max(4px, env(safe-area-inset-bottom, 4px))',
           }}
@@ -639,7 +652,7 @@ export function MedicationTreatmentModal({
           <Button
             variant="outline"
             onClick={onClose}
-            disabled={loading}
+            disabled={loading || Boolean(successMessage)}
             style={{ minHeight: 44, padding: '0 18px' }}
           >
             Kanselahin
@@ -651,6 +664,7 @@ export function MedicationTreatmentModal({
             loading={loading}
             disabled={
               loading ||
+              Boolean(successMessage) ||
               fetching ||
               !selectedAnimalId ||
               !selectedInventoryId ||

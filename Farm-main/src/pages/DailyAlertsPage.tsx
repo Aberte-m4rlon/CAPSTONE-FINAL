@@ -75,11 +75,31 @@ export function DailyAlertsPage() {
   const [sending, setSending] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [visibleLimit, setVisibleLimit] = useState(100);
+  const [dismissedFarmKeys, setDismissedFarmKeys] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('alpas_dismissed_farm_alerts_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const actionsMenuRef = useRef<HTMLDetailsElement>(null);
 
   const closeActionsMenu = () => {
     if (actionsMenuRef.current) actionsMenuRef.current.open = false;
   };
+
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (actionsMenuRef.current?.open && !actionsMenuRef.current.contains(event.target as Node)) {
+        actionsMenuRef.current.open = false;
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, []);
 
   const {
     animals,
@@ -115,12 +135,16 @@ export function DailyAlertsPage() {
     return matchDailyAlertsWithReadState(rawAlerts, notifications);
   }, [rawAlerts, notifications]);
 
+  const dismissedFarmKeySet = useMemo(() => new Set(dismissedFarmKeys), [dismissedFarmKeys]);
+
   // Farm alerts + real System/Security notifications, without duplicating synced alerts.
   const combinedAlerts = useMemo<AlertView[]>(() => {
-    const farmAlerts: AlertView[] = alertsWithReadState.map((alert) => ({
-      ...alert,
-      source: 'farm',
-    }));
+    const farmAlerts: AlertView[] = alertsWithReadState
+      .filter((alert) => !dismissedFarmKeySet.has(`${alert.type.toLowerCase()}\u0000${alert.title}`))
+      .map((alert) => ({
+        ...alert,
+        source: 'farm',
+      }));
 
     const matchedKeys = new Set(
       alertsWithReadState
@@ -166,7 +190,7 @@ export function DailyAlertsPage() {
       });
 
     return [...farmAlerts, ...systemAlerts];
-  }, [alertsWithReadState, notifications]);
+  }, [alertsWithReadState, notifications, dismissedFarmKeySet]);
 
   const filteredAlerts = useMemo(() => {
     if (priorityFilter === 'All') return combinedAlerts;
@@ -628,8 +652,8 @@ export function DailyAlertsPage() {
                               padding: '4px 9px',
                               borderRadius: 8,
                               border: '1px solid rgba(35, 139, 69, 0.35)',
-                              background: 'rgba(35, 139, 69, 0.1)',
-                              color: '#15803d',
+                              background: 'rgba(35, 139, 69, 0.12)',
+                              color: 'var(--alpafarm-primary-strong, #15803d)',
                               fontSize: 11,
                               fontWeight: 700,
                               cursor: 'pointer',
@@ -638,21 +662,34 @@ export function DailyAlertsPage() {
                             Nabasa na
                           </button>
                         )}
-                        {alert.matchingNotif && (
+                        {(alert.matchingNotif || alert.source === 'farm') && (
                           <button
                             type="button"
-                            onClick={(e) => {
+                            onClick={async (e) => {
                               e.stopPropagation();
+                              if (alert.source === 'farm') {
+                                const dismissKey = `${alert.type.toLowerCase()}\u0000${alert.title}`;
+                                setDismissedFarmKeys((prev) => {
+                                  if (prev.includes(dismissKey)) return prev;
+                                  const next = [...prev, dismissKey].slice(-200);
+                                  try {
+                                    localStorage.setItem('alpas_dismissed_farm_alerts_v1', JSON.stringify(next));
+                                  } catch { /* ignore storage quota */ }
+                                  return next;
+                                });
+                              }
                               const ids = findMatchingNotificationIds(alert);
-                              void Promise.all(ids.map((id) => deleteNotification(id)));
+                              if (ids.length > 0) {
+                                await Promise.all(ids.map((id) => deleteNotification(id)));
+                              }
                               toast('Binura ang paalala.', 'info');
                             }}
                             style={{
                               padding: '4px 9px',
                               borderRadius: 8,
                               border: '1px solid rgba(239, 68, 68, 0.3)',
-                              background: 'rgba(239, 68, 68, 0.08)',
-                              color: '#dc2626',
+                              background: 'rgba(239, 68, 68, 0.10)',
+                              color: 'var(--alpafarm-danger, #dc2626)',
                               fontSize: 11,
                               fontWeight: 700,
                               cursor: 'pointer',
@@ -688,6 +725,7 @@ export function DailyAlertsPage() {
             title="Mga Paalala"
             subtitle="Kopyahin ang mga paalalang ito para maipadala sa SMS, email, o Messenger"
             icon={<Mail size={18} />}
+            onClose={() => setSummaryOpen(false)}
           />
           <ModalBody>
             <pre

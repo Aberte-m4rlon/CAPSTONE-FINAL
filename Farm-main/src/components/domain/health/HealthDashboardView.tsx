@@ -39,12 +39,20 @@ export function HealthDashboardView({
   const [riskFilter, setRiskFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Map latest screening per animal
+  // Map latest screening per animal by created_at timestamp
   const latestScreeningByAnimal = useMemo(() => {
     const map = new Map<string, any>();
     for (const scan of screenings) {
-      if (!map.has(scan.animal_id)) {
+      if (!scan?.animal_id) continue;
+      const existing = map.get(scan.animal_id);
+      if (!existing) {
         map.set(scan.animal_id, scan);
+      } else {
+        const curTs = Date.parse(scan.created_at || '') || 0;
+        const prevTs = Date.parse(existing.created_at || '') || 0;
+        if (curTs >= prevTs) {
+          map.set(scan.animal_id, scan);
+        }
       }
     }
     return map;
@@ -60,7 +68,8 @@ export function HealthDashboardView({
     let pendingFollowUp = 0;
     let pendingVetReview = 0;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const todayStr = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().split('T')[0];
 
     animals.forEach((animal) => {
       const scan = latestScreeningByAnimal.get(animal.id);
@@ -76,7 +85,8 @@ export function HealthDashboardView({
       else if (risk === 'LOW RISK') lowRisk += 1;
       else normal += 1;
 
-      if (scan.follow_up_date && scan.follow_up_date <= todayStr) {
+      const followUpDate = scan.follow_up_date || scan.indicators?.follow_up_date || null;
+      if (typeof followUpDate === 'string' && followUpDate && followUpDate <= todayStr) {
         pendingFollowUp += 1;
       }
       if (scan.vet_review_status === 'pending' || risk === 'HIGH RISK' || risk === 'EMERGENCY') {

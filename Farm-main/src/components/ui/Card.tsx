@@ -156,8 +156,8 @@ export function CardHeader({
               width: 36,
               height: 36,
               borderRadius: 'var(--radius-md, 12px)',
-              background: '#E8F5E9',
-              color: '#2E7D32',
+              background: 'var(--alpafarm-success-soft, #E8F5E9)',
+              color: 'var(--alpafarm-primary-strong, #2E7D32)',
               flexShrink: 0,
             }}
           >

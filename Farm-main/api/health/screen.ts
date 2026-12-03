@@ -258,10 +258,40 @@ function normalizeAssessmentStatus(
   return hasSymptoms ? 'POSSIBLE CONDITION' : 'NORMAL OBSERVATIONS';
 }
 
-// In-memory cache to avoid redundant token consumption on similar frames & provide instant fallback on rate limits
+// Bounded in-memory caches with compact frame fingerprints (prevents unbounded base64 RAM leaks)
+const MAX_SCREEN_CACHE_ENTRIES = 60;
+const FRAME_CACHE_TTL_MS = 30_000;
+const ASSESSMENT_CACHE_TTL_MS = 10 * 60_000;
+const VIDEO_CACHE_TTL_MS = 5 * 60_000;
+
 const FRAME_RESULT_CACHE = new Map<string, { timestamp: number; base64Sample: string; payload: Record<string, unknown> }>();
 const LAST_USER_ASSESSMENT = new Map<string, { timestamp: number; payload: Record<string, unknown> }>();
 const VIDEO_SUBMISSION_CACHE = new Map<string, { timestamp: number; payload: Record<string, unknown> }>();
+
+function extractBase64Fingerprint(b64: string): string {
+  if (b64.length <= 1600) return b64;
+  const offset = Math.floor(b64.length * 0.25);
+  return b64.slice(offset, offset + 1200);
+}
+
+function setBoundedCache<T extends { timestamp: number }>(
+  cache: Map<string, T>,
+  key: string,
+  value: T,
+  ttlMs: number,
+): void {
+  const now = Date.now();
+  for (const [existingKey, entry] of cache.entries()) {
+    if (now - entry.timestamp > ttlMs) cache.delete(existingKey);
+  }
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > MAX_SCREEN_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
+}
 
 class VisionApiError extends Error {
   constructor(readonly status: number, readonly retryAfterSeconds: number | null, readonly details?: string) {
@@ -763,7 +793,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     if (
       cachedEntry &&
       Date.now() - cachedEntry.timestamp < 20_000 &&
-      estimateBase64Difference(images[0].base64, cachedEntry.base64Sample) < 0.06
+      estimateBase64Difference(extractBase64Fingerprint(images[0].base64), cachedEntry.base64Sample) < 0.06
     ) {
       res.status(200).json({
         ...cachedEntry.payload,
@@ -805,8 +835,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       if (!animalRows.length) {
         try {
           animalRows = await dbQuery(
-            'SELECT id, name, species, archived, tag_id, eartag_number FROM animals WHERE id = ?',
-            [animalId],
+            'SELECT id, name, species, archived, tag_id, eartag_number FROM animals WHERE id = ? AND user_id = ?',
+            [animalId, userId],
           );
         } catch {}
       }
@@ -1552,14 +1582,19 @@ Return ONLY valid JSON:
           initial_observed_symptoms: [],
           is_video_reassessment: isReassessment,
           video_duration_sec: videoDurationSec,
-          frame_observations: selectedFrames.map((f, i) => ({
-            frameIndex: i,
-            timestampSec: Math.round(f.timestampSec * 10) / 10,
-            timestampLabel: `00:${String(Math.floor(f.timestampSec)).padStart(2, '0')}`,
-            symptoms: [],
-            confidence: 0.6,
-            sharpnessScore: 75,
-          })),
+          frame_observations: selectedFrames.map((f, i) => {
+            const totalSec = Math.max(0, Math.floor(f.timestampSec));
+            const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+            const secs = String(totalSec % 60).padStart(2, '0');
+            return {
+              frameIndex: i,
+              timestampSec: Math.round(f.timestampSec * 10) / 10,
+              timestampLabel: `${mins}:${secs}`,
+              symptoms: [],
+              confidence: 0.6,
+              sharpnessScore: 75,
+            };
+          }),
           temporal_consistency: `Nasuri ang ${selectedFrames.length} frames gamit ang local OpenCV optical-flow engine.`,
           vet_examination_recommended: mlMovement.status === 'urgent_emergency' ? 'urgent' : hasAbnormalMovement ? 'yes' : 'monitoring_only',
           recommended_next_actions: [
@@ -1744,7 +1779,12 @@ Return ONLY valid JSON:
         scan_method: scanMethod,
         analysis_model: `${activeVision.provider}:${activeVision.model}`,
       };
-      FRAME_RESULT_CACHE.set(cacheKey, { timestamp: Date.now(), base64Sample: images[0].base64, payload: noAnimalPayload });
+      setBoundedCache(
+        FRAME_RESULT_CACHE,
+        cacheKey,
+        { timestamp: Date.now(), base64Sample: extractBase64Fingerprint(images[0].base64), payload: noAnimalPayload },
+        FRAME_CACHE_TTL_MS,
+      );
       res.status(200).json(noAnimalPayload);
       return;
     }
@@ -2015,11 +2055,21 @@ Return ONLY valid JSON:
     };
 
     if (shouldCheckSimilarityCache) {
-      FRAME_RESULT_CACHE.set(cacheKey, { timestamp: Date.now(), base64Sample: images[0].base64, payload: finalPayload });
+      setBoundedCache(
+        FRAME_RESULT_CACHE,
+        cacheKey,
+        { timestamp: Date.now(), base64Sample: extractBase64Fingerprint(images[0].base64), payload: finalPayload },
+        FRAME_CACHE_TTL_MS,
+      );
     }
-    LAST_USER_ASSESSMENT.set(userId, { timestamp: Date.now(), payload: finalPayload });
+    setBoundedCache(LAST_USER_ASSESSMENT, userId, { timestamp: Date.now(), payload: finalPayload }, ASSESSMENT_CACHE_TTL_MS);
     if ((scanMethod === 'video_scan' || isFinalStage) && submissionSignature) {
-      VIDEO_SUBMISSION_CACHE.set(`${userId}:${submissionSignature}`, { timestamp: Date.now(), payload: finalPayload });
+      setBoundedCache(
+        VIDEO_SUBMISSION_CACHE,
+        `${userId}:${submissionSignature}`,
+        { timestamp: Date.now(), payload: finalPayload },
+        VIDEO_CACHE_TTL_MS,
+      );
     }
 
     void reportSystemServiceState({

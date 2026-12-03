@@ -70,17 +70,19 @@ export function PrivacyTermsModal({
       }}
     >
       <div
+        className="alpas-privacy-modal-card"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
           maxWidth: '680px',
           maxHeight: 'calc(100dvh - 24px)',
-          background: 'rgba(255, 255, 255, 0.96)',
+          background: 'var(--surface, rgba(255, 255, 255, 0.96))',
+          color: 'var(--text, #174B2A)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
-          border: '1px solid rgba(35, 139, 69, 0.20)',
+          border: '1px solid var(--border, rgba(35, 139, 69, 0.20))',
           borderRadius: '24px',
-          boxShadow: '0 24px 60px rgba(23, 107, 53, 0.18)',
+          boxShadow: '0 24px 60px rgba(0, 0, 0, 0.24)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -92,12 +94,12 @@ export function PrivacyTermsModal({
         <div
           style={{
             padding: '20px 24px 16px',
-            borderBottom: '1px solid rgba(35, 139, 69, 0.12)',
+            borderBottom: '1px solid var(--border-light, rgba(35, 139, 69, 0.12))',
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: 16,
-            background: 'inherit',
+            background: 'var(--surface, #FFFFFF)',
             flexShrink: 0,
             position: 'sticky',
             top: 0,
@@ -128,7 +130,7 @@ export function PrivacyTermsModal({
                   margin: 0,
                   fontSize: 18,
                   fontWeight: 800,
-                  color: '#174B2A',
+                  color: 'var(--text, #174B2A)',
                   letterSpacing: '-0.3px',
                 }}
               >
@@ -138,7 +140,7 @@ export function PrivacyTermsModal({
                 style={{
                   margin: '4px 0 0',
                   fontSize: 12.5,
-                  color: '#50645A',
+                  color: 'var(--text-secondary, #50645A)',
                   lineHeight: 1.4,
                 }}
               >
@@ -155,23 +157,15 @@ export function PrivacyTermsModal({
               width: 34,
               height: 34,
               borderRadius: '50%',
-              border: '1px solid rgba(35, 139, 69, 0.15)',
-              background: '#FFFFFF',
-              color: '#50645A',
+              border: '1px solid var(--border, rgba(35, 139, 69, 0.15))',
+              background: 'var(--surface-secondary, #FFFFFF)',
+              color: 'var(--text-secondary, #50645A)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               cursor: 'pointer',
               flexShrink: 0,
               transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#EAF6ED';
-              e.currentTarget.style.color = '#176B35';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = '#FFFFFF';
-              e.currentTarget.style.color = '#50645A';
             }}
           >
             <X size={18} />
@@ -182,71 +176,73 @@ export function PrivacyTermsModal({
         <div
           style={{
             padding: '12px 24px 0',
-            background: '#FFFFFF',
+            background: 'var(--surface, #FFFFFF)',
           }}
         >
           <div
             style={{
               display: 'flex',
-              background: 'rgba(35, 139, 69, 0.08)',
-              borderRadius: 9999,
+              flexWrap: 'wrap',
+              background: 'var(--surface-secondary, rgba(35, 139, 69, 0.08))',
+              borderRadius: 16,
               padding: 4,
               gap: 4,
-              border: '1px solid rgba(35, 139, 69, 0.12)',
+              border: '1px solid var(--border-light, rgba(35, 139, 69, 0.12))',
             }}
           >
             <button
               type="button"
               onClick={() => setActiveTab('privacy')}
               style={{
-                flex: 1,
-                padding: '9px 16px',
-                borderRadius: 9999,
+                flex: '1 1 180px',
+                padding: '9px 14px',
+                borderRadius: 12,
                 fontSize: 13,
                 fontWeight: activeTab === 'privacy' ? 700 : 600,
-                border: activeTab === 'privacy' ? '1px solid rgba(35, 139, 69, 0.20)' : '1px solid transparent',
+                border: activeTab === 'privacy' ? '1px solid var(--border, rgba(35, 139, 69, 0.20))' : '1px solid transparent',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                background: activeTab === 'privacy' ? '#FFFFFF' : 'transparent',
-                color: activeTab === 'privacy' ? '#176B35' : '#527060',
-                boxShadow: activeTab === 'privacy' ? '0 4px 12px rgba(23, 107, 53, 0.10)' : 'none',
+                background: activeTab === 'privacy' ? 'var(--surface, #FFFFFF)' : 'transparent',
+                color: activeTab === 'privacy' ? 'var(--alpafarm-primary-strong, #176B35)' : 'var(--text-secondary, #527060)',
+                boxShadow: activeTab === 'privacy' ? '0 4px 12px rgba(0, 0, 0, 0.08)' : 'none',
               }}
             >
-              <ShieldCheck size={15} /> Patakaran sa Privacy (Privacy Policy)
+              <ShieldCheck size={15} /> Patakaran sa Privacy
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('terms')}
               style={{
-                flex: 1,
-                padding: '9px 16px',
-                borderRadius: 9999,
+                flex: '1 1 180px',
+                padding: '9px 14px',
+                borderRadius: 12,
                 fontSize: 13,
                 fontWeight: activeTab === 'terms' ? 700 : 600,
-                border: activeTab === 'terms' ? '1px solid rgba(35, 139, 69, 0.20)' : '1px solid transparent',
+                border: activeTab === 'terms' ? '1px solid var(--border, rgba(35, 139, 69, 0.20))' : '1px solid transparent',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                background: activeTab === 'terms' ? '#FFFFFF' : 'transparent',
-                color: activeTab === 'terms' ? '#176B35' : '#527060',
-                boxShadow: activeTab === 'terms' ? '0 4px 12px rgba(23, 107, 53, 0.10)' : 'none',
+                background: activeTab === 'terms' ? 'var(--surface, #FFFFFF)' : 'transparent',
+                color: activeTab === 'terms' ? 'var(--alpafarm-primary-strong, #176B35)' : 'var(--text-secondary, #527060)',
+                boxShadow: activeTab === 'terms' ? '0 4px 12px rgba(0, 0, 0, 0.08)' : 'none',
               }}
             >
-              <FileText size={15} /> Mga Tuntunin ng Paggamit (Terms of Use)
+              <FileText size={15} /> Mga Tuntunin ng Paggamit
             </button>
           </div>
         </div>
 
         {/* Scrollable Document Content */}
         <div
+          className="alpas-privacy-body"
           style={{
             padding: '20px 24px max(24px, env(safe-area-inset-bottom, 24px))',
             overflowY: 'auto',
@@ -260,20 +256,16 @@ export function PrivacyTermsModal({
             flexDirection: 'column',
             gap: 18,
             fontSize: 13.5,
-            color: '#174B2A',
+            color: 'var(--text, #174B2A)',
             lineHeight: 1.6,
           }}
         >
           {activeTab === 'privacy' ? (
-            /* ══════════════════════════════════════════════════════════════════ */
-            /* ── TAB 1: PRIVACY POLICY ───────────────────────────────────────── */
-            /* ══════════════════════════════════════════════════════════════════ */
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* Highlight Banner: User Data Isolation */}
               <div
                 style={{
-                  background: 'linear-gradient(135deg, rgba(234, 246, 237, 0.9) 0%, rgba(255, 255, 255, 0.9) 100%)',
-                  border: '1.5px solid rgba(35, 139, 69, 0.25)',
+                  background: 'var(--alpafarm-success-soft, rgba(234, 246, 237, 0.9))',
+                  border: '1.5px solid var(--border, rgba(35, 139, 69, 0.25))',
                   borderRadius: 14,
                   padding: '14px 16px',
                   display: 'flex',
@@ -281,26 +273,21 @@ export function PrivacyTermsModal({
                   gap: 12,
                 }}
               >
-                <Lock size={20} color="#176B35" style={{ flexShrink: 0, marginTop: 2 }} />
+                <Lock size={20} color="var(--alpafarm-primary-strong, #176B35)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
-                  <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: '#174B2A' }}>
+                  <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: 'var(--text, #174B2A)' }}>
                     Proteksyon at Paghihiwalay ng Datos (Tenant Data Isolation)
                   </h4>
-                  <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#3E5748', lineHeight: 1.5 }}>
+                  <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary, #3E5748)', lineHeight: 1.5 }}>
                     <strong>Ang farm records ng bawat user ay mahigpit na hiwalay at hindi maaaring makita o pamahalaan ng ibang normal na user.</strong> Ang bawat may-ari ng bukid ay may sariling ligtas na espasyo sa system.
                   </p>
                 </div>
               </div>
 
-              {/* Section 1 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  1. Anong Impormasyon ang Kinokolekta
-                </h3>
-                <p style={{ margin: '0 0 6px', color: '#4B6053' }}>
-                  Kinokolekta lamang ng ALPASFARM ang impormasyong kinakailangan para sa pamamahala ng iyong bukid:
-                </p>
-                <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4, color: '#4B6053' }}>
+                <h3>1. Anong Impormasyon ang Kinokolekta</h3>
+                <p>Kinokolekta lamang ng ALPASFARM ang impormasyong kinakailangan para sa pamamahala ng iyong bukid:</p>
+                <ul>
                   <li><strong>Impormasyon sa Account:</strong> Pangalan, email address, numero ng telepono, farm name, lalawigan/lokasyon, at role sa system.</li>
                   <li><strong>Talaan ng Kambing at Tupa (Livestock Records):</strong> Tag ID, pangalan, lahi (breed), kasarian, petsa ng kapanganakan, timbang, at kategorya ng kambing o tupa.</li>
                   <li><strong>Treatment at mga obserbasyon:</strong> Bakuna, gamot, mga tala ng magsasaka, at treatment na nakakabit sa alaga.</li>
@@ -308,17 +295,14 @@ export function PrivacyTermsModal({
                   <li><strong>Talaan ng Pagpapalahi (Breeding):</strong> Kasaysayan ng breeding at pagsilang ng mga supling.</li>
                   <li><strong>System Activity:</strong> Timestamp ng pag-login at mga transaksyon para sa seguridad ng account.</li>
                 </ul>
-                <p style={{ margin: '8px 0 0', fontSize: 12, color: '#687E70', fontStyle: 'italic' }}>
-                  * Paalala: Ang ALPASFARM ay <strong>hindi</strong> nangongolekta ng video stream o thermal imaging camera data.
+                <p style={{ margin: '8px 0 0', fontSize: 12, fontStyle: 'italic' }}>
+                  * Paalala: Ang ALPASFARM ay <strong>hindi</strong> nagbebenta ng video stream o camera data sa third parties.
                 </p>
               </div>
 
-              {/* Section 2 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  2. Paano Ginagamit ang Impormasyon
-                </h3>
-                <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4, color: '#4B6053' }}>
+                <h3>2. Paano Ginagamit ang Impormasyon</h3>
+                <ul>
                   <li>Para sa operasyon ng bukid (pagsubaybay sa kalusugan, iskedyul ng bakuna, at pagsubaybay sa imbentaryo).</li>
                   <li>Para sa pagtukoy ng maagang babala sa kalusugan (Early Illness Risk detection) batay sa mga klinikal na obserbasyon.</li>
                   <li>Para sa pagbuo ng opisyal na ulat at summaries na magagamit ng may-ari ng bukid.</li>
@@ -326,73 +310,52 @@ export function PrivacyTermsModal({
                 </ul>
               </div>
 
-              {/* Section 3 & 4 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  3. Farm and Animal Records & Account Information
-                </h3>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <h3>3. Farm and Animal Records & Account Information</h3>
+                <p>
                   Ang lahat ng data na inilalagay mo patungkol sa iyong mga kambing, tupa, imbentaryo, at operasyon ay nakatago para sa kapakinabangan ng iyong bukid. Ang iyong login credentials (email, mobile number) ay protektado at hindi kailanman isisiwalat sa publiko.
                 </p>
               </div>
 
-              {/* Section 5 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  5. Seguridad ng Datos (Data Security)
-                </h3>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <h3>5. Seguridad ng Datos (Data Security)</h3>
+                <p>
                   Ipinapatupad ng ALPASFARM ang industriyal na pamantayan sa seguridad: naka-encrypt ang lahat ng data transmission gamit ang TLS/HTTPS, at ang database ay pinoprotektahan ng Row-Level Security (RLS) policies sa antas ng database upang matiyak na tanging ang may-ari o awtorisadong admin lamang ang may pahintulot.
                 </p>
               </div>
 
-              {/* Section 6 & 7 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  6. Pagbabahagi at Pagmamay-ari ng Datos
-                </h3>
-                <p style={{ margin: '0 0 6px', color: '#4B6053' }}>
+                <h3>6. Pagbabahagi at Pagmamay-ari ng Datos</h3>
+                <p style={{ marginBottom: 6 }}>
                   <strong>Pagmamay-ari Mo ang Iyong Datos:</strong> Ikaw ang nagmamay-ari ng lahat ng impormasyong inilalagay mo sa ALPASFARM.
                 </p>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <p>
                   <strong>Walang Pagbebenta ng Datos:</strong> Hindi namin ibinebenta, ipinaparenta, o ibinabahagi ang iyong impormasyon sa mga advertiser o third-party companies.
                 </p>
               </div>
 
-              {/* Section 8 & 9 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  8. Pagpapanatili ng Datos at Mga Karapatan ng User (User Rights)
-                </h3>
-                <p style={{ margin: '0 0 6px', color: '#4B6053' }}>
-                  Mananatili ang iyong mga talaan hangga't aktibo ang iyong account. May karapatan kang:
-                </p>
-                <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4, color: '#4B6053' }}>
+                <h3>8. Pagpapanatili ng Datos at Mga Karapatan ng User (User Rights)</h3>
+                <p style={{ marginBottom: 6 }}>Mananatili ang iyong mga talaan hangga&apos;t aktibo ang iyong account. May karapatan kang:</p>
+                <ul>
                   <li>Tingnan at baguhin ang iyong profile at mga talaan ng bukid anumang oras.</li>
                   <li>Mag-export ng mga ulat (CSV o PDF) ng iyong kambing at tupa at imbentaryo.</li>
                   <li>Humiling ng pagbura o pag-deactivate ng iyong account sa pamamagitan ng pakikipag-ugnayan sa Administrator.</li>
                 </ul>
               </div>
 
-              {/* Section 10 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  10. Impormasyon sa Pakikipag-ugnayan (Contact Information)
-                </h3>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <h3>10. Impormasyon sa Pakikipag-ugnayan (Contact Information)</h3>
+                <p>
                   Para sa anumang katanungan ukol sa Patakaran sa Privacy o pamamahala ng iyong personal na datos, makipag-ugnayan sa ALPASFARM System Administrator{adminEmail ? ` sa ${adminEmail}` : ' sa pamamagitan ng Help & Support modal'}.
                 </p>
               </div>
             </div>
           ) : (
-            /* ══════════════════════════════════════════════════════════════════ */
-            /* ── TAB 2: TERMS OF USE ─────────────────────────────────────────── */
-            /* ══════════════════════════════════════════════════════════════════ */
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {/* Highlight Banner: Veterinary / AI Disclaimer */}
               <div
                 style={{
-                  background: 'linear-gradient(135deg, rgba(254, 243, 199, 0.7) 0%, rgba(255, 255, 255, 0.9) 100%)',
+                  background: 'var(--alpafarm-warning-soft, rgba(254, 243, 199, 0.25))',
                   border: '1.5px solid #F59E0B',
                   borderRadius: 14,
                   padding: '14px 16px',
@@ -401,94 +364,71 @@ export function PrivacyTermsModal({
                   gap: 12,
                 }}
               >
-                <AlertTriangle size={20} color="#D97706" style={{ flexShrink: 0, marginTop: 2 }} />
+                <AlertTriangle size={20} color="#F59E0B" style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
-                  <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: '#92400E' }}>
+                  <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: 'var(--text, #92400E)' }}>
                     Health & AI Farm Assistant Disclaimer (Kritikal na Paalala)
                   </h4>
-                  <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#78350F', lineHeight: 1.5 }}>
+                  <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--text-secondary, #78350F)', lineHeight: 1.5 }}>
                     <strong>Ang health information at AI-generated recommendations sa ALPASFARM ay para sa farm monitoring at decision support lamang. Hindi nito pinapalitan ang pagsusuri, diagnosis, o payo ng isang lisensyadong beterinaryo (licensed veterinarian).</strong>
                   </p>
                 </div>
               </div>
 
-              {/* Section 1 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  1. Paggamit ng ALPASFARM
-                </h3>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <h3>1. Paggamit ng ALPASFARM</h3>
+                <p>
                   Ang ALPASFARM ay isang plataporma para sa pamamahala ng mga kambing at tupa (small ruminants). Sa paggawa ng account o paggamit ng platform, sumasang-ayon ka na susundin ang mga tuntuning nakasaad dito.
                 </p>
               </div>
 
-              {/* Section 2 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  2. Responsibilidad sa Account (User Account Responsibility)
-                </h3>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <h3>2. Responsibilidad sa Account (User Account Responsibility)</h3>
+                <p>
                   Responsibilidad ng bawat rehistradong user na pangalagaan ang pagiging lihim ng kanilang login credentials, kabilang ang password, email code, at SMS OTP. Huwag ibahagi ang iyong access sa mga hindi awtorisadong indibidwal.
                 </p>
               </div>
 
-              {/* Section 3 & 4 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  3. Responsibilidad sa Datos ng Bukid at Kawastuhan (Farm Data Responsibility)
-                </h3>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <h3>3. Responsibilidad sa Datos ng Bukid at Kawastuhan (Farm Data Responsibility)</h3>
+                <p>
                   Ang kawastuhan ng mga ulat at alerto sa kalusugan ay nakasalalay sa katumpakan ng mga datos na inilalagay mo sa system (hal. timbang, dami ng pakain, mga gamot, at sintomas). Hikayat ang paglalagay ng makatotohanang talaan.
                 </p>
               </div>
 
-              {/* Section 5 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  5. Ipinagbabawal na Paggamit (Prohibited Use)
-                </h3>
-                <p style={{ margin: '0 0 6px', color: '#4B6053' }}>
-                  Ipinagbabawal sa ilalim ng mga tuntuning ito ang:
-                </p>
-                <ul style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4, color: '#4B6053' }}>
+                <h3>5. Ipinagbabawal na Paggamit (Prohibited Use)</h3>
+                <p style={{ marginBottom: 6 }}>Ipinagbabawal sa ilalim ng mga tuntuning ito ang:</p>
+                <ul>
                   <li>Pagtatangkang i-hack, sirain, o guluhin ang operasyon ng server o database.</li>
                   <li>Paggamit ng mga automated bot upang kumuha ng datos ng ibang users nang walang pahintulot.</li>
                   <li>Paggamit ng ALPASFARM para sa anumang ilegal o mapanlinlang na aktibidad.</li>
                 </ul>
               </div>
 
-              {/* Section 6 & 7 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  6. Seguridad ng Account at System Availability
-                </h3>
-                <p style={{ margin: '0 0 6px', color: '#4B6053' }}>
+                <h3>6. Seguridad ng Account at System Availability</h3>
+                <p style={{ marginBottom: 6 }}>
                   Kung may hinala kang may ibang nakapasok sa iyong account, agad itong ipagbigay-alam sa Administrator.
                 </p>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <p>
                   Sinisikap ng ALPASFARM na panatilihing aktibo ang system 24/7, subalit maaaring magkaroon ng panandaliang paghinto para sa system updates o database maintenance.
                 </p>
               </div>
 
-              {/* Section 8 & 9 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  8. Mga Ulat, Talaan, at Tungkulin ng Administrator
-                </h3>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <h3>8. Mga Ulat, Talaan, at Tungkulin ng Administrator</h3>
+                <p>
                   Ang mga opisyal na ulat at metrics na nililikha ng system ay nagsisilbing gabay sa pamamahala. Ang mga administrators ay may pananagutan na tiyakin ang maayos na serbisyo at tugunan ang mga teknikal na suporta ng mga magsasaka.
                 </p>
               </div>
 
-              {/* Section 10 & 11 */}
               <div>
-                <h3 style={{ fontSize: 14.5, fontWeight: 800, color: '#174B2A', margin: '0 0 6px' }}>
-                  10. Mga Pagbabago sa Tuntunin at Pakikipag-ugnayan
-                </h3>
-                <p style={{ margin: '0 0 6px', color: '#4B6053' }}>
+                <h3>10. Mga Pagbabago sa Tuntunin at Pakikipag-ugnayan</h3>
+                <p style={{ marginBottom: 6 }}>
                   Maaaring i-update ang Mga Tuntunin ng Paggamit anumang oras upang mapabuti ang serbisyo. Ang anumang mahahalagang pagbabago ay ipaaalam sa mga user sa pamamagitan ng notice sa login screen.
                 </p>
-                <p style={{ margin: 0, color: '#4B6053' }}>
+                <p>
                   Para sa mga katanungan o kumpirmasyon, makipag-ugnayan sa Administrator{adminEmail ? ` sa ${adminEmail}` : ''}.
                 </p>
               </div>
@@ -500,16 +440,16 @@ export function PrivacyTermsModal({
         <div
           style={{
             padding: '14px 24px',
-            borderTop: '1px solid rgba(35, 139, 69, 0.12)',
+            borderTop: '1px solid var(--border-light, rgba(35, 139, 69, 0.12))',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            background: '#FFFFFF',
+            background: 'var(--surface, #FFFFFF)',
             flexWrap: 'wrap',
             gap: 10,
           }}
         >
-          <div style={{ fontSize: 12, color: '#687E70' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary, #687E70)' }}>
             ALPASFARM Smart Livestock Management
           </div>
 
@@ -528,12 +468,6 @@ export function PrivacyTermsModal({
               transition: 'all 0.15s ease',
               boxShadow: '0 4px 12px rgba(35, 139, 69, 0.20)',
             }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#176B35';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = '#238B45';
-            }}
           >
             Naiintindihan Ko / Isara
           </button>
@@ -541,6 +475,24 @@ export function PrivacyTermsModal({
       </div>
 
       <style>{`
+        .alpas-privacy-body h3 {
+          font-size: 14.5px;
+          font-weight: 800;
+          color: var(--text, #174B2A);
+          margin: 0 0 6px;
+        }
+        .alpas-privacy-body p {
+          margin: 0;
+          color: var(--text-secondary, #4B6053);
+        }
+        .alpas-privacy-body ul {
+          margin: 0;
+          padding-left: 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          color: var(--text-secondary, #4B6053);
+        }
         @keyframes alpasFadeIn {
           from { opacity: 0; }
           to { opacity: 1; }

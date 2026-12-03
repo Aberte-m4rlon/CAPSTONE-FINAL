@@ -91,7 +91,7 @@ export function MortalityPage() {
   };
 
   const saveCorrection = async () => {
-    if (!correctionTarget || !correctionReason.trim()) return;
+    if (correcting || !correctionTarget || !correctionReason.trim()) return;
     setCorrecting(true);
     try {
       const { error } = await supabase.rpc('correct_animal_death', {
@@ -117,7 +117,7 @@ export function MortalityPage() {
     : CAUSE_LABELS[record.cause_of_death];
 
   return (
-    <main className="mortality-page">
+    <div className="mortality-page">
       <header className="mortality-heading">
         <div>
           <h1>Mga Namatay na Hayop</h1>
@@ -153,7 +153,11 @@ export function MortalityPage() {
       </FilterToolbar>
 
       <Card padding="none" className="mortality-list-card">
-        {records.length === 0 ? (
+        {farmData.loading && records.length === 0 ? (
+          <div className="mortality-empty" style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+            Kinukuha ang mga tala ng namatay na hayop...
+          </div>
+        ) : records.length === 0 ? (
           <div className="mortality-empty">
             <EmptyState icon={<AlertTriangle size={34} />} title={activeRecords.length ? 'Walang tugmang mortality record' : 'Wala pang namatay na naitala'} description={activeRecords.length ? 'Baguhin ang paghahanap o mga filter.' : 'Kapag nagtala ka ng pagkamatay sa animal profile, lalabas dito ang rekord.'} />
           </div>
@@ -172,7 +176,7 @@ export function MortalityPage() {
                       <td>{item.record.recorded_by_name || 'Farm user'}<small>{formatDate(item.record.recorded_at)}</small></td>
                       <td className="mortality-row-actions">
                         {item.animal && <Button size="sm" variant="outline" onClick={() => navigate(`/animals/${item.animal!.id}`)}>Profile</Button>}
-                        {(user?.id === item.record.user_id || canCorrectAny) && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
+                        {user?.id === item.record.user_id && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
                       </td>
                     </tr>
                   ))}
@@ -196,7 +200,7 @@ export function MortalityPage() {
                   </div>
                   <div className="mortality-mobile-actions">
                     {item.animal && <Button size="sm" variant="outline" onClick={() => navigate(`/animals/${item.animal!.id}`)}>Tingnan Profile</Button>}
-                    {(user?.id === item.record.user_id || canCorrectAny) && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
+                    {user?.id === item.record.user_id && <Button size="sm" variant="secondary" leftIcon={<RotateCcw size={14} />} onClick={() => openCorrection(item)}>Itama ang Status</Button>}
                   </div>
                 </article>
               ))}
@@ -215,7 +219,7 @@ export function MortalityPage() {
         </ModalBody>
         <ModalFooter>
           <Button variant="secondary" onClick={closeCorrection} disabled={correcting}>Kanselahin</Button>
-          <Button variant="warning" onClick={() => setConfirmCorrection(true)} disabled={!correctionReason.trim()}>Suriin at Kumpirmahin</Button>
+          <Button variant="warning" onClick={() => setConfirmCorrection(true)} disabled={!correctionReason.trim() || correcting}>Suriin at Kumpirmahin</Button>
         </ModalFooter>
       </Modal>
 
@@ -227,7 +231,7 @@ export function MortalityPage() {
         cancelLabel="Bumalik"
         variant="warning"
         loading={correcting}
-        onCancel={() => setConfirmCorrection(false)}
+        onCancel={() => { if (!correcting) setConfirmCorrection(false); }}
         onConfirm={saveCorrection}
       />
 
@@ -277,6 +281,6 @@ export function MortalityPage() {
           onClose={() => setRecordAnimal(null)}
         />
       )}
-    </main>
+    </div>
   );
 }

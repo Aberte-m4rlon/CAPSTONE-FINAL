@@ -126,13 +126,19 @@ export function AnimalsPage() {
       ? exactNumberMatches
       : eligible.filter((a) =>
           !normalizedSearch ||
-          a.name.toLowerCase().includes(normalizedSearch) ||
+          (a.name ?? '').toLowerCase().includes(normalizedSearch) ||
           String(a.eartag_number ?? '').toLowerCase().includes(normalizedSearch) ||
-          a.tag_id.toLowerCase().includes(normalizedSearch) ||
+          (a.tag_id ?? '').toLowerCase().includes(normalizedSearch) ||
           (a.breed ?? '').toLowerCase().includes(normalizedSearch)
         );
     return matches.sort((a, b) => Number(String(b.eartag_number ?? '') === String(Number(normalizedSearch))) - Number(String(a.eartag_number ?? '') === String(Number(normalizedSearch))));
   }, [farmData.animals, soldAnimalIds, fStatus, fSpecies, fSex, search]);
+
+  const tagIdRequestRef = useRef(0);
+  const localTodayIso = () => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().split('T')[0];
+  };
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -162,6 +168,7 @@ export function AnimalsPage() {
   }, [farmData.animals, soldAnimalIds]);
 
   const openAdd = (prefSpecies?: Species | unknown) => {
+    const reqId = ++tagIdRequestRef.current;
     const targetSpecies: Species = (typeof prefSpecies === 'string' && (prefSpecies === 'Goat' || prefSpecies === 'Sheep'))
       ? prefSpecies
       : 'Goat';
@@ -181,6 +188,7 @@ export function AnimalsPage() {
 
     // Verify against database for newest sequential index
     fetchNextUniqueAnimalId(targetSpecies, user?.id).then((freshId) => {
+      if (tagIdRequestRef.current !== reqId) return;
       setForm((prev) => (prev.species === targetSpecies ? { ...prev, tag_id: freshId } : prev));
     }).catch(() => {});
   };
@@ -199,6 +207,7 @@ export function AnimalsPage() {
 
   const handleSpeciesChange = (newSpecies: Species) => {
     if (!editing) {
+      const reqId = ++tagIdRequestRef.current;
       const nextId = generateNextAnimalId(newSpecies, farmData.animals);
       const nextEartagNumber = getNextEartagNumber(farmData.animals);
       setForm((prev) => ({
@@ -208,6 +217,7 @@ export function AnimalsPage() {
         eartag_number: String(nextEartagNumber),
       }));
       fetchNextUniqueAnimalId(newSpecies, user?.id).then((freshId) => {
+        if (tagIdRequestRef.current !== reqId) return;
         setForm((prev) => (prev.species === newSpecies ? { ...prev, tag_id: freshId } : prev));
       }).catch(() => {});
     } else {
@@ -216,6 +226,7 @@ export function AnimalsPage() {
   };
 
   const openEdit = (a: Animal) => {
+    tagIdRequestRef.current += 1;
     setEditing(a);
     setModalPhoto(null);
     setProcessingPhoto(false);
@@ -241,8 +252,9 @@ export function AnimalsPage() {
     if (normalizedEartagNumber === null) {
       e.eartag_number = 'Kailangan ang numero ng eartag. Hal. 1, 9, 10, 25.';
     } else {
+      const ownerId = editing?.user_id || user?.id;
       const duplicate = farmData.animals.some((animal) => {
-        if (animal.id === editing?.id || animal.user_id !== user?.id) {
+        if (animal.id === editing?.id || animal.user_id !== ownerId) {
           return false;
         }
         const animalEartagNumber = parseEartagNumberFromAnimal(animal);
@@ -256,7 +268,7 @@ export function AnimalsPage() {
     if (!form.name.trim()) e.name = form.species === 'Sheep' ? 'Kailangan ang pangalan ng tupa.' : 'Kailangan ang pangalan ng kambing.';
     if (!form.species) e.species = 'Kailangan piliin ang species.';
     if (!form.sex) e.sex = 'Kailangan piliin ang kasarian.';
-    const todayIso = new Date().toISOString().split('T')[0];
+    const todayIso = localTodayIso();
     if (!form.date_of_birth) {
       e.date_of_birth = 'Kailangan ilagay ang petsa ng kapanganakan (birthday) ng hayop.';
     } else if (form.date_of_birth > todayIso) {
@@ -274,6 +286,7 @@ export function AnimalsPage() {
   };
 
   const handleSave = async () => {
+    if (saving || processingPhoto) return;
     if (!validate() || !user) return;
     setSaving(true);
 
@@ -410,7 +423,8 @@ export function AnimalsPage() {
   };
 
   const handleDelete = async () => {
-    if (!confirmDelete || !user) return;
+    if (!confirmDelete || !user || saving) return;
+    setSaving(true);
     try {
       let query = supabase.from('animals').update({
         archived: true,
@@ -427,6 +441,8 @@ export function AnimalsPage() {
       farmData.refresh();
     } catch {
       toast('Hindi mai-archive ang alaga. Pakisubukan muli.', 'danger');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -453,18 +469,27 @@ export function AnimalsPage() {
     if (!qrAnimal) return;
     const url = buildAnimalQrPayload(qrAnimal);
     const win = window.open('', '_blank');
-    if (!win) return;
+    if (!win) {
+      toast('Naka-block ang pop-up sa browser. Payagan ang pop-up upang mai-print ang QR code.', 'warning');
+      return;
+    }
+    const esc = (raw: string) => raw.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] ?? ch));
+    const safeName = esc(qrAnimal.name ?? '');
+    const safeTag = esc(qrAnimal.tag_id ?? '');
     QRCode.toDataURL(url, { width: 300, margin: 2 }).then((dataUrl) => {
       win.document.write(`
-        <html><head><title>QR Code - ${qrAnimal.name}</title></head>
+        <!DOCTYPE html><html><head><meta charset="utf-8"><title>QR Code - ${safeName}</title></head>
         <body style="text-align:center;padding:40px;font-family:sans-serif">
-          <h2>${qrAnimal.name} (${qrAnimal.tag_id})</h2>
+          <h2>${safeName} (${safeTag})</h2>
           <img src="${dataUrl}" />
           <p>I-scan gamit ang Google Lens o camera app para buksan ang public profile ng hayop nang walang login.</p>
         </body></html>
       `);
       win.document.close();
       win.print();
+    }).catch(() => {
+      win.close();
+      toast('Hindi magawa ang QR code para i-print. Subukan muli.', 'danger');
     });
   };
 
@@ -793,13 +818,13 @@ export function AnimalsPage() {
       {/* Add / Edit Modal */}
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => { if (!saving) setModalOpen(false); }}
         size="md"
         role="dialog"
       >
         <ModalHeader
           title={editing ? (form.species === 'Sheep' ? 'I-edit ang Tupa' : 'I-edit ang Kambing') : 'Magdagdag ng Kambing o Tupa'}
-          onClose={() => setModalOpen(false)}
+          onClose={() => { if (!saving) setModalOpen(false); }}
         />
         <ModalBody>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -917,7 +942,7 @@ export function AnimalsPage() {
               <Input
                 type="date"
                 required
-                max={new Date().toISOString().split('T')[0]}
+                max={localTodayIso()}
                 value={form.date_of_birth}
                 onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
               />
@@ -937,11 +962,11 @@ export function AnimalsPage() {
           </div>
         </ModalBody>
         <ModalFooter>
-          <Button variant="secondary" onClick={() => setModalOpen(false)}>
+          <Button variant="secondary" onClick={() => setModalOpen(false)} disabled={saving}>
             Kanselahin
           </Button>
-          <Button variant="primary" onClick={handleSave} loading={saving}>
-            {editing ? 'I-save ang Pagbabago' : form.species === 'Sheep' ? 'I-save ang Tupa' : 'I-save ang Kambing'}
+          <Button variant="primary" onClick={handleSave} loading={saving} disabled={saving || processingPhoto}>
+            {processingPhoto ? 'Pinoproseso ang larawan…' : editing ? 'I-save ang Pagbabago' : form.species === 'Sheep' ? 'I-save ang Tupa' : 'I-save ang Kambing'}
           </Button>
         </ModalFooter>
       </Modal>
@@ -985,8 +1010,9 @@ export function AnimalsPage() {
         message={`Mapupunta si ${confirmDelete?.name} (${confirmDelete?.tag_id}) sa Mga Itinagong Tala (Archive) at maaari pang ibalik o burahin nang tuluyan doon.`}
         confirmLabel="Burahin"
         cancelLabel="Huwag Muna"
+        loading={saving}
         onConfirm={handleDelete}
-        onCancel={() => setConfirmDelete(null)}
+        onCancel={() => { if (!saving) setConfirmDelete(null); }}
       />
     </div>
   );

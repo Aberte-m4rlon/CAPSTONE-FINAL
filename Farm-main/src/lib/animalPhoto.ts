@@ -32,18 +32,45 @@ export interface AnimalIdentifyResponse {
   enrolledCount?: number;
 }
 
+async function ensureJpegDataUrl(dataUrl: string): Promise<string> {
+  if (/^data:image\/jpe?g;base64,/i.test(dataUrl) || typeof document === 'undefined') {
+    return dataUrl;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width || 640;
+        canvas.height = img.naturalHeight || img.height || 640;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(dataUrl); return; }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/jpeg', 0.9));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 export async function uploadAnimalProfilePhoto(
   animalId: string,
   accessToken: string,
   imageDataUrl: string,
 ): Promise<{ path?: string; publicUrl: string }> {
+  const normalizedDataUrl = await ensureJpegDataUrl(imageDataUrl);
   const resp = await fetch('/api/animals/upload-photo', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${accessToken}`,
     },
-    body: JSON.stringify({ animalId, imageDataUrl }),
+    body: JSON.stringify({ animalId, imageDataUrl: normalizedDataUrl }),
   });
   const json = await resp.json().catch(() => ({}));
   if (!resp.ok || !json?.publicUrl) {

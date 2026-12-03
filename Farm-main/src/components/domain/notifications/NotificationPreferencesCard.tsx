@@ -148,7 +148,14 @@ export function NotificationPreferencesCard({
 
   const handleSaveNotificationEmail = async () => {
     const trimmed = notificationEmailInput.trim().toLowerCase();
-    if (!trimmed) return;
+    if (!trimmed) {
+      toast('Maglagay ng email address.', 'warning');
+      return;
+    }
+    if (!/^[^\s@<>'"`]+@[^\s@<>'"`]+\.[^\s@<>'"`]+$/.test(trimmed)) {
+      toast('Maglagay ng wastong email address.', 'danger');
+      return;
+    }
     setSavingEmailAddress(true);
     try {
       await updatePreferences({ notification_email: trimmed });
@@ -406,6 +413,7 @@ export function NotificationPreferencesCard({
             <input
               type="checkbox"
               checked={Boolean(preferences.critical_bypass)}
+              disabled={savingKey === 'critical_bypass'}
               onChange={() => handleToggle('critical_bypass', Boolean(preferences.critical_bypass))}
               style={{ width: 18, height: 18, accentColor: '#238B45' }}
             />

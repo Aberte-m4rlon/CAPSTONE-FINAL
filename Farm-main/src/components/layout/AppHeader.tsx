@@ -83,6 +83,8 @@ export function AppHeader({
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [clearAllConfirmOpen, setClearAllConfirmOpen] = useState(false);
+  const [clearingNotifs, setClearingNotifs] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const searchRef       = useRef<HTMLDivElement>(null);
@@ -140,7 +142,7 @@ export function AppHeader({
       .forEach((a) =>
         results.push({
           type: 'Kambing at Tupa',
-          label: `${a.eartag_number != null ? `Eartag ${a.eartag_number}` : ''} — ${a.name}`,
+          label: a.eartag_number != null ? `Eartag ${a.eartag_number} — ${a.name}` : a.name,
           sub: `${a.species === 'Goat' ? 'Kambing' : 'Tupa'} · ${a.breed ?? 'Walang lahi'}`,
           link: `/animals/${a.id}`,
         })
@@ -224,14 +226,26 @@ export function AppHeader({
   }, [location.pathname]);
 
   const handleSignOut = async () => {
+    if (signingOut) return;
     setProfileOpen(false);
-    setLogoutConfirmOpen(false);
     setSigningOut(true);
     try {
       await signOut();
+      setLogoutConfirmOpen(false);
       navigate('/login', { replace: true });
     } finally {
       setSigningOut(false);
+    }
+  };
+
+  const handleConfirmClearAll = async () => {
+    if (clearingNotifs) return;
+    setClearingNotifs(true);
+    try {
+      await clearAll();
+      setClearAllConfirmOpen(false);
+    } finally {
+      setClearingNotifs(false);
     }
   };
 
@@ -424,7 +438,8 @@ export function AppHeader({
                       className="alpas-btn alpas-btn-secondary alpas-btn-sm"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void clearAll();
+                        setNotifOpen(false);
+                        setClearAllConfirmOpen(true);
                       }}
                       style={{ fontSize: 11, padding: '5px 10px', minHeight: 28, display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, color: 'var(--alpafarm-danger, #dc2626)' }}
                     >
@@ -713,7 +728,19 @@ export function AppHeader({
       danger
       loading={signingOut}
       onConfirm={() => { void handleSignOut(); }}
-      onCancel={() => setLogoutConfirmOpen(false)}
+      onCancel={() => { if (!signingOut) setLogoutConfirmOpen(false); }}
+    />
+
+    <ConfirmDialog
+      open={clearAllConfirmOpen}
+      title="Burahin lahat ng paalala?"
+      message="Mabubura ang lahat ng naka-save na paalala sa listahan mo. Sigurado ka bang gusto mong magpatuloy?"
+      confirmLabel="Oo, burahin lahat"
+      cancelLabel="Huwag muna"
+      danger
+      loading={clearingNotifs}
+      onConfirm={() => { void handleConfirmClearAll(); }}
+      onCancel={() => { if (!clearingNotifs) setClearAllConfirmOpen(false); }}
     />
   </div>
   );

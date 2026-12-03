@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight, UserCircle2, X } from 'lucide-react';
 import { getNavItemsForRole } from './navigationConfig';
 
 export interface MoreMenuSheetProps {
@@ -8,6 +8,7 @@ export interface MoreMenuSheetProps {
   onClose: () => void;
   role: string | null;
   getBadge: (to: string) => number;
+  onOpenSupport?: () => void;
 }
 
 const PRIMARY_DESTINATIONS = new Set([
@@ -24,6 +25,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/admin/data': 'Kabuuang bilang ng datos sa lahat ng module',
   '/admin/system': 'Kalusugan ng server, seguridad, at antas ng tungkulin',
   '/admin/settings': 'Profile, password, at tema ng admin account',
+  '/mortality': 'Kasaysayan ng mga namatay na kambing at tupa',
   '/livestock-monitoring': 'Bilangin ang mga hayop na dumadaan sa gate',
   '/health-screening': 'AI health scan para sa kambing o tupa',
   '/daily-alerts': 'Mga alerto at paalala sa bukid',
@@ -39,22 +41,24 @@ const DESCRIPTIONS: Record<string, string> = {
   '/archived-records': 'Tingnan o ibalik ang mga itinagong tala',
 };
 
-export function MoreMenuSheet({ isOpen, onClose, role, getBadge }: MoreMenuSheetProps) {
+export function MoreMenuSheet({ isOpen, onClose, role, getBadge, onOpenSupport }: MoreMenuSheetProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && isOpen) onClose();
+      if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (isOpen) document.body.style.overflow = 'hidden';
-    else document.body.style.overflow = '';
-    return () => { document.body.style.overflow = ''; };
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prevOverflow; };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -111,6 +115,25 @@ export function MoreMenuSheet({ isOpen, onClose, role, getBadge }: MoreMenuSheet
               </button>
             );
           })}
+          {!isAdmin && onOpenSupport && (
+            <button
+              type="button"
+              className="more-menu-item"
+              onClick={() => {
+                onClose();
+                onOpenSupport();
+              }}
+            >
+              <div className="more-menu-icon-box"><UserCircle2 size={20} strokeWidth={2.2} /></div>
+              <div className="more-menu-info">
+                <div className="more-menu-title-row">
+                  <span className="more-menu-item-title">Makipag-ugnay sa Admin</span>
+                </div>
+                <span className="more-menu-item-desc">Tulong sa account, password, at suporta</span>
+              </div>
+              <ChevronRight size={18} className="more-menu-chevron" />
+            </button>
+          )}
         </div>
 
         <div className="bottom-sheet-footer">

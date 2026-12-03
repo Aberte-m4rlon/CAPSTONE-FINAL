@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
-import { AlertCircle, ArrowLeft, Camera, QrCode, UploadCloud } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Camera, QrCode, RefreshCw, UploadCloud } from 'lucide-react';
 import type { Animal } from '../../../types';
 import { isAnimalActive } from '../../../lib/animalLifecycle';
+import { resolveFarmAnimalQr } from '../../../lib/gateQrVerification';
 
 interface AnimalQrScanStageProps {
   animals: Animal[];
@@ -28,6 +29,7 @@ export function AnimalQrScanStage({
   const acceptedRef = useRef(false);
   const [cameraError, setCameraError] = useState('');
   const [scanMessage, setScanMessage] = useState('');
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     animalsRef.current = animals;
@@ -40,6 +42,7 @@ export function AnimalQrScanStage({
   useEffect(() => {
     isMountedRef.current = true;
     acceptedRef.current = false;
+    setCameraError('');
 
     const scanner = new Html5Qrcode(CONTAINER_ID, {
       formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
@@ -55,38 +58,43 @@ export function AnimalQrScanStage({
           async (decodedText) => {
             if (acceptedRef.current) return;
 
-            let payload: { type?: string; animalId?: string; farmId?: string };
-            try {
-              payload = JSON.parse(decodedText);
-            } catch {
-              setScanMessage('Hindi valid na ALPASFARM QR Code.');
-              return;
+            let animal: Animal | undefined;
+
+            // 1. Primary: Official ALPASFARM /public/<token> QR code resolver
+            if (currentUserId) {
+              const resolved = resolveFarmAnimalQr(decodedText, currentUserId, animalsRef.current);
+              if (resolved.status === 'verified' && resolved.animal) {
+                animal = resolved.animal;
+              }
             }
 
-            if (
-              payload.type !== 'alpasfarm_animal' ||
-              !payload.animalId ||
-              !payload.farmId
-            ) {
-              setScanMessage('Hindi valid na ALPASFARM QR Code.');
-              return;
+            // 2. Fallback: Legacy JSON QR payload format
+            if (!animal) {
+              try {
+                const payload = JSON.parse(decodedText) as { type?: string; animalId?: string; farmId?: string };
+                if (payload?.type === 'alpasfarm_animal' && payload.animalId && payload.farmId) {
+                  if (!currentUserId || payload.farmId !== currentUserId) {
+                    setScanMessage('Hindi kabilang sa iyong bukid ang QR code na ito.');
+                    return;
+                  }
+                  animal = animalsRef.current.find(
+                    (item) =>
+                      item.id === payload.animalId &&
+                      item.user_id === currentUserId,
+                  );
+                }
+              } catch {
+                // Not JSON; continue to invalid message below
+              }
             }
-
-            if (!currentUserId || payload.farmId !== currentUserId) {
-              setScanMessage('Hindi kabilang sa iyong bukid ang QR code na ito.');
-              return;
-            }
-
-            const animal = animalsRef.current.find(
-              (item) =>
-                item.id === payload.animalId &&
-                item.user_id === currentUserId &&
-                isAnimalActive(item) &&
-                (item.species === 'Goat' || item.species === 'Sheep'),
-            );
 
             if (!animal) {
-              setScanMessage('Hindi makita ang aktibong hayop sa iyong bukid.');
+              setScanMessage('Hindi valid o hindi makita sa iyong bukid ang ALPASFARM QR Code na ito.');
+              return;
+            }
+
+            if (!isAnimalActive(animal) || (animal.species !== 'Goat' && animal.species !== 'Sheep')) {
+              setScanMessage('Hindi aktibong kambing o tupa ang naka-link sa QR code na ito.');
               return;
             }
 
@@ -102,6 +110,19 @@ export function AnimalQrScanStage({
           },
           () => {},
         );
+
+        // Guard unmount that occurred while scanner.start() was in-flight
+        if (!isMountedRef.current) {
+          try {
+            const state = scanner.getState();
+            if (state === 2 || state === 3) {
+              await scanner.stop();
+            }
+            scanner.clear();
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
       } catch (error) {
         if (!isMountedRef.current) return;
         const message = error instanceof Error ? error.message.toLowerCase() : '';
@@ -113,7 +134,7 @@ export function AnimalQrScanStage({
       }
     };
 
-    startScanner();
+    void startScanner();
 
     return () => {
       isMountedRef.current = false;
@@ -123,7 +144,9 @@ export function AnimalQrScanStage({
       try {
         const state = activeScanner.getState();
         if (state === 2 || state === 3) {
-          void activeScanner.stop().finally(() => activeScanner.clear());
+          void activeScanner.stop().finally(() => {
+            try { activeScanner.clear(); } catch {}
+          });
         } else {
           activeScanner.clear();
         }
@@ -131,7 +154,7 @@ export function AnimalQrScanStage({
         // Ignore cleanup errors after the scanner has already stopped.
       }
     };
-  }, [currentUserId]);
+  }, [currentUserId, retryTick]);
 
   return (
     <div
@@ -152,7 +175,7 @@ export function AnimalQrScanStage({
           type="button"
           onClick={onClose}
           aria-label="Bumalik"
-          style={{ background: 'transparent', border: 0, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: 6, padding: 8 }}
+          style={{ background: 'transparent', border: 0, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: 6, padding: 8, cursor: 'pointer' }}
         >
           <ArrowLeft size={18} /> Bumalik
         </button>
@@ -179,8 +202,17 @@ export function AnimalQrScanStage({
         </div>
 
         {cameraError ? (
-          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#FCA5A5', fontSize: 13 }}>
-            <AlertCircle size={18} /> {cameraError}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#FCA5A5', fontSize: 13 }}>
+              <AlertCircle size={18} style={{ flexShrink: 0 }} /> {cameraError}
+            </div>
+            <button
+              type="button"
+              onClick={() => setRetryTick((n) => n + 1)}
+              style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, padding: '11px 16px', borderRadius: 12, border: '1px solid rgba(74,222,128,.45)', background: 'rgba(34,197,94,.16)', color: '#86EFAC', fontWeight: 700, cursor: 'pointer' }}
+            >
+              <RefreshCw size={16} /> Subukan Muli ang Camera
+            </button>
           </div>
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#94A3B8', fontSize: 13 }}>

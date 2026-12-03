@@ -24,7 +24,16 @@ export async function runAutomatedNotificationWorker(): Promise<void> {
 
 export { syncBreedingDueAlertsIfNeeded };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_RE = /^[^\s@<>"'`\\]+@[^\s@<>"'`\\]+\.[^\s@<>"'`\\]+$/;
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function getAction(req: VercelRequest): string {
   const raw = req.query.action || req.body?.action || '';
@@ -37,7 +46,9 @@ function isMissingColumnError(err: { message?: string; code?: string } | null | 
 }
 
 function renderVerifyHtml(success: boolean, message: string): string {
-  const appOrigin = (process.env.APP_URL || process.env.VITE_APP_URL || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
+  const rawOrigin = (process.env.APP_URL || process.env.VITE_APP_URL || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
+  const safeOrigin = /^https?:\/\//i.test(rawOrigin) ? escapeHtml(rawOrigin) : escapeHtml(DEFAULT_APP_ORIGIN);
+  const safeMessage = escapeHtml(message);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -55,8 +66,8 @@ function renderVerifyHtml(success: boolean, message: string): string {
   <div class="card">
     <div class="badge">${success ? 'Verified' : 'Verification Failed'}</div>
     <h1 style="font-size: 20px; margin: 0 0 10px;">AlpasFarm Email Notifications</h1>
-    <p style="font-size: 14px; color: #475569; line-height: 1.55; margin: 0;">${message}</p>
-    <a class="btn" href="${appOrigin}/settings?tab=notifications">Return to Notification Settings</a>
+    <p style="font-size: 14px; color: #475569; line-height: 1.55; margin: 0;">${safeMessage}</p>
+    <a class="btn" href="${safeOrigin}/settings?tab=notifications">Return to Notification Settings</a>
   </div>
 </body>
 </html>`;

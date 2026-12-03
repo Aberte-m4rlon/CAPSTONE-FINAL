@@ -37,7 +37,7 @@ const DEFAULT_TEXT_MODELS = uniqueModels([
 ]);
 
 function supportsVision(modelId: string): boolean {
-  return modelId === 'qwen/qwen3.8-27b' || /vision/i.test(modelId);
+  return modelId === 'qwen/qwen3.8-27b' || /(?:vision|llama-4-scout|llama-4-maverick|qwen3\.8)/i.test(modelId);
 }
 
 function maxOutputTokens(): number {
@@ -341,7 +341,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
         console.log(`[AlpasFarm AI] [${rid}] Discovered active compatible models:`, activeChatModels.slice(0, 5));
 
-        for (const activeModel of activeChatModels) {
+        for (const activeModel of activeChatModels.slice(0, 4)) {
           selectedModel = activeModel;
           const isVision = hasImage && supportsVision(activeModel);
           ({ status: groqStatus, text: groqText } = await executeGroqChat(activeModel, isVision));

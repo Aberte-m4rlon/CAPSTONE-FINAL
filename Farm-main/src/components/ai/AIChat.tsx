@@ -173,8 +173,10 @@ export function AIChat({
 
   if (!open) return null;
 
+  const isOffline = aiStatus === 'offline' || aiStatus === 'no_model' || aiStatus === 'unavailable';
+
   const handleSend = () => {
-    if ((!input.trim() && !selectedImage) || streaming) return;
+    if ((!input.trim() && !selectedImage) || streaming || isOffline) return;
     onSendMessage(input.trim(), selectedImage || undefined);
     setInput('');
     setSelectedImage(null);

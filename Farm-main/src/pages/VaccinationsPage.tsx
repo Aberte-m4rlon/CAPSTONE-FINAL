@@ -134,15 +134,18 @@ export function VaccinationsPage() {
   const openAdd = (preselectedAnimalId?: string) => {
     setEditing(null);
     setCompletingTarget(null);
-    const firstVaccine = vaccineInventory.find((i) => Number(i.quantity) > 0) || vaccineInventory[0];
+    const today = localToday();
+    const firstValidVaccine = vaccineInventory.find(
+      (i) => Number(i.quantity) > 0 && (!i.expiry_date || i.expiry_date >= today),
+    );
     setForm({
       ...emptyForm,
-      date_given: localToday(),
+      date_given: today,
       animal_id: activeAnimals.some((animal) => animal.id === preselectedAnimalId)
         ? preselectedAnimalId!
         : activeAnimals[0]?.id ?? '',
-      inventory_item_id: firstVaccine?.id ?? '',
-      vaccine_name: firstVaccine?.name ?? '',
+      inventory_item_id: firstValidVaccine?.id ?? '',
+      vaccine_name: firstValidVaccine?.name ?? '',
       deduct_quantity: 1,
     });
     setErrors({});
@@ -152,13 +155,16 @@ export function VaccinationsPage() {
   const openComplete = (r: Vaccination) => {
     setEditing(null);
     setCompletingTarget(r);
+    const today = localToday();
     const matched = vaccineInventory.find(
-      (i) => i.name.toLowerCase() === r.vaccine_name.toLowerCase() && Number(i.quantity) > 0,
+      (i) => i.name.toLowerCase() === r.vaccine_name.toLowerCase()
+        && Number(i.quantity) > 0
+        && (!i.expiry_date || i.expiry_date >= today),
     );
     setForm({
       animal_id: r.animal_id,
       vaccine_name: r.vaccine_name,
-      date_given: localToday(),
+      date_given: today,
       next_due_date: '',
       veterinarian: r.veterinarian ?? '',
       notes: '',
@@ -236,27 +242,29 @@ export function VaccinationsPage() {
     animalUserId: string,
     overrideRecord?: { id?: string; next_due_date: string | null },
     clearedRecordId?: string,
+    excludedRecordId?: string,
   ) => {
     const dueDays = farmData.settings?.vaccine_due_days ?? 30;
     const list = farmData.vaccinations
-      .filter((v) => v.animal_id === animalId)
+      .filter((v) => v.animal_id === animalId && (!excludedRecordId || v.id !== excludedRecordId))
       .map((v) => {
         if (clearedRecordId && v.id === clearedRecordId) return { ...v, next_due_date: null };
         if (overrideRecord?.id && v.id === overrideRecord.id) return { ...v, next_due_date: overrideRecord.next_due_date };
         return v;
       });
-    if (overrideRecord && !overrideRecord.id) {
+    if (overrideRecord && (!overrideRecord.id || !list.some((v) => v.id === overrideRecord.id))) {
       list.push({ next_due_date: overrideRecord.next_due_date } as Vaccination);
     }
     let nextStatus: 'Up to Date' | 'Due Soon' | 'Overdue' | 'Pending' = list.length > 0 ? 'Up to Date' : 'Pending';
     if (list.some((v) => vaccinationStatusFromDue(v.next_due_date, dueDays) === 'Overdue')) nextStatus = 'Overdue';
     else if (list.some((v) => vaccinationStatusFromDue(v.next_due_date, dueDays) === 'Due Soon')) nextStatus = 'Due Soon';
 
-    await supabase
+    const { error: statusErr } = await supabase
       .from('animals')
       .update({ vaccination_status: nextStatus })
       .eq('id', animalId)
       .eq('user_id', animalUserId);
+    if (statusErr) throw statusErr;
 
     if (nextStatus === 'Up to Date') {
       await supabase
@@ -270,6 +278,7 @@ export function VaccinationsPage() {
   };
 
   const handleSave = async () => {
+    if (saving) return;
     if (!validate()) return;
     if (!user) {
       toast('Nawalan ng koneksyon sa account. Mag-login muli bago mag-save.', 'error');
@@ -306,6 +315,12 @@ export function VaccinationsPage() {
         if (error) throw error;
 
         await syncAnimalVaccinationStatus(animal.id, animal.user_id, { id: editing.id, next_due_date: nextDue });
+        if (editing.animal_id && editing.animal_id !== animal.id) {
+          const prevAnimal = farmData.animals.find((a) => a.id === editing.animal_id);
+          if (prevAnimal) {
+            await syncAnimalVaccinationStatus(prevAnimal.id, prevAnimal.user_id, undefined, undefined, editing.id);
+          }
+        }
         toast('Matagumpay na na-update ang record ng bakuna.', 'success');
       } else {
         const { error: insertErr } = await supabase.from('vaccinations').insert({
@@ -322,22 +337,24 @@ export function VaccinationsPage() {
         if (completingTarget) {
           const completionTag = `Nabakunahan na noong ${form.date_given}`;
           const prevNotes = completingTarget.notes?.trim() ? `${completingTarget.notes.trim()} · ${completionTag}` : completionTag;
-          await supabase
+          const { error: completeErr } = await supabase
             .from('vaccinations')
             .update({ next_due_date: null, notes: prevNotes })
             .eq('id', completingTarget.id)
             .eq('user_id', animal.user_id);
+          if (completeErr) throw completeErr;
         }
 
         if (selectedVaccineItem) {
           const newQty = Math.max(0, Number(selectedVaccineItem.quantity) - doses);
-          await supabase
+          const { error: stockErr } = await supabase
             .from('inventory')
             .update({ quantity: newQty })
             .eq('id', selectedVaccineItem.id)
             .eq('user_id', animal.user_id);
+          if (stockErr) throw stockErr;
 
-          await supabase.from('inventory_transactions').insert({
+          const { error: txErr } = await supabase.from('inventory_transactions').insert({
             user_id: animal.user_id,
             inventory_item_id: selectedVaccineItem.id,
             type: 'STOCK_OUT',
@@ -347,6 +364,7 @@ export function VaccinationsPage() {
             animal_id: animal.id,
             notes: `${vaccName} (${animal.name})`,
           });
+          if (txErr) throw txErr;
         }
 
         await syncAnimalVaccinationStatus(
@@ -418,6 +436,14 @@ export function VaccinationsPage() {
       }
       const { error } = await deleteQuery;
       if (error) throw error;
+      const deletedAnimal = farmData.animals.find((a) => a.id === confirmDelete.animal_id);
+      if (deletedAnimal) {
+        try {
+          await syncAnimalVaccinationStatus(deletedAnimal.id, deletedAnimal.user_id, undefined, undefined, confirmDelete.id);
+        } catch {
+          // Non-fatal; record already archived
+        }
+      }
       toast('Binura ang record ng bakuna at inilipat sa Archive (Mga Itinagong Tala).', 'success');
       setConfirmDelete(null);
       farmData.refresh();
@@ -726,7 +752,16 @@ export function VaccinationsPage() {
           onChange={setSearchQuery}
           minWidth={200}
         />
-        <div className="alerts-filter-scroll" style={{ marginBottom: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            overflowX: 'auto',
+            paddingBottom: 2,
+            WebkitOverflowScrolling: 'touch',
+          }}
+        >
           {filterTabs.map((tab) => (
             <FilterPill
               key={tab.id}
@@ -743,7 +778,11 @@ export function VaccinationsPage() {
       <div style={{ ...liquidGlassCard, padding: 0 }}>
         <div style={specularHighlight} />
 
-        {filtered.length === 0 ? (
+        {farmData.loading && filtered.length === 0 ? (
+          <div style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
+            Kinukuha ang mga record ng bakuna...
+          </div>
+        ) : filtered.length === 0 ? (
           /* Empty State */
           <div style={{ padding: '28px 16px', textAlign: 'center', position: 'relative', zIndex: 2 }}>
             <div
@@ -1003,7 +1042,7 @@ export function VaccinationsPage() {
       </div>
 
       {/* ── Add / Edit / Complete Modal ────────────────────────────── */}
-      <Modal open={modalOpen} onClose={() => { setModalOpen(false); setCompletingTarget(null); }} size="md">
+      <Modal open={modalOpen} onClose={() => { if (saving) return; setModalOpen(false); setCompletingTarget(null); setEditing(null); }} size="md">
         <ModalHeader
           title={
             completingTarget
@@ -1012,7 +1051,7 @@ export function VaccinationsPage() {
                 ? 'I-edit ang Record ng Bakuna'
                 : 'Mag-record ng Bakuna'
           }
-          onClose={() => { setModalOpen(false); setCompletingTarget(null); }}
+          onClose={() => { if (saving) return; setModalOpen(false); setCompletingTarget(null); setEditing(null); }}
         />
         <ModalBody>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -1022,10 +1061,16 @@ export function VaccinationsPage() {
                 onChange={(e) => setForm({ ...form, animal_id: e.target.value })}
                 options={[
                   { value: '', label: 'Pumili ng kambing o tupa...' },
-                  ...activeAnimals.map((a) => ({
-                    value: a.id,
-                    label: `${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} • ${a.breed ?? 'Standard'}`,
-                  })),
+                  ...(() => {
+                    const editedAnimal = editing && !activeAnimals.some((a) => a.id === editing.animal_id)
+                      ? farmData.animals.find((a) => a.id === editing.animal_id)
+                      : null;
+                    const list = editedAnimal ? [editedAnimal, ...activeAnimals] : activeAnimals;
+                    return list.map((a) => ({
+                      value: a.id,
+                      label: `${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} • ${a.breed ?? 'Standard'}${editedAnimal?.id === a.id ? ' (Hindi na aktibo)' : ''}`,
+                    }));
+                  })(),
                 ]}
               />
             </FormField>
@@ -1042,9 +1087,13 @@ export function VaccinationsPage() {
                 }}
               >
                 ⚠️ Wala pang bakuna sa imbentaryo.{' '}
-                <a href="/inventory" style={{ textDecoration: 'underline', fontWeight: 700, color: 'inherit' }}>
+                <button
+                  type="button"
+                  onClick={() => { setModalOpen(false); setEditing(null); setCompletingTarget(null); navigate('/inventory'); }}
+                  style={{ background: 'none', border: 'none', padding: 0, textDecoration: 'underline', fontWeight: 700, color: 'inherit', cursor: 'pointer', font: 'inherit' }}
+                >
                   Magdagdag ng bakuna
-                </a>{' '}
+                </button>{' '}
                 upang maitala ang pagbabakuna at mabawasan ang stock.
               </div>
             )}
@@ -1095,21 +1144,24 @@ export function VaccinationsPage() {
                 style={{
                   background:
                     selectedVaccineItem.expiry_date && form.date_given && selectedVaccineItem.expiry_date < form.date_given
-                      ? '#FEE2E2'
+                      ? 'var(--alpafarm-danger-soft, #FEE2E2)'
                       : Number(selectedVaccineItem.quantity) <= 0
-                      ? '#FEE2E2'
-                      : '#EAF6ED',
+                      ? 'var(--alpafarm-danger-soft, #FEE2E2)'
+                      : 'var(--alpafarm-success-soft, #EAF6ED)',
                   border: `1px solid ${
                     Number(selectedVaccineItem.quantity) <= 0 || (selectedVaccineItem.expiry_date && form.date_given && selectedVaccineItem.expiry_date < form.date_given)
-                      ? '#FCA5A5'
-                      : '#C3E6CB'
+                      ? 'rgba(239, 68, 68, 0.35)'
+                      : 'rgba(34, 197, 94, 0.35)'
                   }`,
+                  color: 'var(--alpafarm-text, inherit)',
                   padding: '10px 14px',
                   borderRadius: 10,
                   fontSize: 13,
                   display: 'flex',
+                  flexWrap: 'wrap',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  gap: 8,
                 }}
               >
                 <span>
@@ -1118,10 +1170,10 @@ export function VaccinationsPage() {
                     style={{
                       color:
                         Number(selectedVaccineItem.quantity) <= 0
-                          ? '#EF4444'
+                          ? 'var(--alpafarm-danger, #EF4444)'
                           : Number(selectedVaccineItem.quantity) <= Number(selectedVaccineItem.minimum_stock)
-                          ? '#D97706'
-                          : '#238B45',
+                          ? 'var(--alpafarm-warning, #D97706)'
+                          : 'var(--alpafarm-primary, #238B45)',
                       fontWeight: 800,
                     }}
                   >
@@ -1133,7 +1185,7 @@ export function VaccinationsPage() {
                     <strong>May bisa hanggang:</strong>{' '}
                     <span
                       style={{
-                        color: form.date_given && selectedVaccineItem.expiry_date < form.date_given ? '#EF4444' : '#50645A',
+                        color: form.date_given && selectedVaccineItem.expiry_date < form.date_given ? 'var(--alpafarm-danger, #EF4444)' : 'var(--alpafarm-text-secondary, #50645A)',
                         fontWeight: 700,
                       }}
                     >

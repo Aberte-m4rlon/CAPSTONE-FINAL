@@ -24,6 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
   const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
   let userId: string | null = null;
   let userRole: string = 'farm_manager';
@@ -38,6 +39,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   if (jwtPayload?.sub) {
     userId = jwtPayload.sub;
     userRole = jwtPayload.role || 'farm_manager';
+    if (supabaseUrl && serviceRoleKey) {
+      supabase = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+    }
   } else if (supabase) {
     try {
       const { data: authData } = await supabase.auth.getUser(token);
@@ -119,11 +125,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
     // ── POST: Ingest sample, review annotation, trigger evaluation, deploy/rollback ──
     if (req.method === 'POST') {
-      const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as Record<string, any>;
+      let body: Record<string, any>;
+      try {
+        body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as Record<string, any>;
+      } catch {
+        respondError(res, 400, 'Hindi wastong JSON payload.');
+        return;
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        respondError(res, 400, 'Hindi wastong request body.');
+        return;
+      }
       const action = body.action || 'ingest_sample';
 
       // Action 1: Ingest training sample from a scan
       if (action === 'ingest_sample') {
+        const allowVetConfirm = isAdmin && Boolean(body.isVetConfirmed);
         const samplePayload = {
           user_id: userId,
           source_screening_id: body.sourceScreeningId || null,
@@ -133,10 +150,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           symptom_label: body.symptomLabel || 'Normal Appearance',
           image_url: body.imageUrl || null,
           frame_timestamp_sec: typeof body.frameTimestampSec === 'number' ? body.frameTimestampSec : null,
-          annotation_status: body.isVetConfirmed ? 'vet_confirmed' : body.farmerFeedback ? 'farmer_corrected' : 'pending_review',
+          annotation_status: allowVetConfirm ? 'vet_confirmed' : body.farmerFeedback ? 'farmer_corrected' : 'pending_review',
           farmer_feedback: body.farmerFeedback || null,
           feedback_notes: body.feedbackNotes || null,
-          is_vet_confirmed: Boolean(body.isVetConfirmed),
+          is_vet_confirmed: allowVetConfirm,
           dataset_version: body.datasetVersion || 'v1.0-unassigned',
           quality_score: typeof body.qualityScore === 'number' ? body.qualityScore : 85.0,
           metadata: body.metadata || {},
@@ -157,10 +174,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         return;
       }
 
-      // Action 2: Human Feedback Review (Farmer or Veterinarian)
+      // Action 2: Human Feedback Review (Farmer owns sample, or Admin/Vet)
       if (action === 'review_annotation') {
-        const sampleId = body.sampleId;
+        const sampleId = typeof body.sampleId === 'string' ? body.sampleId.trim() : '';
         if (!sampleId) { respondError(res, 400, 'sampleId is required.'); return; }
+        if ((body.isVetConfirmed === true || body.status === 'vet_confirmed') && !isAdmin) {
+          respondError(res, 403, 'Admin o beterinaryo lamang ang maaaring mag-vet confirm.');
+          return;
+        }
 
         const updatePayload: Record<string, any> = {
           annotation_status: body.status || 'approved',
@@ -171,7 +192,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         if (body.feedbackNotes) updatePayload.feedback_notes = body.feedbackNotes;
         if (typeof body.symptomCategory === 'string') updatePayload.symptom_category = body.symptomCategory;
         if (typeof body.symptomLabel === 'string') updatePayload.symptom_label = body.symptomLabel;
-        if (typeof body.isVetConfirmed === 'boolean') {
+        if (typeof body.isVetConfirmed === 'boolean' && isAdmin) {
           updatePayload.is_vet_confirmed = body.isVetConfirmed;
           if (body.isVetConfirmed) updatePayload.annotation_status = 'vet_confirmed';
         }
@@ -180,15 +201,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           updatePayload.reviewed_at = new Date().toISOString();
         }
 
-        const { data, error } = await supabase
+        let updateQuery = supabase
           .from('vet_training_samples')
           .update(updatePayload)
-          .eq('id', sampleId)
-          .select('*')
-          .single();
+          .eq('id', sampleId);
+        if (!isAdmin) {
+          updateQuery = updateQuery.eq('user_id', userId);
+        }
+        const { data, error } = await updateQuery.select('*').maybeSingle();
 
         if (error) {
           respondError(res, 500, `Failed to update annotation: ${error.message}`);
+          return;
+        }
+        if (!data) {
+          respondError(res, 404, 'Hindi makita o wala kang pahintulot para sa sample na ito.');
           return;
         }
 
@@ -304,7 +331,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       if (action === 'promote_model' || action === 'rollback_model') {
         if (!isAdmin) { respondError(res, 403, 'Admin authorization required.'); return; }
 
-        const evaluationId = body.evaluationId;
+        const evaluationId = typeof body.evaluationId === 'string' ? body.evaluationId.trim() : '';
+        if (!evaluationId) { respondError(res, 400, 'evaluationId is required.'); return; }
         const newStatus = action === 'promote_model' ? 'deployed' : 'rolled_back';
 
         const { data, error } = await supabase
@@ -316,10 +344,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           })
           .eq('id', evaluationId)
           .select('*')
-          .single();
+          .maybeSingle();
 
         if (error) {
           respondError(res, 500, `Model deployment status update failed: ${error.message}`);
+          return;
+        }
+        if (!data) {
+          respondError(res, 404, 'Hindi makita ang model evaluation record.');
           return;
         }
 

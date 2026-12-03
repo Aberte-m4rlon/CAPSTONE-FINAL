@@ -1,4 +1,4 @@
-import { useState, useMemo, type ReactNode } from 'react';
+import { useState, useMemo, useEffect, type ReactNode } from 'react';
 import { EmptyState } from './EmptyState';
 import { SkeletonTable } from './Skeleton';
 import { ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -49,17 +49,30 @@ export function DataTable<T extends Record<string, any>>({
       if (valA === valB) return 0;
       if (valA == null) return 1;
       if (valB == null) return -1;
-      const result = valA < valB ? -1 : 1;
+      let result: number;
+      if (typeof valA === 'string' && typeof valB === 'string') {
+        result = valA.localeCompare(valB, undefined, { sensitivity: 'base', numeric: true });
+      } else {
+        result = valA < valB ? -1 : 1;
+      }
       return sortDirection === 'asc' ? result : -result;
     });
   }, [data, sortKey, sortDirection]);
 
   // Pagination
   const totalPages = Math.max(1, Math.ceil(sortedData.length / pageSize));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const effectivePage = Math.min(currentPage, totalPages);
   const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
+    const start = (effectivePage - 1) * pageSize;
     return sortedData.slice(start, start + pageSize);
-  }, [sortedData, currentPage, pageSize]);
+  }, [sortedData, effectivePage, pageSize]);
 
   const handleSort = (key: string) => {
     if (sortKey === key) {

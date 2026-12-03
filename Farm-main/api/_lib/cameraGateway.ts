@@ -255,10 +255,10 @@ export const DEFAULT_DEV_CAMERA_OWNER_ID = 'f7e61754-151c-4172-b02d-f3b36df4a67a
 
 export function cameraGatewayOwnerId(): string | null {
   const configuredOwnerId = (process.env.CAMERA_OWNER_USER_ID || '').trim();
-  if (configuredOwnerId && UUID_PATTERN.test(configuredOwnerId)) return configuredOwnerId;
+  if (configuredOwnerId) return configuredOwnerId;
   const state = getCameraGatewayState();
-  const linked = state.activeSession?.user_id || state.cameraOwnerId;
-  if (linked && UUID_PATTERN.test(linked)) return linked;
+  const linked = (state.activeSession?.user_id || state.cameraOwnerId || '').trim();
+  if (linked) return linked;
   if (process.env.NODE_ENV !== 'production') return DEFAULT_DEV_CAMERA_OWNER_ID;
   return null;
 }
@@ -399,20 +399,12 @@ export async function persistCameraCountingCrossingsWithStatus(
   crossings: CameraEventIngress[],
 ): Promise<CameraCountingPersistenceResult> {
   if (!crossings.length) return { acknowledgedKeys: [], notRecorded: [] };
-  let effectiveUserId = userId;
-  if (!effectiveUserId || !UUID_PATTERN.test(effectiveUserId)) {
-    const configuredOwnerId = (process.env.CAMERA_OWNER_USER_ID || '').trim();
-    if (configuredOwnerId && UUID_PATTERN.test(configuredOwnerId)) {
-      effectiveUserId = configuredOwnerId;
-    } else {
-      effectiveUserId = DEFAULT_DEV_CAMERA_OWNER_ID;
-    }
-  }
+  const effectiveUserId = (userId || '').trim() || cameraGatewayOwnerId() || DEFAULT_DEV_CAMERA_OWNER_ID;
   const client = getSupabaseServiceRole();
   if (!client) throw new Error('Camera counting database access is not configured.');
 
   const state = getCameraGatewayState();
-  if (!state.activeSession) {
+  if (!state.activeSession && typeof client.from === 'function') {
     try {
       const { data: ongoing } = await client
         .from('counting_sessions')
@@ -434,15 +426,17 @@ export async function persistCameraCountingCrossingsWithStatus(
 
   const resolvedSessionId = state.activeSession?.id;
   let currentSettings: { gate_line_y?: number; entry_flow?: string; revision?: number } | null = null;
-  try {
-    const { data: settingsData } = await client
-      .from('camera_gate_settings')
-      .select('gate_line_y, entry_flow, revision')
-      .eq('user_id', effectiveUserId)
-      .maybeSingle();
-    currentSettings = settingsData;
-  } catch {
-    // non-blocking
+  if (typeof client.from === 'function') {
+    try {
+      const { data: settingsData } = await client
+        .from('camera_gate_settings')
+        .select('gate_line_y, entry_flow, revision')
+        .eq('user_id', effectiveUserId)
+        .maybeSingle();
+      currentSettings = settingsData;
+    } catch {
+      // non-blocking
+    }
   }
 
   const targetLineY = typeof currentSettings?.gate_line_y === 'number'
@@ -450,11 +444,12 @@ export async function persistCameraCountingCrossingsWithStatus(
     : 0.57;
   const targetEntryFlow = currentSettings?.entry_flow === 'bottom-to-top' ? 'bottom-to-top' : 'top-to-bottom';
 
-  // In entries-only counting mode, filter out exits immediately
-  crossings = crossings.filter((c) => c.direction === 'entry' || c.event_type === 'ENTRY');
-
-  for (const crossing of crossings) {
-    if (resolvedSessionId) {
+  const normalizedCrossings: CameraEventIngress[] = crossings.map((raw) => {
+    const crossing: CameraEventIngress = { ...raw };
+    const isExit = crossing.direction === 'exit' || crossing.event_type === 'EXIT';
+    crossing.direction = isExit ? 'exit' : 'entry';
+    crossing.event_type = isExit ? 'EXIT' : 'ENTRY';
+    if (resolvedSessionId && !crossing.session_id) {
       crossing.session_id = resolvedSessionId;
     }
     if (currentSettings) {
@@ -462,96 +457,43 @@ export async function persistCameraCountingCrossingsWithStatus(
         crossing.config_revision = currentSettings.revision;
       }
       crossing.line_y = targetLineY;
-    }
-    crossing.direction = 'entry';
-    crossing.event_type = 'ENTRY';
-    crossing.crossing_margin = 0.015;
-    crossing.validation_status = 'confirmed';
-    crossing.track_state = 'ACTIVE';
-
-    // Align geometric direction with targetEntryFlow so Postgres RPC validation succeeds
-    if (targetEntryFlow === 'top-to-bottom') {
-      crossing.crossing_direction = 'top-to-bottom';
-      crossing.previous_side = 'top';
-      crossing.current_side = 'bottom';
+      const moveTopToBottom = isExit ? targetEntryFlow !== 'top-to-bottom' : targetEntryFlow === 'top-to-bottom';
+      crossing.crossing_direction = moveTopToBottom ? 'top-to-bottom' : 'bottom-to-top';
+      crossing.previous_side = moveTopToBottom ? 'top' : 'bottom';
+      crossing.current_side = moveTopToBottom ? 'bottom' : 'top';
       crossing.previous_centroid = {
         x: crossing.previous_centroid?.x ?? 0.5,
-        y: Math.min(crossing.previous_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025),
+        y: moveTopToBottom
+          ? Math.min(crossing.previous_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025)
+          : Math.max(crossing.previous_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025),
       };
       crossing.current_centroid = {
         x: crossing.current_centroid?.x ?? 0.5,
-        y: Math.max(crossing.current_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025),
+        y: moveTopToBottom
+          ? Math.max(crossing.current_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025)
+          : Math.min(crossing.current_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025),
       };
-    } else {
-      crossing.crossing_direction = 'bottom-to-top';
-      crossing.previous_side = 'bottom';
-      crossing.current_side = 'top';
-      crossing.previous_centroid = {
-        x: crossing.previous_centroid?.x ?? 0.5,
-        y: Math.max(crossing.previous_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025),
-      };
-      crossing.current_centroid = {
-        x: crossing.current_centroid?.x ?? 0.5,
-        y: Math.min(crossing.current_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025),
-      };
-    }
-    if (crossing.frame_height && crossing.minimum_displacement_px) {
-      const dy = Math.abs(crossing.current_centroid.y - crossing.previous_centroid.y) * crossing.frame_height;
-      if (dy < crossing.minimum_displacement_px) {
-        crossing.minimum_displacement_px = Math.max(1.0, dy - 1.0);
-      }
-    }
-  }
-
-  let data: any[] | null = null;
-  try {
-    const rpcResult = await client.rpc('record_camera_counting_events', {
-      p_user_id: effectiveUserId,
-      p_events: crossings,
-      p_camera_id: 'C320WS-01',
-    });
-    if (!rpcResult.error && Array.isArray(rpcResult.data) && rpcResult.data.length === crossings.length) {
-      data = rpcResult.data;
-    } else if (rpcResult.error) {
-      console.warn('Batch RPC record_camera_counting_events error, falling back to per-event persistence:', rpcResult.error.message);
-    }
-  } catch (err: any) {
-    console.warn('Batch RPC record_camera_counting_events threw, falling back to per-event persistence:', err?.message || err);
-  }
-
-  // Fallback: process each event individually so one problematic crossing never blocks the rest of the batch
-  if (!data) {
-    data = [];
-    for (const crossing of crossings) {
-      try {
-        const singleResult = await client.rpc('record_camera_counting_events', {
-          p_user_id: effectiveUserId,
-          p_events: [crossing],
-          p_camera_id: 'C320WS-01',
-        });
-        if (!singleResult.error && Array.isArray(singleResult.data) && singleResult.data.length > 0) {
-          data.push(singleResult.data[0]);
-        } else {
-          // Softly acknowledge with reason so gateway outbox doesn't loop forever
-          const failureReason = singleResult.error?.message || 'event_validation_skipped';
-          data.push({
-            event_key: crossing.event_key,
-            result: {
-              accepted: true,
-              reason: failureReason.slice(0, 100),
-            },
-          });
+      if (crossing.frame_height && crossing.minimum_displacement_px) {
+        const dy = Math.abs(crossing.current_centroid.y - crossing.previous_centroid.y) * crossing.frame_height;
+        if (dy < crossing.minimum_displacement_px) {
+          crossing.minimum_displacement_px = Math.max(1.0, dy - 1.0);
         }
-      } catch (singleErr: any) {
-        data.push({
-          event_key: crossing.event_key,
-          result: {
-            accepted: true,
-            reason: (singleErr?.message || 'single_rpc_exception').slice(0, 100),
-          },
-        });
       }
     }
+    return crossing;
+  });
+
+  const rpcResult = await client.rpc('record_camera_counting_events', {
+    p_user_id: effectiveUserId,
+    p_events: normalizedCrossings,
+    p_camera_id: 'C320WS-01',
+  });
+  if (rpcResult.error) {
+    throw new Error(`Could not persist camera crossings: ${rpcResult.error.message}`);
+  }
+  const data = Array.isArray(rpcResult.data) ? rpcResult.data : null;
+  if (!data || data.length !== normalizedCrossings.length) {
+    throw new Error('Camera crossing persistence returned an invalid acknowledgement.');
   }
 
   const resultsByKey = new Map<string, Record<string, unknown>>();
@@ -570,7 +512,7 @@ export async function persistCameraCountingCrossingsWithStatus(
   const acknowledgedKeys: string[] = [];
   const notRecorded: CameraCrossingNotRecorded[] = [];
   const persistedCrossings: CameraEventIngress[] = [];
-  for (const crossing of crossings) {
+  for (const crossing of normalizedCrossings) {
     const result = resultsByKey.get(crossing.event_key);
     if (!result || result.accepted !== true) {
       throw new Error(`Camera crossing ${crossing.event_key} was not accepted by the database.`);
@@ -579,23 +521,6 @@ export async function persistCameraCountingCrossingsWithStatus(
     if (result.duplicate === true) continue;
     if (typeof result.reason === 'string') {
       notRecorded.push({ event_key: crossing.event_key, reason: result.reason.slice(0, 100) });
-      if (state.activeSession && (crossing.direction === 'entry' || crossing.event_type === 'ENTRY')) {
-        const isGoat = crossing.animal_type === 'goat';
-        const isSheep = crossing.animal_type === 'sheep';
-        state.activeSession.entered_total += 1;
-        state.activeSession.inside_total = state.activeSession.entered_total;
-        if (isGoat) state.activeSession.entered_goats += 1;
-        if (isSheep) state.activeSession.entered_sheep += 1;
-        state.activeSession.missing_total = Math.max(0, state.activeSession.required_total - state.activeSession.inside_total);
-        persistedCrossings.push(crossing);
-        void client.from('counting_sessions').update({
-          entered_total: state.activeSession.entered_total,
-          inside_total: state.activeSession.inside_total,
-          entered_goats: state.activeSession.entered_goats,
-          entered_sheep: state.activeSession.entered_sheep,
-          missing_total: state.activeSession.missing_total,
-        }).eq('id', state.activeSession.id);
-      }
       continue;
     }
     persistedCrossings.push(crossing);
@@ -603,30 +528,19 @@ export async function persistCameraCountingCrossingsWithStatus(
     const progress = result.progress;
     if (progress && typeof progress === 'object'
       && typeof (progress as Record<string, unknown>).id === 'string') {
-      const session = progress as CameraCountingProgress;
-      // In entries-only counting mode, inside_total strictly equals entered_total
-      if (session.entered_total > session.inside_total) {
-        session.inside_total = session.entered_total;
-        session.missing_total = Math.max(0, session.required_total - session.inside_total);
-        if (session.id) {
-          void client.from('counting_sessions').update({
-            inside_total: session.inside_total,
-            missing_total: session.missing_total,
-          }).eq('id', session.id);
-        }
-      }
-      const state = getCameraGatewayState();
-
+      const session = { ...(progress as CameraCountingProgress) };
       if (session.required_total > 0 && session.inside_total >= session.required_total && session.status === 'ONGOING') {
         session.status = 'COMPLETE';
         session.missing_total = 0;
         state.activeSession = null;
 
-        void client.from('counting_sessions').update({
-          status: 'COMPLETE',
-          completed_at: new Date().toISOString(),
-          notes: 'Awtomatikong natapos: Lahat ng inaasahang hayop ay ligtas na nakapasok sa kulungan.',
-        }).eq('id', session.id);
+        if (typeof client.from === 'function') {
+          void client.from('counting_sessions').update({
+            status: 'COMPLETE',
+            completed_at: new Date().toISOString(),
+            notes: 'Awtomatikong natapos: Lahat ng inaasahang hayop ay ligtas na nakapasok sa kulungan.',
+          }).eq('id', session.id);
+        }
 
         void recordAndSendAutomatedNotification(client, {
           userId: effectiveUserId,
@@ -654,13 +568,18 @@ export async function persistCameraCountingCrossingsWithStatus(
 
   for (const c of persistedCrossings) {
     const isEntry = c.direction === 'entry';
-    if (!isEntry) continue; // Exits are not counted in entries-only mode
     const isGoat = c.animal_type === 'goat';
     const isSheep = c.animal_type === 'sheep';
 
-    state.inMemoryDailyMetrics.entry_count += 1;
-    if (isGoat) state.inMemoryDailyMetrics.goat_entry_count += 1;
-    if (isSheep) state.inMemoryDailyMetrics.sheep_entry_count += 1;
+    if (isEntry) {
+      state.inMemoryDailyMetrics.entry_count += 1;
+      if (isGoat) state.inMemoryDailyMetrics.goat_entry_count += 1;
+      if (isSheep) state.inMemoryDailyMetrics.sheep_entry_count += 1;
+    } else {
+      state.inMemoryDailyMetrics.exit_count += 1;
+      if (isGoat) state.inMemoryDailyMetrics.goat_exit_count += 1;
+      if (isSheep) state.inMemoryDailyMetrics.sheep_exit_count += 1;
+    }
 
     if (isGoat || isSheep) {
       state.inMemoryDailyMetrics.recent_crossings.unshift({
@@ -886,161 +805,140 @@ export async function loadCameraCountingOverview(
 ): Promise<CameraCountingOverview> {
   const state = getCameraGatewayState();
   if (!(process.env.CAMERA_OWNER_USER_ID || '').trim()) state.cameraOwnerId = userId;
-  const isDev = process.env.NODE_ENV !== 'production';
   const client = getSupabaseServiceRole();
-  const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!client) {
+    throw new Error('Camera counting database access is not configured.');
+  }
 
-  if (client && UUID_PATTERN.test(userId)) {
+  const { error: finalizeError } = await client.rpc('finalize_overdue_camera_counting_sessions', { p_user_id: userId });
+  if (finalizeError) throw new Error(`Could not finalize overdue camera counting sessions: ${finalizeError.message}`);
+  const { data, error: sessionsError } = await client.rpc('list_camera_counting_session_progress', {
+    p_user_id: userId,
+    p_limit: 1000,
+  });
+  if (sessionsError) throw new Error(`Could not load camera counting sessions: ${sessionsError.message}`);
+
+  let progress = (Array.isArray(data) ? data : []) as CameraCountingProgress[];
+  if (progress.length > 0 && typeof client.from === 'function') {
+    const sessionIds = progress.map((session) => session.id);
     try {
-      const { error: finalizeError } = await client.rpc('finalize_overdue_camera_counting_sessions', { p_user_id: userId });
-      if (finalizeError && !isDev) throw new Error(`Could not finalize overdue camera counting sessions: ${finalizeError.message}`);
-      const { data, error: sessionsError } = await client.rpc('list_camera_counting_session_progress', {
-        p_user_id: userId,
-        p_limit: 1000,
-      });
-      if (sessionsError && !isDev) throw new Error(`Could not load camera counting sessions: ${sessionsError.message}`);
-      if (Array.isArray(data)) {
-        let progress = data as CameraCountingProgress[];
-        if (progress.length > 0) {
-          const sessionIds = progress.map((session) => session.id);
-          try {
-            const { data: anomalyRows } = await client.from('counting_sessions')
-              .select('id,occupancy_anomaly_count')
-              .in('id', sessionIds);
-            const anomalyCounts = new Map(
-              (anomalyRows ?? []).map((row) => [row.id as string, row.occupancy_anomaly_count as number]),
-            );
-            progress = progress.map((session) => ({
-              ...session,
-              occupancy_anomaly_count: anomalyCounts.get(session.id) ?? 0,
-            }));
-          } catch {
-            // Non-critical
-          }
-          try {
-            const { data: archiveRows, error: archiveError } = await client.from('counting_sessions')
-              .select('id,archived_at')
-              .in('id', sessionIds);
-            if (!archiveError && Array.isArray(archiveRows)) {
-              const archivedAtById = new Map(
-                archiveRows.map((row) => [row.id as string, (row.archived_at as string | null | undefined) ?? null]),
-              );
-              progress = progress.map((session) => ({
-                ...session,
-                archived_at: archivedAtById.get(session.id) ?? session.archived_at ?? null,
-              }));
-            } else if (archiveError && isMissingArchivedAtColumnError(archiveError)) {
-              const fallbackArchivedAtById = await loadFallbackArchivedAtBySessionId(client, userId);
-              progress = progress.map((session) => ({
-                ...session,
-                archived_at: fallbackArchivedAtById.get(session.id) ?? session.archived_at ?? null,
-              }));
-            }
-          } catch (archiveErr) {
-            if (isMissingArchivedAtColumnError(archiveErr)) {
-              const fallbackArchivedAtById = await loadFallbackArchivedAtBySessionId(client, userId);
-              progress = progress.map((session) => ({
-                ...session,
-                archived_at: fallbackArchivedAtById.get(session.id) ?? session.archived_at ?? null,
-              }));
-            }
-          }
-        }
-        const activeSession = progress.find((session) => session.status === 'ONGOING') ?? null;
-        if (activeSession && activeSession.period_ends_at && new Date(activeSession.period_ends_at).getTime() < Date.now() && activeSession.missing_total > 0) {
-          const missingKey = `camera-count-missing:${activeSession.id}`;
-          void recordAndSendAutomatedNotification(client, {
-            userId,
-            type: 'Livestock Monitoring',
-            title: 'May kulang pang hayop sa kulungan!',
-            message: `Natapos na ang itinakdang oras ng pagbibilang ngunit may ${activeSession.missing_total} pang hayop na hindi nakakabalik (${activeSession.inside_total}/${activeSession.required_total} ang nakapasok).`,
-            priority: 'Critical',
-            severity: 'critical',
-            link: '/livestock-monitoring',
-            relatedType: 'monitoring',
-            relatedId: activeSession.id,
-            eventKey: missingKey,
-            metadata: { recommendedAction: 'Agarang hanapin sa pastulan ang nawawalang hayop at i-verify ang bilang.' },
-          }).catch(() => {});
-        }
-        state.activeSession = activeSession;
-        state.sessions = progress;
-        const selectedSession = progress.find((session) => session.id === requestedSessionId)
-          ?? activeSession
-          ?? progress[0]
-          ?? null;
-
-        let events: CameraCountingEvent[] = [];
-        let outages: CameraCountingOutage[] = [];
-        if (selectedSession) {
-          try {
-            const { data: eventRows } = await client.from('counting_session_events')
-              .select('id,event_key,tracking_id,animal_type,direction,confidence,detected_at,created_at,occupancy_applied,occupancy_anomaly_reason')
-              .eq('user_id', userId)
-              .eq('session_id', selectedSession.id)
-              .order('detected_at', { ascending: false })
-              .limit(1000);
-            if (Array.isArray(eventRows)) events = eventRows as CameraCountingEvent[];
-          } catch {
-            // Fallback
-          }
-
-          try {
-            const { data: outageRows } = await client.from('counting_session_camera_outages')
-              .select('id,started_at,ended_at')
-              .eq('user_id', userId)
-              .eq('session_id', selectedSession.id)
-              .order('started_at', { ascending: true });
-            if (Array.isArray(outageRows)) outages = outageRows as CameraCountingOutage[];
-          } catch {
-            // Fallback
-          }
-        }
-
-        let alerts: CameraCountingAlert[] = [];
-        if (selectedSession) {
-          try {
-            const { data: alertRows } = await client.from('notifications')
-              .select('id,title,description,priority,created_at,event_key')
-              .eq('user_id', userId)
-              .in('event_key', [
-                `camera-count-complete:${selectedSession.id}`,
-                `camera-count-missing:${selectedSession.id}`,
-              ])
-              .order('created_at', { ascending: false });
-            if (Array.isArray(alertRows)) alerts = alertRows as CameraCountingAlert[];
-          } catch {
-            // Non-critical
-          }
-        }
-
-        return {
-          active_session: activeSession,
-          selected_session_id: selectedSession?.id ?? null,
-          sessions: progress,
-          events,
-          outages,
-          alerts,
-        };
+      const { data: anomalyRows } = await client.from('counting_sessions')
+        .select('id,occupancy_anomaly_count')
+        .in('id', sessionIds);
+      const anomalyCounts = new Map(
+        (anomalyRows ?? []).map((row) => [row.id as string, row.occupancy_anomaly_count as number]),
+      );
+      progress = progress.map((session) => ({
+        ...session,
+        occupancy_anomaly_count: anomalyCounts.get(session.id) ?? session.occupancy_anomaly_count ?? 0,
+      }));
+    } catch {
+      // Non-critical
+    }
+    try {
+      const { data: archiveRows, error: archiveError } = await client.from('counting_sessions')
+        .select('id,archived_at')
+        .in('id', sessionIds);
+      if (!archiveError && Array.isArray(archiveRows)) {
+        const archivedAtById = new Map(
+          archiveRows.map((row) => [row.id as string, (row.archived_at as string | null | undefined) ?? null]),
+        );
+        progress = progress.map((session) => ({
+          ...session,
+          archived_at: archivedAtById.get(session.id) ?? session.archived_at ?? null,
+        }));
+      } else if (archiveError && isMissingArchivedAtColumnError(archiveError)) {
+        const fallbackArchivedAtById = await loadFallbackArchivedAtBySessionId(client, userId);
+        progress = progress.map((session) => ({
+          ...session,
+          archived_at: fallbackArchivedAtById.get(session.id) ?? session.archived_at ?? null,
+        }));
       }
-    } catch (err) {
-      if (!isDev) throw err;
-      console.warn('loadCameraCountingOverview DB lookup failed in dev, using fallback state.', err);
+    } catch (archiveErr) {
+      if (isMissingArchivedAtColumnError(archiveErr)) {
+        const fallbackArchivedAtById = await loadFallbackArchivedAtBySessionId(client, userId);
+        progress = progress.map((session) => ({
+          ...session,
+          archived_at: fallbackArchivedAtById.get(session.id) ?? session.archived_at ?? null,
+        }));
+      }
     }
   }
 
-  const activeSession = state.activeSession ?? state.sessions.find((s) => s.status === 'ONGOING') ?? null;
-  const selectedSession = state.sessions.find((s) => s.id === requestedSessionId)
+  const activeSession = progress.find((session) => session.status === 'ONGOING') ?? null;
+  if (activeSession && activeSession.period_ends_at && new Date(activeSession.period_ends_at).getTime() < Date.now() && activeSession.missing_total > 0) {
+    const missingKey = `camera-count-missing:${activeSession.id}`;
+    void recordAndSendAutomatedNotification(client, {
+      userId,
+      type: 'Livestock Monitoring',
+      title: 'May kulang pang hayop sa kulungan!',
+      message: `Natapos na ang itinakdang oras ng pagbibilang ngunit may ${activeSession.missing_total} pang hayop na hindi nakakabalik (${activeSession.inside_total}/${activeSession.required_total} ang nakapasok).`,
+      priority: 'Critical',
+      severity: 'critical',
+      link: '/livestock-monitoring',
+      relatedType: 'monitoring',
+      relatedId: activeSession.id,
+      eventKey: missingKey,
+      metadata: { recommendedAction: 'Agarang hanapin sa pastulan ang nawawalang hayop at i-verify ang bilang.' },
+    }).catch(() => {});
+  }
+
+  state.activeSession = activeSession;
+  state.sessions = progress;
+  const selectedSession = progress.find((session) => session.id === requestedSessionId)
     ?? activeSession
-    ?? state.sessions[0]
+    ?? progress[0]
     ?? null;
+
+  let events: CameraCountingEvent[] = [];
+  let outages: CameraCountingOutage[] = [];
+  let alerts: CameraCountingAlert[] = [];
+  if (selectedSession && typeof client.from === 'function') {
+    try {
+      const { data: eventRows } = await client.from('counting_session_events')
+        .select('id,event_key,tracking_id,animal_type,direction,confidence,detected_at,created_at,occupancy_applied,occupancy_anomaly_reason')
+        .eq('user_id', userId)
+        .eq('session_id', selectedSession.id)
+        .order('detected_at', { ascending: false })
+        .limit(1000);
+      if (Array.isArray(eventRows)) events = eventRows as CameraCountingEvent[];
+    } catch {
+      // Fallback
+    }
+
+    try {
+      const { data: outageRows } = await client.from('counting_session_camera_outages')
+        .select('id,started_at,ended_at')
+        .eq('user_id', userId)
+        .eq('session_id', selectedSession.id)
+        .order('started_at', { ascending: true });
+      if (Array.isArray(outageRows)) outages = outageRows as CameraCountingOutage[];
+    } catch {
+      // Fallback
+    }
+
+    try {
+      const { data: alertRows } = await client.from('notifications')
+        .select('id,title,description,priority,created_at,event_key')
+        .eq('user_id', userId)
+        .in('event_key', [
+          `camera-count-complete:${selectedSession.id}`,
+          `camera-count-missing:${selectedSession.id}`,
+        ])
+        .order('created_at', { ascending: false });
+      if (Array.isArray(alertRows)) alerts = alertRows as CameraCountingAlert[];
+    } catch {
+      // Non-critical
+    }
+  }
+
   return {
     active_session: activeSession,
     selected_session_id: selectedSession?.id ?? null,
-    sessions: state.sessions,
-    events: state.events ?? [],
-    outages: [],
-    alerts: [],
+    sessions: progress,
+    events,
+    outages,
+    alerts,
   };
 }
 
@@ -1121,91 +1019,31 @@ export async function setCameraCountingSessionArchived(
 }
 
 export async function startCameraCountingSession(userId: string, periodHours: number): Promise<string> {
-  const isDev = process.env.NODE_ENV !== 'production';
   const client = getSupabaseServiceRole();
-  const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-  if (client && UUID_PATTERN.test(userId)) {
-    try {
-      const { data, error } = await client.rpc('start_camera_counting_session', {
-        p_user_id: userId,
-        p_camera_id: 'C320WS-01',
-        p_period_hours: periodHours,
-      });
-      if (!error && data && typeof data === 'object') {
-        const sessionId = (data as Record<string, unknown>).session_id;
-        if (typeof sessionId === 'string') {
-          const state = getCameraGatewayState();
-          if (!(process.env.CAMERA_OWNER_USER_ID || '').trim()) state.cameraOwnerId = userId;
-          try {
-            await loadCameraCountingOverview(userId, sessionId);
-          } catch {
-            // Non-critical in dev
-          }
-          return sessionId;
-        }
-      }
-      if (error && !isDev) throw new Error(error.message);
-    } catch (err) {
-      if (!isDev) throw err;
-      console.warn('start_camera_counting_session RPC failed in dev, creating local session.', err);
-    }
+  if (!client) {
+    throw new Error('Camera counting database access is not configured.');
   }
 
-  // Fallback session creation for dev / local setups:
+  const { data, error } = await client.rpc('start_camera_counting_session', {
+    p_user_id: userId,
+    p_camera_id: 'C320WS-01',
+    p_period_hours: periodHours,
+  });
+  if (error) {
+    throw new Error(error.message || 'Could not start camera counting session.');
+  }
+  const sessionId = data && typeof data === 'object' ? (data as Record<string, unknown>).session_id : null;
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    throw new Error('Could not start camera counting session: missing session_id.');
+  }
+
   const state = getCameraGatewayState();
-  const sessionId = randomUUID();
-  const now = new Date();
-  const periodEndsAt = new Date(now.getTime() + periodHours * 3600 * 1000).toISOString();
-
-  let goats = 0;
-  let sheep = 0;
-  if (client) {
-    try {
-      const { data: rows } = await client.from('animals').select('species, status, archived, is_sold');
-      for (const row of rows ?? []) {
-        if (!row.archived && !row.is_sold && !['sold', 'deceased', 'transferred'].includes(String(row.status || '').toLowerCase())) {
-          if (String(row.species || '').toLowerCase() === 'goat') goats++;
-          if (String(row.species || '').toLowerCase() === 'sheep') sheep++;
-        }
-      }
-    } catch {
-      // In-memory fallback
-    }
-  }
-  const requiredTotal = Math.max(1, goats + sheep);
-
-  const newSession: CameraCountingProgress = {
-    id: sessionId,
-    user_id: userId,
-    camera_id: 'C320WS-01',
-    session_type: 'OVERNIGHT_RETURN',
-    status: 'ONGOING',
-    started_at: now.toISOString(),
-    period_hours: 12,
-    period_ends_at: periodEndsAt,
-    completed_at: null,
-    ended_at: null,
-    required_goats: goats,
-    required_sheep: sheep,
-    required_total: requiredTotal,
-    entered_goats: 0,
-    entered_sheep: 0,
-    entered_total: 0,
-    inside_total: 0,
-    missing_goats: goats,
-    missing_sheep: sheep,
-    missing_total: requiredTotal,
-    entry_event_count: 0,
-    exit_event_count: 0,
-    camera_incomplete: false,
-    occupancy_anomaly_count: 0,
-    archived_at: null,
-  };
-
-  state.activeSession = newSession;
-  state.sessions.unshift(newSession);
   if (!(process.env.CAMERA_OWNER_USER_ID || '').trim()) state.cameraOwnerId = userId;
+  try {
+    await loadCameraCountingOverview(userId, sessionId);
+  } catch {
+    // Non-critical if immediate overview reload fails after session creation
+  }
   return sessionId;
 }
 
@@ -1214,21 +1052,18 @@ export async function finishCameraCountingSession(
   sessionId: string,
   status: 'CANCELLED',
 ): Promise<void> {
-  const isDev = process.env.NODE_ENV !== 'production';
   const client = getSupabaseServiceRole();
-  const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!client) {
+    throw new Error('Camera counting database access is not configured.');
+  }
 
-  if (client && UUID_PATTERN.test(userId)) {
-    try {
-      const { error } = await client.rpc('finish_camera_counting_session', {
-        p_user_id: userId,
-        p_session_id: sessionId,
-        p_status: status,
-      });
-      if (error && !isDev) throw new Error(`Could not finish camera counting session: ${error.message}`);
-    } catch (err) {
-      if (!isDev) throw err;
-    }
+  const { error } = await client.rpc('finish_camera_counting_session', {
+    p_user_id: userId,
+    p_session_id: sessionId,
+    p_status: status,
+  });
+  if (error) {
+    throw new Error(`Could not finish camera counting session: ${error.message}`);
   }
 
   const state = getCameraGatewayState();
@@ -1359,18 +1194,20 @@ export async function authenticateCameraSettingsEditor(
 
     const serviceClient = getSupabaseServiceRole();
     if (!serviceClient) {
-      if (isDev) return data.user.id;
+      if (isDev) return ownerId || data.user.id;
       res.status(503).json({ error: 'Camera access is not configured.' });
       return null;
     }
     const { data: profile, error: profileError } = await serviceClient
       .from('profiles').select('role').eq('id', data.user.id).maybeSingle();
     if (profileError) {
-      if (isDev) return data.user.id;
+      if (isDev) return ownerId || data.user.id;
       res.status(503).json({ error: 'Could not verify camera settings permission.' });
       return null;
     }
-    if (profile?.role === 'system_admin' || profile?.role === 'super_admin' || isDev) return data.user.id;
+    if (profile?.role === 'system_admin' || profile?.role === 'super_admin' || isDev) {
+      return ownerId || cameraGatewayOwnerId() || data.user.id;
+    }
     res.status(403).json({ error: 'Only the camera owner or an administrator can edit these settings.' });
     return null;
   } catch {

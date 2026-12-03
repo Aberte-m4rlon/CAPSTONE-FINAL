@@ -136,13 +136,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return jsonError(res, 403, 'Wala kang pahintulot para sa user management.');
   }
 
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
   if (req.method === 'PATCH') {
     if (!['system_admin', 'super_admin'].includes(resolvedRequesterRole)) {
       return jsonError(res, 403, 'Admin lang ang maaaring magbago ng account access.');
     }
     const body = req.body || {};
-    const targetId = typeof body.userId === 'string' ? body.userId : '';
-    if (!targetId) return jsonError(res, 400, 'Kailangan ang user ID.');
+    const targetId = typeof body.userId === 'string' ? body.userId.trim() : '';
+    if (!targetId || !UUID_RE.test(targetId)) return jsonError(res, 400, 'Kailangan ang valid na user ID.');
     if (targetId === authData.user.id && (body.action === 'role' || body.isActive === false)) {
       return jsonError(res, 400, 'Hindi maaaring baguhin o i-deactivate ang sariling Admin account.');
     }
@@ -154,6 +156,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .maybeSingle();
     if (targetError) return jsonError(res, 500, 'Hindi ma-load ang user account.');
     if (!target) return jsonError(res, 404, 'Hindi makita ang user account.');
+
+    if (target.role === 'super_admin' && resolvedRequesterRole !== 'super_admin') {
+      return jsonError(res, 403, 'Super Admin lamang ang maaaring magbago ng Super Admin account.');
+    }
 
     const targetIsAdmin = target.role === 'super_admin' || target.role === 'system_admin';
     if ((body.action === 'role' || body.isActive === false) && targetIsAdmin && target.is_active !== false) {
@@ -174,6 +180,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!['farm_manager', 'system_admin', 'super_admin'].includes(body.role)) {
         return jsonError(res, 400, 'Hindi valid ang role.');
       }
+      if (body.role === 'super_admin' && resolvedRequesterRole !== 'super_admin') {
+        return jsonError(res, 403, 'Super Admin lamang ang maaaring mag-promote sa Super Admin.');
+      }
       // Normalize any promoted Admin role cleanly into unified super_admin DB value
       const normalizedRole = body.role === 'system_admin' ? 'super_admin' : body.role;
       update = { role: normalizedRole, updated_at: new Date().toISOString() };
@@ -188,7 +197,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ success: true });
   }
 
-  const userId = typeof req.query.userId === 'string' ? req.query.userId : '';
+  const userId = typeof req.query.userId === 'string' ? req.query.userId.trim() : '';
+  if (userId && !UUID_RE.test(userId)) {
+    return jsonError(res, 400, 'Hindi valid ang user ID.');
+  }
   if (userId) {
     const [
       animals,
@@ -221,7 +233,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       adminClient.from('treatment_records').select('id,animal_id,medicine_name,dosage,unit,start_date,status,created_at').eq('user_id', userId).is('archived_at', null).order('start_date', { ascending: false }).limit(25),
       adminClient.from('camera_health_screenings').select('id,animal_id,prediction,risk_level,visible_status,scan_type,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(25),
       adminClient.from('inventory').select('id,name,category,quantity,unit,minimum_stock').eq('user_id', userId).is('archived_at', null).order('name'),
-      adminClient.from('gate_sessions').select('id,session_name,status,total_entry_count,total_exit_count,started_at').eq('user_id', userId).order('started_at', { ascending: false }).limit(15),
+      adminClient.from('gate_sessions').select('id,status,expected_count,entered_count,exited_count,missing_count,started_at,ended_at').eq('user_id', userId).order('started_at', { ascending: false }).limit(15),
       adminClient.from('activity_logs').select('id,module,action,entity_name,status,created_at').eq('farm_user_id', userId).order('created_at', { ascending: false }).limit(30),
       adminClient.from('settings').select('*').eq('user_id', userId).maybeSingle(),
       safeHeadCount(adminClient.from('weight_records').select('id', { count: 'exact', head: true }).eq('user_id', userId)),

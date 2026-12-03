@@ -196,8 +196,12 @@ export function BreedingPage() {
   }, []);
 
   const dueBreedingRecords = useMemo(() => farmData.breedingRecords
-    .filter((record) => isBreedingDue(record.status, record.expected_kidding_date, today) && !record.actual_kidding_date)
-    .sort((a, b) => String(a.expected_kidding_date).localeCompare(String(b.expected_kidding_date))), [farmData.breedingRecords, today]);
+    .filter((record) => {
+      if (!isBreedingDue(record.status, record.expected_kidding_date, today) || record.actual_kidding_date) return false;
+      const mother = farmData.animals.find((a) => a.id === record.animal_id);
+      return Boolean(mother && isAnimalActive(mother));
+    })
+    .sort((a, b) => String(a.expected_kidding_date).localeCompare(String(b.expected_kidding_date))), [farmData.breedingRecords, farmData.animals, today]);
 
   const hasRegisteredNewborns = (record: BreedingRecord) => {
     const mother = farmData.animals.find((animal) => animal.id === record.animal_id);
@@ -347,10 +351,16 @@ export function BreedingPage() {
     const selectedAnimal = farmData.animals.find((animal) =>
       animal.id === preselectedAnimalId && isAnimalActive(animal),
     );
+    const chosenFemale = selectedAnimal?.sex === 'Female' ? selectedAnimal : readyFemales[0];
+    const chosenMale = selectedAnimal?.sex === 'Male'
+      ? selectedAnimal
+      : chosenFemale
+        ? readyMales.find((m) => m.species === chosenFemale.species)
+        : readyMales[0];
     setForm({
       ...emptyForm,
-      animal_id: selectedAnimal?.sex === 'Female' ? selectedAnimal.id : readyFemales[0]?.id ?? '',
-      partner_id: selectedAnimal?.sex === 'Male' ? selectedAnimal.id : readyMales[0]?.id ?? '',
+      animal_id: chosenFemale?.id ?? '',
+      partner_id: chosenMale?.id ?? '',
     });
     setErrors({});
     setModalOpen(true);
@@ -381,6 +391,8 @@ export function BreedingPage() {
 
   const validate = () => {
     const e: Record<string, string> = {};
+    const female = farmData.animals.find((a) => a.id === form.animal_id);
+    const male = form.partner_id ? farmData.animals.find((a) => a.id === form.partner_id) : null;
 
     if (!form.animal_id) {
       e.animal_id = 'Pumili ng inahing kambing o tupa (Dam).';
@@ -391,6 +403,8 @@ export function BreedingPage() {
     if (form.partner_id) {
       if (form.partner_id === form.animal_id) {
         e.partner_id = 'Hindi maaaring pareho ang lalaki at babae.';
+      } else if (female && male && female.species !== male.species) {
+        e.partner_id = 'Hindi maaaring ipares ang Kambing at Tupa. Pumili ng parehong uri.';
       } else if (!editing && selectedMaleAssessment && selectedMaleAssessment.recommendation !== 'Ready') {
         e.partner_id = `Hindi pa handa sa mating ang napiling barako: ${selectedMaleAssessment.reasons.join(', ')}`;
       }
@@ -404,7 +418,14 @@ export function BreedingPage() {
     return Object.keys(e).length === 0;
   };
 
+  const mapRecordStatusToAnimalBreedingStatus = (status: BreedingRecord['status']): 'Pregnant' | 'Ready' | 'Not Bred' => {
+    if (status === 'Pregnant') return 'Pregnant';
+    if (status === 'Kidded' || status === 'Planned') return 'Ready';
+    return 'Not Bred';
+  };
+
   const handleSave = async () => {
+    if (saving) return;
     if (!validate() || !user) return;
 
     const female = farmData.animals.find((a) => a.id === form.animal_id);
@@ -480,7 +501,7 @@ export function BreedingPage() {
       let animalUpdate = supabase
         .from('animals')
         .update({
-          breeding_status: form.status,
+          breeding_status: mapRecordStatusToAnimalBreedingStatus(form.status as BreedingRecord['status']),
           expected_kidding_date: kiddingDate,
         })
         .eq('id', form.animal_id);
@@ -528,7 +549,8 @@ export function BreedingPage() {
   };
 
   const handleDelete = async () => {
-    if (!confirmDelete || !user) return;
+    if (!confirmDelete || !user || saving) return;
+    setSaving(true);
     try {
       let deleteQuery = supabase.from('breeding_records').update({ archived_at: new Date().toISOString(), archived_by: user.id }).eq('id', confirmDelete.id);
       if (!isSuperAdmin) {
@@ -543,6 +565,8 @@ export function BreedingPage() {
       farmData.refresh();
     } catch {
       toast('Hindi ma-archive ang record ng breeding. Pakisubukang muli.', 'danger');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -552,20 +576,19 @@ export function BreedingPage() {
       navigate(`/breeding?breedingId=${encodeURIComponent(record.id)}`);
       return;
     }
-    const mother = readyFemales[0] || females[0];
-    const species = (mother?.species || 'Goat') as Species;
+    const species: Species = 'Goat';
     const candidateId = generateNextAnimalId(species, farmData.animals);
 
-    setOffspringMother(mother || null);
+    setOffspringMother(null);
     setOffspringForm({
       tag_id: candidateId,
-      name: mother ? `${mother.name}'s Kid` : 'Bagong Silang',
+      name: '',
       species,
-      breed: mother?.breed || '',
+      breed: '',
       sex: 'Female',
       date_of_birth: localDateKey(),
-      weight_kg: species === 'Goat' ? '3.0' : '3.5',
-      notes: mother ? `Ina: ${mother.name} (${mother.tag_id})` : '',
+      weight_kg: '3.0',
+      notes: '',
     });
     setOffspringModalOpen(true);
 
@@ -576,6 +599,7 @@ export function BreedingPage() {
 
   const handleSpeciesChangeOffspring = (newSpecies: Species) => {
     const candidateId = generateNextAnimalId(newSpecies, farmData.animals);
+    setOffspringMother((prev) => (prev && prev.species === newSpecies ? prev : null));
     setOffspringForm((prev) => ({
       ...prev,
       species: newSpecies,
@@ -587,9 +611,18 @@ export function BreedingPage() {
   };
 
   const handleSaveOffspring = async () => {
-    if (!user) return;
+    if (!user || savingOffspring) return;
     if (!offspringForm.name.trim()) {
       toast('Pakilagay ang pangalan ng bagong silang na alaga.', 'warning');
+      return;
+    }
+    if (!offspringForm.date_of_birth || offspringForm.date_of_birth > localDateKey()) {
+      toast('Pumili ng wastong petsa ng kapanganakan na hindi panghinaharap.', 'warning');
+      return;
+    }
+    const parsedWeight = offspringForm.weight_kg.trim() ? Number(offspringForm.weight_kg) : null;
+    if (parsedWeight !== null && (!Number.isFinite(parsedWeight) || parsedWeight <= 0)) {
+      toast('Maglagay ng wastong timbang na higit sa zero o iwanang blangko.', 'warning');
       return;
     }
     setSavingOffspring(true);
@@ -597,16 +630,16 @@ export function BreedingPage() {
       const payload = {
         name: offspringForm.name.trim(),
         species: offspringForm.species,
-        breed: offspringForm.breed.trim() || null,
+        breed: offspringForm.breed.trim() || offspringMother?.breed || null,
         sex: offspringForm.sex,
         date_of_birth: offspringForm.date_of_birth || null,
-        weight_kg: offspringForm.weight_kg ? Number(offspringForm.weight_kg) : null,
-        notes: offspringForm.notes.trim() || null,
-        user_id: user?.id,
+        weight_kg: parsedWeight,
+        mother_animal_id: offspringMother?.id || null,
+        notes: offspringForm.notes.trim() || (offspringMother ? `Ina: ${offspringMother.name} (${offspringMother.tag_id})` : null),
+        user_id: user.id,
       };
 
-      const initialWeight = offspringForm.weight_kg ? Number(offspringForm.weight_kg) : null;
-      const result = await createAnimalWithInitialWeight(payload, initialWeight, {
+      const result = await createAnimalWithInitialWeight(payload, parsedWeight, {
         onAutoIncrement: (newId) => {
           setOffspringForm((prev) => ({ ...prev, tag_id: newId }));
         },
@@ -615,13 +648,17 @@ export function BreedingPage() {
       if (result.error) throw result.error;
 
       if (offspringMother) {
-        await supabase
+        const { error: motherErr } = await supabase
           .from('animals')
           .update({
-            breeding_status: 'Lactating',
+            breeding_status: 'Ready',
             expected_kidding_date: null,
           })
-          .eq('id', offspringMother.id);
+          .eq('id', offspringMother.id)
+          .eq('user_id', offspringMother.user_id);
+        if (motherErr) {
+          console.warn('Could not update mother breeding_status after offspring save:', motherErr.message);
+        }
       }
 
       if (result.initialWeightRecorded) {
@@ -1661,13 +1698,35 @@ export function BreedingPage() {
       </Modal>
 
       {/* Newborn Offspring Registration Modal */}
-      <Modal open={offspringModalOpen} onClose={() => setOffspringModalOpen(false)} size="md">
+      <Modal open={offspringModalOpen} onClose={() => { if (!savingOffspring) setOffspringModalOpen(false); }} size="md">
         <ModalHeader
           title={offspringMother ? `Magrehistro ng Supling mula kay ${offspringMother.name}` : 'Magrehistro ng Bagong Silang na Supling'}
-          onClose={() => setOffspringModalOpen(false)}
+          onClose={() => { if (!savingOffspring) setOffspringModalOpen(false); }}
         />
         <ModalBody>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <FormField label="Ina (Opsyonal)" helperText="Piliin lamang kung alam ang eksaktong inahin ng bagong silang.">
+              <Select
+                value={offspringMother?.id ?? ''}
+                onChange={(e) => {
+                  const chosen = females.find((f) => f.id === e.target.value) ?? null;
+                  setOffspringMother(chosen);
+                  if (chosen && chosen.species !== offspringForm.species) {
+                    handleSpeciesChangeOffspring(chosen.species);
+                  }
+                }}
+                options={[
+                  { value: '', label: 'Walang napiling ina (Standalone)' },
+                  ...females
+                    .filter((f) => f.species === offspringForm.species)
+                    .map((f) => ({
+                      value: f.id,
+                      label: `${f.name} (${f.tag_id}) — ${f.species === 'Sheep' ? 'Tupa' : 'Kambing'}`,
+                    })),
+                ]}
+              />
+            </FormField>
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
               <FormField label="Pangalan ng Supling" required>
                 <Input
@@ -1706,6 +1765,7 @@ export function BreedingPage() {
               <FormField label="Petsa ng Kapanganakan (Date of Birth)" required>
                 <Input
                   type="date"
+                  max={localDateKey()}
                   value={offspringForm.date_of_birth}
                   onChange={(e) => setOffspringForm({ ...offspringForm, date_of_birth: e.target.value })}
                 />
@@ -1715,7 +1775,7 @@ export function BreedingPage() {
                 <Input
                   type="number"
                   step="0.1"
-                  min="0"
+                  min="0.1"
                   value={offspringForm.weight_kg}
                   onChange={(e) => setOffspringForm({ ...offspringForm, weight_kg: e.target.value })}
                   placeholder="Opsyonal (hal. 3.0)"
@@ -1733,10 +1793,10 @@ export function BreedingPage() {
           </div>
         </ModalBody>
         <ModalFooter>
-          <Button variant="secondary" onClick={() => setOffspringModalOpen(false)}>
+          <Button variant="secondary" onClick={() => setOffspringModalOpen(false)} disabled={savingOffspring}>
             Kanselahin
           </Button>
-          <Button variant="primary" onClick={handleSaveOffspring} loading={savingOffspring}>
+          <Button variant="primary" onClick={handleSaveOffspring} loading={savingOffspring} disabled={savingOffspring}>
             I-rehistro ang Supling
           </Button>
         </ModalFooter>
@@ -1749,8 +1809,9 @@ export function BreedingPage() {
         message="Mapupunta ito sa Mga Itinagong Tala (Archive) at maaari pang ibalik o burahin nang tuluyan doon."
         confirmLabel="Burahin"
         cancelLabel="Huwag Muna"
+        loading={saving}
         onConfirm={handleDelete}
-        onCancel={() => setConfirmDelete(null)}
+        onCancel={() => { if (!saving) setConfirmDelete(null); }}
       />
     </div>
   );

@@ -188,13 +188,24 @@ export function printSaleReceipt(sale: AnimalSale): void {
   iframe.srcdoc = html;
 
   iframe.onload = () => {
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      iframe.remove();
+    };
+    const fallbackTimer = window.setTimeout(cleanup, 60_000);
+    const handleAfterPrint = () => {
+      window.clearTimeout(fallbackTimer);
+      window.setTimeout(cleanup, 300);
+    };
     try {
+      iframe.contentWindow?.addEventListener('afterprint', handleAfterPrint, { once: true });
       iframe.contentWindow?.focus();
       iframe.contentWindow?.print();
-    } finally {
-      window.setTimeout(() => {
-        iframe.remove();
-      }, 1500);
+    } catch {
+      window.clearTimeout(fallbackTimer);
+      window.setTimeout(cleanup, 1500);
     }
   };
 

@@ -261,6 +261,8 @@ export function AdminPage() {
   const [newRole, setNewRole] = useState<UserRole>('farm_manager');
   const [savingRole, setSavingRole] = useState(false);
   const [confirmDeactivate, setConfirmDeactivate] = useState<AdminUserRow | null>(null);
+  const [togglingActive, setTogglingActive] = useState(false);
+  const [sendingResetEmail, setSendingResetEmail] = useState<string | null>(null);
 
   // Admin account settings state
   const [adminName, setAdminName] = useState(profile?.full_name || user?.user_metadata?.full_name || '');
@@ -322,7 +324,7 @@ export function AdminPage() {
   };
 
   const handleRoleChange = async () => {
-    if (!editRoleUser || !newRole) return;
+    if (!editRoleUser || !newRole || savingRole) return;
     setSavingRole(true);
     try {
       await adminApi('/api/admin/users', {
@@ -340,7 +342,8 @@ export function AdminPage() {
   };
 
   const toggleAccountStatus = async () => {
-    if (!confirmDeactivate) return;
+    if (!confirmDeactivate || togglingActive) return;
+    setTogglingActive(true);
     try {
       await adminApi('/api/admin/users', {
         method: 'PATCH',
@@ -354,10 +357,14 @@ export function AdminPage() {
       await loadAdminData();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Nabigo ang pag-update ng account.', 'danger');
+    } finally {
+      setTogglingActive(false);
     }
   };
 
   const sendPasswordReset = async (email: string) => {
+    if (sendingResetEmail) return;
+    setSendingResetEmail(email);
     try {
       const res = await fetch('/api/auth/email', {
         method: 'POST',
@@ -371,14 +378,17 @@ export function AdminPage() {
       toast(`Naipadala na ang password reset email sa ${email}.`, 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Hindi naipadala ang password reset.', 'danger');
+    } finally {
+      setSendingResetEmail(null);
     }
   };
 
   const handleAdminSignOut = async () => {
-    setLogoutConfirmOpen(false);
+    if (signingOut) return;
     setSigningOut(true);
     try {
       await signOut();
+      setLogoutConfirmOpen(false);
       navigate('/login', { replace: true });
     } finally {
       setSigningOut(false);
@@ -386,7 +396,7 @@ export function AdminPage() {
   };
 
   const handleSaveAdminName = async () => {
-    if (!user?.id) return;
+    if (!user?.id || savingName) return;
     const trimmed = adminName.trim();
     if (!trimmed) {
       toast('Ilagay ang pangalan.', 'warning');
@@ -394,12 +404,14 @@ export function AdminPage() {
     }
     setSavingName(true);
     try {
-      await supabase.from('profiles').update({ full_name: trimmed }).eq('id', user.id);
-      await supabase.auth.updateUser({ data: { full_name: trimmed } });
+      const { error: profileErr } = await supabase.from('profiles').update({ full_name: trimmed }).eq('id', user.id);
+      if (profileErr) throw profileErr;
+      const { error: authErr } = await supabase.auth.updateUser({ data: { full_name: trimmed } });
+      if (authErr) throw authErr;
       toast('Na-save ang admin profile.', 'success');
       await loadAdminData();
-    } catch {
-      toast('Hindi na-save ang profile.', 'danger');
+    } catch (err) {
+      toast(err instanceof Error && err.message ? err.message : 'Hindi na-save ang profile.', 'danger');
     } finally {
       setSavingName(false);
     }
@@ -1113,11 +1125,31 @@ export function AdminPage() {
                           <div><dt>Total Records</dt><dd style={{ fontWeight: 800, color: 'var(--alpafarm-primary)' }}>{(u.total_records ?? 0).toLocaleString()}</dd></div>
                           <div><dt>Huling login</dt><dd>{u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Wala pa'}</dd></div>
                         </dl>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
                           <Button variant="secondary" size="sm" onClick={() => void openFarmInspector(u)} leftIcon={<Eye size={13} />}>Suriin</Button>
                           {canManageAccounts && !isMe && (
-                            <Button variant="ghost" size="sm" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}><UserCog size={14} /></Button>
+                            <Button variant="ghost" size="sm" title="Palitan ang tungkulin" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}><UserCog size={14} /></Button>
                           )}
+                          {canManageAccounts && !isMe && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title={u.is_active ? 'I-deactivate' : 'I-activate'}
+                              onClick={() => setConfirmDeactivate(u)}
+                              style={{ color: u.is_active ? '#F59E0B' : '#16A34A' }}
+                            >
+                              {u.is_active ? <UserMinus size={14} /> : <UserRoundCheck size={14} />}
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            title="Magpadala ng password reset"
+                            disabled={sendingResetEmail === u.email}
+                            onClick={() => void sendPasswordReset(u.email)}
+                          >
+                            <Mail size={14} />
+                          </Button>
                         </div>
                       </article>
                     );
@@ -1408,6 +1440,7 @@ export function AdminPage() {
             title={inspectUser.farm_name || inspectUser.full_name || inspectUser.email}
             subtitle={`${inspectUser.email} · ${getRoleLabel(inspectUser.role)}`}
             icon={<Database size={18} color="var(--alpafarm-primary)" />}
+            onClose={() => setInspectUser(null)}
           />
           <ModalBody>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 16 }}>
@@ -1490,6 +1523,18 @@ export function AdminPage() {
                 {inspectTab === 'care' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 320, overflowY: 'auto', fontSize: 12 }}>
                     <div>
+                      <strong>Kamakailang AI Health Scans ({detail.screenings?.length ?? 0} ipinapakita)</strong>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        {(detail.screenings || []).length === 0 ? (
+                          <span style={{ color: 'var(--alpafarm-text-secondary)' }}>Wala pang health scan.</span>
+                        ) : (detail.screenings || []).slice(0, 8).map((s: any) => (
+                          <span key={s.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
+                            <strong>{s.visible_status || 'Checked'}</strong> · {s.detected_species || 'Alaga'} {s.observed_concern ? `— ${String(s.observed_concern).slice(0, 40)}` : ''} ({formatPhtDateTime(s.created_at)})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
                       <strong>Kamakailang Timbang ({detail.weightRecords.length} ipinapakita)</strong>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                         {detail.weightRecords.slice(0, 8).map((w: any) => (
@@ -1539,7 +1584,7 @@ export function AdminPage() {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                         {(detail.gateSessions || []).map((g: any) => (
                           <span key={g.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
-                            {g.session_name || formatPhtDateTime(g.started_at)} · In {g.total_entry_count ?? 0} / Out {g.total_exit_count ?? 0}
+                            {g.session_name || formatPhtDateTime(g.started_at)} · In {g.entered_count ?? g.total_entry_count ?? 0} / Out {g.exited_count ?? g.total_exit_count ?? 0}
                           </span>
                         ))}
                       </div>
@@ -1568,11 +1613,12 @@ export function AdminPage() {
 
       {/* Role change modal */}
       {editRoleUser && (
-        <Modal open={!!editRoleUser} onClose={() => setEditRoleUser(null)} size="md">
+        <Modal open={!!editRoleUser} onClose={() => { if (!savingRole) setEditRoleUser(null); }} size="md">
           <ModalHeader
             title="Palitan ang Tungkulin"
             subtitle={editRoleUser.email}
             icon={<UserCog size={18} color="var(--alpafarm-primary)" />}
+            onClose={() => { if (!savingRole) setEditRoleUser(null); }}
           />
           <ModalBody>
             <div style={{ marginBottom: 14 }}>
@@ -1593,7 +1639,7 @@ export function AdminPage() {
             )}
           </ModalBody>
           <ModalFooter>
-            <Button variant="secondary" onClick={() => setEditRoleUser(null)}>Kanselahin</Button>
+            <Button variant="secondary" onClick={() => setEditRoleUser(null)} disabled={savingRole}>Kanselahin</Button>
             <Button variant="primary" onClick={handleRoleChange} loading={savingRole} disabled={savingRole || (isAdminRole(newRole) && isAdminRole(editRoleUser.role)) || newRole === editRoleUser.role}>
               Kumpirmahin
             </Button>
@@ -1612,8 +1658,9 @@ export function AdminPage() {
         }
         confirmLabel={confirmDeactivate?.is_active ? 'I-deactivate' : 'I-activate'}
         danger={!!confirmDeactivate?.is_active}
+        loading={togglingActive}
         onConfirm={toggleAccountStatus}
-        onCancel={() => setConfirmDeactivate(null)}
+        onCancel={() => { if (!togglingActive) setConfirmDeactivate(null); }}
       />
 
       {/* Logout confirm */}
@@ -1626,7 +1673,7 @@ export function AdminPage() {
         danger
         loading={signingOut}
         onConfirm={() => { void handleAdminSignOut(); }}
-        onCancel={() => setLogoutConfirmOpen(false)}
+        onCancel={() => { if (!signingOut) setLogoutConfirmOpen(false); }}
       />
     </div>
   );

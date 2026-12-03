@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import type { Animal, MortalityCause } from '../../../types';
 import { supabase } from '../../../lib/supabase';
@@ -70,7 +70,15 @@ export function MortalityRecordModal({ animal, open, onClose }: MortalityRecordM
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const speciesLabel = animal.species === 'Goat' ? 'Kambing' : 'Tupa';
-  const today = useMemo(() => localDateValue(), []);
+  const today = localDateValue();
+
+  useEffect(() => {
+    if (open) {
+      setForm(INITIAL_FORM());
+      setShowConfirmation(false);
+      setFormError('');
+    }
+  }, [open, animal.id]);
 
   const close = () => {
     if (saving) return;
@@ -80,8 +88,10 @@ export function MortalityRecordModal({ animal, open, onClose }: MortalityRecordM
   };
 
   const submitForConfirmation = () => {
+    if (saving) return;
     setFormError('');
-    if (!form.dateOfDeath || form.dateOfDeath > today) {
+    const currentToday = localDateValue();
+    if (!form.dateOfDeath || form.dateOfDeath > currentToday) {
       setFormError('Pumili ng petsang hindi lalampas sa araw na ito.');
       return;
     }
@@ -93,6 +103,7 @@ export function MortalityRecordModal({ animal, open, onClose }: MortalityRecordM
   };
 
   const recordDeath = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       const { error } = await supabase.rpc('record_animal_death', {

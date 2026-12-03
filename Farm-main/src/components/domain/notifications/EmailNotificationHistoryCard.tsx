@@ -28,15 +28,15 @@ function statusVisual(status: DeliveryStatus) {
   switch (status) {
     case 'sent':
     case 'delivered':
-      return { label: status === 'delivered' ? 'Delivered' : 'Sent', bg: 'rgba(22, 163, 74, 0.12)', color: '#15803D', icon: <CheckCircle2 size={13} /> };
+      return { label: status === 'delivered' ? 'Delivered' : 'Sent', bg: 'rgba(22, 163, 74, 0.14)', color: 'var(--alpafarm-primary-strong, #15803D)', icon: <CheckCircle2 size={13} /> };
     case 'retrying':
-      return { label: 'Retrying', bg: 'rgba(217, 119, 6, 0.14)', color: '#B45309', icon: <RotateCw size={13} /> };
+      return { label: 'Retrying', bg: 'rgba(217, 119, 6, 0.16)', color: 'var(--alpafarm-warning, #D97706)', icon: <RotateCw size={13} /> };
     case 'pending':
-      return { label: 'Pending', bg: 'rgba(2, 132, 199, 0.12)', color: '#0369A1', icon: <Clock size={13} /> };
+      return { label: 'Pending', bg: 'rgba(2, 132, 199, 0.14)', color: 'var(--alpafarm-info, #0284C7)', icon: <Clock size={13} /> };
     case 'skipped':
       return { label: 'Skipped', bg: 'rgba(100, 116, 139, 0.14)', color: 'var(--alpafarm-text-secondary)', icon: <Ban size={13} /> };
     default:
-      return { label: 'Failed', bg: 'rgba(220, 38, 38, 0.12)', color: 'var(--alpafarm-danger)', icon: <AlertTriangle size={13} /> };
+      return { label: 'Failed', bg: 'rgba(220, 38, 38, 0.14)', color: 'var(--alpafarm-danger)', icon: <AlertTriangle size={13} /> };
   }
 }
 
