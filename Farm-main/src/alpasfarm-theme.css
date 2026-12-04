@@ -6643,13 +6643,13 @@ html[data-theme="dark"] .settings-notice.error {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 28px 24px 36px;
+  gap: 14px;
+  padding: 24px 20px 32px;
   overflow: hidden;
   text-align: center;
   color: #FFFFFF;
-  background: radial-gradient(circle at 50% 42%, #133B28 0%, #091D14 48%, #070D0A 100%);
-  animation: alpasSplashIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: radial-gradient(circle at 50% 44%, #111212 0%, #111212 56%, #0B1912 88%, #07120D 100%);
+  animation: alpasSplashIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: opacity;
 }
 
@@ -6660,11 +6660,12 @@ html[data-theme="dark"] .settings-notice.error {
 
 .alpas-splash__aura {
   position: absolute;
-  width: min(86vw, 520px);
+  width: min(92vw, 580px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(168, 240, 196, 0.22) 0%, rgba(168, 240, 196, 0) 68%);
+  background: radial-gradient(circle, rgba(74, 222, 128, 0.08) 0%, rgba(74, 222, 128, 0) 68%);
   animation: alpasAuraPulse 4s linear infinite;
+  pointer-events: none;
   will-change: transform, opacity;
 }
 
@@ -6672,7 +6673,7 @@ html[data-theme="dark"] .settings-notice.error {
   position: relative;
   width: clamp(112px, 30vw, 176px);
   aspect-ratio: 1;
-  animation: alpasEmblemEnter 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: alpasEmblemEnter 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
@@ -6686,16 +6687,24 @@ html[data-theme="dark"] .settings-notice.error {
   will-change: transform;
 }
 
+.alpas-splash__emblem--video .alpas-splash__emblem-float {
+  animation: none;
+}
+
 .alpas-splash__emblem-float::after {
   content: '';
   position: absolute;
-  inset: -12%;
+  inset: -10%;
   z-index: -1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(168, 240, 196, 0.28) 0%, rgba(168, 240, 196, 0) 70%);
+  background: radial-gradient(circle, rgba(168, 240, 196, 0.14) 0%, rgba(168, 240, 196, 0) 70%);
   animation: alpasSplashGlow 4s linear infinite;
   pointer-events: none;
   will-change: transform, opacity;
+}
+
+.alpas-splash__emblem--video .alpas-splash__emblem-float::after {
+  display: none;
 }
 
 .alpas-splash__emblem img {
@@ -6708,7 +6717,7 @@ html[data-theme="dark"] .settings-notice.error {
 }
 
 .alpas-splash__emblem--video {
-  width: clamp(270px, 78vw, 520px);
+  width: min(94vw, 640px);
   aspect-ratio: 16 / 9;
 }
 
@@ -6720,7 +6729,7 @@ html[data-theme="dark"] .settings-notice.error {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .alpas-splash__still {
@@ -6736,10 +6745,8 @@ html[data-theme="dark"] .settings-notice.error {
 
 .alpas-splash__video {
   opacity: 0;
-  border-radius: 26px;
-  -webkit-mask-image: radial-gradient(ellipse 88% 92% at 50% 50%, #000000 64%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
-  mask-image: radial-gradient(ellipse 88% 92% at 50% 50%, #000000 64%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
-  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.34));
+  -webkit-mask-image: radial-gradient(ellipse 92% 92% at 50% 50%, #000000 58%, rgba(0, 0, 0, 0.5) 82%, transparent 98%);
+  mask-image: radial-gradient(ellipse 92% 92% at 50% 50%, #000000 58%, rgba(0, 0, 0, 0.5) 82%, transparent 98%);
 }
 
 .alpas-splash__video.is-ready {
@@ -6754,37 +6761,38 @@ html[data-theme="dark"] .settings-notice.error {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  margin-top: -6px;
 }
 
 .alpas-splash__name {
-  font-size: clamp(20px, 5vw, 30px);
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  line-height: 1.05;
-  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
+  font-size: clamp(16px, 3.6vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  line-height: 1.1;
+  color: rgba(242, 255, 246, 0.92);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   animation: alpasTextEnter 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
   will-change: transform, opacity;
 }
 
 .alpas-splash__tagline {
-  color: #C9F2D8;
-  font-size: clamp(9px, 2.2vw, 11.5px);
+  color: rgba(183, 238, 203, 0.78);
+  font-size: clamp(8.5px, 2vw, 10.5px);
   font-weight: 700;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.26em;
   line-height: 1.4;
-  opacity: 0.92;
   animation: alpasTextEnter 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
   will-change: transform, opacity;
 }
 
 .alpas-splash__track {
   position: relative;
-  width: min(220px, 60vw);
-  height: 4px;
+  width: min(200px, 54vw);
+  height: 3.5px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
   animation: alpasTextEnter 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.52s both;
 }
 
@@ -6794,8 +6802,8 @@ html[data-theme="dark"] .settings-notice.error {
   height: 100%;
   border-radius: inherit;
   transform-origin: left center;
-  background: linear-gradient(90deg, #8CE6AC, #F2FFF6);
-  animation: alpasSplashProgress 5.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  background: linear-gradient(90deg, #4ADE80, #ECFDF5);
+  animation: alpasSplashProgress 6s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
@@ -6804,12 +6812,12 @@ html[data-theme="dark"] .settings-notice.error {
   margin-top: 2px;
   padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(235, 255, 243, 0.85);
-  font-size: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(235, 255, 243, 0.78);
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   cursor: pointer;
   backdrop-filter: blur(8px);
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
@@ -6818,14 +6826,14 @@ html[data-theme="dark"] .settings-notice.error {
 
 .alpas-splash__skip:hover,
 .alpas-splash__skip:focus-visible {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.15);
   border-color: rgba(168, 240, 196, 0.45);
   color: #FFFFFF;
   outline: none;
 }
 
 [data-theme="dark"] .alpas-splash {
-  background: radial-gradient(circle at 50% 42%, #0E2E20 0%, #06140E 48%, #040806 100%);
+  background: radial-gradient(circle at 50% 44%, #111212 0%, #111212 58%, #08120D 90%, #050B08 100%);
 }
 
 @keyframes alpasSplashIn {

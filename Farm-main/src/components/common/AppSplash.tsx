@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 type SplashPhase = 'visible' | 'leaving' | 'hidden';
 
-const SPLASH_HOLD_MS = 5600;
-const SPLASH_MAX_HOLD_MS = 6800;
+const SPLASH_HOLD_MS = 6200;
+const SPLASH_MAX_HOLD_MS = 7400;
 const SPLASH_EXIT_MS = 560;
+const SPLASH_VIDEO_PLAYBACK_RATE = 1.35;
 const SPLASH_VIDEO_SRC = '/brand/alpasfarm-intro.mp4';
 
 /**
@@ -20,9 +21,18 @@ export function AppSplash() {
   });
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const dismissSplash = useCallback(() => {
     setPhase((current) => (current === 'visible' ? 'leaving' : current));
+  }, []);
+
+  const syncPlaybackRate = useCallback(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.playbackRate !== SPLASH_VIDEO_PLAYBACK_RATE) {
+      el.playbackRate = SPLASH_VIDEO_PLAYBACK_RATE;
+    }
   }, []);
 
   useEffect(() => {
@@ -58,13 +68,14 @@ export function AppSplash() {
       <div className="alpas-splash__emblem alpas-splash__emblem--video" aria-hidden="true">
         <span className="alpas-splash__emblem-float">
           <img
-            className={`alpas-splash__still${videoReady && !videoFailed ? ' is-hidden' : ''}`}
+            className={`alpas-splash__still${videoFailed ? '' : ' is-hidden'}`}
             src="/icons/icon-256.webp?v=4"
             alt=""
             fetchPriority="high"
           />
           {!videoFailed && (
             <video
+              ref={videoRef}
               className={`alpas-splash__video${videoReady ? ' is-ready' : ''}`}
               src={SPLASH_VIDEO_SRC}
               poster="/icons/icon-256.webp?v=4"
@@ -73,8 +84,12 @@ export function AppSplash() {
               loop
               playsInline
               preload="auto"
-              onPlaying={() => setVideoReady(true)}
-              onCanPlayThrough={() => setVideoReady(true)}
+              onLoadedMetadata={syncPlaybackRate}
+              onPlaying={() => {
+                syncPlaybackRate();
+                setVideoReady(true);
+              }}
+              onCanPlay={syncPlaybackRate}
               onError={() => setVideoFailed(true)}
             />
           )}
