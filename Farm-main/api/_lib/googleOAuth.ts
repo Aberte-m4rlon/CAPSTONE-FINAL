@@ -89,8 +89,8 @@ export function getAllowedFrontendOrigins(env: NodeJS.ProcessEnv = process.env):
   const vercelProd = env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
   const vercelPreview = env.VERCEL_URL ? `https://${env.VERCEL_URL}` : '';
   const defaults = [
-    'https://alpasfarms.com',
-    'https://www.alpasfarms.com',
+    'https://alpasfarm.online',
+    'https://www.alpasfarm.online',
     'https://alpasfarm.tech',
     'https://www.alpasfarm.tech',
     env.APP_URL || '',
@@ -113,8 +113,8 @@ export function isHttpsRequest(req: VercelRequest): boolean {
   if (proto === 'https') return true;
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
   if (
-    host === 'alpasfarms.com'
-    || host.endsWith('.alpasfarms.com')
+    host === 'alpasfarm.online'
+    || host.endsWith('.alpasfarm.online')
     || host === 'alpasfarm.tech'
     || host.endsWith('.alpasfarm.tech')
     || host.endsWith('.vercel.app')
