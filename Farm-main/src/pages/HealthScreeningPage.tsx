@@ -1721,65 +1721,42 @@ export function HealthScreeningPage() {
               <div className="animal-auto-id-meta">
                 <span className="animal-auto-id-title">Auto-Identify sa Camera</span>
                 <span className="animal-auto-id-sub">
-                  Awtomatikong kikilalanin kung sino sa {farmAnimals.length} alaga ang nasa frame
+                  Awtomatikong kikilalanin ({farmAnimals.length} alaga)
                 </span>
               </div>
+              <button
+                type="button"
+                className="animal-auto-id-change-btn"
+                onClick={() => {
+                  setPendingAnimalAction(null);
+                  setShowAnimalSelectModal(true);
+                }}
+              >
+                Piliin
+              </button>
             </div>
           )}
         </div>
       </header>
 
       {/* ── Clean Tab Bar: AI Scanner | All Health Records & History ── */}
-      <div
-        className="health-screen-tabs-wrap"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: 5,
-          borderRadius: 18,
-          background: 'var(--neu-surface-soft, var(--alpafarm-surface-soft))',
-          boxShadow: 'var(--neu-shadow-inset)',
-          border: '1px solid var(--neu-border-light, var(--alpafarm-border))',
-          width: 'fit-content',
-          maxWidth: '100%',
-          marginBottom: 12,
-        }}
-      >
+      <div className="health-screen-tabs-wrap" role="tablist" aria-label="AI Health Scanner Views">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'scanner'}
           onClick={() => setActiveTab('scanner')}
-          className={activeTab === 'scanner' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 7,
-            padding: '8px 14px',
-            fontSize: 13,
-            fontWeight: 700,
-            borderRadius: 13,
-            whiteSpace: 'nowrap',
-          }}
+          className={`health-tab-btn ${activeTab === 'scanner' ? 'is-active' : ''}`}
         >
           <ScanEye size={15} />
           <span>Suriin</span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'history'}
           onClick={() => setActiveTab('history')}
-          className={activeTab === 'history' ? 'alpas-btn alpas-btn-primary' : 'alpas-btn alpas-btn-secondary'}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 7,
-            padding: '8px 14px',
-            fontSize: 13,
-            fontWeight: 700,
-            borderRadius: 10,
-            whiteSpace: 'nowrap',
-          }}
+          className={`health-tab-btn ${activeTab === 'history' ? 'is-active' : ''}`}
         >
           <History size={15} />
           <span>Mga Rekord ({combinedHealthHistory.length})</span>
@@ -1850,6 +1827,16 @@ export function HealthScreeningPage() {
               </div>
             )}
 
+            {/* Subtle AI Viewfinder Corners */}
+            {cameraState === 'on' && liveScanActive && !hasResultsPanel && !isRecordingVideo && (
+              <div className="scanner-reticle" aria-hidden="true">
+                <span className="reticle-corner tl" />
+                <span className="reticle-corner tr" />
+                <span className="reticle-corner bl" />
+                <span className="reticle-corner br" />
+              </div>
+            )}
+
             {/* Video Recording Indicator */}
             {isRecordingVideo && (
               <div className="recording-pill">
@@ -1858,7 +1845,7 @@ export function HealthScreeningPage() {
               </div>
             )}
 
-            {/* Single Compact Scanning Status Overlay */}
+            {/* Single Live Scanning Status HUD */}
             {cameraState === 'on' && !isRecordingVideo && (
               <div className="live-camera-hud">
                 <div
@@ -1870,27 +1857,77 @@ export function HealthScreeningPage() {
                         : ''
                   }`}
                 >
-                  <span className="hud-indicator" />
+                  {analyzingManual ? <span className="compact-spinner" /> : <span className="hud-indicator" />}
                   <span>{compactStatusText}</span>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Compact Controls Bar (Collapsed by Default) */}
+          {/* Unified Action Dock */}
           <div className="scanner-controls-collapsible">
-            <div className="scanner-auto-bar">
-              {cameraState === 'on' ? (
-                <div className="scanner-status-inline">
-                  {analyzingManual && <span className="compact-spinner" />}
-                  <span>{compactStatusText}</span>
-                </div>
-              ) : (
-                <div className="scanner-status-inline">
-                  <span>{cameraState === 'starting' ? 'Binubuksan ang camera…' : 'Mag-upload o mag-scan'}</span>
-                </div>
-              )}
-              <div className="scanner-bar-actions">
+            <div className="scanner-action-dock">
+              <div className="scanner-dock-primary">
+                {isRecordingVideo ? (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={stopRecordingVideo}
+                    leftIcon={<Square size={15} />}
+                  >
+                    Stop ({recordingSeconds}s / 30s)
+                  </Button>
+                ) : cameraState === 'on' ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={handleSnapLiveCamera}
+                      loading={analyzingManual}
+                      disabled={analyzingManual}
+                      leftIcon={<Camera size={15} />}
+                    >
+                      Kunan
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={startRecordingShortVideo}
+                      disabled={analyzingManual}
+                      leftIcon={<Video size={15} />}
+                    >
+                      Video
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => void startCamera()}
+                    disabled={cameraState === 'starting'}
+                    leftIcon={<Camera size={15} />}
+                  >
+                    {cameraState === 'starting' ? 'Binubuksan…' : 'Buksan ang Camera'}
+                  </Button>
+                )}
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setShowUploadDrawer(true)}
+                  disabled={analyzingManual}
+                  leftIcon={<Upload size={15} />}
+                >
+                  Upload
+                </Button>
+              </div>
+
+              <div className="scanner-dock-secondary">
                 {hasResultsPanel && (
                   <button
                     type="button"
@@ -1900,13 +1937,6 @@ export function HealthScreeningPage() {
                     <Stethoscope size={13} /> Resulta
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="scanner-toggle-controls-btn"
-                  onClick={() => setShowUploadDrawer(true)}
-                >
-                  <Upload size={13} /> Upload
-                </button>
                 {(hasResultsPanel || (cameraState === 'on' && !liveScanActive)) && (
                   <button
                     type="button"
@@ -1930,40 +1960,8 @@ export function HealthScreeningPage() {
 
             {showManualControls && (
               <div className="health-camera-toolbar">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={handleSnapLiveCamera}
-                  loading={analyzingManual}
-                  disabled={cameraState !== 'on' || analyzingManual}
-                  leftIcon={<ScanEye size={15} />}
-                >
-                  Snapshot
-                </Button>
-
-                {!isRecordingVideo ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={startRecordingShortVideo}
-                    disabled={cameraState !== 'on' || analyzingManual}
-                    leftIcon={<Video size={15} />}
-                  >
-                    Video (15–30s)
-                  </Button>
-                ) : (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={stopRecordingVideo}
-                    leftIcon={<Square size={15} />}
-                  >
-                    Stop
-                  </Button>
-                )}
-
                 <label className="threshold-slider-label" title="Confidence threshold para sa species confirmation">
-                  <span>{Math.round(confidenceThreshold * 100)}%</span>
+                  <span>Sensitibidad: {Math.round(confidenceThreshold * 100)}%</span>
                   <input
                     type="range"
                     min={0.4}
@@ -1991,12 +1989,13 @@ export function HealthScreeningPage() {
                   </select>
                 ) : (
                   <Button
+                    type="button"
                     variant="ghost"
                     size="sm"
                     onClick={toggleCameraFacing}
                     leftIcon={<RefreshCw size={14} />}
                   >
-                    Flip
+                    Ikot ang Camera
                   </Button>
                 )}
               </div>

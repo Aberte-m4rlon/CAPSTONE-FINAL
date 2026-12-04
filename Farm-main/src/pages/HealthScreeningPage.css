@@ -265,14 +265,12 @@
 /* ── Primary Camera Stage ─────────────────────────────────────────────────── */
 .health-scanner-stage {
   display: grid;
-  gap: 10px;
-  background: var(--surface, rgba(255, 255, 255, 0.78));
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--border, rgba(35, 139, 69, 0.12));
-  border-radius: 14px;
-  padding: 10px;
-  box-shadow: var(--shadow-card, 0 4px 20px rgba(0, 0, 0, 0.03));
+  gap: 12px;
+  background: var(--neu-surface, var(--surface, rgba(255, 255, 255, 0.85)));
+  border: 1px solid var(--neu-border-light, var(--border, rgba(35, 139, 69, 0.14)));
+  border-radius: 20px;
+  padding: 12px;
+  box-shadow: var(--neu-shadow-sm, 0 6px 24px rgba(15, 23, 42, 0.06));
   box-sizing: border-box;
 }
 
@@ -282,8 +280,7 @@
     background: transparent;
     border: none;
     box-shadow: none;
-    backdrop-filter: none;
-    gap: 8px;
+    gap: 10px;
   }
 }
 
@@ -291,21 +288,23 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  min-height: 220px;
-  max-height: 48dvh;
+  min-height: 280px;
+  max-height: 54dvh;
   background: #090d16;
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 @media (max-width: 640px) {
   .health-camera-container {
     aspect-ratio: 4 / 3;
-    min-height: 200px;
-    max-height: 36dvh;
+    min-height: 240px;
+    max-height: 44dvh;
+    border-radius: 18px;
   }
 }
 
@@ -465,39 +464,109 @@
   transform: scale(1.06);
 }
 
-/* ── Collapsible Manual Controls Bar ──────────────────────────────────────── */
+/* ── Segmented View Tabs (Suriin | Mga Rekord) ───────────────────────────── */
+.health-screen-tabs-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--neu-surface-soft, var(--alpafarm-surface-soft, #eef3ef));
+  box-shadow: var(--neu-shadow-inset, inset 2px 2px 6px rgba(15, 45, 25, 0.06));
+  border: 1px solid var(--neu-border-light, var(--alpafarm-border, rgba(35, 139, 69, 0.14)));
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.health-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 16px;
+  min-height: 38px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--alpafarm-text-secondary, #536f5c);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.health-tab-btn:hover {
+  color: var(--alpafarm-text, #174b2a);
+}
+
+.health-tab-btn.is-active {
+  background: linear-gradient(135deg, #238b45, #1b6e36);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(35, 139, 69, 0.28);
+}
+
+[data-theme="dark"] .health-screen-tabs-wrap {
+  background: #1b222c;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+[data-theme="dark"] .health-tab-btn {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .health-tab-btn:hover {
+  color: #f1f5f9;
+}
+
+/* ── Subtle Viewfinder Reticle Corners ────────────────────────────────────── */
+.scanner-reticle {
+  position: absolute;
+  inset: 16%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.reticle-corner {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: rgba(74, 222, 128, 0.78);
+  border-style: solid;
+  border-width: 0;
+}
+
+.reticle-corner.tl { top: 0; left: 0; border-top-width: 2.5px; border-left-width: 2.5px; border-top-left-radius: 6px; }
+.reticle-corner.tr { top: 0; right: 0; border-top-width: 2.5px; border-right-width: 2.5px; border-top-right-radius: 6px; }
+.reticle-corner.bl { bottom: 0; left: 0; border-bottom-width: 2.5px; border-left-width: 2.5px; border-bottom-left-radius: 6px; }
+.reticle-corner.br { bottom: 0; right: 0; border-bottom-width: 2.5px; border-right-width: 2.5px; border-bottom-right-radius: 6px; }
+
+/* ── Unified Scanner Action Dock ──────────────────────────────────────────── */
 .scanner-controls-collapsible {
   display: grid;
   gap: 10px;
 }
 
-.scanner-auto-bar {
+.scanner-action-dock {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--surface, rgba(255, 255, 255, 0.72));
-  border: 1px solid var(--border, rgba(35, 139, 69, 0.14));
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--neu-surface-raised, var(--surface, #ffffff));
+  border: 1px solid var(--neu-border-light, var(--border, rgba(35, 139, 69, 0.14)));
+  box-shadow: var(--neu-shadow-xs, 0 2px 8px rgba(15, 23, 42, 0.04));
 }
 
-.scanner-status-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--text, #174b2a);
-  min-width: 0;
-}
-
-.scanner-bar-actions {
+.scanner-dock-primary,
+.scanner-dock-secondary {
   display: flex;
   align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
+  gap: 8px;
 }
 
 .compact-spinner {
@@ -505,7 +574,7 @@
   height: 12px;
   border-radius: 50%;
   border: 2px solid rgba(35, 139, 69, 0.25);
-  border-top-color: #238b45;
+  border-top-color: #22c55e;
   animation: spin-compact 0.8s linear infinite;
   flex-shrink: 0;
 }
@@ -517,8 +586,14 @@
 }
 
 .scanner-toggle-controls-btn.primary-tint {
-  border-color: rgba(35, 139, 69, 0.45);
-  color: #238b45;
+  border-color: rgba(35, 139, 69, 0.5);
+  background: rgba(35, 139, 69, 0.1);
+  color: #15803d;
+}
+
+[data-theme="dark"] .scanner-toggle-controls-btn.primary-tint {
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.14);
 }
 
 .hud-status.is-warn .hud-indicator {
@@ -529,26 +604,18 @@
   background: #ef4444;
 }
 
-.scanner-auto-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--alpafarm-primary, #1f7a3d);
-}
-
 .scanner-toggle-controls-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
-  background: var(--surface, #ffffff);
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--neu-border-light, var(--border, rgba(0, 0, 0, 0.12)));
+  background: var(--neu-surface, var(--surface, #ffffff));
   color: var(--alpafarm-text, #1e293b);
-  font-size: 11.5px;
-  font-weight: 750;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -558,85 +625,101 @@
   color: var(--alpafarm-primary, #238b45);
 }
 
-/* ── Camera Toolbar ───────────────────────────────────────────────────────── */
+/* ── Camera Toolbar (Advanced Sensitivity / Camera Picker) ────────────────── */
 .health-camera-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
   flex-wrap: wrap;
   padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.02);
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  border-radius: 14px;
+  background: var(--neu-surface-soft, rgba(0, 0, 0, 0.02));
+  border: 1px solid var(--neu-border-light, var(--border, rgba(0, 0, 0, 0.08)));
 }
 
 .camera-device-select {
   padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.15));
-  background: var(--surface, #ffffff);
+  border-radius: 10px;
+  border: 1px solid var(--neu-border-light, var(--border, rgba(0, 0, 0, 0.15)));
+  background: var(--neu-surface, var(--surface, #ffffff));
   color: var(--alpafarm-text, #1e293b);
   font-size: 12.5px;
   font-weight: 600;
   outline: none;
-  min-height: 40px;
+  min-height: 38px;
   cursor: pointer;
 }
 
 @media (max-width: 640px) {
-  .health-camera-toolbar {
+  .scanner-action-dock {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .scanner-dock-primary {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
     gap: 8px;
   }
-  .health-camera-toolbar > button:first-child {
-    grid-column: 1 / -1;
-    min-height: 46px;
-    font-size: 14px;
-    font-weight: 800;
+  .scanner-dock-primary > button {
+    width: 100%;
+    min-height: 42px;
+    justify-content: center;
+  }
+  .scanner-dock-secondary {
+    justify-content: flex-end;
+  }
+  .health-camera-toolbar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
   .health-camera-toolbar > button,
   .health-camera-toolbar > select {
     width: 100%;
-    min-height: 42px;
+    min-height: 40px;
     justify-content: center;
   }
 }
 
 /* ── Upload Drawer ────────────────────────────────────────────────────────── */
 .health-upload-drawer {
-  padding: 14px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.02);
-  border: 1px dashed var(--border, rgba(0, 0, 0, 0.15));
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--neu-surface-inset, rgba(0, 0, 0, 0.02));
+  border: 1px dashed var(--neu-border, rgba(0, 0, 0, 0.15));
   display: grid;
   gap: 12px;
 }
 
 .upload-drawer-tabs {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--neu-surface-inset, rgba(15, 23, 42, 0.05));
+  width: fit-content;
 }
 
 .drawer-tab-btn {
-  padding: 7px 12px;
+  padding: 7px 14px;
   border-radius: 8px;
   border: none;
   background: transparent;
   color: var(--alpafarm-text-muted, #64748b);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   transition: all 0.15s ease;
 }
 
 .drawer-tab-btn.active {
-  background: var(--surface, #ffffff);
-  color: var(--alpafarm-primary, #238b45);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  background: var(--alpafarm-surface-raised, #ffffff);
+  color: var(--alpafarm-primary, #16a34a);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .upload-dropzone {
@@ -645,22 +728,28 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 24px 16px;
-  border: 1.5px dashed var(--alpafarm-primary, #238b45);
-  border-radius: 10px;
-  background: rgba(35, 139, 69, 0.03);
+  padding: 28px 18px;
+  border: 1.5px dashed var(--alpafarm-primary, #16a34a);
+  border-radius: 14px;
+  background: rgba(22, 163, 74, 0.04);
   cursor: pointer;
   color: var(--alpafarm-text, #1e293b);
-  gap: 4px;
+  gap: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.upload-dropzone:hover {
+  background: rgba(22, 163, 74, 0.08);
 }
 
 .upload-dropzone svg {
-  color: var(--alpafarm-primary, #238b45);
-  margin-bottom: 4px;
+  color: var(--alpafarm-primary, #16a34a);
+  margin-bottom: 2px;
 }
 
 .upload-dropzone strong {
-  font-size: 13.5px;
+  font-size: 14px;
+  color: var(--alpafarm-text-strong, #0f172a);
 }
 
 .upload-dropzone span {
@@ -668,14 +757,32 @@
   color: var(--alpafarm-text-muted, #64748b);
 }
 
+[data-theme="dark"] .upload-dropzone {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(74, 222, 128, 0.5);
+}
+
+[data-theme="dark"] .upload-dropzone:hover {
+  background: rgba(34, 197, 94, 0.14);
+}
+
+[data-theme="dark"] .upload-dropzone strong {
+  color: var(--alpafarm-text-strong, #f8fafc);
+}
+
 /* ── Manual Progress Bar ──────────────────────────────────────────────────── */
 .manual-progress-card {
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(35, 139, 69, 0.05);
-  border: 1px solid rgba(35, 139, 69, 0.15);
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(22, 163, 74, 0.06);
+  border: 1px solid rgba(22, 163, 74, 0.2);
   display: grid;
-  gap: 6px;
+  gap: 8px;
+}
+
+[data-theme="dark"] .manual-progress-card {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(74, 222, 128, 0.28);
 }
 
 .progress-labels {
@@ -1603,22 +1710,44 @@
 .threshold-slider-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--alpafarm-text-muted, #475569);
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.03);
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--neu-surface-inset, rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--neu-border-light, rgba(15, 23, 42, 0.08));
 }
 
 .threshold-slider-label input {
-  width: 72px;
+  width: 76px;
+}
+
+[data-theme="dark"] .threshold-slider-label {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--alpafarm-text-muted, #cbd5e1);
 }
 
 .animal-modal-item.mismatched-species {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+[data-theme="dark"] .initial-photo-confirmed-card {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+[data-theme="dark"] .animal-modal-item {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="dark"] .animal-modal-item:hover {
+  background: rgba(34, 197, 94, 0.12);
+  border-color: rgba(74, 222, 128, 0.35);
 }
 
 /* ── Mobile Polish (≤767px) ──────────────────────────────────────────────── */
@@ -1666,55 +1795,34 @@
     max-width: 100% !important;
     box-sizing: border-box;
   }
-  .health-screen-tabs-wrap > button {
+  .health-tab-btn {
     width: 100%;
     min-width: 0;
-    padding: 8px 6px !important;
-    font-size: 12px !important;
+    justify-content: center;
+    padding: 9px 8px !important;
+    font-size: 12.5px !important;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .health-camera-container {
-    min-height: 210px;
-    max-height: 36dvh;
+    min-height: 240px;
+    max-height: 44dvh;
     border-radius: 18px;
     width: 100% !important;
     max-width: 100% !important;
     overflow: hidden !important;
     box-sizing: border-box;
   }
-  .scanner-auto-bar {
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 8px !important;
-    padding: 9px 12px !important;
+  .scanner-action-dock {
+    padding: 10px;
+    border-radius: 14px;
     max-width: 100%;
     box-sizing: border-box;
   }
-  .scanner-status-inline {
-    font-size: 12.5px !important;
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    line-height: 1.35;
-    min-width: 0;
-    flex: 1 1 auto;
-  }
-  .scanner-bar-actions {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    gap: 6px !important;
-    margin-left: auto;
-  }
-  .scanner-bar-actions > button {
-    min-height: 36px;
-  }
   .scanner-toggle-controls-btn.icon-only {
     padding: 8px 10px !important;
-    min-width: 36px;
+    min-width: 38px;
+    min-height: 38px;
     justify-content: center;
   }
   .initial-photo-confirmed-card {
