@@ -38,7 +38,7 @@ export function applyApiCors(req: VercelRequest, res: VercelResponse): void {
       isVercelPreviewOrigin = false;
     }
   }
-  if (normalizedRequestOrigin && (allowedOrigins.has(normalizedRequestOrigin) || isVercelPreviewOrigin)) {
+  if (typeof requestOrigin === 'string' && normalizedRequestOrigin && (allowedOrigins.has(normalizedRequestOrigin) || isVercelPreviewOrigin)) {
     res.setHeader('Access-Control-Allow-Origin', requestOrigin);
   }
   res.setHeader('Vary', 'Origin');

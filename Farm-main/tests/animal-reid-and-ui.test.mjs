@@ -70,14 +70,23 @@ test('4. Backend ReID endpoints and ML server routes are wired cleanly', () => {
 
   const routeFiles = [...apiServer.matchAll(/\['(\/api\/[^']+)',\s*'([^']+)\.mjs'\]/g)];
   assert.ok(routeFiles.length >= 30, 'api-server.mjs should register the expected route map');
+  const resolveApiSourcePath = (file) => {
+    const direct = path.join(ROOT, 'api', `${file}.ts`);
+    if (fs.existsSync(direct)) return `api/${file}.ts`;
+    const consolidated = path.join(ROOT, 'api', '_routes', `${file}.ts`);
+    if (fs.existsSync(consolidated)) return `api/_routes/${file}.ts`;
+    return null;
+  };
   for (const [, route, file] of routeFiles) {
     assert.ok(
-      fs.existsSync(path.join(ROOT, 'api', `${file}.ts`)),
-      `${route} must have api/${file}.ts source for the Hostinger build`,
+      resolveApiSourcePath(file),
+      `${route} must have api/${file}.ts (or api/_routes/${file}.ts) source for the Hostinger build`,
     );
   }
   for (const route of ['upload-photo', 'enroll', 'identify']) {
-    const source = readRepoFile(`api/animals/${route}.ts`);
+    const resolved = resolveApiSourcePath(`animals/${route}`);
+    assert.ok(resolved, `animals/${route} source must exist`);
+    const source = readRepoFile(resolved);
     assert.ok(source.includes('authorizeAnimalReidRequest'), `${route} must verify ownership via Supabase auth`);
   }
   assert.ok(

@@ -10,7 +10,8 @@ const outputDirectory = join(projectRoot, 'hostinger-api');
 async function findRoutes(directory) {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (entry.name.startsWith('_')) continue;
+    if (entry.name.startsWith('_') && entry.name !== '_routes') continue;
+    if (entry.name.startsWith('[') && entry.name.endsWith('].ts')) continue;
     const fullPath = join(directory, entry.name);
     if (entry.isDirectory()) files.push(...await findRoutes(fullPath));
     else if (entry.isFile() && entry.name.endsWith('.ts')) files.push(fullPath);
@@ -21,7 +22,10 @@ async function findRoutes(directory) {
 const routes = await findRoutes(apiRoot);
 if (!routes.length) throw new Error('No API route handlers were found.');
 const entryPoints = Object.fromEntries(routes.map((route) => {
-  const name = relative(apiRoot, route).replace(/\\/g, '/').replace(/\.ts$/, '');
+  const name = relative(apiRoot, route)
+    .replace(/\\/g, '/')
+    .replace(/^_routes\//, '')
+    .replace(/\.ts$/, '');
   const input = `./${relative(projectRoot, route).split(sep).join('/')}`;
   return [name, input];
 }));

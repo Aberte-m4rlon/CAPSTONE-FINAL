@@ -10,18 +10,18 @@ process.env.ML_BACKEND_URL = 'http://127.0.0.1:8000';
 process.env.ALLOWED_FRONTEND_ORIGINS = 'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174';
 
 const routes = new Map([
-  ['/api/activity/auth', '/api/activity/auth.ts'],
+  ['/api/activity/auth', '/api/_routes/activity/auth.ts'],
   ['/api/admin/users', '/api/admin/users.ts'],
-  ['/api/ai/chat', '/api/ai/chat.ts'],
-  ['/api/auth/sms', '/api/auth/sms.ts'],
-  ['/api/camera/gateway/detections', '/api/camera/gateway/detections.ts'],
-  ['/api/camera/gateway/settings', '/api/camera/gateway/settings.ts'],
-  ['/api/camera/detections', '/api/camera/detections.ts'],
-  ['/api/camera/counting-sessions', '/api/camera/counting-sessions.ts'],
+  ['/api/ai/chat', '/api/_routes/ai/chat.ts'],
+  ['/api/auth/sms', '/api/_routes/auth/sms.ts'],
+  ['/api/camera/gateway/detections', '/api/_routes/camera/gateway/detections.ts'],
+  ['/api/camera/gateway/settings', '/api/_routes/camera/gateway/settings.ts'],
+  ['/api/camera/detections', '/api/_routes/camera/detections.ts'],
+  ['/api/camera/counting-sessions', '/api/_routes/camera/counting-sessions.ts'],
   ['/api/gate/detect', '/api/gate/detect.ts'],
-  ['/api/health/screen', '/api/health/screen.ts'],
-  ['/api/notifications/dispatch', '/api/notifications/dispatch.ts'],
-  ['/api/notifications/test', '/api/notifications/test.ts'],
+  ['/api/health/screen', '/api/_routes/health/screen.ts'],
+  ['/api/notifications/dispatch', '/api/_routes/notifications/dispatch.ts'],
+  ['/api/notifications/test', '/api/_routes/notifications/test.ts'],
   ['/api/public-animal', '/api/public-animal.ts'],
 ]);
 const rawBodyRoutes = new Set(['/api/gate/detect']);
