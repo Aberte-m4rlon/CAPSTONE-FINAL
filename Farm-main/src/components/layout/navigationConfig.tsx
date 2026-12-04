@@ -60,7 +60,7 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
     { to: '/daily-alerts', label: 'Mga Paalala', icon: <Bell size={20} strokeWidth={2.2} />, badgeKey: 'alerts', roles: FARM_ROLES },
     { to: '/reports', label: 'Mga Ulat', icon: <BarChart3 size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/activity-log', label: 'Kasaysayan', icon: <History size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
-    { to: '/settings', label: 'Mga Setting', icon: <SettingsIcon size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
+    { to: '/settings', label: 'Aking Profile', icon: <SettingsIcon size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/archived-records', label: 'Mga Itinagong Tala', icon: <Archive size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
   ];
 }

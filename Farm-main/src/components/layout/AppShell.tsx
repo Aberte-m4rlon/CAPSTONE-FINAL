@@ -35,7 +35,7 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   '/admin/system':     { title: 'Sistema at Seguridad', subtitle: 'Kalusugan ng server, mga tungkulin, at audit overview' },
   '/admin/settings':   { title: 'Account at Setting', subtitle: 'Profile, seguridad, at tema ng admin' },
   '/super-admin':      { title: 'Admin Dashboard', subtitle: 'Pangkalahatang kontrol sa system' },
-  '/settings':         { title: 'Mga Setting',          subtitle: 'Mga setting at detalye ng bukid' },
+  '/settings':         { title: 'Aking Profile',        subtitle: 'Pangalan, larawan, at impormasyon ng bukid' },
 };
 
 const PAGES_WITH_OWN_HEADING = new Set([

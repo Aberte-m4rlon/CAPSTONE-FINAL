@@ -643,17 +643,19 @@ export function AppHeader({
                 {darkMode ? <Sun size={16} /> : <Moon size={16} />}
                 <span>{darkMode ? 'Light Mode' : 'Dark Mode'}</span>
               </button>
-              <button
-                type="button"
-                className="pd-item"
-                onClick={() => {
-                  navigate(profileSettingsRoute);
-                  setProfileOpen(false);
-                }}
-              >
-                <Settings size={16} />
-                <span>Mga Setting</span>
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="pd-item"
+                  onClick={() => {
+                    navigate(profileSettingsRoute);
+                    setProfileOpen(false);
+                  }}
+                >
+                  <Settings size={16} />
+                  <span>Mga Setting</span>
+                </button>
+              )}
               <InstallButton variant="menuitem" onSuccess={() => setProfileOpen(false)} />
               <button
                 type="button"

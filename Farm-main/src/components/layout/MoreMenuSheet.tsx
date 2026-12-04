@@ -35,7 +35,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/reports': 'Mga buod ng tala sa bukid',
   '/myai': 'Magtanong tungkol sa bukid',
   '/activity-log': 'Mga pagbabagong ginawa sa talaan',
-  '/settings': 'Account at detalye ng bukid',
+  '/settings': 'Pangalan, larawan, at impormasyon ng bukid',
   '/archived-records': 'Tingnan o ibalik ang mga itinagong tala',
 };
 
