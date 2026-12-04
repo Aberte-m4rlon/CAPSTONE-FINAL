@@ -59,8 +59,8 @@ test('Result modal wires save, treatment, camera opener, video upload, and hides
 
 test('VetAssessmentCard gates final care plan behind required confirmation scan and treatment modal supports AI prefill', () => {
   assert.ok(
-    vetCardSource.includes('const isFinalResult = Boolean(assessment.isFinalAssessment);'),
-    'VetAssessmentCard must distinguish preliminary scans from Final Results',
+    vetCardSource.includes('const isFinalResult = Boolean(assessment.isFinalAssessment) && !isInvalidCapture;'),
+    'VetAssessmentCard must distinguish preliminary and invalid scans from Final Results',
   );
   assert.ok(
     vetCardSource.includes('{isFinalResult && carePlan && ('),
@@ -100,5 +100,11 @@ test('Health screening endpoint prioritizes low-latency vision models without sl
     screenSource.includes("'gemini-3.8-flash'"),
     false,
     'Ultra-slow gemini-3.8-flash fallback must not stall scans',
+  );
+  assert.ok(
+    healthPageSource.includes('const isInvalidSubject =') &&
+      healthPageSource.includes('const resolvedFinal = isInvalidSubject') &&
+      vetCardSource.includes('isInvalidCapture'),
+    'Unsupported/human or insufficient uploads must never become Final Results or NORMAL badges',
   );
 });

@@ -84,15 +84,19 @@ export function VetAssessmentCard({
       (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0),
   );
 
-  const isFinalResult = Boolean(assessment.isFinalAssessment);
+  const isInvalidCapture =
+    assessment.species === 'unsupported' ||
+    assessment.species === 'unknown' ||
+    assessment.evidenceQuality === 'insufficient';
+  const isFinalResult = Boolean(assessment.isFinalAssessment) && !isInvalidCapture;
 
   return (
     <div
       className="vet-assessment-card"
-      style={{ border: `1.5px solid ${riskStyle.border}` }}
+      style={{ border: `1.5px solid ${isInvalidCapture ? '#f59e0b' : riskStyle.border}` }}
     >
       {/* Emergency Alert */}
-      {(assessment.riskLevel === 'EMERGENCY' ||
+      {!isInvalidCapture && (assessment.riskLevel === 'EMERGENCY' ||
         assessment.assessmentStatus === 'URGENT VETERINARY ATTENTION' ||
         assessment.vetExaminationRecommended === 'urgent') && (
         <div className="vet-emergency-banner" role="alert">
@@ -108,26 +112,40 @@ export function VetAssessmentCard({
       <div className="vet-card-header" style={{ gap: 8 }}>
         <div style={{ width: '100%' }}>
           <div className="vet-card-badges">
-            <span
-              className="vet-risk-pill"
-              style={{
-                background: riskStyle.bg,
-                color: riskStyle.text,
-                border: `1px solid ${riskStyle.border}`,
-              }}
-            >
-              {riskStyle.icon}
-              {assessment.riskLevel}
-            </span>
+            {isInvalidCapture ? (
+              <span
+                className="vet-risk-pill"
+                style={{
+                  background: 'rgba(245, 158, 11, 0.16)',
+                  color: '#b45309',
+                  border: '1px solid #f59e0b',
+                }}
+              >
+                <AlertTriangle size={16} />
+                {assessment.species === 'unsupported' ? 'HINDI SUPORTADO' : 'KULANG SA EBIDENSYA'}
+              </span>
+            ) : (
+              <span
+                className="vet-risk-pill"
+                style={{
+                  background: riskStyle.bg,
+                  color: riskStyle.text,
+                  border: `1px solid ${riskStyle.border}`,
+                }}
+              >
+                {riskStyle.icon}
+                {assessment.riskLevel}
+              </span>
+            )}
             <span className="vet-quality-pill">
-              {speciesLabel} · <strong>{assessment.animalName}</strong>
+              {speciesLabel}{!isInvalidCapture ? <> · <strong>{assessment.animalName}</strong></> : null}
             </span>
-            {typeof assessment.aiConfidence === 'number' && (
+            {!isInvalidCapture && typeof assessment.aiConfidence === 'number' && (
               <span className="vet-quality-pill">
                 <strong>{assessment.aiConfidence}%</strong>
               </span>
             )}
-            {needsVet && (
+            {!isInvalidCapture && needsVet && (
               <span
                 className="vet-exam-necessity-pill"
                 style={{
@@ -149,10 +167,14 @@ export function VetAssessmentCard({
               color: 'var(--text, #0f172a)',
             }}
           >
-            {assessment.explanation ||
-              (assessment.riskLevel === 'NORMAL'
-                ? 'Malusog at walang nakitang senyales ng sakit.'
-                : 'May nakitang paunang senyales na kailangang kumpirmahin.')}
+            {isInvalidCapture
+              ? (assessment.insufficientEvidenceMessage ||
+                  assessment.explanation ||
+                  'Hindi kambing o tupa ang nakita sa kuha. Mag-upload o kumuha ng malinaw na larawan o video ng Kambing o Tupa.')
+              : assessment.explanation ||
+                (assessment.riskLevel === 'NORMAL'
+                  ? 'Malusog at walang nakitang senyales ng sakit.'
+                  : 'May nakitang paunang senyales na kailangang kumpirmahin.')}
           </p>
         </div>
       </div>
@@ -162,7 +184,7 @@ export function VetAssessmentCard({
         <div className="vet-insufficient-banner">
           <AlertTriangle size={18} style={{ flexShrink: 0 }} />
           <span>
-            {assessment.insufficientEvidenceMessage || 'Malabo ang kuha. Pakisubukang kunan nang mas maliwanag.'}
+            {assessment.insufficientEvidenceMessage || 'Malabo ang kuha o hindi Kambing/Tupa. Pakisubukang kunan nang mas maliwanag.'}
           </span>
         </div>
       )}

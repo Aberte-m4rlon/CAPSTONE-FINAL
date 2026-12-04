@@ -1397,10 +1397,11 @@ Return ONLY valid JSON:
     // Compact, high-precision veterinary instruction
     const stageRules = isReassessment
       ? `Rules for FINAL EVIDENCE ASSESSMENT (comparing Initial Photo + Collected Close-Up Photos / Video Frames):
-- Inspect ALL submitted images carefully (initial photo + close-up photos + multi-frame video samples).
-- Compare initial assessment observations with the newly submitted photos/videos: verify which suspected signs are visually SUPPORTED across the evidence ("FINDINGS CONSISTENT WITH") vs which are NOT SUPPORTED ("NOT SUPPORTED BY CURRENT EVIDENCE").
-- Remove duplicate observations. Set "is_final_assessment":true and "required_evidence":[].`
+- MANDATORY FIRST CHECK: Inspect the pixels of the uploaded images/video frames directly. Ignore any animal name/profile metadata if the pixels do NOT clearly show a living goat or sheep!
+- If the video frames or photos show a HUMAN (face, selfie, hand, torso, person), dog, cat, chicken, car, room, empty floor, or blurry object instead of a goat/sheep, you MUST immediately return "animal_visible":false, "human_detected":true, "species":"unsupported", "evidence_quality":"insufficient", "is_final_assessment":false, "risk_level":"NORMAL", "assessment_status":"MORE EVIDENCE NEEDED", and "observed_symptoms":[]. NEVER output a final assessment or healthy status for a human or non-livestock video!
+- Only if a GOAT or SHEEP is clearly visible: compare initial assessment observations with the newly submitted photos/videos, verify which suspected signs are visually SUPPORTED across the evidence ("FINDINGS CONSISTENT WITH") vs NOT SUPPORTED ("NOT SUPPORTED BY CURRENT EVIDENCE"), remove duplicates, set "is_final_assessment":true and "required_evidence":[].`
       : `Rules for INITIAL PHOTO-BASED SYMPTOM ASSESSMENT:
+- MANDATORY FIRST CHECK: Confirm a living GOAT or SHEEP is clearly visible in the pixels (ignore profile context if contradicted). If a human, dog, cat, or non-goat/sheep object is shown, immediately set "animal_visible":false, "species":"unsupported", "human_detected":true, "evidence_quality":"insufficient".
 - Carefully inspect eyes, nose/nostrils, mouth/muzzle, skin/coat, visible wounds, swelling, lesions, discharge, and visible posture.
 - CRITICAL CLINICAL RULE: NEVER claim that a single photo can establish internal disease, fever, pneumonia, internal parasites, or respiratory illness.
 - If ANY suspicious symptom or possible condition is detected, you MUST select ONLY the necessary evidence items in "required_evidence":
@@ -1422,7 +1423,7 @@ Return ONLY valid JSON:
 General Rules:
 ${stageRules}
 - Even a single mild or moderate visible abnormality MUST be listed in "observed_symptoms" with "risk_level" set to at least "LOW RISK" or "MODERATE RISK".
-- If a human/person or non-goat/non-sheep is in frame, set "animal_visible":false, "species":"unsupported", "human_detected":true.
+- STRICT NON-LIVESTOCK / HUMAN GUARD: If a human/person (face, selfie, hands, body) or any non-goat/non-sheep animal/object is the main subject in frame, you MUST set "animal_visible":false, "species":"unsupported", "human_detected":true, "evidence_quality":"insufficient", "observed_symptoms":[], and Tagalog "concern" stating Kambing at Tupa lamang ang sinusuportahan.
 - If NO goat/sheep is clear/visible, set "animal_visible":false, "species":"unknown", "evidence_quality":"insufficient", "risk_level":"NORMAL", "assessment_status":"MORE EVIDENCE NEEDED", "observed_symptoms":[], and Tagalog "concern" asking for clearer capture.
 - Never claim a condition is CONFIRMED solely from AI visual inspection.
 - Allowed "assessment_status" values ONLY: "NORMAL OBSERVATIONS" | "POSSIBLE CONDITION" | "ADDITIONAL PHOTO REQUIRED" | "ADDITIONAL VIDEO REQUIRED" | "MORE EVIDENCE NEEDED" | "FINDINGS CONSISTENT WITH" | "NOT SUPPORTED BY CURRENT EVIDENCE" | "URGENT VETERINARY ATTENTION".
@@ -1445,12 +1446,12 @@ Return ONLY valid JSON:
         (initialAssessment?.initialObservations || []).join(', ') ||
         (initialAssessment?.observedSymptoms || []).map((s) => s.tagalog || s.symptom).filter(Boolean).join(', ') ||
         'none'
-      }. Compare the initial photo findings against all collected photos/video frames, identify supported vs unsupported symptoms, deduplicate repeated observations, and produce the final assessment.`
+      }. First verify every frame shows a real goat or sheep (reject if human/unsupported). Compare the initial photo findings against all collected photos/video frames, identify supported vs unsupported symptoms, deduplicate repeated observations, and produce the final assessment.`
       : '';
 
     const prompt = isReassessment
-      ? `Evaluate ${images.length} evidence image(s) (initial + additional photos/video frames). ${animalContext}${movementContext}${initialContext} Return Tagalog veterinary JSON.`
-      : `Evaluate initial photo for ${animalContext} Return Tagalog veterinary JSON with required_evidence (PHOTO for static visible signs, VIDEO for time-dependent signs, empty [] if normal).`;
+      ? `First check if a goat or sheep is actually visible (reject humans/non-livestock as unsupported). Evaluate ${images.length} evidence image(s) (initial + additional photos/video frames). ${animalContext}${movementContext}${initialContext} Return Tagalog veterinary JSON.`
+      : `First check if a goat or sheep is actually visible (reject humans/non-livestock as unsupported). Evaluate initial photo for ${animalContext} Return Tagalog veterinary JSON with required_evidence (PHOTO for static visible signs, VIDEO for time-dependent signs, empty [] if normal).`;
 
     let result: Record<string, unknown> | null = null;
     let activeVision: { provider: VisionProvider; model: string } | null = null;
@@ -1574,6 +1575,7 @@ Return ONLY valid JSON:
 
       const fallbackUnsupported = mlResult?.species === 'unsupported' || mlMovement?.species === 'unsupported';
       if (mlResult && mlResult.animalVisible && (mlResult.species === 'goat' || mlResult.species === 'sheep')) {
+        const msg = 'Natukoy ang hayop sa camera, ngunit puno pansamantala ang AI Vision quota kaya hindi pa nasuri ang mga sintomas.';
         res.status(200).json({
           animal_visible: true,
           species: mlResult.species,
@@ -1584,7 +1586,7 @@ Return ONLY valid JSON:
           assessment_status: 'ADDITIONAL EVIDENCE NEEDED',
           ai_confidence: 35,
           evidence_quality: 'insufficient',
-          concern: 'Natukoy ang hayop sa camera, ngunit puno pansamantala ang AI Vision quota kaya hindi pa nasuri ang mga sintomas.',
+          concern: msg,
           explanation: 'Kailangan ng aktibong Vision AI pass o sapat na multi-frame video sequence upang makapagbigay ng kumpletong visual evaluation.',
           insufficient_evidence_message: 'Puno pansamantala ang AI Vision capacity (429). Subukan muli makalipas ang ilang sandali.',
           possible_condition: 'Kailangan ng karagdagang AI clinical scan',
@@ -1596,7 +1598,7 @@ Return ONLY valid JSON:
           initial_observations: [],
           initial_movement_observations: movementScreeningInput?.observations || [],
           required_evidence: [],
-          is_final_assessment: isFinalStage,
+          is_final_assessment: false,
           evidence_collected: evidenceCollected,
           video_analysis_findings: [],
           frame_observations: [],
@@ -1614,18 +1616,20 @@ Return ONLY valid JSON:
         return;
       }
 
+      const fallbackMsg = fallbackUnsupported
+        ? 'Hindi kambing o tupa ang nakikita sa camera (hal. tao o ibang bagay). Kambing at Tupa lamang ang sinusuportahan.'
+        : 'Walang sapat o malinaw na ebidensya ng Kambing o Tupa sa nakolektang larawan o video.';
       res.status(200).json({
         animal_visible: false,
         species: fallbackUnsupported ? 'unsupported' : 'unknown',
         detected_species: fallbackUnsupported ? 'unsupported' : 'unknown',
         goat_detected: false,
-        status: fallbackUnsupported ? 'healthy' : 'watch',
+        status: 'watch',
         risk_level: 'NORMAL',
-        assessment_status: fallbackUnsupported ? 'NORMAL OBSERVATIONS' : 'MORE EVIDENCE NEEDED',
+        assessment_status: 'MORE EVIDENCE NEEDED',
         evidence_quality: 'insufficient',
-        concern: fallbackUnsupported
-          ? 'Hindi kambing o tupa ang nakikita sa camera (hal. tao o ibang bagay). Kambing at Tupa lamang ang sinusuportahan.'
-          : 'Walang sapat o malinaw na ebidensya ng Kambing o Tupa sa nakolektang larawan o video.',
+        concern: fallbackMsg,
+        explanation: fallbackMsg,
         insufficient_evidence_message: fallbackUnsupported
           ? 'Itutok ang camera sa aktwal na Kambing o Tupa.'
           : 'Itutok nang mas malinaw at steady ang camera sa Kambing o Tupa sa maliwanag na lugar.',
@@ -1640,7 +1644,7 @@ Return ONLY valid JSON:
         initial_observations: [],
         initial_movement_observations: movementScreeningInput?.observations || [],
         required_evidence: [],
-        is_final_assessment: isFinalStage,
+        is_final_assessment: false,
         evidence_collected: evidenceCollected,
         video_analysis_findings: [],
         frame_observations: [],
@@ -1657,17 +1661,19 @@ Return ONLY valid JSON:
       return;
     }
 
-    const animalVisible = result.animal_visible === true;
     const rawSpecies = String(result.species || '').toLowerCase();
-    const detectedSpecies: 'goat' | 'sheep' | 'unsupported' | 'unknown' = rawSpecies === 'goat'
-      ? 'goat'
-      : rawSpecies === 'sheep'
-        ? 'sheep'
-        : rawSpecies === 'unsupported' || result.human_detected === true
-          ? 'unsupported'
-          : animalVisible && expectedSpecies
-            ? expectedSpecies
-            : 'unknown';
+    const isHumanFlag = result.human_detected === true;
+    const animalVisible = result.animal_visible === true && !(isHumanFlag && rawSpecies !== 'goat' && rawSpecies !== 'sheep');
+    const detectedSpecies: 'goat' | 'sheep' | 'unsupported' | 'unknown' =
+      rawSpecies === 'unsupported' || (isHumanFlag && rawSpecies !== 'goat' && rawSpecies !== 'sheep')
+        ? 'unsupported'
+        : rawSpecies === 'goat'
+          ? 'goat'
+          : rawSpecies === 'sheep'
+            ? 'sheep'
+            : animalVisible && expectedSpecies
+              ? expectedSpecies
+              : 'unknown';
 
     if (expectedSpecies && (detectedSpecies === 'goat' || detectedSpecies === 'sheep') && detectedSpecies !== expectedSpecies) {
       const expLabel = expectedSpecies === 'sheep' ? 'Tupa' : 'Kambing';
@@ -1680,11 +1686,12 @@ Return ONLY valid JSON:
         species: detectedSpecies,
         detected_species: detectedSpecies,
         goat_detected: detectedSpecies === 'goat',
-        status: 'healthy',
+        status: 'watch',
         risk_level: 'NORMAL',
         evidence_quality: 'insufficient',
         assessment_status: 'MORE EVIDENCE NEEDED',
         concern: mismatchMsg,
+        explanation: mismatchMsg,
         insufficient_evidence_message: mismatchMsg,
         possible_condition: `Hindi tugma: ${expLabel} ang napiling alaga`,
         possible_conditions: [],
@@ -1709,7 +1716,7 @@ Return ONLY valid JSON:
     }
 
     if (!animalVisible || detectedSpecies === 'unknown' || detectedSpecies === 'unsupported') {
-      const isUnsupported = detectedSpecies === 'unsupported';
+      const isUnsupported = detectedSpecies === 'unsupported' || isHumanFlag;
       const guidanceMsg = requiredText(result.concern, 300)
         || (isUnsupported
           ? 'Hindi kambing o tupa ang nakikita sa camera (hal. tao o ibang bagay). Pakitutok nang diretso ang camera sa aktwal na Kambing o Tupa.'
@@ -1719,10 +1726,12 @@ Return ONLY valid JSON:
         species: isUnsupported ? 'unsupported' : 'unknown',
         detected_species: isUnsupported ? 'unsupported' : 'unknown',
         goat_detected: false,
-        status: 'healthy',
+        status: 'watch',
         risk_level: 'NORMAL',
+        assessment_status: 'MORE EVIDENCE NEEDED',
         evidence_quality: 'insufficient',
         concern: guidanceMsg,
+        explanation: guidanceMsg,
         insufficient_evidence_message: guidanceMsg,
         possible_condition: isUnsupported ? 'Hindi suportadong subject sa camera' : 'Naghihintay ng malinaw na kuha ng Kambing o Tupa',
         possible_conditions: [],
@@ -1737,8 +1746,10 @@ Return ONLY valid JSON:
           'Iharap ang camera nang diretso sa Kambing o Tupa (1 hanggang 2 metro ang layo).',
           'Siguraduhing maliwanag ang paligid at hindi natatakpan ang mukha o katawan ng hayop.',
         ],
-        follow_up_instructions: 'Awtomatikong mag-a-update ang resulta sa sandaling makita ang hayop sa camera.',
+        follow_up_instructions: 'Kumuha o mag-upload ng malinaw na larawan o video ng aktwal na Kambing o Tupa.',
         follow_up_date: null,
+        required_evidence: [],
+        is_final_assessment: false,
         scan_method: scanMethod,
         analysis_model: `${activeVision.provider}:${activeVision.model}`,
       };

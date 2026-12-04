@@ -1387,16 +1387,24 @@ export function HealthScreeningPage() {
           : null;
 
       const isEmergency = data.risk_level === 'EMERGENCY' || data.assessment_status === 'URGENT VETERINARY ATTENTION';
+      const isInvalidSubject =
+        normalizedQuality === 'insufficient' ||
+        data.animal_visible === false ||
+        normSpecies === 'unsupported' ||
+        normSpecies === 'unknown';
+
       const hasDetectedConcern =
         (data.risk_level && data.risk_level !== 'NORMAL') ||
         (Array.isArray(data.observed_symptoms) && data.observed_symptoms.length > 0) ||
         (Array.isArray(data.possible_conditions_detailed) && data.possible_conditions_detailed.length > 0);
-      // Initial photo with suspected sickness/symptoms stays non-final until video is scanned for Final Result
-      const resolvedFinal =
-        isFinalStage ||
-        Boolean(data.is_final_assessment && (!isInitialPhoto || !hasDetectedConcern)) ||
-        (isInitialPhoto && !hasDetectedConcern && reqEv.length === 0 && normalizedQuality !== 'insufficient') ||
-        isEmergency;
+      // Initial photo with suspected sickness/symptoms stays non-final until video is scanned for Final Result.
+      // Unsupported/human or insufficient captures are NEVER final results.
+      const resolvedFinal = isInvalidSubject
+        ? false
+        : isFinalStage ||
+          Boolean(data.is_final_assessment && (!isInitialPhoto || !hasDetectedConcern)) ||
+          (isInitialPhoto && !hasDetectedConcern && reqEv.length === 0) ||
+          isEmergency;
 
       const newAssessment: VetAssessment = {
         animalId: matchingProfile?.id || 'unassigned',
@@ -1408,10 +1416,10 @@ export function HealthScreeningPage() {
         riskLevel: data.risk_level || 'NORMAL',
         assessmentStatus: data.assessment_status || undefined,
         aiConfidence: typeof data.ai_confidence === 'number' ? data.ai_confidence : undefined,
-        explanation: data.explanation || undefined,
+        explanation: data.explanation || data.concern || undefined,
         initialCapturedPhoto: initialCapturedPhotoRef.current || payload.initialPhoto || payload.image || null,
         initialObservations: Array.isArray(data.initial_observations) ? data.initial_observations : undefined,
-        requiredEvidence: isFinalStage || isEmergency ? [] : reqEv,
+        requiredEvidence: isInvalidSubject || isFinalStage || isEmergency ? [] : reqEv,
         isFinalAssessment: resolvedFinal,
         evidenceCollected: payload.richEvidenceCollected || data.evidence_collected || payload.evidenceCollected || undefined,
         videoAnalysisFindings: data.video_analysis_findings || undefined,
@@ -1419,9 +1427,9 @@ export function HealthScreeningPage() {
         videoConfirmedFindings: data.video_confirmed_findings || undefined,
         isVideoReassessment: Boolean(data.is_video_reassessment ?? isFinalStage),
         videoDurationSec: data.video_duration_sec ?? payload.videoDurationSec,
-        observedSymptoms: data.observed_symptoms || [],
+        observedSymptoms: isInvalidSubject ? [] : (data.observed_symptoms || []),
         frameObservations: data.frame_observations || [],
-        possibleConditions: data.possible_conditions_detailed || [],
+        possibleConditions: isInvalidSubject ? [] : (data.possible_conditions_detailed || []),
         recommendedNextActions: data.recommended_next_actions || [data.recommendation || 'Ipagpatuloy ang pagsubaybay.'],
         vetExaminationRecommended: data.vet_examination_recommended || 'monitoring_only',
         followUpInstructions: data.follow_up_instructions || 'Muling suriin kung magpatuloy ang mga senyales.',
@@ -1429,18 +1437,18 @@ export function HealthScreeningPage() {
         analysisModel: data.analysis_model || 'ai-veterinary-vision',
         imageUrl: payload.image || payload.initialPhoto || payload.frames?.[0]?.image || null,
         insufficientEvidenceMessage:
-          data.insufficient_evidence_message || (normalizedQuality === 'insufficient' ? data.concern : null),
+          data.insufficient_evidence_message || (isInvalidSubject ? (data.concern || data.explanation) : null),
       };
 
       setAssessment(newAssessment);
       setSavedRecordId('');
       setShowResultsModal(true);
 
-      if (normalizedQuality === 'insufficient' || data.animal_visible === false || normSpecies === 'unsupported') {
-        updateStageState(4, 'insufficient_evidence', data.concern || 'Hindi sapat ang linaw ng larawan o hindi kambing/tupa.');
+      if (isInvalidSubject) {
+        updateStageState(isInitialPhoto ? 4 : 5, 'insufficient_evidence', data.concern || 'Hindi sapat ang linaw ng kuha o hindi kambing/tupa.');
         setConfirmationVideoMode(false);
         setScannerRuntimeState('Insufficient evidence');
-        setMovementPhaseStatus('Malabo o hindi malinaw ang kuha — gamitin ang "Scan Ulit".');
+        setMovementPhaseStatus('Kambing o Tupa lamang ang sinusuportahan — gamitin ang "Scan Ulit".');
       } else if (isEmergency) {
         updateStageState(4, 'completed', 'URGENT WARNING: Nakakita ng seryosong senyales!');
         updateStageState(5, 'completed', 'Agarang babala naipakita — tumawag agad sa beterinaryo.');
@@ -1465,11 +1473,18 @@ export function HealthScreeningPage() {
       setLiveScanActive(false);
       setManualProgress(100);
       setManualStatusText(
-        !isFinalStage && (reqEv.length > 0 || !resolvedFinal)
-          ? 'Kailangan pa ng required scan para sa Final Result'
-          : 'Kumpleto ang pagsusuri!',
+        isInvalidSubject
+          ? 'Hindi valid ang kuha — kailangan ng Kambing o Tupa'
+          : !isFinalStage && (reqEv.length > 0 || !resolvedFinal)
+            ? 'Kailangan pa ng required scan para sa Final Result'
+            : 'Kumpleto ang pagsusuri!',
       );
-      if (!isEmergency) {
+      if (isInvalidSubject) {
+        toast(
+          data.concern || data.insufficient_evidence_message || 'Hindi kambing o tupa ang nakita sa kuha.',
+          'warning',
+        );
+      } else if (!isEmergency) {
         if (!isFinalStage && (reqEv.length > 0 || !resolvedFinal)) {
           toast('Paunang pagsusuri: Mag-record o mag-upload ng required video/photo para lumabas ang Final Result.', 'info');
         } else {
@@ -2192,8 +2207,22 @@ export function HealthScreeningPage() {
           size="lg"
         >
           <ModalHeader
-            title={assessment?.isFinalAssessment ? 'Final AI Health Result' : 'Paunang Pagsusuri · Kailangan ng Scan'}
-            subtitle={selectedAnimal ? `${selectedAnimal.name} · ${selectedAnimal.species === 'Sheep' ? 'Tupa' : 'Kambing'}` : 'Pangkalahatang Pagsusuri'}
+            title={
+              assessment?.species === 'unsupported' ||
+              assessment?.species === 'unknown' ||
+              assessment?.evidenceQuality === 'insufficient'
+                ? 'Hindi Makapagpatuloy · Suriin ang Kuha'
+                : assessment?.isFinalAssessment
+                  ? 'Final AI Health Result'
+                  : 'Paunang Pagsusuri · Kailangan ng Scan'
+            }
+            subtitle={
+              assessment?.species === 'unsupported' || assessment?.evidenceQuality === 'insufficient'
+                ? 'Kambing at Tupa lamang ang sinusuportahan'
+                : selectedAnimal
+                  ? `${selectedAnimal.name} · ${selectedAnimal.species === 'Sheep' ? 'Tupa' : 'Kambing'}`
+                  : 'Pangkalahatang Pagsusuri'
+            }
             onClose={() => setShowResultsModal(false)}
           />
           <ModalBody>
@@ -2209,9 +2238,11 @@ export function HealthScreeningPage() {
                 <div className="initial-photo-info">
                   <span className="confirmed-species-badge">
                     <CheckCircle2 size={13} />{' '}
-                    {confirmedSpecies
-                      ? `${confirmedSpecies === 'sheep' ? 'TUPA' : 'KAMBING'} CONFIRMED${confirmedConfidence ? ` · ${Math.round(confirmedConfidence * 100)}%` : ''}`
-                      : 'INITIAL PHOTO'}
+                    {assessment?.species === 'unsupported' || assessment?.evidenceQuality === 'insufficient'
+                      ? 'HINDI TUGMA / KULANG'
+                      : confirmedSpecies
+                        ? `${confirmedSpecies === 'sheep' ? 'TUPA' : 'KAMBING'} CONFIRMED${confirmedConfidence ? ` · ${Math.round(confirmedConfidence * 100)}%` : ''}`
+                        : 'INITIAL PHOTO'}
                   </span>
                   <span className="initial-photo-sub">
                     {selectedAnimal
