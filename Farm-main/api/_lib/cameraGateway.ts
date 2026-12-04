@@ -384,6 +384,74 @@ export async function persistCameraCrossings(userId: string, crossings: CameraCr
   }
 }
 
+export interface OwnedActiveAnimalCounts {
+  total: number;
+  goats: number;
+  sheep: number;
+}
+
+const ownedAnimalCountsCache = new Map<string, { loadedAt: number; counts: OwnedActiveAnimalCounts }>();
+
+export async function loadOwnedActiveAnimalCounts(userId: string): Promise<OwnedActiveAnimalCounts> {
+  if (!userId || !UUID_PATTERN.test(userId)) return { total: 0, goats: 0, sheep: 0 };
+  const cached = ownedAnimalCountsCache.get(userId);
+  if (cached && Date.now() - cached.loadedAt < 15_000) return cached.counts;
+
+  const client = getSupabaseServiceRole();
+  if (!client) return cached?.counts ?? { total: 0, goats: 0, sheep: 0 };
+  try {
+    const { data, error } = await client
+      .from('animals')
+      .select('species, status, is_sold, archived_at')
+      .eq('user_id', userId);
+    if (error || !Array.isArray(data)) {
+      return cached?.counts ?? { total: 0, goats: 0, sheep: 0 };
+    }
+    let total = 0;
+    let goats = 0;
+    let sheep = 0;
+    for (const row of data) {
+      if (row.archived_at) continue;
+      if (row.is_sold === true) continue;
+      const st = String(row.status || '').trim().toLowerCase();
+      if (st === 'sold' || st === 'deceased' || st === 'archived' || st === 'transferred') continue;
+      total += 1;
+      const sp = String(row.species || '').trim().toLowerCase();
+      if (sp === 'goat') goats += 1;
+      else if (sp === 'sheep') sheep += 1;
+    }
+    const counts = { total, goats, sheep };
+    ownedAnimalCountsCache.set(userId, { loadedAt: Date.now(), counts });
+    return counts;
+  } catch {
+    return cached?.counts ?? { total: 0, goats: 0, sheep: 0 };
+  }
+}
+
+export function clampCountingProgress(
+  session: CameraCountingProgress,
+  fallbackCapTotal?: number,
+): CameraCountingProgress {
+  const cap = session.required_total > 0 ? session.required_total : (fallbackCapTotal ?? 0);
+  if (cap <= 0) return session;
+  const enteredTotal = Math.min(Math.max(0, session.entered_total || 0), cap);
+  const insideTotal = Math.min(Math.max(0, session.inside_total || 0, enteredTotal), cap);
+  const goatCap = session.required_goats > 0 ? session.required_goats : cap;
+  const sheepCap = session.required_sheep > 0 ? session.required_sheep : cap;
+  const enteredGoats = Math.min(Math.max(0, session.entered_goats || 0), goatCap);
+  const enteredSheep = Math.min(Math.max(0, session.entered_sheep || 0), sheepCap);
+  return {
+    ...session,
+    entered_total: enteredTotal,
+    inside_total: insideTotal,
+    missing_total: Math.max(0, cap - insideTotal),
+    entered_goats: enteredGoats,
+    entered_sheep: enteredSheep,
+    missing_goats: Math.max(0, (session.required_goats || 0) - enteredGoats),
+    missing_sheep: Math.max(0, (session.required_sheep || 0) - enteredSheep),
+  };
+}
+
 export interface CameraCrossingNotRecorded {
   event_key: string;
   reason: string;
@@ -582,11 +650,35 @@ export async function persistCameraCountingCrossingsWithStatus(
       if (state.activeSession && (crossing.direction === 'entry' || crossing.event_type === 'ENTRY')) {
         const isGoat = crossing.animal_type === 'goat';
         const isSheep = crossing.animal_type === 'sheep';
-        state.activeSession.entered_total += 1;
-        state.activeSession.inside_total = state.activeSession.entered_total;
-        if (isGoat) state.activeSession.entered_goats += 1;
-        if (isSheep) state.activeSession.entered_sheep += 1;
-        state.activeSession.missing_total = Math.max(0, state.activeSession.required_total - state.activeSession.inside_total);
+        const owned = state.activeSession.required_total > 0
+          ? { total: state.activeSession.required_total, goats: state.activeSession.required_goats, sheep: state.activeSession.required_sheep }
+          : await loadOwnedActiveAnimalCounts(effectiveUserId);
+        const cap = owned.total;
+        const nextEntered = cap > 0
+          ? Math.min(state.activeSession.entered_total + 1, cap)
+          : state.activeSession.entered_total + 1;
+        state.activeSession.entered_total = nextEntered;
+        state.activeSession.inside_total = cap > 0 ? Math.min(nextEntered, cap) : nextEntered;
+        if (isGoat) {
+          const goatCap = state.activeSession.required_goats > 0 ? state.activeSession.required_goats : cap;
+          state.activeSession.entered_goats = goatCap > 0
+            ? Math.min(state.activeSession.entered_goats + 1, goatCap)
+            : state.activeSession.entered_goats + 1;
+        }
+        if (isSheep) {
+          const sheepCap = state.activeSession.required_sheep > 0 ? state.activeSession.required_sheep : cap;
+          state.activeSession.entered_sheep = sheepCap > 0
+            ? Math.min(state.activeSession.entered_sheep + 1, sheepCap)
+            : state.activeSession.entered_sheep + 1;
+        }
+        state.activeSession.missing_total = cap > 0
+          ? Math.max(0, cap - state.activeSession.inside_total)
+          : Math.max(0, state.activeSession.required_total - state.activeSession.inside_total);
+        const reachedCap = cap > 0 && state.activeSession.inside_total >= cap;
+        if (reachedCap) {
+          state.activeSession.status = 'COMPLETE';
+          state.activeSession.missing_total = 0;
+        }
         persistedCrossings.push(crossing);
         void client.from('counting_sessions').update({
           entered_total: state.activeSession.entered_total,
@@ -594,7 +686,30 @@ export async function persistCameraCountingCrossingsWithStatus(
           entered_goats: state.activeSession.entered_goats,
           entered_sheep: state.activeSession.entered_sheep,
           missing_total: state.activeSession.missing_total,
+          ...(reachedCap ? {
+            status: 'COMPLETE',
+            completed_at: new Date().toISOString(),
+            ended_at: new Date().toISOString(),
+            notes: 'Awtomatikong natapos: Lahat ng pagmamay-aring hayop ay nakapasok sa kulungan.',
+          } : {}),
         }).eq('id', state.activeSession.id);
+        if (reachedCap) {
+          const doneSession = state.activeSession;
+          state.activeSession = null;
+          void recordAndSendAutomatedNotification(client, {
+            userId: effectiveUserId,
+            type: 'Livestock Monitoring',
+            title: 'Kumpleto na ang mga hayop sa kulungan!',
+            message: `Lahat ng ${cap} hayop (${doneSession.entered_goats} kambing, ${doneSession.entered_sheep} tupa) ay ligtas nang nakapasok.`,
+            priority: 'Normal',
+            severity: 'info',
+            link: '/livestock-monitoring',
+            relatedType: 'monitoring',
+            relatedId: doneSession.id,
+            eventKey: `camera-count-complete:${doneSession.id}`,
+            metadata: { recommendedAction: 'Kumpleto na ang bilang ng pagmamay-aring hayop ngayong gabi.' },
+          }).catch(() => {});
+        }
       }
       continue;
     }
@@ -603,36 +718,49 @@ export async function persistCameraCountingCrossingsWithStatus(
     const progress = result.progress;
     if (progress && typeof progress === 'object'
       && typeof (progress as Record<string, unknown>).id === 'string') {
-      const session = progress as CameraCountingProgress;
-      // In entries-only counting mode, inside_total strictly equals entered_total
-      if (session.entered_total > session.inside_total) {
-        session.inside_total = session.entered_total;
-        session.missing_total = Math.max(0, session.required_total - session.inside_total);
+      const owned = await loadOwnedActiveAnimalCounts(effectiveUserId);
+      const rawSession = progress as CameraCountingProgress;
+      const beforeInside = rawSession.inside_total;
+      const beforeEntered = rawSession.entered_total;
+      const session = clampCountingProgress(rawSession, owned.total);
+      const cap = session.required_total > 0 ? session.required_total : owned.total;
+
+      if (session.inside_total !== beforeInside || session.entered_total !== beforeEntered) {
         if (session.id) {
           void client.from('counting_sessions').update({
+            entered_total: session.entered_total,
             inside_total: session.inside_total,
+            entered_goats: session.entered_goats,
+            entered_sheep: session.entered_sheep,
             missing_total: session.missing_total,
           }).eq('id', session.id);
         }
       }
       const state = getCameraGatewayState();
 
-      if (session.required_total > 0 && session.inside_total >= session.required_total && session.status === 'ONGOING') {
+      if (cap > 0 && session.inside_total >= cap && session.status === 'ONGOING') {
+        const nowIsoDone = new Date().toISOString();
         session.status = 'COMPLETE';
         session.missing_total = 0;
+        session.completed_at = session.completed_at || nowIsoDone;
+        session.ended_at = session.ended_at || nowIsoDone;
         state.activeSession = null;
 
         void client.from('counting_sessions').update({
           status: 'COMPLETE',
-          completed_at: new Date().toISOString(),
-          notes: 'Awtomatikong natapos: Lahat ng inaasahang hayop ay ligtas na nakapasok sa kulungan.',
+          completed_at: session.completed_at,
+          ended_at: session.ended_at,
+          entered_total: session.entered_total,
+          inside_total: session.inside_total,
+          missing_total: 0,
+          notes: 'Awtomatikong natapos: Lahat ng pagmamay-aring hayop ay ligtas na nakapasok sa kulungan.',
         }).eq('id', session.id);
 
         void recordAndSendAutomatedNotification(client, {
           userId: effectiveUserId,
           type: 'Livestock Monitoring',
           title: 'Kumpleto na ang mga hayop sa kulungan!',
-          message: `Lahat ng ${session.required_total} hayop (${session.entered_goats} kambing, ${session.entered_sheep} tupa) ay ligtas nang nakapasok.`,
+          message: `Lahat ng ${cap} hayop (${session.entered_goats} kambing, ${session.entered_sheep} tupa) ay ligtas nang nakapasok.`,
           priority: 'Normal',
           severity: 'info',
           link: '/livestock-monitoring',
@@ -946,6 +1074,8 @@ export async function loadCameraCountingOverview(
             }
           }
         }
+        const owned = await loadOwnedActiveAnimalCounts(userId);
+        progress = progress.map((session) => clampCountingProgress(session, owned.total));
         const activeSession = progress.find((session) => session.status === 'ONGOING') ?? null;
         if (activeSession && activeSession.period_ends_at && new Date(activeSession.period_ends_at).getTime() < Date.now() && activeSession.missing_total > 0) {
           const missingKey = `camera-count-missing:${activeSession.id}`;
@@ -1255,9 +1385,17 @@ export async function acknowledgeCameraGateSettings(userId: string, revision: nu
 
 export async function loadCameraGateDailyMetrics(userId: string): Promise<CameraGateDailyMetrics> {
   const state = getCameraGatewayState();
+  const owned = await loadOwnedActiveAnimalCounts(userId);
+  const clampTotal = (val: number) => (owned.total > 0 ? Math.min(val, owned.total) : val);
+  const clampGoat = (val: number) => (owned.goat > 0 ? Math.min(val, owned.goat) : val);
+  const clampSheep = (val: number) => (owned.sheep > 0 ? Math.min(val, owned.sheep) : val);
+
   const fallbackMetrics: CameraGateDailyMetrics = {
     ...state.inMemoryDailyMetrics,
     day: new Date().toISOString().slice(0, 10),
+    entry_count: clampTotal(state.inMemoryDailyMetrics.entry_count),
+    goat_entry_count: clampGoat(state.inMemoryDailyMetrics.goat_entry_count),
+    sheep_entry_count: clampSheep(state.inMemoryDailyMetrics.sheep_entry_count),
   };
   const client = getSupabaseServiceRole();
   if (!client) return fallbackMetrics;
@@ -1267,11 +1405,11 @@ export async function loadCameraGateDailyMetrics(userId: string): Promise<Camera
     const dbMetrics = data as CameraGateDailyMetrics;
     return {
       day: dbMetrics.day || fallbackMetrics.day,
-      entry_count: Math.max(dbMetrics.entry_count || 0, fallbackMetrics.entry_count),
+      entry_count: clampTotal(Math.max(dbMetrics.entry_count || 0, fallbackMetrics.entry_count)),
       exit_count: Math.max(dbMetrics.exit_count || 0, fallbackMetrics.exit_count),
-      goat_entry_count: Math.max(dbMetrics.goat_entry_count || 0, fallbackMetrics.goat_entry_count),
+      goat_entry_count: clampGoat(Math.max(dbMetrics.goat_entry_count || 0, fallbackMetrics.goat_entry_count)),
       goat_exit_count: Math.max(dbMetrics.goat_exit_count || 0, fallbackMetrics.goat_exit_count),
-      sheep_entry_count: Math.max(dbMetrics.sheep_entry_count || 0, fallbackMetrics.sheep_entry_count),
+      sheep_entry_count: clampSheep(Math.max(dbMetrics.sheep_entry_count || 0, fallbackMetrics.sheep_entry_count)),
       sheep_exit_count: Math.max(dbMetrics.sheep_exit_count || 0, fallbackMetrics.sheep_exit_count),
       recent_crossings: fallbackMetrics.recent_crossings.length
         ? fallbackMetrics.recent_crossings

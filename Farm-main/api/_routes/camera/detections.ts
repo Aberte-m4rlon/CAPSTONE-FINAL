@@ -4,9 +4,11 @@ import {
   activeCameraCount,
   authenticateCameraOwner,
   cameraGatewayOwnerId,
+  clampCountingProgress,
   getCameraGatewayState,
   loadCameraCountingOverview,
   loadCameraGateDailyMetrics,
+  loadOwnedActiveAnimalCounts,
   setCameraCorsHeaders,
   type CameraCountingOverview,
   type CameraGateDailyMetrics,
@@ -64,13 +66,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   try {
     const state = getCameraGatewayState();
     const shouldHydrateFromDb = !state.activeSession && process.env.VERCEL === '1';
-    const cached = shouldHydrateFromDb ? await loadCachedSummary(targetOwnerId) : null;
+    const [cached, owned] = await Promise.all([
+      shouldHydrateFromDb ? loadCachedSummary(targetOwnerId) : Promise.resolve(null),
+      loadOwnedActiveAnimalCounts(targetOwnerId),
+    ]);
     const metrics = cached?.metrics ?? state.inMemoryDailyMetrics;
-    const session = cached?.overview?.active_session ?? state.activeSession;
+    const rawSession = cached?.overview?.active_session ?? state.activeSession;
+    const session = rawSession ? clampCountingProgress(rawSession, owned.total) : null;
 
-    const entries = Math.max(metrics.entry_count || 0, session?.entered_total || 0, count.entries_total || 0);
-    const goats = Math.max(metrics.goat_entry_count || 0, session?.entered_goats || 0, count.goat_entries_total || 0);
-    const sheep = Math.max(metrics.sheep_entry_count || 0, session?.entered_sheep || 0, count.sheep_entries_total || 0);
+    const totalCap = session?.required_total && session.required_total > 0 ? session.required_total : owned.total;
+    const goatCap = session?.required_goats && session.required_goats > 0
+      ? session.required_goats
+      : (owned.goats > 0 ? owned.goats : totalCap);
+    const sheepCap = session?.required_sheep && session.required_sheep > 0
+      ? session.required_sheep
+      : (owned.sheep > 0 ? owned.sheep : totalCap);
+
+    const rawEntries = Math.max(metrics.entry_count || 0, session?.entered_total || 0, count.entries_total || 0);
+    const rawGoats = Math.max(metrics.goat_entry_count || 0, session?.entered_goats || 0, count.goat_entries_total || 0);
+    const rawSheep = Math.max(metrics.sheep_entry_count || 0, session?.entered_sheep || 0, count.sheep_entries_total || 0);
+
+    const entries = totalCap > 0 ? Math.min(rawEntries, totalCap) : rawEntries;
+    const goats = goatCap > 0 ? Math.min(rawGoats, goatCap, entries || goatCap) : rawGoats;
+    const sheep = sheepCap > 0 ? Math.min(rawSheep, sheepCap, entries || sheepCap) : rawSheep;
 
     res.status(200).json({
       ...count,
@@ -84,8 +102,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       active_session: session ? {
         ...session,
         entered_total: entries,
-        inside_total: session.inside_total ?? entries,
-        missing_total: Math.max(0, session.required_total - entries),
+        inside_total: totalCap > 0 ? Math.min(Math.max(session.inside_total, entries), totalCap) : session.inside_total,
+        missing_total: totalCap > 0 ? Math.max(0, totalCap - Math.min(Math.max(session.inside_total, entries), totalCap)) : Math.max(0, session.required_total - entries),
       } : null,
     });
   } catch (error) {

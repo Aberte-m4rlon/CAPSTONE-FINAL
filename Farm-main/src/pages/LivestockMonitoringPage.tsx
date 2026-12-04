@@ -1976,19 +1976,45 @@ export function LivestockMonitoringPage() {
           predictions = farmResult.predictions.filter((p): p is GatePrediction => p.class === 'goat' || p.class === 'sheep');
           image = farmResult.image;
           if (Number.isSafeInteger(farmResult.entries_total)) {
-            const nextEntries = farmResult.entries_total;
-            setLiveEntryCount((prev) => Math.max(prev, nextEntries));
+            const rawEntries = Math.max(0, farmResult.entries_total);
+            const fallbackCap = activeFarmAnimalTotal > 0 ? activeFarmAnimalTotal : 0;
+            const sessionCap = farmResult.active_session?.required_total && farmResult.active_session.required_total > 0
+              ? farmResult.active_session.required_total
+              : fallbackCap;
+            const cappedEntries = sessionCap > 0 ? Math.min(rawEntries, sessionCap) : rawEntries;
+            setLiveEntryCount((prev) => {
+              const next = Math.max(prev, cappedEntries);
+              return sessionCap > 0 ? Math.min(next, sessionCap) : next;
+            });
             setFarmCountingOverview((current) => {
               if (!current?.active_session) return current;
-              if (nextEntries <= current.active_session.inside_total) return current;
-              const isComplete = current.active_session.required_total > 0 && nextEntries >= current.active_session.required_total;
+              const cap = current.active_session.required_total > 0
+                ? current.active_session.required_total
+                : fallbackCap;
+              const clamped = cap > 0 ? Math.min(rawEntries, cap) : rawEntries;
+              if (clamped <= current.active_session.inside_total) return current;
+              const isComplete = cap > 0 && clamped >= cap;
+              const nowIso = new Date().toISOString();
               const updatedSession = {
                 ...current.active_session,
-                inside_total: nextEntries,
-                entry_event_count: Math.max(current.active_session.entry_event_count, nextEntries),
-                missing_total: Math.max(0, current.active_session.required_total - nextEntries),
+                inside_total: clamped,
+                entered_total: clamped,
+                entry_event_count: Math.max(current.active_session.entry_event_count, clamped),
+                missing_total: Math.max(0, (cap || current.active_session.required_total) - clamped),
                 status: (isComplete ? 'COMPLETE' : 'ONGOING') as 'COMPLETE' | 'ONGOING',
+                ...(isComplete ? { completed_at: nowIso, ended_at: nowIso } : {}),
               };
+              if (isComplete) {
+                const key = `alpasfarm:counting-complete:${updatedSession.id}`;
+                let alreadyShown = false;
+                try { alreadyShown = window.localStorage.getItem(key) === 'shown'; } catch { /* Guard */ }
+                if (!alreadyShown && !farmCompletionSeenRef.current.has(updatedSession.id)) {
+                  farmCompletionSeenRef.current.add(updatedSession.id);
+                  try { window.localStorage.setItem(key, 'shown'); } catch { /* Guard */ }
+                  setFarmCompletionPopup(updatedSession);
+                  toast('Kumpleto na ang lahat ng hayop sa kulungan! Tapos na ang pagbibilang.', 'success');
+                }
+              }
               return {
                 ...current,
                 active_session: isComplete ? null : updatedSession,
@@ -2001,10 +2027,22 @@ export function LivestockMonitoringPage() {
           }
           if (farmResult.active_session) {
             const liveSession = { ...farmResult.active_session };
+            const cap = liveSession.required_total > 0 ? liveSession.required_total : activeFarmAnimalTotal;
             if (Number.isSafeInteger(farmResult.entries_total) && farmResult.entries_total > liveSession.inside_total) {
-              liveSession.inside_total = farmResult.entries_total;
-              liveSession.entry_event_count = Math.max(liveSession.entry_event_count, farmResult.entries_total);
-              liveSession.missing_total = Math.max(0, liveSession.required_total - farmResult.entries_total);
+              liveSession.inside_total = cap > 0 ? Math.min(farmResult.entries_total, cap) : farmResult.entries_total;
+              liveSession.entered_total = cap > 0 ? Math.min(Math.max(liveSession.entered_total, farmResult.entries_total), cap) : Math.max(liveSession.entered_total, farmResult.entries_total);
+              liveSession.entry_event_count = cap > 0 ? Math.min(Math.max(liveSession.entry_event_count, farmResult.entries_total), cap) : Math.max(liveSession.entry_event_count, farmResult.entries_total);
+              liveSession.missing_total = Math.max(0, (cap || liveSession.required_total) - liveSession.inside_total);
+            } else if (cap > 0) {
+              liveSession.inside_total = Math.min(liveSession.inside_total, cap);
+              liveSession.entered_total = Math.min(liveSession.entered_total, cap);
+              liveSession.missing_total = Math.max(0, cap - liveSession.inside_total);
+            }
+            if (cap > 0 && liveSession.inside_total >= cap && liveSession.status === 'ONGOING') {
+              const nowIso = new Date().toISOString();
+              liveSession.status = 'COMPLETE';
+              liveSession.completed_at = liveSession.completed_at || nowIso;
+              liveSession.ended_at = liveSession.ended_at || nowIso;
             }
             setFarmCountingOverview((current) => {
               if (!current) return current;
@@ -2167,7 +2205,10 @@ export function LivestockMonitoringPage() {
             for (const crossing of tracking.crossings) {
               const isEntry = crossing.direction === 'entry';
               if (isEntry) {
-                setLiveEntryCount((c) => c + 1);
+                setLiveEntryCount((c) => {
+                  const cap = farmCountingOverview?.active_session?.required_total ?? activeFarmAnimalTotal;
+                  return cap > 0 ? Math.min(cap, c + 1) : c + 1;
+                });
               } else if (crossing.direction === 'exit') {
                 setLiveExitCount((c) => c + 1);
               }
@@ -2176,10 +2217,13 @@ export function LivestockMonitoringPage() {
               setFarmCountingOverview((current) => {
                 if (!current || !current.active_session) return current;
                 const active = current.active_session;
-                const nextInside = isEntry
+                const cap = active.required_total > 0 ? active.required_total : activeFarmAnimalTotal;
+                const rawNextInside = isEntry
                   ? active.inside_total + 1
                   : Math.max(0, active.inside_total - 1);
-                const nextEntries = isEntry ? active.entry_event_count + 1 : active.entry_event_count;
+                const nextInside = cap > 0 ? Math.min(cap, rawNextInside) : rawNextInside;
+                const rawNextEntries = isEntry ? active.entry_event_count + 1 : active.entry_event_count;
+                const nextEntries = cap > 0 ? Math.min(cap, rawNextEntries) : rawNextEntries;
                 const nextExits = !isEntry ? active.exit_event_count + 1 : active.exit_event_count;
                 const isComplete = nextInside >= active.required_total;
                 const updatedSession = {
@@ -3051,18 +3095,102 @@ export function LivestockMonitoringPage() {
     }).length;
   }, [cameraSource, farmGateEntryFlow, farmGateLineY, liveFrame.detections]);
 
-  const effectiveReturnedCount = Math.max(
+  const rawExpectedFarmTotal = selectedFarmCountingSession?.required_total ?? (pageLoading ? null : activeFarmAnimalTotal);
+  const farmExpectedTotal = rawExpectedFarmTotal === null
+    ? null
+    : (activeFarmAnimalTotal > 0 ? Math.min(rawExpectedFarmTotal, activeFarmAnimalTotal) : rawExpectedFarmTotal);
+  const maxAllowedFarmCount = farmExpectedTotal ?? activeFarmAnimalTotal;
+  const rawEffectiveReturnedCount = Math.max(
     selectedFarmCountingSession?.inside_total ?? 0,
     liveEntryCount,
     selectedFarmCountingSession?.status === 'ONGOING' ? liveInsideAnimals : 0,
   );
+  const effectiveReturnedCount = maxAllowedFarmCount > 0
+    ? Math.min(maxAllowedFarmCount, rawEffectiveReturnedCount)
+    : rawEffectiveReturnedCount;
+  const clampedLiveEntryCount = maxAllowedFarmCount > 0
+    ? Math.min(maxAllowedFarmCount, liveEntryCount)
+    : liveEntryCount;
   const farmReturnedTotal = selectedFarmCountingSession
     ? effectiveReturnedCount
-    : (liveEntryCount > 0 ? liveEntryCount : null);
-  const farmExpectedTotal = selectedFarmCountingSession?.required_total ?? (pageLoading ? null : activeFarmAnimalTotal);
+    : (clampedLiveEntryCount > 0 ? clampedLiveEntryCount : null);
   const farmRemainingTotal = farmReturnedTotal === null || farmExpectedTotal === null
     ? null
     : Math.max(0, farmExpectedTotal - farmReturnedTotal);
+
+  useEffect(() => {
+    const cap = farmExpectedTotal ?? activeFarmAnimalTotal;
+    if (cap <= 0 || farmReturnedTotal === null || farmReturnedTotal < cap) return;
+    const sessionKey = selectedFarmCountingSession?.id || `live-owned-${cap}`;
+    if (farmCompletionSeenRef.current.has(sessionKey)) return;
+    let alreadyShown = false;
+    try {
+      alreadyShown = window.localStorage.getItem(`alpasfarm:counting-complete:${sessionKey}`) === 'shown';
+    } catch {
+      alreadyShown = false;
+    }
+    if (alreadyShown) {
+      farmCompletionSeenRef.current.add(sessionKey);
+      return;
+    }
+    farmCompletionSeenRef.current.add(sessionKey);
+    try {
+      window.localStorage.setItem(`alpasfarm:counting-complete:${sessionKey}`, 'shown');
+    } catch {
+      /* Guard */
+    }
+    const nowIso = new Date().toISOString();
+    const completionSession: CameraCountingSession = selectedFarmCountingSession
+      ? {
+          ...selectedFarmCountingSession,
+          required_total: cap,
+          inside_total: cap,
+          entered_total: Math.min(selectedFarmCountingSession.entered_total ?? cap, cap),
+          missing_total: 0,
+          status: 'COMPLETE',
+          completed_at: selectedFarmCountingSession.completed_at ?? nowIso,
+          ended_at: selectedFarmCountingSession.ended_at ?? nowIso,
+        }
+      : {
+          id: sessionKey,
+          user_id: '',
+          camera_id: 'main-gate',
+          session_type: 'OVERNIGHT_RETURN',
+          status: 'COMPLETE',
+          started_at: nowIso,
+          period_hours: null,
+          period_ends_at: null,
+          completed_at: nowIso,
+          ended_at: nowIso,
+          required_goats: activeGoats.length,
+          required_sheep: activeSheep.length,
+          entered_goats: activeGoats.length,
+          entered_sheep: activeSheep.length,
+          entered_total: cap,
+          inside_total: cap,
+          missing_goats: 0,
+          missing_sheep: 0,
+          required_total: cap,
+          missing_total: 0,
+          entry_event_count: cap,
+          exit_event_count: liveExitCount,
+          occupancy_anomaly_count: 0,
+          camera_incomplete: false,
+          archived_at: null,
+          recording: null,
+        };
+    setFarmCompletionPopup(completionSession);
+    toast(`Kumpleto na ang lahat ng ${cap} hayop sa kulungan! Matagumpay na natapos ang pagbibilang.`, 'success');
+  }, [
+    activeFarmAnimalTotal,
+    activeGoats.length,
+    activeSheep.length,
+    farmExpectedTotal,
+    farmReturnedTotal,
+    liveExitCount,
+    selectedFarmCountingSession,
+    toast,
+  ]);
   const visibleFarmSessions = (farmCountingOverview?.sessions ?? [])
     .filter((session) => farmHistoryTab === 'archived' ? Boolean(session.archived_at) : !session.archived_at)
     .filter((session) => {
@@ -3303,7 +3431,10 @@ export function LivestockMonitoringPage() {
                         boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
                       }}
                     >
-                      Pumasok: {Math.max(selectedFarmCountingSession?.status === 'ONGOING' ? (selectedFarmCountingSession.entry_event_count ?? 0) : 0, liveEntryCount)}
+                      Pumasok: {(() => {
+                        const rawPumasok = Math.max(selectedFarmCountingSession?.status === 'ONGOING' ? (selectedFarmCountingSession.entry_event_count ?? 0) : 0, clampedLiveEntryCount);
+                        return maxAllowedFarmCount > 0 ? Math.min(maxAllowedFarmCount, rawPumasok) : rawPumasok;
+                      })()}
                     </div>
                     {selectedFarmCountingSession?.status === 'ONGOING' && (
                       <div
@@ -3317,7 +3448,7 @@ export function LivestockMonitoringPage() {
                           boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
                         }}
                       >
-                        Nasa Loob: {effectiveReturnedCount} / {selectedFarmCountingSession.required_total}
+                        Nasa Loob: {effectiveReturnedCount} / {farmExpectedTotal ?? selectedFarmCountingSession.required_total}
                       </div>
                     )}
                   </div>
@@ -3551,7 +3682,9 @@ export function LivestockMonitoringPage() {
                   </small>
                 </div>
                 <div className="gate-counting-note" aria-label="Historical crossings">
-                  Kumpirmadong Pumasok: {Math.max(selectedFarmCountingSession.entry_event_count ?? 0, liveEntryCount)} hayop
+                  Kumpirmadong Pumasok: {maxAllowedFarmCount > 0
+                    ? Math.min(maxAllowedFarmCount, Math.max(selectedFarmCountingSession.entry_event_count ?? 0, clampedLiveEntryCount))
+                    : Math.max(selectedFarmCountingSession.entry_event_count ?? 0, clampedLiveEntryCount)} hayop
                 </div>
                 {selectedFarmCountingSession.status !== 'ONGOING' && (selectedFarmCountingSession.occupancy_anomaly_count ?? 0) > 0 && (
                   <div className="gate-counting-note is-warning" role="alert">
@@ -3596,11 +3729,16 @@ export function LivestockMonitoringPage() {
                   <strong style={{ fontSize: 13, color: 'var(--gate-ink)' }}>Handa para sa Bilangan</strong>
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--gate-ink)', fontWeight: 600 }}>
-                  Inaasahang Hayop (Expected): <strong style={{ color: 'var(--brand-primary, #1b4d3e)', fontSize: 16 }}>{activeFarmAnimalTotal}</strong>
+                  Naitalang Pumasok / Inaasahan: <strong style={{ color: 'var(--brand-primary, #1b4d3e)', fontSize: 16 }}>{clampedLiveEntryCount} / {activeFarmAnimalTotal}</strong>
                 </div>
                 <small style={{ color: 'var(--gate-muted)', display: 'block' }}>
                   {activeGoats.length} Kambing · {activeSheep.length} Tupa mula sa database ng <em>Mga Hayop</em>
                 </small>
+                {activeFarmAnimalTotal > 0 && clampedLiveEntryCount >= activeFarmAnimalTotal && (
+                  <div className="gate-counting-note is-success" role="status" aria-live="polite" style={{ background: 'var(--alpafarm-success-soft, rgba(34, 197, 94, 0.15))', borderColor: '#22c55e', color: 'var(--alpafarm-primary-strong, #15803d)', fontWeight: 700, marginTop: 4 }}>
+                    ✓ Kumpleto na ang lahat ng {activeFarmAnimalTotal} alaga sa kulungan! Matagumpay na natapos ang pagbibilang.
+                  </div>
+                )}
                 <small style={{ color: 'var(--gate-muted)', display: 'block', borderTop: '1px solid var(--gate-border, #e2e8f0)', paddingTop: 6, marginTop: 4 }}>
                   Aktibo na ang real-time detection sa video stream. Pindutin ang <strong>Magsimula ng Bagong Bilangan</strong> sa tab na Live Camera upang simulan ang overnight count.
                 </small>
