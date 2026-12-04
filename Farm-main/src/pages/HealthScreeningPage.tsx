@@ -216,9 +216,11 @@ export function HealthScreeningPage() {
   // ── Camera state ───────────────────────────────────────────────────────────
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const selectedDeviceIdRef = useRef('');
   const [cameraState, setCameraState] = useState<'starting' | 'on' | 'off' | 'error'>('starting');
   const [cameraError, setCameraError] = useState('');
   const [cameraFacing, setCameraFacing] = useState<'environment' | 'user'>('environment');
+  const cameraFacingRef = useRef<'environment' | 'user'>('environment');
   const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null);
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -370,9 +372,19 @@ export function HealthScreeningPage() {
     setIsRecordingVideo(false);
   }, []);
 
-  const startCamera = useCallback(async (deviceId = selectedDeviceId, facing = cameraFacing) => {
+  const startCamera = useCallback(async (overrideDeviceId?: string, overrideFacing?: 'environment' | 'user') => {
     stopCamera();
     const requestId = cameraRequestRef.current;
+    const targetDeviceId = overrideDeviceId !== undefined ? overrideDeviceId : selectedDeviceIdRef.current;
+    const targetFacing = overrideFacing ?? cameraFacingRef.current;
+
+    if (overrideDeviceId !== undefined) {
+      selectedDeviceIdRef.current = overrideDeviceId;
+    }
+    if (overrideFacing !== undefined) {
+      cameraFacingRef.current = overrideFacing;
+    }
+
     setCameraState('starting');
     setCameraError('');
 
@@ -381,29 +393,79 @@ export function HealthScreeningPage() {
         throw new Error('Hindi suportado ang camera sa browser o device na ito.');
       }
 
-      const constraints: MediaStreamConstraints = {
-        audio: false,
-        video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          ...(deviceId
-            ? { deviceId: { exact: deviceId } }
-            : { facingMode: { ideal: facing } }),
-        },
-      };
+      const candidateConstraints: MediaStreamConstraints[] = targetDeviceId
+        ? [
+            { audio: false, video: { deviceId: { exact: targetDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+            { audio: false, video: { deviceId: targetDeviceId } },
+            { audio: false, video: true },
+          ]
+        : [
+            { audio: false, video: { facingMode: { ideal: targetFacing }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+            { audio: false, video: { facingMode: targetFacing } },
+            { audio: false, video: true },
+          ];
 
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      let stream: MediaStream | null = null;
+      let lastConstraintErr: unknown = null;
+      for (const constraints of candidateConstraints) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          break;
+        } catch (err) {
+          lastConstraintErr = err;
+          const errInfo = `${err instanceof Error ? err.name : ''} ${err instanceof Error ? err.message : ''}`;
+          if (/notallowed|permission|security/i.test(errInfo)) {
+            throw err;
+          }
+        }
+      }
+
+      if (!stream) {
+        throw lastConstraintErr ?? new Error('Hindi mabuksan ang camera.');
+      }
+
       if (requestId !== cameraRequestRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
 
       mediaStreamRef.current = stream;
-      if (!videoRef.current) throw new Error('Hindi makita ang camera preview element.');
-      videoRef.current.srcObject = stream;
-      await videoRef.current.play();
+
+      let videoEl = videoRef.current;
+      if (!videoEl) {
+        await new Promise((resolve) => window.requestAnimationFrame(resolve));
+        videoEl = videoRef.current;
+      }
+      if (!videoEl) {
+        throw new Error('Hindi makita ang camera preview element.');
+      }
+
+      videoEl.muted = true;
+      videoEl.playsInline = true;
+      videoEl.setAttribute('muted', '');
+      videoEl.setAttribute('playsinline', '');
+      videoEl.srcObject = stream;
+
+      try {
+        await videoEl.play();
+      } catch (playError) {
+        if (requestId !== cameraRequestRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        const playName = playError instanceof Error ? playError.name : '';
+        // If AbortError happened while stream is still live, give browser one frame after metadata
+        if (playName === 'AbortError' && stream.active) {
+          await new Promise((resolve) => window.setTimeout(resolve, 60));
+          await videoEl.play().catch(() => {});
+        } else {
+          throw playError;
+        }
+      }
 
       if (guidedPreviewVideoRef.current) {
+        guidedPreviewVideoRef.current.muted = true;
+        guidedPreviewVideoRef.current.playsInline = true;
         guidedPreviewVideoRef.current.srcObject = stream;
         void guidedPreviewVideoRef.current.play().catch(() => {});
       }
@@ -415,37 +477,48 @@ export function HealthScreeningPage() {
 
       setCameraState('on');
 
-      // Enumerate available devices for camera switcher
+      // Enumerate available devices for camera switcher without triggering a camera restart
       try {
         const found = await navigator.mediaDevices.enumerateDevices();
         const videoDevs = found.filter((d) => d.kind === 'videoinput');
         setDevices(videoDevs);
         const activeTrack = stream.getVideoTracks()[0];
         const activeDevId = activeTrack?.getSettings()?.deviceId;
-        if (activeDevId) setSelectedDeviceId(activeDevId);
+        if (activeDevId) {
+          selectedDeviceIdRef.current = activeDevId;
+          setSelectedDeviceId(activeDevId);
+        }
       } catch {}
     } catch (error) {
       if (requestId !== cameraRequestRef.current) return;
       stopCamera();
       setCameraState('error');
-      const message = error instanceof Error ? error.message : '';
-      if (/notallowed|permission/i.test(message)) {
+      const errName = error instanceof Error ? error.name : '';
+      const errMsg = error instanceof Error ? error.message : '';
+      const combined = `${errName} ${errMsg}`;
+      if (/notallowed|permission/i.test(combined)) {
         setCameraError('Kailangan ang pahintulot sa camera para sa live health scanning. Pakipindot ang allow o baguhin sa browser settings.');
-      } else if (/notfound|device/i.test(message)) {
+      } else if (/notfound|devicesnotfound/i.test(combined)) {
         setCameraError('Walang camera na makita sa device na ito.');
+      } else if (/notreadable|trackstart/i.test(combined)) {
+        setCameraError('Ginagamit ng ibang app ang camera. Isara muna ito at pindutin ang Subukan Muli.');
       } else {
         setCameraError('Hindi mabuksan ang camera. Pakitingnan ang camera access at subukan muli.');
       }
     }
-  }, [cameraFacing, selectedDeviceId, stopCamera]);
+  }, [stopCamera]);
 
-  // Automatic camera initialization on mount
+  // Automatic camera initialization whenever scanner tab is active
   useEffect(() => {
+    if (activeTab !== 'scanner') {
+      stopCamera();
+      return;
+    }
     void startCamera();
     return () => {
       stopCamera();
     };
-  }, [startCamera, stopCamera]);
+  }, [activeTab, startCamera, stopCamera]);
 
   useEffect(() => {
     initialCapturedPhotoRef.current = initialCapturedPhoto;
@@ -1575,7 +1648,10 @@ export function HealthScreeningPage() {
   // Switch camera facing mode (front/rear)
   const toggleCameraFacing = () => {
     const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+    cameraFacingRef.current = nextFacing;
+    selectedDeviceIdRef.current = '';
     setCameraFacing(nextFacing);
+    setSelectedDeviceId('');
     void startCamera('', nextFacing);
   };
 

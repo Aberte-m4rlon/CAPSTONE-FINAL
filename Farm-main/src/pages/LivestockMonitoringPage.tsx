@@ -658,15 +658,19 @@ export function LivestockMonitoringPage() {
     }
   }, []);
   const refreshCameraDevices = useCallback(async () => {
+    if (cameraSource !== 'device') return;
     try {
       const devices = await Html5Qrcode.getCameras();
       if (mountedRef.current) setCameraDevices(devices);
     } catch {
       // Camera labels and device access may be unavailable until the browser grants permission.
     }
-  }, []);
+  }, [cameraSource]);
 
-  useEffect(() => { void refreshCameraDevices(); }, [refreshCameraDevices]);
+  useEffect(() => {
+    if (cameraSource !== 'device') return;
+    void refreshCameraDevices();
+  }, [cameraSource, refreshCameraDevices]);
 
   useEffect(() => {
     const frame = cameraFrameRef.current;
