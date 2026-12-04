@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 type SplashPhase = 'visible' | 'leaving' | 'hidden';
 
-const SPLASH_HOLD_MS = 6200;
-const SPLASH_MAX_HOLD_MS = 7400;
-const SPLASH_EXIT_MS = 560;
-const SPLASH_VIDEO_PLAYBACK_RATE = 1.35;
+const SPLASH_HOLD_MS = 4800;
+const SPLASH_MAX_HOLD_MS = 6200;
+const SPLASH_LOAD_FALLBACK_MS = 1800;
+const SPLASH_EXIT_MS = 500;
+const SPLASH_VIDEO_PLAYBACK_RATE = 1.65;
 const SPLASH_VIDEO_SRC = '/brand/alpasfarm-intro.mp4';
 
 /**
@@ -33,6 +34,12 @@ export function AppSplash() {
     if (el.playbackRate !== SPLASH_VIDEO_PLAYBACK_RATE) {
       el.playbackRate = SPLASH_VIDEO_PLAYBACK_RATE;
     }
+    if (el.paused) {
+      const playAttempt = el.play?.();
+      if (playAttempt && typeof playAttempt.catch === 'function') {
+        playAttempt.catch(() => setVideoFailed(true));
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -42,12 +49,27 @@ export function AppSplash() {
   }, [phase, dismissSplash]);
 
   useEffect(() => {
+    if (phase !== 'visible' || videoReady || videoFailed) return;
+    const fallbackTimer = window.setTimeout(() => setVideoFailed(true), SPLASH_LOAD_FALLBACK_MS);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [phase, videoReady, videoFailed]);
+
+  useEffect(() => {
     if (phase !== 'visible') return;
     if (!videoReady && !videoFailed) return;
     const holdDuration = videoFailed ? 2200 : SPLASH_HOLD_MS;
     const holdTimer = window.setTimeout(dismissSplash, holdDuration);
     return () => window.clearTimeout(holdTimer);
   }, [phase, videoReady, videoFailed, dismissSplash]);
+
+  useEffect(() => {
+    if (phase !== 'visible') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') dismissSplash();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, dismissSplash]);
 
   useEffect(() => {
     if (phase !== 'leaving') return;
@@ -65,6 +87,14 @@ export function AppSplash() {
       aria-label="ALPASFARM is opening"
     >
       <div className="alpas-splash__aura" aria-hidden="true" />
+      <button
+        type="button"
+        className="alpas-splash__skip"
+        onClick={dismissSplash}
+        aria-label="Laktawan ang splash screen"
+      >
+        Laktawan ›
+      </button>
       <div className="alpas-splash__emblem alpas-splash__emblem--video" aria-hidden="true">
         <span className="alpas-splash__emblem-float">
           <img
@@ -102,14 +132,6 @@ export function AppSplash() {
       <div className="alpas-splash__track" aria-hidden="true">
         <span />
       </div>
-      <button
-        type="button"
-        className="alpas-splash__skip"
-        onClick={dismissSplash}
-        aria-label="Laktawan ang splash screen"
-      >
-        Laktawan ›
-      </button>
     </div>
   );
 }
