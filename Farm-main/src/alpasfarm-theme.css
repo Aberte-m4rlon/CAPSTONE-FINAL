@@ -6643,12 +6643,12 @@ html[data-theme="dark"] .settings-notice.error {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: 24px 16px 32px;
+  gap: 12px;
+  padding: 24px 0 32px;
   overflow: hidden;
   text-align: center;
   color: #FFFFFF;
-  background: radial-gradient(circle at 50% 44%, #111212 0%, #111212 58%, #0B1912 90%, #07120D 100%);
+  background: radial-gradient(circle at 50% 45%, #1C1E1E 0%, #161818 42%, #111312 76%, #0B140F 100%);
   animation: alpasSplashIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: opacity;
 }
@@ -6663,7 +6663,7 @@ html[data-theme="dark"] .settings-notice.error {
   width: min(92vw, 580px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(74, 222, 128, 0.08) 0%, rgba(74, 222, 128, 0) 68%);
+  background: radial-gradient(circle, rgba(74, 222, 128, 0.04) 0%, rgba(74, 222, 128, 0) 68%);
   animation: alpasAuraPulse 4s linear infinite;
   pointer-events: none;
   will-change: transform, opacity;
@@ -6717,21 +6717,8 @@ html[data-theme="dark"] .settings-notice.error {
 }
 
 .alpas-splash__emblem--video {
-  width: min(96vw, 680px);
+  width: min(100vw, 680px);
   aspect-ratio: 16 / 9;
-}
-
-@media (max-width: 640px) {
-  .alpas-splash__emblem--video {
-    width: 100vw;
-    max-width: 540px;
-    aspect-ratio: 4 / 3;
-  }
-
-  .alpas-splash__emblem--video .alpas-splash__video {
-    object-fit: cover;
-    object-position: center;
-  }
 }
 
 .alpas-splash__still,
@@ -6758,8 +6745,8 @@ html[data-theme="dark"] .settings-notice.error {
 
 .alpas-splash__video {
   opacity: 0;
-  -webkit-mask-image: radial-gradient(ellipse 92% 92% at 50% 50%, #000000 58%, rgba(0, 0, 0, 0.5) 82%, transparent 98%);
-  mask-image: radial-gradient(ellipse 92% 92% at 50% 50%, #000000 58%, rgba(0, 0, 0, 0.5) 82%, transparent 98%);
+  -webkit-mask-image: radial-gradient(ellipse 49% 49% at 50% 50%, #000000 72%, rgba(0, 0, 0, 0.78) 84%, rgba(0, 0, 0, 0.28) 93%, transparent 100%);
+  mask-image: radial-gradient(ellipse 49% 49% at 50% 50%, #000000 72%, rgba(0, 0, 0, 0.78) 84%, rgba(0, 0, 0, 0.28) 93%, transparent 100%);
 }
 
 .alpas-splash__video.is-ready {
@@ -6775,7 +6762,7 @@ html[data-theme="dark"] .settings-notice.error {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  margin-top: -4px;
+  padding: 0 16px;
 }
 
 .alpas-splash__name {
@@ -6828,7 +6815,7 @@ html[data-theme="dark"] .settings-notice.error {
   padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(17, 18, 18, 0.58);
+  background: rgba(24, 26, 26, 0.65);
   color: rgba(235, 255, 243, 0.85);
   font-size: 12px;
   font-weight: 600;
@@ -6848,7 +6835,7 @@ html[data-theme="dark"] .settings-notice.error {
 }
 
 [data-theme="dark"] .alpas-splash {
-  background: radial-gradient(circle at 50% 44%, #111212 0%, #111212 58%, #08120D 90%, #050B08 100%);
+  background: radial-gradient(circle at 50% 45%, #1C1E1E 0%, #161818 42%, #101212 76%, #080E0B 100%);
 }
 
 @keyframes alpasSplashIn {
