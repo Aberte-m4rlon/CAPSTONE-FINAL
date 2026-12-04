@@ -59,3 +59,21 @@ test('VetAssessmentCard shows evidence CTA on insufficient quality and skips red
     'Insufficient quality results must keep Kumuha ng Ebidensya available when not in final state',
   );
 });
+
+test('Health screening endpoint prioritizes low-latency vision models without slow 3.8-flash fallback', () => {
+  const screenPath = path.resolve(process.cwd(), 'api/_routes/health/screen.ts');
+  const screenSource = fs.readFileSync(screenPath, 'utf8');
+  const idx31 = screenSource.indexOf("'gemini-3.1-flash-lite'");
+  const idx35 = screenSource.indexOf("'gemini-3.5-flash-lite'");
+
+  assert.notEqual(idx31, -1, 'gemini-3.1-flash-lite must be configured as primary fast vision fallback');
+  assert.ok(
+    idx35 === -1 || idx31 < idx35,
+    'Fast gemini-3.1-flash-lite must precede slow gemini-3.5-flash-lite',
+  );
+  assert.equal(
+    screenSource.includes("'gemini-3.8-flash'"),
+    false,
+    'Ultra-slow gemini-3.8-flash fallback must not stall scans',
+  );
+});

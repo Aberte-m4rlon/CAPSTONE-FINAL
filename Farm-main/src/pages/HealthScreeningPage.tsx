@@ -266,7 +266,7 @@ interface CollectedEvidenceItem {
   frames?: Array<{ image: string; timestampSec: number }>;
 }
 
-async function compressImageFileToDataUrl(file: File, maxWidth = 1280, quality = 0.86): Promise<string> {
+async function compressImageFileToDataUrl(file: File, maxWidth = 840, quality = 0.78): Promise<string> {
   const rawUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
@@ -828,7 +828,7 @@ export function HealthScreeningPage() {
         setMovementPhaseStatus('1/5 · Sinusuri ang linaw ng camera at liwanag…');
         updateStageState(1, 'running', 'Sinusuri ang kalinawan, liwanag, at focus ng live preview…', true);
 
-        const snap1 = captureFrameFromVideo(videoRef.current, { maxWidth: 480, quality: 0.72 });
+        const snap1 = captureFrameFromVideo(videoRef.current, { maxWidth: 384, quality: 0.68 });
         if (!snap1.quality.isAcceptable) {
           const reason = snap1.quality.reason || 'Madilim o malabo ang kuha ng camera.';
           setLiveQualityNote(reason);
@@ -838,14 +838,12 @@ export function HealthScreeningPage() {
           return;
         }
 
-        await new Promise((r) => window.setTimeout(r, 120));
+        await new Promise((r) => window.setTimeout(r, 90));
         if (cancelled || hasAutoCapturedRef.current || !videoRef.current) return;
 
-        const snap2 = captureFrameFromVideo(videoRef.current, { maxWidth: 480, quality: 0.72 });
-        const clearSamples = [
-          { image: snap1.dataUrl, timestampSec: 0 },
-          ...(snap2.quality.isAcceptable ? [{ image: snap2.dataUrl, timestampSec: 0.32 }] : []),
-        ];
+        const snap2 = captureFrameFromVideo(videoRef.current, { maxWidth: 384, quality: 0.68 });
+        const bestSnap = snap2.quality.isAcceptable && snap2.quality.variance >= snap1.quality.variance ? snap2 : snap1;
+        const clearSamples = [{ image: bestSnap.dataUrl, timestampSec: 0 }];
         if (!snap2.quality.isAcceptable && snap1.quality.variance < 14) {
           const reason = snap2.quality.reason || 'Gumagalaw o malabo ang camera — maghintay ng malinaw na frame.';
           setLiveQualityNote(reason);
@@ -858,12 +856,12 @@ export function HealthScreeningPage() {
         updateStageState(
           1,
           'completed',
-          `Malinaw ang kuha (${clearSamples.length} consistent sample frames, sharpness ${Math.round(snap1.quality.variance)})`,
+          `Malinaw ang kuha (sharpness ${Math.round(bestSnap.quality.variance)})`,
         );
 
         // STAGE 2/5: Lightweight Species Confirmation
         setMovementPhaseStatus('2/5 · Kinukumpirma kung Kambing o Tupa ang hayop…');
-        updateStageState(2, 'running', `Sinusuri ang ${clearSamples.length} sample frames (threshold ${Math.round(confidenceThreshold * 100)}%)…`);
+        updateStageState(2, 'running', `Kinukumpirma ang uri sa AI (${Math.round(confidenceThreshold * 100)}% threshold)…`);
 
         const activeProfile = selectedAnimalRef.current;
         const liveExpectedSpecies: 'goat' | 'sheep' | undefined = activeProfile
@@ -871,7 +869,7 @@ export function HealthScreeningPage() {
           : undefined;
 
         const ctrl = new AbortController();
-        const timer = window.setTimeout(() => ctrl.abort(), 14_000);
+        const timer = window.setTimeout(() => ctrl.abort(), 10_000);
         let res: Response;
         try {
           res = await fetch('/api/health/screen', {
@@ -1033,7 +1031,7 @@ export function HealthScreeningPage() {
   const handleSnapLiveCamera = async () => {
     if (!videoRef.current || cameraState !== 'on') return;
     try {
-      const { dataUrl, quality } = captureFrameFromVideo(videoRef.current, { maxWidth: 960, quality: 0.86 });
+      const { dataUrl, quality } = captureFrameFromVideo(videoRef.current, { maxWidth: 760, quality: 0.80 });
       if (!quality.isAcceptable) {
         toast(quality.reason || 'Malabo o madilim ang kuha. Ayusin ang anggulo o ilaw bago kumuha.', 'warning');
         return;
@@ -1064,7 +1062,7 @@ export function HealthScreeningPage() {
         : videoRef.current;
     if (!activeVideo || cameraState !== 'on') return;
     try {
-      const { dataUrl, quality } = captureFrameFromVideo(activeVideo, { maxWidth: 960, quality: 0.88 });
+      const { dataUrl, quality } = captureFrameFromVideo(activeVideo, { maxWidth: 760, quality: 0.82 });
       if (!quality.isAcceptable) {
         toast(quality.reason || 'Malabo o madilim ang close-up photo. Subukan muli nang maliwanag.', 'warning');
         return;
@@ -1168,7 +1166,7 @@ export function HealthScreeningPage() {
   const extractFramesFromVideoUrl = async (
     videoUrl: string,
     fallbackDurationSec = 15,
-    sampleCount = 6,
+    sampleCount = 4,
   ): Promise<{ frames: Array<{ image: string; timestampSec: number }>; duration: number }> => {
     const tempVideo = document.createElement('video');
     tempVideo.src = videoUrl;
@@ -1203,7 +1201,7 @@ export function HealthScreeningPage() {
         tempVideo.currentTime = ts;
         tempVideo.onseeked = () => {
           try {
-            const { dataUrl, quality } = captureFrameFromVideo(tempVideo);
+            const { dataUrl, quality } = captureFrameFromVideo(tempVideo, { maxWidth: 460, quality: 0.72 });
             const frameEntry = { image: dataUrl, timestampSec: ts };
             fallbackFrames.push(frameEntry);
             if (quality.isAcceptable) acceptableFrames.push(frameEntry);
@@ -1252,7 +1250,7 @@ export function HealthScreeningPage() {
     setManualProgress(10);
     setManualStatusText(`Kinukuha ang sampled keyframes para sa ${ev.title}…`);
     try {
-      const { frames, duration } = await extractFramesFromVideoUrl(recordedVideoUrl, recordedDurationSec || 15, 6);
+      const { frames, duration } = await extractFramesFromVideoUrl(recordedVideoUrl, recordedDurationSec || 15, 4);
       const entry: CollectedEvidenceItem = {
         id: ev.id,
         evidenceType: ev.evidenceType,
@@ -1285,7 +1283,7 @@ export function HealthScreeningPage() {
     setManualProgress(15);
     setManualStatusText(`Kinukuha ang keyframes mula sa na-upload na video para sa ${ev.title}…`);
     try {
-      const { frames, duration } = await extractFramesFromVideoUrl(videoUrl, 15, 6);
+      const { frames, duration } = await extractFramesFromVideoUrl(videoUrl, 15, 4);
       const roundedDuration = Math.max(1, Math.round(duration));
       const entry: CollectedEvidenceItem = {
         id: ev.id,
@@ -1391,7 +1389,7 @@ export function HealthScreeningPage() {
     setManualStatusText('Kumukuha ng mga keyframes mula sa video clip…');
 
     try {
-      const { frames, duration } = await extractFramesFromVideoUrl(videoUrl, options?.durationSec ?? 15, 6);
+      const { frames, duration } = await extractFramesFromVideoUrl(videoUrl, options?.durationSec ?? 15, 4);
 
       const sig = `${Math.round(duration)}-${frames.length}-${frames[0].image.slice(-32)}`;
       if (submittedVideoSigRef.current === sig) {

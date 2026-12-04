@@ -819,7 +819,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
             ? 'goat'
             : null;
 
-        if (supabaseClient) {
+        if (supabaseClient && stage !== 'species_confirmation') {
           try {
             const { data: hist } = await supabaseClient
               .from('camera_health_screenings')
@@ -882,10 +882,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         candidateModels.push(rawGeminiModel);
       }
       for (const fallback of [
-        'gemini-3.5-flash-lite',
-        'gemini-3-flash-preview',
         'gemini-3.1-flash-lite',
-        'gemini-3.8-flash',
+        'gemini-flash-lite-latest',
+        'gemini-3-flash-preview',
+        'gemini-3.5-flash-lite',
       ]) {
         if (!candidateModels.includes(fallback)) {
           candidateModels.push(fallback);
@@ -1037,12 +1037,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         }
       }
 
-      // Lightweight Vision fallback when YOLO is inconclusive (e.g., tight close-up)
+      // Lightweight Vision confirmation (uses fastest model first: ~0.7s)
       if (visionProviders.length > 0) {
-        const speciesProviders = groqProvider
-          ? [groqProvider, ...visionProviders.filter((p) => p !== groqProvider)]
-          : visionProviders;
-        const speciesDeadline = Date.now() + 11_000;
+        const speciesProviders = visionProviders;
+        const speciesDeadline = Date.now() + 9_000;
         for (const provider of speciesProviders) {
           const remainingMs = speciesDeadline - Date.now();
           if (remainingMs < 1_500) break;
