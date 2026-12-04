@@ -75,16 +75,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     res.status(200).json({
       ...count,
       entries_total: entries,
-      exits_total: Math.max(metrics.exit_count || 0, session?.exited_total || 0, count.exits_total || 0),
+      exits_total: Math.max(metrics.exit_count || 0, session?.exit_event_count || 0, count.exits_total || 0),
       goat_entries_total: goats,
-      goat_exits_total: Math.max(metrics.goat_exit_count || 0, session?.exited_goats || 0, count.goat_exits_total || 0),
+      goat_exits_total: Math.max(metrics.goat_exit_count || 0, count.goat_exits_total || 0),
       sheep_entries_total: sheep,
-      sheep_exits_total: Math.max(metrics.sheep_exit_count || 0, session?.exited_sheep || 0, count.sheep_exits_total || 0),
+      sheep_exits_total: Math.max(metrics.sheep_exit_count || 0, count.sheep_exits_total || 0),
       recent_crossings: (metrics.recent_crossings || []).slice(0, 20),
       active_session: session ? {
         ...session,
         entered_total: entries,
-        inside_total: Math.max(0, entries - (session.exited_total || 0)),
+        inside_total: session.inside_total ?? entries,
         missing_total: Math.max(0, session.required_total - entries),
       } : null,
     });
