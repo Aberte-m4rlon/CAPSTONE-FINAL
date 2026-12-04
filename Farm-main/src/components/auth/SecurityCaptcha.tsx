@@ -135,12 +135,21 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
     if (!TURNSTILE_SITE_KEY || useFallbackSvg) return;
 
     let cancelled = false;
+    let settled = false;
     setTurnstileReady(false);
     onChangeRef.current({ token: '', answer: '' });
+
+    const fallbackTimer = window.setTimeout(() => {
+      if (!cancelled && !settled) {
+        setUseFallbackSvg(true);
+      }
+    }, 5500);
 
     void loadTurnstileScript().then((api) => {
       if (cancelled) return;
       if (!api || !containerRef.current) {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
         setUseFallbackSvg(true);
         return;
       }
@@ -155,25 +164,40 @@ export function SecurityCaptcha({ refreshKey = 0, disabled = false, onChange }: 
       }
 
       containerRef.current.innerHTML = '';
-      widgetIdRef.current = api.render(containerRef.current, {
-        sitekey: TURNSTILE_SITE_KEY,
-        theme: darkMode ? 'dark' : 'light',
-        size: 'flexible',
-        callback: (cfToken: string) => {
-          onChangeRef.current({ token: cfToken, answer: '__turnstile__' });
-        },
-        'expired-callback': () => {
-          onChangeRef.current({ token: '', answer: '' });
-        },
-        'error-callback': () => {
-          onChangeRef.current({ token: '', answer: '' });
-        },
-      });
-      setTurnstileReady(true);
+      try {
+        widgetIdRef.current = api.render(containerRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          theme: darkMode ? 'dark' : 'light',
+          size: 'flexible',
+          callback: (cfToken: string) => {
+            settled = true;
+            window.clearTimeout(fallbackTimer);
+            onChangeRef.current({ token: cfToken, answer: '__turnstile__' });
+          },
+          'expired-callback': () => {
+            onChangeRef.current({ token: '', answer: '' });
+          },
+          'error-callback': () => {
+            settled = true;
+            window.clearTimeout(fallbackTimer);
+            onChangeRef.current({ token: '', answer: '' });
+            setUseFallbackSvg(true);
+          },
+        });
+        settled = true;
+        window.clearTimeout(fallbackTimer);
+        setTurnstileReady(true);
+      } catch {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
+        onChangeRef.current({ token: '', answer: '' });
+        setUseFallbackSvg(true);
+      }
     });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(fallbackTimer);
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);

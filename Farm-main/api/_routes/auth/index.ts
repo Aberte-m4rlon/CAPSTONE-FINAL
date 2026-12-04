@@ -18,6 +18,12 @@ async function verifyAuthCaptcha(body: Record<string, unknown> | undefined, clie
   if (verifyCaptchaProof(body.captchaProof)) return true;
 
   const hasTurnstileSecret = Boolean((process.env.TURNSTILE_SECRET_KEY || '').trim());
+  if (hasTurnstileSecret && typeof body.turnstileToken === 'string' && body.turnstileToken.trim()) {
+    return verifyTurnstileToken(body.turnstileToken, clientIp);
+  }
+  if (typeof body.captchaAnswer === 'string' && body.captchaAnswer.trim() && body.captchaAnswer !== '__turnstile__') {
+    return verifyCaptchaChallenge(body.captchaToken, body.captchaAnswer);
+  }
   if (hasTurnstileSecret) {
     return verifyTurnstileToken(body.turnstileToken ?? body.captchaToken, clientIp);
   }
