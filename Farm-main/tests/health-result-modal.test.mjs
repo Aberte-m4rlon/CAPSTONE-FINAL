@@ -47,6 +47,10 @@ test('Result modal wires save, treatment, camera opener, video upload, and hides
     healthPageSource.includes('<ModalFooter>') && healthPageSource.includes('Scan Ulit'),
     'Result modal must use a clean ModalFooter with Scan Ulit and Isara',
   );
+  assert.ok(
+    healthPageSource.includes('attachGuidedPreviewVideo') && healthPageSource.includes('Ikot'),
+    'Guided evidence modal must display synchronous live camera viewfinder with camera flip control',
+  );
 });
 
 test('VetAssessmentCard shows evidence CTA on insufficient quality and skips redundant explanation details', () => {

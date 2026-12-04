@@ -536,6 +536,11 @@ export function HealthScreeningPage() {
       videoRef.current.srcObject = stream;
       await videoRef.current.play();
 
+      if (guidedPreviewVideoRef.current) {
+        guidedPreviewVideoRef.current.srcObject = stream;
+        void guidedPreviewVideoRef.current.play().catch(() => {});
+      }
+
       if (requestId !== cameraRequestRef.current) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -583,6 +588,17 @@ export function HealthScreeningPage() {
     analyzingManualRef.current = analyzingManual;
   }, [analyzingManual]);
 
+  const attachGuidedPreviewVideo = useCallback((el: HTMLVideoElement | null) => {
+    guidedPreviewVideoRef.current = el;
+    const stream = mediaStreamRef.current;
+    if (el && stream) {
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
+      }
+      void el.play().catch(() => {});
+    }
+  }, []);
+
   useEffect(() => {
     if (!showResultsModal || !confirmationVideoMode || cameraState !== 'on' || pendingPhotoUrl || recordedVideoUrl) {
       return;
@@ -595,7 +611,7 @@ export function HealthScreeningPage() {
       }
       void el.play().catch(() => {});
     }
-  }, [showResultsModal, confirmationVideoMode, cameraState, pendingPhotoUrl, recordedVideoUrl, activeEvidenceId]);
+  }, [showResultsModal, confirmationVideoMode, cameraState, cameraFacing, pendingPhotoUrl, recordedVideoUrl, activeEvidenceId]);
 
   // ── Frame Capture Helper ───────────────────────────────────────────────────
   const captureFrameFromVideo = useCallback(
@@ -1040,15 +1056,21 @@ export function HealthScreeningPage() {
 
   // ── Guided PHOTO Evidence Capture (Live Camera or Retake) ──────────────────
   const handleCaptureGuidedPhoto = () => {
-    if (!videoRef.current || cameraState !== 'on') return;
+    const activeVideo =
+      guidedPreviewVideoRef.current &&
+      guidedPreviewVideoRef.current.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+      guidedPreviewVideoRef.current.videoWidth > 0
+        ? guidedPreviewVideoRef.current
+        : videoRef.current;
+    if (!activeVideo || cameraState !== 'on') return;
     try {
-      const { dataUrl, quality } = captureFrameFromVideo(videoRef.current, { maxWidth: 960, quality: 0.88 });
+      const { dataUrl, quality } = captureFrameFromVideo(activeVideo, { maxWidth: 960, quality: 0.88 });
       if (!quality.isAcceptable) {
         toast(quality.reason || 'Malabo o madilim ang close-up photo. Subukan muli nang maliwanag.', 'warning');
         return;
       }
       setPendingPhotoUrl(dataUrl);
-      toast('Malinaw ang larawan! Suriin ito at pindutin ang "Ilakip ang Larawan".', 'info');
+      toast('Malinaw ang larawan! Suriin ito at pindutin ang "Ilakip ang Photo".', 'info');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Hindi makunan ang close-up photo.', 'error');
     }
@@ -2518,21 +2540,41 @@ export function HealthScreeningPage() {
                         <span className="checklist-reason">{activeEv.initialFinding}</span>
                       </div>
 
-                      {/* Live Mini Camera Feed inside Guided Panel */}
-                      {cameraState === 'on' && !pendingPhotoUrl && !recordedVideoUrl && (
+                      {/* Live Camera Feed inside Guided Panel */}
+                      {!pendingPhotoUrl && !recordedVideoUrl && (cameraState === 'on' || cameraState === 'starting') && (
                         <div className="guided-live-preview-wrap">
                           <video
-                            ref={guidedPreviewVideoRef}
+                            ref={attachGuidedPreviewVideo}
                             muted
                             autoPlay
                             playsInline
                             className={`guided-live-preview ${cameraFacing === 'user' ? 'mirrored' : ''}`}
                           />
-                          {isRecordingVideo && (
-                            <span className="guided-rec-pill">
-                              REC {recordingSeconds}s / 30s
-                            </span>
-                          )}
+                          <div className="guided-live-overlay-top">
+                            {isRecordingVideo ? (
+                              <span className="guided-rec-pill">
+                                REC {recordingSeconds}s / 30s
+                              </span>
+                            ) : (
+                              <span className="guided-live-badge">
+                                {cameraState === 'starting' ? 'Binubuksan ang camera…' : 'LIVE CAMERA'}
+                              </span>
+                            )}
+                            {!isRecordingVideo && cameraState === 'on' && (
+                              <button
+                                type="button"
+                                className="guided-flip-btn"
+                                onClick={() => {
+                                  const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+                                  setCameraFacing(nextFacing);
+                                  setSelectedDeviceId('');
+                                  void startCamera('', nextFacing);
+                                }}
+                              >
+                                <RefreshCw size={12} /> Ikot
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )}
 
