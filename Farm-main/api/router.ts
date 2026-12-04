@@ -60,21 +60,21 @@ const ROUTES: Record<string, RouteHandler> = {
 export const config = { maxDuration: 60 };
 
 function resolvePathname(req: VercelRequest): string {
+  const explicitRoute = req.query?.__route;
+  const routeValue = Array.isArray(explicitRoute) ? explicitRoute[0] : explicitRoute;
+  if (typeof routeValue === 'string' && routeValue.trim()) {
+    return routeValue.trim().replace(/\/+$/, '') || '/api';
+  }
   const rawUrl = typeof req.url === 'string' && req.url.trim() ? req.url : '';
   if (rawUrl) {
     try {
       const clean = new URL(rawUrl, 'https://alpasfarm.local').pathname.replace(/\/+$/, '');
       if (clean) return clean;
     } catch {
-      // Fallback to query.route below
+      // Ignore malformed URL
     }
   }
-  const routeParam = req.query?.route;
-  const parts = Array.isArray(routeParam)
-    ? routeParam
-    : (typeof routeParam === 'string' ? [routeParam] : []);
-  const joined = parts.map((p) => String(p).trim()).filter(Boolean).join('/');
-  return joined ? `/api/${joined}` : '/api';
+  return '/api';
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {

@@ -11,7 +11,7 @@ async function findRoutes(directory) {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (entry.name.startsWith('_') && entry.name !== '_routes') continue;
-    if (entry.name.startsWith('[') && entry.name.endsWith('].ts')) continue;
+    if (entry.name === 'router.ts' || (entry.name.startsWith('[') && entry.name.endsWith('].ts'))) continue;
     const fullPath = join(directory, entry.name);
     if (entry.isDirectory()) files.push(...await findRoutes(fullPath));
     else if (entry.isFile() && entry.name.endsWith('.ts')) files.push(fullPath);
