@@ -39,7 +39,7 @@ import type {
   VetRiskLevel,
 } from '../types';
 import { Button } from '../components/ui/Button';
-import { Modal, ModalHeader, ModalBody } from '../components/ui/Modal';
+import { Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { VetAssessmentCard } from '../components/domain/health/VetAssessmentCard';
 import './HealthScreeningPage.css';
@@ -310,6 +310,7 @@ export function HealthScreeningPage() {
   // ── Selected / Auto-Identified Animal state ───────────────────────────────
   const [selectedAnimalId, setSelectedAnimalId] = useState(requestedAnimalId ?? '');
   const [showAnimalSelectModal, setShowAnimalSelectModal] = useState(false);
+  const [pendingAnimalAction, setPendingAnimalAction] = useState<'save' | 'treatment' | null>(null);
   const [identityMatch, setIdentityMatch] = useState<{
     status: 'idle' | 'identifying' | 'identified' | 'unrecognized';
     animalId: string;
@@ -330,6 +331,7 @@ export function HealthScreeningPage() {
 
   // ── Camera & Media Refs ────────────────────────────────────────────────────
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const guidedPreviewVideoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -581,6 +583,20 @@ export function HealthScreeningPage() {
     analyzingManualRef.current = analyzingManual;
   }, [analyzingManual]);
 
+  useEffect(() => {
+    if (!showResultsModal || !confirmationVideoMode || cameraState !== 'on' || pendingPhotoUrl || recordedVideoUrl) {
+      return;
+    }
+    const el = guidedPreviewVideoRef.current;
+    const stream = mediaStreamRef.current;
+    if (el && stream) {
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
+      }
+      void el.play().catch(() => {});
+    }
+  }, [showResultsModal, confirmationVideoMode, cameraState, pendingPhotoUrl, recordedVideoUrl, activeEvidenceId]);
+
   // ── Frame Capture Helper ───────────────────────────────────────────────────
   const captureFrameFromVideo = useCallback(
     (
@@ -641,8 +657,15 @@ export function HealthScreeningPage() {
     initialCapturedPhotoRef.current = '';
     setCapturedEvidenceMap({});
     setPendingPhotoUrl('');
+    setRecordedVideoUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+    setRecordedDurationSec(0);
     setActiveEvidenceId('');
     setConfirmationVideoMode(false);
+    setShowResultsModal(false);
+    setPendingAnimalAction(null);
     setSavedRecordId('');
     setAssessment(null);
     setScannerErrorText('');
@@ -1225,6 +1248,41 @@ export function HealthScreeningPage() {
       advanceToNextRequiredEvidence(ev.id, nextMap);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Hindi ma-process ang na-record na video.', 'error');
+    } finally {
+      setAnalyzingManual(false);
+    }
+  };
+
+  const handleUploadGuidedVideo = async (file: File, ev: GuidedEvidenceRequest) => {
+    if (analyzingManual) return;
+    if (recordedVideoUrl) {
+      URL.revokeObjectURL(recordedVideoUrl);
+    }
+    const videoUrl = URL.createObjectURL(file);
+    setAnalyzingManual(true);
+    setManualProgress(15);
+    setManualStatusText(`Kinukuha ang keyframes mula sa na-upload na video para sa ${ev.title}…`);
+    try {
+      const { frames, duration } = await extractFramesFromVideoUrl(videoUrl, 15, 6);
+      const roundedDuration = Math.max(1, Math.round(duration));
+      const entry: CollectedEvidenceItem = {
+        id: ev.id,
+        evidenceType: ev.evidenceType,
+        captureFormat: 'video',
+        title: ev.title,
+        videoUrl,
+        durationSec: roundedDuration,
+        frames,
+      };
+      const nextMap = { ...capturedEvidenceMap, [ev.id]: entry };
+      setCapturedEvidenceMap(nextMap);
+      setRecordedVideoUrl('');
+      setRecordedDurationSec(0);
+      toast(`Nailakip ang video (${roundedDuration}s) para sa ${ev.title}!`, 'success');
+      advanceToNextRequiredEvidence(ev.id, nextMap);
+    } catch (err) {
+      URL.revokeObjectURL(videoUrl);
+      toast(err instanceof Error ? err.message : 'Hindi mabasa ang napiling video file.', 'error');
     } finally {
       setAnalyzingManual(false);
     }
@@ -2352,18 +2410,22 @@ export function HealthScreeningPage() {
                       : 'INITIAL PHOTO'}
                   </span>
                   <span className="initial-photo-sub">
-                    Initial photo captured{lastObservationTime ? ` (${lastObservationTime})` : ''}.
+                    {selectedAnimal
+                      ? `${selectedAnimal.name}${lastObservationTime ? ` · ${lastObservationTime}` : ''}`
+                      : `Wala pang naka-tag na hayop${lastObservationTime ? ` (${lastObservationTime})` : ''}`}
                   </span>
                 </div>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={resetScannerSession}
+                  onClick={() => {
+                    setPendingAnimalAction(null);
+                    setShowAnimalSelectModal(true);
+                  }}
                   disabled={analyzingManual}
-                  leftIcon={<RefreshCw size={13} />}
                 >
-                  Retake
+                  {selectedAnimal ? 'Palitan' : 'Ituro ang Hayop'}
                 </Button>
               </div>
             )}
@@ -2400,7 +2462,7 @@ export function HealthScreeningPage() {
                             setConfirmationVideoMode(false);
                           }}
                         >
-                          <X size={13} /> Isara
+                          <X size={13} /> Itago
                         </button>
                       </div>
 
@@ -2456,19 +2518,51 @@ export function HealthScreeningPage() {
                         <span className="checklist-reason">{activeEv.initialFinding}</span>
                       </div>
 
+                      {/* Live Mini Camera Feed inside Guided Panel */}
+                      {cameraState === 'on' && !pendingPhotoUrl && !recordedVideoUrl && (
+                        <div className="guided-live-preview-wrap">
+                          <video
+                            ref={guidedPreviewVideoRef}
+                            muted
+                            autoPlay
+                            playsInline
+                            className={`guided-live-preview ${cameraFacing === 'user' ? 'mirrored' : ''}`}
+                          />
+                          {isRecordingVideo && (
+                            <span className="guided-rec-pill">
+                              REC {recordingSeconds}s / 30s
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                       {/* Dynamic Capture Controls: PHOTO vs VIDEO */}
                       {isPhotoEvidence ? (
                         !pendingPhotoUrl ? (
                           <div className="video-review-actions">
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={handleCaptureGuidedPhoto}
-                              disabled={cameraState !== 'on' || analyzingManual}
-                              leftIcon={<Camera size={14} />}
-                            >
-                              {isAlreadyAttached ? 'Retake Photo' : 'Capture Photo'}
-                            </Button>
+                            {cameraState === 'on' ? (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                onClick={handleCaptureGuidedPhoto}
+                                disabled={analyzingManual}
+                                leftIcon={<Camera size={14} />}
+                              >
+                                {isAlreadyAttached ? 'Kumuha Ulit' : 'Capture Photo'}
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                onClick={() => void startCamera()}
+                                disabled={cameraState === 'starting' || analyzingManual}
+                                leftIcon={<Camera size={14} />}
+                              >
+                                {cameraState === 'starting' ? 'Binubuksan…' : 'Buksan ang Camera'}
+                              </Button>
+                            )}
                             <label className="upload-inline-photo-btn">
                               <Upload size={13} /> Upload Photo
                               <input
@@ -2497,6 +2591,7 @@ export function HealthScreeningPage() {
                             />
                             <div className="video-review-actions">
                               <Button
+                                type="button"
                                 variant="primary"
                                 size="sm"
                                 disabled={analyzingManual}
@@ -2506,31 +2601,23 @@ export function HealthScreeningPage() {
                                 Ilakip ang Photo
                               </Button>
                               <Button
+                                type="button"
                                 variant="secondary"
                                 size="sm"
                                 disabled={analyzingManual}
                                 onClick={() => setPendingPhotoUrl('')}
                                 leftIcon={<RefreshCw size={14} />}
                               >
-                                Retake
+                                Palitan
                               </Button>
                             </div>
                           </>
                         )
                       ) : !recordedVideoUrl ? (
                         <div className="video-review-actions">
-                          {!isRecordingVideo ? (
+                          {isRecordingVideo ? (
                             <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={startRecordingShortVideo}
-                              disabled={cameraState !== 'on' || analyzingManual}
-                              leftIcon={<Video size={14} />}
-                            >
-                              {isAlreadyAttached ? 'Retake Video (15–30s)' : 'Record Video (15–30s)'}
-                            </Button>
-                          ) : (
-                            <Button
+                              type="button"
                               variant="danger"
                               size="sm"
                               onClick={stopRecordingVideo}
@@ -2538,6 +2625,46 @@ export function HealthScreeningPage() {
                             >
                               Stop ({recordingSeconds}s / 30s)
                             </Button>
+                          ) : (
+                            <>
+                              {cameraState === 'on' ? (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={startRecordingShortVideo}
+                                  disabled={analyzingManual}
+                                  leftIcon={<Video size={14} />}
+                                >
+                                  {isAlreadyAttached ? 'I-record Ulit (15–30s)' : 'Record Video (15–30s)'}
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() => void startCamera()}
+                                  disabled={cameraState === 'starting' || analyzingManual}
+                                  leftIcon={<Video size={14} />}
+                                >
+                                  {cameraState === 'starting' ? 'Binubuksan…' : 'Buksan ang Camera'}
+                                </Button>
+                              )}
+                              <label className="upload-inline-photo-btn">
+                                <Upload size={13} /> Upload Video
+                                <input
+                                  type="file"
+                                  accept="video/*"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = '';
+                                    if (!file) return;
+                                    void handleUploadGuidedVideo(file, activeEv);
+                                  }}
+                                  hidden
+                                />
+                              </label>
+                            </>
                           )}
                         </div>
                       ) : (
@@ -2550,6 +2677,7 @@ export function HealthScreeningPage() {
                           />
                           <div className="video-review-actions">
                             <Button
+                              type="button"
                               variant="primary"
                               size="sm"
                               loading={analyzingManual}
@@ -2560,6 +2688,7 @@ export function HealthScreeningPage() {
                               Ilakip ang Video ({recordedDurationSec}s)
                             </Button>
                             <Button
+                              type="button"
                               variant="secondary"
                               size="sm"
                               disabled={analyzingManual}
@@ -2570,7 +2699,7 @@ export function HealthScreeningPage() {
                               }}
                               leftIcon={<RefreshCw size={14} />}
                             >
-                              Retake
+                              Palitan
                             </Button>
                           </div>
                         </>
@@ -2582,6 +2711,7 @@ export function HealthScreeningPage() {
                             <strong>{capturedCount}</strong>/{reqList.length} ready
                           </span>
                           <Button
+                            type="button"
                             variant="primary"
                             size="sm"
                             loading={analyzingManual}
@@ -2606,8 +2736,13 @@ export function HealthScreeningPage() {
                 inventoryItems={inventory}
                 isSaving={saving}
                 isSaved={Boolean(savedRecordId)}
-                onSave={() => handleSaveAssessment(assessment, selectedAnimal)}
-                onStartVideoConfirmation={() => {
+                onSave={() => {
+                  if (!selectedAnimal) {
+                    setPendingAnimalAction('save');
+                  }
+                  return handleSaveAssessment(assessment, selectedAnimal);
+                }}
+                onStartVideoConfirmation={confirmationVideoMode ? undefined : () => {
                   setLiveScanActive(false);
                   if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
                   setRecordedVideoUrl('');
@@ -2620,13 +2755,38 @@ export function HealthScreeningPage() {
                 }}
                 onCreateTreatment={() => {
                   if (selectedAnimal) {
+                    setShowResultsModal(false);
                     navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`);
+                  } else {
+                    setPendingAnimalAction('treatment');
+                    toast('Pumili muna ng alagang hayop para ma-record ang gamutan.', 'info');
+                    setShowAnimalSelectModal(true);
                   }
                 }}
               />
             )}
           </div>
           </ModalBody>
+          <ModalFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={resetScannerSession}
+              disabled={analyzingManual || saving}
+              leftIcon={<RefreshCw size={14} />}
+            >
+              Scan Ulit
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowResultsModal(false)}
+            >
+              Isara
+            </Button>
+          </ModalFooter>
         </Modal>
       </div>
       </>
@@ -2831,110 +2991,164 @@ export function HealthScreeningPage() {
       )}
 
       {/* ── Animal Selection Modal (Enforces Correct Species Profile Match) ── */}
-      {showAnimalSelectModal && (
-        <div className="modal-backdrop">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h3>Pumili ng Tamang Profile ng Hayop</h3>
-              <button
-                type="button"
-                className="modal-close-btn"
-                onClick={() => setShowAnimalSelectModal(false)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <p className="modal-description">
-              {assessment && (assessment.species === 'goat' || assessment.species === 'sheep')
-                ? `Nakumpirmang Uri: ${assessment.species === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)'}. Ituro kung sino ang hayop na ito upang maitala at matandaan ng AI.`
+      <Modal
+        open={showAnimalSelectModal}
+        onClose={() => {
+          setPendingAnimalAction(null);
+          setShowAnimalSelectModal(false);
+        }}
+        size="md"
+      >
+        <ModalHeader
+          title="Pumili ng Tamang Profile ng Hayop"
+          subtitle={
+            assessment && (assessment.species === 'goat' || assessment.species === 'sheep')
+              ? `Nakumpirmang Uri: ${assessment.species === 'sheep' ? 'Tupa (Sheep)' : 'Kambing (Goat)'}`
+              : 'Ituro kung aling hayop ang sinusuri'
+          }
+          onClose={() => {
+            setPendingAnimalAction(null);
+            setShowAnimalSelectModal(false);
+          }}
+        />
+        <ModalBody>
+          <p className="modal-description" style={{ marginBottom: 12 }}>
+            {pendingAnimalAction === 'treatment'
+              ? 'Pumili ng alagang hayop para ma-record ang gamutan nito.'
+              : assessment && (assessment.species === 'goat' || assessment.species === 'sheep')
+                ? `Ituro kung sino ang ${assessment.species === 'sheep' ? 'Tupa' : 'Kambing'} na ito upang maitala at matandaan ng AI.`
                 : 'Ituro kung sino sa iyong mga alagang kambing o tupa ang nasa larawan para matandaan ng AI sa susunod na scan.'}
-            </p>
+          </p>
 
-            <div className="animal-modal-list">
-              {(farmAnimals.length > 0 ? farmAnimals : animals.filter(isAnimalActive)).map((a) => {
-                const aSp = String(a.species || '').toLowerCase();
-                const mismatch =
-                  assessment &&
-                  (assessment.species === 'goat' || assessment.species === 'sheep') &&
-                  !(assessment.species === 'sheep' ? aSp.includes('sheep') : aSp.includes('goat'));
-                const candidateMatch = identityMatch.candidates.find((c) => c.animalId === a.id);
-                return (
-                  <button
-                    key={a.id}
+          {(() => {
+            const candidateAnimals = farmAnimals.length > 0 ? farmAnimals : animals.filter(isAnimalActive);
+            if (candidateAnimals.length === 0) {
+              return (
+                <div className="scanner-empty-box" style={{ textAlign: 'center', padding: '18px 12px' }}>
+                  <p style={{ margin: '0 0 10px', fontSize: 13 }}>
+                    Wala pang aktibong profile ng hayop sa iyong sakahan.
+                  </p>
+                  <Button
                     type="button"
-                    disabled={Boolean(mismatch)}
-                    className={`animal-modal-item ${selectedAnimalId === a.id ? 'selected' : ''} ${mismatch ? 'mismatched-species' : ''}`}
+                    variant="primary"
+                    size="sm"
                     onClick={() => {
-                      setSelectedAnimalId(a.id);
-                      selectedAnimalIdRef.current = a.id;
-                      selectedAnimalRef.current = a;
-                      setIdentityMatch((prev) => ({
-                        ...prev,
-                        status: 'identified',
-                        animalId: a.id,
-                        confidence: 1,
-                        method: 'manual_confirm',
-                        reason: 'Pinatunayan ng magsasaka at idinagdag sa AI recognition gallery.',
-                      }));
+                      setPendingAnimalAction(null);
                       setShowAnimalSelectModal(false);
-                      const capturedImg = initialCapturedPhotoRef.current || assessment?.initialCapturedPhoto || assessment?.imageUrl;
-                      if (capturedImg && session?.access_token) {
-                        void enrollAnimalForRecognition(a.id, session.access_token, {
-                          imageDataUrl: capturedImg,
-                          source: 'confirmed_scan',
-                        }).catch(() => {});
-                      }
-                      if (assessment) {
-                        const updatedAssessment = {
-                          ...assessment,
-                          animalId: a.id,
-                          animalName: a.name,
-                        };
-                        setAssessment(updatedAssessment);
-                        void handleSaveAssessment(updatedAssessment, a);
-                      } else {
-                        toast(`Nakilala bilang si ${a.name} — itinalaga at sinanay sa AI gallery.`, 'success');
-                      }
+                      setShowResultsModal(false);
+                      navigate('/animals');
                     }}
                   >
-                    <div className="animal-modal-item-row">
-                      {a.photo_url ? (
-                        <img src={a.photo_url} alt={a.name} className="animal-modal-thumb" />
-                      ) : (
-                        <span className="animal-modal-thumb-fallback" aria-hidden="true">
-                          {a.species === 'Sheep' ? 'T' : 'K'}
-                        </span>
-                      )}
-                      <div className="animal-modal-item-text">
-                        <div className="item-title">
-                          {a.name}
-                          {candidateMatch && candidateMatch.score > 0.25 && (
-                            <span className="animal-modal-score-pill">
-                              {Math.round(candidateMatch.score * 100)}% tugma
-                            </span>
-                          )}
-                        </div>
-                        <div className="item-subtitle">
-                          {animalLabel(a)}{mismatch ? ` · Hindi tugma sa ${assessment?.species === 'sheep' ? 'Tupa' : 'Kambing'}` : ''}
+                    Magdagdag ng Hayop
+                  </Button>
+                </div>
+              );
+            }
+
+            return (
+              <div className="animal-modal-list">
+                {candidateAnimals.map((a) => {
+                  const aSp = String(a.species || '').toLowerCase();
+                  const mismatch =
+                    assessment &&
+                    (assessment.species === 'goat' || assessment.species === 'sheep') &&
+                    !(assessment.species === 'sheep' ? aSp.includes('sheep') : aSp.includes('goat'));
+                  const candidateMatch = identityMatch.candidates.find((c) => c.animalId === a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      disabled={Boolean(mismatch)}
+                      className={`animal-modal-item ${selectedAnimalId === a.id ? 'selected' : ''} ${mismatch ? 'mismatched-species' : ''}`}
+                      onClick={() => {
+                        const nextAction = pendingAnimalAction;
+                        setPendingAnimalAction(null);
+                        setSelectedAnimalId(a.id);
+                        selectedAnimalIdRef.current = a.id;
+                        selectedAnimalRef.current = a;
+                        setIdentityMatch((prev) => ({
+                          ...prev,
+                          status: 'identified',
+                          animalId: a.id,
+                          confidence: 1,
+                          method: 'manual_confirm',
+                          reason: 'Pinatunayan ng magsasaka at idinagdag sa AI recognition gallery.',
+                        }));
+                        setShowAnimalSelectModal(false);
+                        const capturedImg = initialCapturedPhotoRef.current || assessment?.initialCapturedPhoto || assessment?.imageUrl;
+                        if (capturedImg && session?.access_token) {
+                          void enrollAnimalForRecognition(a.id, session.access_token, {
+                            imageDataUrl: capturedImg,
+                            source: 'confirmed_scan',
+                          }).catch(() => {});
+                        }
+                        if (assessment) {
+                          const updatedAssessment = {
+                            ...assessment,
+                            animalId: a.id,
+                            animalName: a.name,
+                          };
+                          setAssessment(updatedAssessment);
+                          if (nextAction === 'treatment') {
+                            setShowResultsModal(false);
+                            navigate(`/treatments?action=add&animalId=${encodeURIComponent(a.id)}`);
+                            return;
+                          }
+                          if (nextAction === 'save') {
+                            void handleSaveAssessment(updatedAssessment, a);
+                            return;
+                          }
+                        } else if (nextAction === 'treatment') {
+                          setShowResultsModal(false);
+                          navigate(`/treatments?action=add&animalId=${encodeURIComponent(a.id)}`);
+                          return;
+                        }
+                        toast(`Nakilala bilang si ${a.name} — itinalaga at sinanay sa AI gallery.`, 'success');
+                      }}
+                    >
+                      <div className="animal-modal-item-row">
+                        {a.photo_url ? (
+                          <img src={a.photo_url} alt={a.name} className="animal-modal-thumb" />
+                        ) : (
+                          <span className="animal-modal-thumb-fallback" aria-hidden="true">
+                            {a.species === 'Sheep' ? 'T' : 'K'}
+                          </span>
+                        )}
+                        <div className="animal-modal-item-text">
+                          <div className="item-title">
+                            {a.name}
+                            {candidateMatch && candidateMatch.score > 0.25 && (
+                              <span className="animal-modal-score-pill">
+                                {Math.round(candidateMatch.score * 100)}% tugma
+                              </span>
+                            )}
+                          </div>
+                          <div className="item-subtitle">
+                            {animalLabel(a)}{mismatch ? ` · Hindi tugma sa ${assessment?.species === 'sheep' ? 'Tupa' : 'Kambing'}` : ''}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="modal-actions">
-              <Button
-                variant="secondary"
-                onClick={() => setShowAnimalSelectModal(false)}
-              >
-                Kanselahin
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setPendingAnimalAction(null);
+              setShowAnimalSelectModal(false);
+            }}
+          >
+            Kanselahin
+          </Button>
+        </ModalFooter>
+      </Modal>
 
       {/* Hidden canvas used for processing and quality assessment */}
       <canvas ref={canvasRef} hidden />

@@ -77,7 +77,8 @@ export function VetAssessmentCard({
   const hasAdditionalRequired = (assessment.requiredEvidence?.length ?? 0) > 0;
   const needsEvidenceConfirmation =
     !assessment.isFinalAssessment &&
-    (hasAdditionalRequired ||
+    (assessment.evidenceQuality === 'insufficient' ||
+      hasAdditionalRequired ||
       (assessment.possibleConditions.length > 0 &&
         (!assessment.isVideoReassessment ||
           assessment.assessmentStatus === 'ADDITIONAL EVIDENCE NEEDED' ||
@@ -90,8 +91,7 @@ export function VetAssessmentCard({
 
   const nextActions = (assessment.recommendedNextActions || []).slice(0, 3);
   const hasExtraDetails = Boolean(
-    assessment.explanation ||
-      (assessment.possibleConditions && assessment.possibleConditions.length > 0) ||
+    (assessment.possibleConditions && assessment.possibleConditions.length > 0) ||
       assessment.followUpInstructions ||
       (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0),
   );
