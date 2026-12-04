@@ -103,11 +103,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
     const tokenHash = linkData.properties.hashed_token;
     const resetUrl = `${appOrigin}/login?token_hash=${encodeURIComponent(tokenHash)}&type=recovery`;
+    const appHost = (() => { try { return new URL(appOrigin).hostname; } catch { return 'alpasfarms.com'; } })();
     const tpl = buildAuthEmailTemplate({
       badge: 'PASSWORD RESET',
       title: 'I-reset ang Iyong Password',
       intro:
-        'May humiling ng pag-reset ng password para sa iyong AlpasFarm account. I-click ang button sa ibaba upang magtakda ng bagong password sa alpasfarm.tech.',
+        `May humiling ng pag-reset ng password para sa iyong AlpasFarm account. I-click ang button sa ibaba upang magtakda ng bagong password sa ${appHost}.`,
       accountEmail: email,
       actionUrl: resetUrl,
       actionLabel: 'I-reset ang Password',
@@ -235,12 +236,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
 
     const verifyUrl = `${appOrigin}/login?token_hash=${encodeURIComponent(tokenHash)}&type=signup`;
+    const appHost = (() => { try { return new URL(appOrigin).hostname; } catch { return 'alpasfarms.com'; } })();
     const tpl = buildAuthEmailTemplate({
       badge: 'EMAIL VERIFICATION',
       title: 'Kumpirmahin ang Iyong Account',
       greeting: `Maligayang pagdating sa AlpasFarm, ${fullName}!`,
       intro:
-        'I-click ang button sa ibaba upang kumpirmahin ang iyong email address at makapag-sign in sa alpasfarm.tech.',
+        `I-click ang button sa ibaba upang kumpirmahin ang iyong email address at makapag-sign in sa ${appHost}.`,
       accountEmail: email,
       actionUrl: verifyUrl,
       actionLabel: 'Kumpirmahin ang Email',
@@ -306,11 +308,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
 
     const verifyUrl = `${appOrigin}/login?token_hash=${encodeURIComponent(linkData.properties.hashed_token)}&type=magiclink`;
+    const appHost = (() => { try { return new URL(appOrigin).hostname; } catch { return 'alpasfarms.com'; } })();
     const tpl = buildAuthEmailTemplate({
       badge: 'EMAIL VERIFICATION',
       title: 'Kumpirmahin ang Iyong Email',
       intro:
-        'I-click ang button sa ibaba upang kumpirmahin ang iyong email address at makapasok sa iyong AlpasFarm account sa alpasfarm.tech.',
+        `I-click ang button sa ibaba upang kumpirmahin ang iyong email address at makapasok sa iyong AlpasFarm account sa ${appHost}.`,
       accountEmail: email,
       actionUrl: verifyUrl,
       actionLabel: 'Kumpirmahin at Mag-sign In',

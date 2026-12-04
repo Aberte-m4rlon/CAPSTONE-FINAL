@@ -287,6 +287,8 @@ function sanitizeActionUrl(raw?: string | null): string {
       (parsed.protocol === 'https:' || parsed.protocol === 'http:')
       && (
         parsed.hostname === baseHost
+        || parsed.hostname === 'alpasfarms.com'
+        || parsed.hostname === 'www.alpasfarms.com'
         || parsed.hostname === 'alpasfarm.tech'
         || parsed.hostname === 'www.alpasfarm.tech'
         || parsed.hostname.endsWith('.vercel.app')

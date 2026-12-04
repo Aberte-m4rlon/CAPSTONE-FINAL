@@ -415,3 +415,12 @@ test('6. Canonicalizes www.alpasfarm.tech OAuth start onto registered apex callb
     if (prevAllowed === undefined) delete process.env.ALLOWED_FRONTEND_ORIGINS; else process.env.ALLOWED_FRONTEND_ORIGINS = prevAllowed;
   }
 });
+
+test('7. Trusts custom domain alpasfarms.com and www.alpasfarms.com by default for OAuth and HTTPS detection', () => {
+  const allowed = googleOAuth.getAllowedFrontendOrigins({});
+  assert.ok(allowed.has('https://alpasfarms.com'));
+  assert.ok(allowed.has('https://www.alpasfarms.com'));
+  assert.equal(googleOAuth.isHttpsRequest({ headers: { host: 'alpasfarms.com' } }), true);
+  assert.equal(googleOAuth.isHttpsRequest({ headers: { host: 'www.alpasfarms.com' } }), true);
+});
+

@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 const DEFAULT_ORIGINS = [
+  'https://alpasfarms.com',
+  'https://www.alpasfarms.com',
   'https://alpasfarm.tech',
   'https://www.alpasfarm.tech',
   'https://alpasfarm.site',
