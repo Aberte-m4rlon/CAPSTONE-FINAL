@@ -3374,23 +3374,11 @@ export function LivestockMonitoringPage() {
                       const top = Math.max(0, Math.min(1, y1));
                       const right = Math.max(left, Math.min(1, x2));
                       const bottom = Math.max(top, Math.min(1, y2));
-                      const centroidX = (left + right) / 2;
-                      const centroidY = (top + bottom) / 2;
-                      const isOutside = farmGateEntryFlow === 'top-to-bottom'
-                        ? centroidY < farmGateLineY
-                        : centroidY > farmGateLineY;
-                      const zoneLabel = isOutside ? 'Nasa Labas' : 'Nasa Kulungan';
-
                       // Real CCTV tracking: use genuine CCTV gateway ID and species directly
                       const finalSpecies = detection.species;
                       const rawTid = detection.trackingId;
-                      // Display clean ID (e.g. "94", "538")
-                      const displayTid = rawTid ? String(rawTid).replace(/^T-0*/i, '') : null;
-
                       const isSheep = finalSpecies === 'sheep';
                       const themeColor = isSheep ? '#38bdf8' : '#f59e0b';
-                      const speciesName = isSheep ? 'Tupa' : 'Kambing';
-                      const tagText = `${speciesName} - ${zoneLabel}${displayTid ? ` - ${displayTid}` : ''}`;
                       return (
                         <div
                           className="gate-motion-box"
@@ -3409,30 +3397,7 @@ export function LivestockMonitoringPage() {
                             transition: 'left 0.24s linear, top 0.24s linear, width 0.24s linear, height 0.24s linear',
                             willChange: 'left, top, width, height',
                           }}
-                        >
-                          <span
-                            style={{
-                              position: 'absolute',
-                              top: -24,
-                              left: 0,
-                              background: 'rgba(15, 23, 42, 0.92)',
-                              color: '#f8fafc',
-                              padding: '3px 8px',
-                              borderRadius: 4,
-                              fontSize: 11,
-                              fontWeight: 700,
-                              whiteSpace: 'nowrap',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 5,
-                              borderLeft: `3px solid ${themeColor}`,
-                              boxShadow: '0 2px 5px rgba(0,0,0,0.4)',
-                            }}
-                          >
-                            <span style={{ width: 6, height: 6, borderRadius: '50%', background: themeColor }} />
-                            {tagText}
-                          </span>
-                        </div>
+                        />
                       );
                     });
                   })()}
