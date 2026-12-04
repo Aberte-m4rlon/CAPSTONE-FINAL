@@ -3281,7 +3281,9 @@ export function LivestockMonitoringPage() {
       <main className="livestock-gate-page gate-farmer-page gate-cctv-count-page">
         <header className="gate-page-heading gate-farmer-heading">
           <div className="gate-farmer-heading-copy">
+            <span className="gate-cctv-camera-label"><Camera size={13} aria-hidden="true" /> CCTV GATE MONITOR</span>
             <h1>Camera sa Pasukan</h1>
+            <p>Real-time na pagbabantay ng pagpasok at paglabas ng mga alaga.</p>
           </div>
           <span className={'gate-cctv-live-state ' + (cameraIsLive ? 'is-live' : cameraState === 'error' ? 'is-error' : '')} role="status" aria-live="polite">
             <span />{cameraIsLive ? 'LIVE' : cameraState === 'starting' ? 'CONNECTING' : 'OFFLINE'}
@@ -3361,114 +3363,33 @@ export function LivestockMonitoringPage() {
               )}
               {cameraIsLive && detectionOverlayStyle.display !== 'none' && (
                 <div className="gate-detection-overlay farm-gate-detection-overlay" style={detectionOverlayStyle}>
-                  <div
-                    className="gate-stream-pills-bar"
-                    style={{
-                      position: 'absolute',
-                      top: 10,
-                      left: 12,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      zIndex: 4,
-                      flexWrap: 'wrap',
-                      pointerEvents: 'none',
-                    }}
-                  >
+                  <div className="gate-stream-pills-bar">
                     <div
-                      className="gate-zone-badge is-top-zone"
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 800,
-                        letterSpacing: '0.5px',
-                        background: farmGateEntryFlow === 'top-to-bottom' ? 'rgba(194, 65, 12, 0.90)' : 'rgba(21, 128, 61, 0.90)',
-                        color: '#fff',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                      }}
+                      className={`gate-zone-badge is-top-zone gate-hud-pill ${farmGateEntryFlow === 'top-to-bottom' ? 'is-zone-outside' : 'is-zone-inside'}`}
                     >
                       {farmGateEntryFlow === 'top-to-bottom' ? 'LABAS / OUTSIDE' : 'KULUNGAN / INSIDE'}
                     </div>
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        padding: '4px 10px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 800,
-                        background: 'rgba(15, 23, 42, 0.85)',
-                        color: '#fff',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                      }}
-                    >
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e' }} />
+                    <div className="gate-hud-pill is-live">
+                      <span className="gate-hud-live-dot" />
                       LIVE
                     </div>
-                    <div
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 800,
-                        background: 'rgba(15, 23, 42, 0.85)',
-                        color: '#fff',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                      }}
-                    >
+                    <div className="gate-hud-pill">
                       Hayop: {liveFrame.detections.length}
                     </div>
-                    <div
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 800,
-                        background: 'rgba(15, 23, 42, 0.85)',
-                        color: '#4ade80',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                      }}
-                    >
+                    <div className="gate-hud-pill is-entry">
                       Pumasok: {(() => {
                         const rawPumasok = Math.max(selectedFarmCountingSession?.status === 'ONGOING' ? (selectedFarmCountingSession.entry_event_count ?? 0) : 0, clampedLiveEntryCount);
                         return maxAllowedFarmCount > 0 ? Math.min(maxAllowedFarmCount, rawPumasok) : rawPumasok;
                       })()}
                     </div>
                     {selectedFarmCountingSession?.status === 'ONGOING' && (
-                      <div
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: 6,
-                          fontSize: 12,
-                          fontWeight: 800,
-                          background: 'rgba(21, 128, 61, 0.90)',
-                          color: '#fff',
-                          boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                        }}
-                      >
+                      <div className="gate-hud-pill is-inside">
                         Nasa Loob: {effectiveReturnedCount} / {farmExpectedTotal ?? selectedFarmCountingSession.required_total}
                       </div>
                     )}
                   </div>
                   <div
-                    className="gate-zone-badge is-bottom-zone"
-                    style={{
-                      position: 'absolute',
-                      bottom: 10,
-                      left: 12,
-                      padding: '4px 10px',
-                      borderRadius: 6,
-                      fontSize: 12,
-                      fontWeight: 800,
-                      letterSpacing: '0.5px',
-                      background: farmGateEntryFlow === 'top-to-bottom' ? 'rgba(21, 128, 61, 0.90)' : 'rgba(194, 65, 12, 0.90)',
-                      color: '#fff',
-                      boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                      pointerEvents: 'none',
-                      zIndex: 3,
-                    }}
+                    className={`gate-zone-badge is-bottom-zone gate-hud-pill ${farmGateEntryFlow === 'top-to-bottom' ? 'is-zone-inside' : 'is-zone-outside'}`}
                   >
                     {farmGateEntryFlow === 'top-to-bottom' ? 'KULUNGAN / INSIDE' : 'LABAS / OUTSIDE'}
                   </div>
@@ -3581,52 +3502,60 @@ export function LivestockMonitoringPage() {
               </div>
             </div>
             <div className="gate-cctv-counter" aria-live="polite">
-              <span>RETURNED / EXPECTED</span>
-              <strong>{farmReturnedTotal ?? (selectedFarmCountingSession ? 0 : '—')} / {farmExpectedTotal ?? activeFarmAnimalTotal}</strong>
-              <small>{farmRemainingTotal === null ? `${activeFarmAnimalTotal} REMAINING` : `${farmRemainingTotal} REMAINING`}</small>
-              <small>Kasalukuyang bilang mula sa kumpirmadong pagpasok sa kulungan; {activeFarmAnimalTotal} aktibong hayop sa Mga Hayop ({activeGoats.length} kambing, {activeSheep.length} tupa).</small>
-              <span className="gate-cctv-monitoring-state">
-                {selectedFarmCountingSession?.status === 'ONGOING'
-                  ? 'MONITORING'
-                  : selectedFarmCountingSession?.status === 'COMPLETE'
-                  ? 'COMPLETE'
-                  : selectedFarmCountingSession?.status === 'MISSING'
-                  ? 'MISSING'
-                  : 'READY'}
-              </span>
+              <div className="gate-cctv-counter-top">
+                <div className="gate-cctv-counter-main">
+                  <span className="gate-cctv-counter-label">RETURNED / EXPECTED</span>
+                  <div className="gate-cctv-counter-value-row">
+                    <strong>{farmReturnedTotal ?? (selectedFarmCountingSession ? 0 : '—')} / {farmExpectedTotal ?? activeFarmAnimalTotal}</strong>
+                    <span className="gate-cctv-counter-remaining">
+                      {farmRemainingTotal === null ? `${activeFarmAnimalTotal} REMAINING` : `${farmRemainingTotal} REMAINING`}
+                    </span>
+                  </div>
+                </div>
+                <span className={'gate-cctv-monitoring-state is-' + (selectedFarmCountingSession?.status?.toLowerCase() ?? 'ready')}>
+                  {selectedFarmCountingSession?.status === 'ONGOING'
+                    ? 'MONITORING'
+                    : selectedFarmCountingSession?.status === 'COMPLETE'
+                    ? 'COMPLETE'
+                    : selectedFarmCountingSession?.status === 'MISSING'
+                    ? 'MISSING'
+                    : 'READY'}
+                </span>
+              </div>
+              <div className="gate-counter-progress-track" aria-hidden="true">
+                <div
+                  className="gate-counter-progress-fill"
+                  style={{
+                    width: `${(() => {
+                      const expected = farmExpectedTotal ?? activeFarmAnimalTotal;
+                      const returned = farmReturnedTotal ?? 0;
+                      return expected > 0 ? Math.min(100, Math.round((returned / expected) * 100)) : 0;
+                    })()}%`,
+                  }}
+                />
+              </div>
+              <small className="gate-cctv-counter-sub">
+                {activeFarmAnimalTotal} aktibong hayop sa Mga Hayop ({activeGoats.length} kambing, {activeSheep.length} tupa).
+              </small>
             </div>
-            <div className="gate-count-controls" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div className="gate-count-controls">
               <div className="gate-count-readonly-field">
                 <span>Gate line</span>
                 <strong>{farmGateSettingsReady ? `${Math.round(farmGateLineY * 100)}% down` : '—'}</strong>
               </div>
               <div className="gate-count-readonly-field">
-                <span>Pasok</span>
-                <strong>{farmGateEntryFlow === 'top-to-bottom' ? 'Pababa' : 'Pataas'}</strong>
+                <span>Direksyon ng Pasok</span>
+                <strong>{farmGateEntryFlow === 'top-to-bottom' ? 'Pababa (↓)' : 'Pataas (↑)'}</strong>
               </div>
               <button
                 type="button"
                 className="gate-direction-toggle-btn"
                 disabled={isTogglingGateDirection || !farmGateSettingsReady}
                 onClick={handleToggleEntryDirection}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 14px',
-                  borderRadius: 8,
-                  fontSize: 13,
-                  fontWeight: 800,
-                  background: 'var(--brand-primary, #1b4d3e)',
-                  color: '#fff',
-                  border: 'none',
-                  cursor: isTogglingGateDirection ? 'wait' : 'pointer',
-                  opacity: isTogglingGateDirection ? 0.6 : 1,
-                  boxShadow: '0 2px 8px rgba(27, 77, 62, 0.25)',
-                }}
                 title="Pindutin para baligtarin ang direksyon ng pagpasok"
               >
-                ⇄ {farmGateEntryFlow === 'top-to-bottom' ? 'Baligtarin: Gawing Pataas = Pumasok' : 'Baligtarin: Gawing Pababa = Pumasok'}
+                <RotateCw size={14} aria-hidden="true" />
+                <span>{farmGateEntryFlow === 'top-to-bottom' ? 'Gawing Pataas = Pumasok' : 'Gawing Pababa = Pumasok'}</span>
               </button>
               {farmGateSettingsError && <span className="gate-count-settings-status is-error" role="alert">{farmGateSettingsError}</span>}
             </div>
@@ -3636,17 +3565,17 @@ export function LivestockMonitoringPage() {
                   Cancel Night Count
                 </Button>
               ) : (
-                <>
+                <div className="gate-counting-start-row">
                   <label className="gate-counting-period-select">
                     <span>Counting period</span>
-                    <select className="form-select" value={farmCountingPeriodHours} onChange={(event) => setFarmCountingPeriodHours(Number(event.target.value))} disabled={farmCountingSaving} style={{ width: 'auto', minWidth: 124, paddingRight: 32, backgroundColor: 'var(--input-bg)', color: 'var(--alpafarm-text)' }}>
+                    <select className="form-select" value={farmCountingPeriodHours} onChange={(event) => setFarmCountingPeriodHours(Number(event.target.value))} disabled={farmCountingSaving}>
                       {[6, 8, 10, 12, 14, 16, 18].map((hours) => <option key={hours} value={hours}>{hours} hours</option>)}
                     </select>
                   </label>
                   <Button size="lg" fullWidth onClick={() => setShowFarmStartCountConfirm(true)} loading={farmCountingSaving} disabled={!canEditFarmGateSettings} leftIcon={<Play size={17} />}>
                     Magsimula ng Bagong Bilangan
                   </Button>
-                </>
+                </div>
               )}
               {cameraIsLive ? (
                 <Button variant="secondary" size="lg" fullWidth onClick={() => { void stopCameraTest(); }} leftIcon={<Pause size={17} />}>
@@ -3656,19 +3585,22 @@ export function LivestockMonitoringPage() {
                 <Button variant="outline" size="lg" fullWidth onClick={() => { void startScanner('', 'farm'); }} disabled={!user} leftIcon={<RefreshCw size={17} />}>
                   Retry camera connection
                 </Button>
-              ) : <small>Camera preview starts automatically when this page opens.</small>}
+              ) : <small className="gate-camera-auto-hint">Awtomatikong bubukas ang live CCTV preview kapag handa ang camera.</small>}
             </div>
           </Card>
 
           <Card className="gate-cctv-summary-panel gate-counting-session-panel">
             <div className="gate-cctv-summary-heading">
-              <div><h2>Counting History</h2></div>
-            </div>
-            <div className={'gate-count-session-status is-' + (selectedFarmCountingSession?.status?.toLowerCase() ?? 'ready')} role="status" aria-live="polite">
-              <span className="gate-session-dot" />
-              {selectedFarmCountingSession?.status === 'ONGOING' && farmGatewayOnline === false
-                ? 'PAUSED'
-                : selectedFarmCountingSession?.status ?? 'READY'}
+              <div>
+                <span>NIGHTLY SUMMARY</span>
+                <h2>Bilangan &amp; Kasaysayan</h2>
+              </div>
+              <div className={'gate-count-session-status is-' + (selectedFarmCountingSession?.status?.toLowerCase() ?? 'ready')} role="status" aria-live="polite">
+                <span className="gate-session-dot" />
+                {selectedFarmCountingSession?.status === 'ONGOING' && farmGatewayOnline === false
+                  ? 'PAUSED'
+                  : selectedFarmCountingSession?.status ?? 'READY'}
+              </div>
             </div>
 
             {selectedFarmCountingSession ? (
@@ -3677,7 +3609,7 @@ export function LivestockMonitoringPage() {
                   <span>RETURNED / EXPECTED</span>
                   <strong>{farmReturnedTotal ?? 0} / {farmExpectedTotal ?? activeFarmAnimalTotal}</strong>
                   <small>{farmRemainingTotal === null ? `${activeFarmAnimalTotal} remaining` : `${farmRemainingTotal} remaining`}</small>
-                  <small style={{ color: 'var(--gate-muted)', marginTop: 4, display: 'block' }}>
+                  <small className="gate-counting-species-sub">
                     {activeGoats.length} kambing · {activeSheep.length} tupa mula sa Mga Hayop
                   </small>
                 </div>
@@ -3699,12 +3631,12 @@ export function LivestockMonitoringPage() {
                   </div>
                 )}
                 {((farmReturnedTotal !== null && farmExpectedTotal !== null && farmReturnedTotal >= farmExpectedTotal) || selectedFarmCountingSession.status === 'COMPLETE') && (
-                  <div className="gate-counting-note is-success" role="status" aria-live="polite" style={{ background: 'var(--alpafarm-success-soft, rgba(34, 197, 94, 0.15))', borderColor: '#22c55e', color: 'var(--alpafarm-primary-strong, #15803d)', fontWeight: 700 }}>
+                  <div className="gate-counting-note is-success is-complete-banner" role="status" aria-live="polite">
                     ✓ Kumpleto na ang lahat ng {farmExpectedTotal ?? activeFarmAnimalTotal} alaga sa kulungan! Matagumpay na natapos ang pagbibilang.
                   </div>
                 )}
                 {(selectedFarmCountingSession.status === 'MISSING' || (selectedFarmCountingEndAt && Date.now() >= Date.parse(selectedFarmCountingEndAt) && (farmRemainingTotal ?? 0) > 0)) && (
-                  <div className="gate-counting-note is-warning" role="alert" style={{ background: 'var(--alpafarm-danger-soft, rgba(239, 68, 68, 0.12))', borderColor: '#ef4444', color: 'var(--alpafarm-danger, #b91c1c)', fontWeight: 700 }}>
+                  <div className="gate-counting-note is-warning is-missing-banner" role="alert">
                     ⚠️ TAPOS NA ANG PAGBIBILANG: May {farmRemainingTotal ?? 0} hayop pang nasa labas ng kulungan! Awtomatikong nag-alert sa may-ari.
                   </div>
                 )}
@@ -3714,7 +3646,7 @@ export function LivestockMonitoringPage() {
                     ? new Date(selectedFarmCountingEndAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
                     : '—'}</strong>
                   {selectedFarmCountingSession.status === 'ONGOING' && selectedFarmCountingEndAt && (
-                    <small style={{ color: Date.now() >= Date.parse(selectedFarmCountingEndAt) ? '#ef4444' : 'var(--gate-muted)' }}>
+                    <small className={Date.now() >= Date.parse(selectedFarmCountingEndAt) ? 'is-expired' : ''}>
                       {Date.now() >= Date.parse(selectedFarmCountingEndAt)
                         ? 'Nag-expire na ang oras ng pagbibilang'
                         : `Matatapos sa loob ng humigit-kumulang ${Math.max(1, Math.round((Date.parse(selectedFarmCountingEndAt) - Date.now()) / 3600000))} oras`}
@@ -3723,23 +3655,24 @@ export function LivestockMonitoringPage() {
                 </div>
               </>
             ) : (
-              <div className="gate-counting-empty" style={{ padding: '14px 12px', background: 'var(--alpafarm-surface-soft)', borderRadius: 12, display: 'grid', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
-                  <strong style={{ fontSize: 13, color: 'var(--gate-ink)' }}>Handa para sa Bilangan</strong>
+              <div className="gate-counting-empty">
+                <div className="gate-counting-empty-status">
+                  <span className="gate-counting-ready-dot" />
+                  <strong>Handa para sa Bilangan</strong>
                 </div>
-                <div style={{ fontSize: 13, color: 'var(--gate-ink)', fontWeight: 600 }}>
-                  Naitalang Pumasok / Inaasahan: <strong style={{ color: 'var(--brand-primary, #1b4d3e)', fontSize: 16 }}>{clampedLiveEntryCount} / {activeFarmAnimalTotal}</strong>
+                <div className="gate-counting-empty-metric">
+                  <span>Naitalang Pumasok / Inaasahan</span>
+                  <strong>{clampedLiveEntryCount} / {activeFarmAnimalTotal}</strong>
                 </div>
-                <small style={{ color: 'var(--gate-muted)', display: 'block' }}>
+                <small className="gate-counting-species-sub">
                   {activeGoats.length} Kambing · {activeSheep.length} Tupa mula sa database ng <em>Mga Hayop</em>
                 </small>
                 {activeFarmAnimalTotal > 0 && clampedLiveEntryCount >= activeFarmAnimalTotal && (
-                  <div className="gate-counting-note is-success" role="status" aria-live="polite" style={{ background: 'var(--alpafarm-success-soft, rgba(34, 197, 94, 0.15))', borderColor: '#22c55e', color: 'var(--alpafarm-primary-strong, #15803d)', fontWeight: 700, marginTop: 4 }}>
+                  <div className="gate-counting-note is-success is-complete-banner" role="status" aria-live="polite">
                     ✓ Kumpleto na ang lahat ng {activeFarmAnimalTotal} alaga sa kulungan! Matagumpay na natapos ang pagbibilang.
                   </div>
                 )}
-                <small style={{ color: 'var(--gate-muted)', display: 'block', borderTop: '1px solid var(--gate-border, #e2e8f0)', paddingTop: 6, marginTop: 4 }}>
+                <small className="gate-counting-empty-hint">
                   Aktibo na ang real-time detection sa video stream. Pindutin ang <strong>Magsimula ng Bagong Bilangan</strong> sa tab na Live Camera upang simulan ang overnight count.
                 </small>
               </div>

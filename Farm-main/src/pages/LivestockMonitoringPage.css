@@ -1184,420 +1184,1204 @@ html[data-theme="dark"] .gate-farmer-live-pill { background: rgba(32, 184, 106, 
   .gate-farmer-primary-stats .gate-farmer-stat strong { min-width: 38px; font-size: 23px; }
 }
 
-/* Count-only farm CCTV: keep the live image and its counts in one clear workspace. */
-.gate-cctv-count-page { max-width: 1440px; gap: 16px; }
-.gate-cctv-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(285px, 335px); align-items: start; gap: 14px; min-width: 0; }
-.gate-cctv-camera-panel,
-.gate-cctv-summary-panel { min-width: 0; padding: 16px; border: 1px solid var(--gate-border); border-radius: 18px; background: var(--alpafarm-surface); box-shadow: 0 8px 24px rgba(30, 66, 42, .055); }
-.gate-cctv-camera-panel { gap: 13px; }
-.gate-cctv-camera-label { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 5px; color: var(--gate-green); font-size: 9px; font-weight: 850; letter-spacing: .1em; }
-.gate-cctv-camera-panel .gate-farmer-camera-heading h2 { font-size: 17px; letter-spacing: -.02em; }
-.gate-cctv-camera-panel .gate-farmer-camera-heading p { font-size: 12px; }
-.gate-cctv-live-state { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 8px 10px; border: 1px solid var(--gate-border); border-radius: 999px; background: var(--alpafarm-surface-soft); color: var(--gate-muted); font-size: 10px; font-weight: 800; }
-.gate-cctv-live-state > span { width: 7px; height: 7px; border-radius: 50%; background: #98a2b3; }
-.gate-cctv-live-state.is-live { border-color: rgba(35, 139, 69, .18); background: rgba(35, 139, 69, .1); color: #13713a; }
-.gate-cctv-live-state.is-live > span { background: #22a35a; box-shadow: 0 0 0 3px rgba(34, 163, 90, .12); }
-.gate-cctv-live-state.is-error { border-color: rgba(217, 76, 69, .18); background: rgba(217, 76, 69, .08); color: #b42318; }
-.gate-cctv-live-state.is-error > span { background: #d92d20; }
-.gate-cctv-camera-panel .gate-farmer-video-frame { min-height: 320px; aspect-ratio: 16 / 10; }
-.gate-count-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding: 12px; border: 1px solid var(--gate-border); border-radius: 13px; background: var(--alpafarm-surface-soft); }
-.gate-count-readonly-field { display: grid; align-content: start; gap: 4px; min-width: 0; }
-.gate-count-readonly-field > span { color: var(--gate-muted); font-size: 9px; font-weight: 750; }
-.gate-count-controls strong { color: var(--gate-ink); font-size: 11px; }
-.gate-count-controls small { color: var(--gate-muted); font-size: 9px; line-height: 1.35; }
-.gate-count-settings-status { grid-column: 1 / -1; color: var(--gate-muted); font-size: 9px; }
-.gate-count-settings-status.is-error { color: #b42318; }
-.gate-cctv-mode-note { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 11px; border: 1px solid var(--gate-border); border-radius: 13px; background: var(--alpafarm-surface-soft); }
-.gate-cctv-mode-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; background: var(--alpafarm-primary-soft); color: var(--alpafarm-primary-strong); }
-.gate-cctv-mode-note .gate-cctv-mode-icon { flex: 0 0 32px; }
-.gate-cctv-mode-note > div { display: grid; gap: 3px; min-width: 0; }
-.gate-cctv-mode-note strong { color: var(--gate-ink); font-size: 11px; }
-.gate-cctv-mode-note > div > span { color: var(--gate-muted); font-size: 10px; line-height: 1.4; }
-.gate-cctv-summary-panel { display: grid; gap: 13px; }
-.gate-cctv-summary-heading { display: flex; align-items: center; gap: 9px; }
-.gate-cctv-summary-icon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 11px; background: var(--alpafarm-primary-soft); color: var(--alpafarm-primary-strong); }
-.gate-cctv-summary-heading > div { display: grid; gap: 2px; }
-.gate-cctv-summary-heading > div > span { color: var(--gate-muted); font-size: 8px; font-weight: 850; letter-spacing: .11em; }
-.gate-cctv-summary-heading h2 { margin: 0; color: var(--gate-ink); font-size: 15px; }
-.gate-cctv-summary-panel .gate-cctv-total-count { gap: 7px; min-height: 155px; padding: 17px 12px; border-color: rgba(35, 139, 69, .16); background: var(--alpafarm-primary-soft); }
-.gate-cctv-summary-panel .gate-cctv-total-count span { color: var(--gate-muted); font-size: 11px; }
-.gate-cctv-summary-panel .gate-cctv-total-count strong { color: var(--alpafarm-primary-strong); font-size: clamp(48px, 6vw, 66px); }
-.gate-cctv-summary-panel .gate-cctv-total-count small { color: var(--gate-muted); font-size: 10px; }
-.gate-cctv-flow-heading { display: grid; gap: 3px; }
-.gate-cctv-flow-heading > span { color: var(--gate-ink); font-size: 12px; font-weight: 800; }
-.gate-cctv-flow-heading > small { color: var(--gate-muted); font-size: 10px; }
-.gate-cctv-flow-counts { gap: 9px; }
-.gate-cctv-flow-counts > div { justify-items: start; gap: 7px; padding: 12px; }
-.gate-cctv-flow-counts > div > span { display: inline-flex; align-items: center; gap: 5px; color: var(--gate-muted); font-size: 10px; }
-.gate-cctv-flow-counts > div.is-entry > span { color: #176b35; }
-.gate-cctv-flow-counts > div.is-exit > span { color: #0f766e; }
-.gate-cctv-flow-counts strong { font-size: 25px; }
-.gate-cctv-flow-footnote { margin: -8px 0 0; color: var(--gate-muted); font-size: 9px; line-height: 1.45; }
-.gate-cctv-species-flow { display: grid; gap: 6px; margin-top: -4px; }
-.gate-cctv-species-flow > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; padding: 7px 9px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface-soft); }
-.gate-cctv-species-flow span { color: var(--gate-ink); font-size: 10px; font-weight: 800; }
-.gate-cctv-species-flow strong { color: var(--gate-muted); font-size: 9px; font-weight: 600; }
-.gate-cctv-recent-crossings { display: grid; gap: 7px; padding-top: 2px; }
-.gate-cctv-recent-crossings > strong { color: var(--gate-ink); font-size: 11px; }
-.gate-cctv-recent-crossings > small { color: var(--gate-muted); font-size: 10px; }
-.gate-cctv-recent-crossings ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.gate-cctv-recent-crossings li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 9px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface-soft); color: var(--gate-ink); font-size: 10px; }
-.gate-cctv-recent-crossings time { flex: 0 0 auto; color: var(--gate-muted); font-variant-numeric: tabular-nums; }
-.gate-cctv-camera-panel .gate-farmer-camera-actions { margin-top: 0; }
-.gate-cctv-camera-panel .gate-farmer-camera-actions .btn { width: 100%; }
-.gate-cctv-camera-panel .gate-farmer-camera-actions button:focus-visible { outline: 2px solid var(--gate-green); outline-offset: 2px; }
-
-.gate-counting-session-panel { grid-template-columns: minmax(0, 1fr); }
-.gate-count-session-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--gate-border); border-radius: 10px; background: var(--alpafarm-surface-soft); color: var(--gate-ink); font-size: 10px; font-weight: 850; }
-.gate-count-session-status.is-complete { border-color: rgba(35, 139, 69, .35); color: var(--alpafarm-primary-strong); }
-.gate-count-session-status.is-missing { border-color: rgba(176, 105, 13, .4); color: #956410; }
-.gate-count-session-status.is-cancelled { opacity: .78; }
-.gate-count-session-status time { margin-left: auto; color: var(--gate-muted); font-size: 9px; font-weight: 600; }
-.gate-counting-total > span { color: var(--gate-muted); font-size: 8px; font-weight: 850; letter-spacing: .09em; }
-.gate-counting-total { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 11px; border: 1px solid var(--gate-border); border-radius: 12px; }
-.gate-counting-total > span { grid-column: 1 / -1; }
-.gate-counting-total strong { color: var(--alpafarm-primary-strong); font-size: 23px; font-variant-numeric: tabular-nums; }
-.gate-counting-total small { color: #956410; font-size: 9px; font-weight: 750; }
-.gate-counting-note { padding: 10px 11px; border: 1px solid rgba(149, 100, 16, .28); border-radius: 10px; background: rgba(219, 168, 48, .10); color: var(--gate-ink); font-size: 11px; line-height: 1.55; }
-.gate-counting-note.is-success { border-color: rgba(35, 139, 69, .3); background: var(--alpafarm-primary-soft); }
-.gate-counting-note.is-warning { border-color: rgba(176, 105, 13, .35); background: rgba(219, 168, 48, .12); }
-.gate-counting-note ul { display: grid; gap: 3px; margin: 7px 0 0; padding-left: 18px; font-size: 10px; }
-.gate-counting-period-select { display: grid; gap: 5px; color: var(--gate-muted); font-size: 10px; font-weight: 750; }
-.gate-counting-period-select select { min-height: 40px; padding: 0 10px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface); color: var(--gate-ink); font: inherit; }
-.gate-counting-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.gate-counting-metrics > div { display: grid; gap: 4px; padding: 8px; border-radius: 9px; background: var(--alpafarm-surface-soft); }
-.gate-counting-metrics span { color: var(--gate-muted); font-size: 8px; line-height: 1.3; }
-.gate-counting-metrics strong { color: var(--gate-ink); font-size: 15px; }
-.gate-counting-unknown { margin: 0; padding: 9px; border: 1px solid rgba(146, 92, 16, .22); border-radius: 9px; background: rgba(255, 191, 71, .12); color: #805817; font-size: 10px; line-height: 1.45; }
-.gate-counting-empty { display: grid; gap: 6px; padding: 16px 12px; border-radius: 12px; background: var(--alpafarm-surface-soft); }
-.gate-counting-empty strong { color: var(--gate-ink); font-size: 13px; }
-.gate-counting-empty span { color: var(--gate-muted); font-size: 10px; line-height: 1.5; }
-.gate-counting-event-list,.gate-counting-history,.gate-counting-alerts { display: grid; gap: 7px; min-width: 0; }
-.gate-counting-event-list > strong,.gate-counting-history > strong,.gate-counting-alerts > strong { color: var(--gate-ink); font-size: 11px; }
-.gate-counting-event-list > small,.gate-counting-history > small { color: var(--gate-muted); font-size: 10px; }
-.gate-counting-event-list ul,.gate-counting-history ul,.gate-counting-alerts ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.gate-counting-event-list li,.gate-counting-alerts li { display: grid; gap: 4px; padding: 8px 9px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface-soft); }
-.gate-counting-event-list li span,.gate-counting-alerts li span { color: var(--gate-ink); font-size: 9px; font-weight: 750; }
-.gate-counting-event-list time,.gate-counting-alerts time { color: var(--gate-muted); font-size: 8px; font-variant-numeric: tabular-nums; }
-.gate-counting-alerts li small { color: var(--gate-muted); font-size: 9px; line-height: 1.4; }
-.gate-counting-history li button { display: grid; width: 100%; gap: 4px; padding: 9px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface-soft); color: var(--gate-ink); text-align: left; cursor: pointer; }
-.gate-counting-history li button.is-selected { border-color: var(--alpafarm-primary); box-shadow: 0 0 0 1px var(--alpafarm-primary); }
-.gate-counting-history li button span { color: var(--gate-ink); font-size: 9px; font-weight: 800; }
-.gate-counting-history li button strong,.gate-counting-history li button small { color: var(--gate-muted); font-size: 8px; line-height: 1.4; }
-.gate-counting-history-tools { display: grid; gap: 7px; }
-.gate-counting-history-tools > div { display: flex; gap: 5px; }
-.gate-counting-history-tools > div button,.gate-counting-history-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 6px 9px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface-soft); color: var(--gate-ink); font-size: 9px; font-weight: 700; cursor: pointer; }
-.gate-counting-history-tools > div button[aria-pressed="true"] { border-color: var(--alpafarm-primary); background: var(--alpafarm-primary-soft); color: var(--alpafarm-primary-strong); }
-.gate-counting-history-search { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 9px; border: 1px solid var(--gate-border); border-radius: 9px; color: var(--gate-muted); }
-.gate-counting-history-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--gate-ink); font: inherit; font-size: 10px; }
-.gate-counting-history-record { display: grid; gap: 7px; padding: 9px; border: 1px solid var(--gate-border); border-radius: 10px; background: var(--alpafarm-surface-soft); }
-.gate-counting-history-record > div:first-child { display: grid; gap: 3px; min-width: 0; }
-.gate-counting-history-record span { color: var(--gate-ink); font-size: 9px; font-weight: 800; }
-.gate-counting-history-record strong { color: var(--gate-ink); font-size: 10px; }
-.gate-counting-history-record small { color: var(--gate-muted); font-size: 9px; line-height: 1.45; }
-.gate-counting-history-actions { display: flex; flex-wrap: wrap; gap: 5px; }
-.gate-counting-history-actions button { min-height: 29px; padding: 5px 8px; font-size: 9px; }
-.gate-counting-history-actions button:disabled { opacity: .55; cursor: not-allowed; }
-.gate-counting-details-backdrop { align-items: start; overflow-y: auto; }
-.gate-counting-dialog.gate-counting-details { width: min(100%, 860px); max-height: calc(100dvh - 32px); overflow-y: auto; }
-.gate-counting-details > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.gate-counting-details > header > div { display: grid; gap: 8px; }
-.gate-counting-dialog-close { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto; border: 1px solid var(--gate-border); border-radius: 10px; background: var(--alpafarm-surface-soft); color: var(--gate-ink); cursor: pointer; }
-.gate-counting-detail-section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--gate-border); }
-.gate-counting-detail-section h3 { margin: 0; color: var(--gate-ink); font-size: 12px; }
-.gate-counting-detail-section > p { margin: 0; color: var(--gate-muted); font-size: 11px; line-height: 1.5; }
-.gate-counting-detail-section dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0; }
-.gate-counting-detail-section dl > div { min-width: 0; padding: 8px 9px; border: 1px solid var(--gate-border); border-radius: 9px; background: var(--alpafarm-surface-soft); }
-.gate-counting-detail-section dt { margin-bottom: 4px; color: var(--gate-muted); font-size: 9px; }
-.gate-counting-detail-section dd { margin: 0; overflow-wrap: anywhere; color: var(--gate-ink); font-size: 10px; font-weight: 700; }
-.gate-counting-timeline { display: grid; gap: 0; margin: 0; padding: 0 0 0 9px; list-style: none; }
-.gate-counting-timeline li { position: relative; display: grid; gap: 4px; padding: 0 0 15px 17px; border-left: 1px solid var(--gate-border); }
-.gate-counting-timeline li::before { position: absolute; top: 2px; left: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--alpafarm-primary); content: ""; }
-.gate-counting-timeline li:last-child { padding-bottom: 2px; border-left-color: transparent; }
-.gate-counting-timeline time { color: var(--gate-muted); font-size: 9px; font-variant-numeric: tabular-nums; }
-.gate-counting-timeline strong { color: var(--gate-ink); font-size: 10px; }
-.gate-counting-timeline span { color: var(--gate-muted); font-size: 9px; line-height: 1.45; }
-.gate-counting-actions { display: grid; gap: 7px; }
-.gate-counting-actions > small { color: var(--gate-muted); font-size: 9px; text-align: center; }
-.gate-counting-dialog-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(9, 22, 13, .62); }
-.gate-counting-dialog { display: grid; gap: 12px; width: min(100%, 420px); padding: 22px; border: 1px solid var(--gate-border); border-radius: 18px; background: var(--alpafarm-surface); box-shadow: 0 24px 70px rgba(0,0,0,.28); color: var(--gate-ink); }
-.gate-counting-dialog > svg { color: var(--alpafarm-primary-strong); }
-.gate-counting-dialog h2 { margin: 0; font-size: 19px; }
-.gate-counting-dialog p { margin: 0; color: var(--gate-muted); font-size: 12px; line-height: 1.6; }
-.gate-counting-dialog > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-
-html[data-theme="dark"] .gate-cctv-camera-panel,
-html[data-theme="dark"] .gate-cctv-summary-panel { border-color: rgba(255, 255, 255, 0.06); background: #222B36; box-shadow: var(--neu-shadow-raised); }
-html[data-theme="dark"] .gate-cctv-live-state.is-live { background: rgba(32, 184, 106, .18); color: #4ADE80; }
-html[data-theme="dark"] .gate-cctv-live-state.is-error { background: rgba(248, 113, 113, .16); color: #FCA5A5; }
-html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count { border-color: rgba(32, 184, 106, .22); background: rgba(32, 184, 106, .14); }
-html[data-theme="dark"] .gate-cctv-species-flow > div { background: #1C232D; }
-html[data-theme="dark"] .gate-cctv-species-flow span { color: #F1F5F2; }
-html[data-theme="dark"] .gate-cctv-recent-crossings li { background: #1C232D; }
-html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count span,
-html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count small { color: #A6B3BD; }
-html[data-theme="dark"] .gate-cctv-summary-panel .gate-cctv-total-count strong { color: #4ADE80; }
-html[data-theme="dark"] .gate-cctv-flow-counts > div.is-entry > span { color: #4ADE80; }
-html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #5EEAD4; }
-
-@media (max-width: 900px) {
-  .gate-cctv-workspace { grid-template-columns: minmax(0, 1fr); }
-  .gate-cctv-summary-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .gate-counting-session-panel { grid-template-columns: minmax(0, 1fr); }
-  .gate-cctv-summary-heading,
-  .gate-cctv-summary-panel .gate-cctv-total-count { grid-column: 1 / -1; }
-  .gate-cctv-flow-heading { align-self: end; }
-  .gate-cctv-flow-counts { grid-column: 1 / -1; }
-  .gate-cctv-flow-footnote { grid-column: 1 / -1; }
-  .gate-cctv-camera-panel .gate-farmer-camera-actions { grid-column: 1 / -1; }
-}
-@media (max-width: 600px) {
-  .gate-cctv-count-page { gap: 12px; }
-  .gate-cctv-workspace { gap: 10px; }
-  .gate-cctv-camera-panel,
-  .gate-cctv-summary-panel { padding: 12px; border-radius: 15px; }
-  .gate-cctv-camera-panel .gate-farmer-video-frame { min-height: 0; max-height: min(62svh, 500px); aspect-ratio: 4 / 3; border-radius: 13px; }
-  .gate-count-controls { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px; }
-  .gate-cctv-mode-note { grid-template-columns: auto minmax(0, 1fr); }
-  .gate-cctv-summary-panel { gap: 10px; }
-  .gate-cctv-summary-panel .gate-cctv-total-count { min-height: 126px; }
-}
-@media (max-width: 380px) {
-  .gate-cctv-summary-panel { grid-template-columns: 1fr; }
-  .gate-cctv-summary-heading,
-  .gate-cctv-summary-panel .gate-cctv-total-count,
-  .gate-cctv-flow-counts,
-  .gate-cctv-flow-footnote,
-  .gate-cctv-camera-panel .gate-farmer-camera-actions { grid-column: 1; }
+/* ── Camera Gate CCTV Workspace (Desktop + Mobile + Light/Dark) ───────────── */
+.gate-cctv-count-page {
+  max-width: 1440px;
+  gap: 14px;
 }
 
-.gate-cctv-count-page { gap: 12px; }
-.gate-cctv-count-page .gate-farmer-heading { align-items: center; }
-.gate-cctv-count-page .gate-farmer-heading-copy h1 { margin: 0; font-size: clamp(22px, 3vw, 28px); }
-.gate-cctv-workspace { grid-template-columns: minmax(0, 1fr) minmax(260px, 310px); gap: 14px; }
-.gate-cctv-camera-panel,
-.gate-cctv-summary-panel { padding: 14px; border-radius: 16px; }
-.gate-cctv-camera-panel { gap: 12px; }
-.gate-cctv-camera-panel .gate-farmer-video-frame { min-height: 0; aspect-ratio: 16 / 9; }
-.gate-cctv-live-state { padding: 6px 9px; font-size: 9px; }
-.gate-count-line { height: 20px; }
-.gate-count-line > span {
-  width: 100%;
-  border-top: 1px dashed rgba(255, 255, 255, .9);
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8));
-  font-size: 0;
-}
-.gate-count-line::after {
-  top: 0;
-  padding: 2px 5px;
-  border: 1px solid rgba(255, 255, 255, .5);
-  background: rgba(18, 83, 43, .84);
-  font-size: 7px;
-}
-.gate-flow-badges { right: 49px; gap: 4px; }
-.gate-flow-indicator { padding: 2px 5px; font-size: 8px; }
-.gate-cctv-counter {
-  display: grid;
-  grid-template-columns: 1fr auto;
+.gate-cctv-count-page .gate-farmer-heading {
   align-items: center;
-  gap: 3px 12px;
-  padding: 12px 14px;
-  border: 1px solid rgba(35, 139, 69, .16);
-  border-radius: 12px;
-  background: var(--alpafarm-primary-soft);
+  justify-content: space-between;
+  gap: 14px;
 }
-.gate-cctv-counter > span:first-child { color: var(--gate-muted); font-size: 9px; font-weight: 800; letter-spacing: .08em; }
-.gate-cctv-counter > strong { grid-row: span 2; color: var(--alpafarm-primary-strong); font-size: clamp(28px, 4vw, 38px); line-height: 1; font-variant-numeric: tabular-nums; }
-.gate-cctv-counter > small { color: var(--alpafarm-primary-strong); font-size: 10px; font-weight: 800; }
-.gate-cctv-counter .gate-cctv-monitoring-state { color: var(--gate-muted); font-size: 8px; letter-spacing: .08em; }
-.gate-count-controls {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+.gate-cctv-camera-label {
+  display: inline-flex;
   align-items: center;
-  gap: 7px 10px;
-  padding: 9px 10px;
-  background: transparent;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--gate-green, #16a34a);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.gate-count-controls .btn { grid-column: 1 / -1; justify-self: start; }
-.gate-cctv-summary-panel { gap: 10px; }
-.gate-cctv-summary-heading h2 { font-size: 15px; }
-.gate-count-session-status { padding: 7px 9px; }
-.gate-counting-total { padding: 10px; }
-.gate-counting-deadline { display: grid; gap: 3px; padding: 9px 10px; border: 1px solid var(--gate-border); border-radius: 10px; }
-.gate-counting-deadline span { color: var(--gate-muted); font-size: 9px; }
-.gate-counting-deadline strong { color: var(--gate-ink); font-size: 11px; font-variant-numeric: tabular-nums; }
-.gate-counting-history { gap: 6px; }
-.gate-counting-history li button { gap: 3px; padding: 8px; }
-.gate-counting-history li button span { font-size: 9px; }
-.gate-counting-history li button strong { color: var(--gate-ink); font-size: 10px; }
-.gate-counting-history li button small { font-size: 9px; }
-.gate-cctv-diagnostics {
-  display: grid;
-  gap: 9px;
-  padding-top: 9px;
-  border-top: 1px solid var(--gate-border);
+
+.gate-cctv-count-page .gate-farmer-heading-copy h1 {
+  margin: 0;
+  font-size: clamp(22px, 2.8vw, 28px);
+  letter-spacing: -0.025em;
+}
+
+.gate-cctv-count-page .gate-farmer-heading-copy p {
+  margin: 4px 0 0;
+  font-size: 13px;
   color: var(--gate-muted);
-  font-size: 10px;
-}
-.gate-cctv-diagnostics > summary { color: var(--gate-ink); font-size: 10px; font-weight: 750; cursor: pointer; }
-.gate-cctv-diagnostics > div { display: grid; gap: 5px; }
-.gate-cctv-diagnostics ul { display: grid; gap: 4px; margin: 0; padding-left: 16px; }
-
-@media (max-width: 900px) {
-  .gate-cctv-workspace { grid-template-columns: minmax(0, 1fr); }
-  .gate-cctv-summary-panel { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 600px) {
-  .gate-cctv-count-page { gap: 10px; }
-  .gate-cctv-count-page .gate-farmer-heading { flex-direction: row; align-items: center; }
-  .gate-cctv-count-page .gate-farmer-heading-copy h1 { font-size: 22px; }
-  .gate-cctv-workspace { gap: 10px; }
-  .gate-cctv-camera-panel,
-  .gate-cctv-summary-panel { padding: 11px; border-radius: 14px; }
-  .gate-cctv-camera-panel .gate-farmer-video-frame { max-height: min(65svh, 560px); aspect-ratio: 4 / 3; }
-  .gate-cctv-counter { padding: 10px 11px; }
-  .gate-cctv-counter > strong { font-size: 30px; }
-  .gate-count-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gate-counting-history-tools > div button { flex: 1; padding-inline: 5px; font-size: 8px; }
-  .gate-counting-history-actions button { flex: 1; }
-  .gate-counting-dialog.gate-counting-details { max-height: calc(100dvh - 16px); padding: 16px; }
-  .gate-counting-detail-section dl { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Responsive Enhancements for Gate Stream, Counting Workspace & Mobile Dialogs */
-.gate-stream-pills-bar {
-  max-width: calc(100% - 24px);
+.gate-cctv-live-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 7px 13px;
+  border: 1px solid var(--gate-border);
+  border-radius: 999px;
+  background: var(--alpafarm-surface-soft);
+  color: var(--gate-muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
 }
 
-@media (max-width: 640px) {
-  .gate-stream-pills-bar {
-    gap: 5px !important;
-    top: 8px !important;
-    left: 8px !important;
-    max-width: calc(100% - 16px);
-  }
-  .gate-stream-pills-bar > div {
-    padding: 3px 7px !important;
-    font-size: 10px !important;
-    border-radius: 5px !important;
-  }
-  .gate-zone-badge.is-bottom-zone {
-    bottom: 8px !important;
-    left: 8px !important;
-    padding: 3px 7px !important;
-    font-size: 10px !important;
-  }
-  .gate-direction-toggle-btn {
-    width: 100% !important;
-    justify-content: center !important;
-  }
-  .gate-cctv-counter {
-    grid-template-columns: 1fr;
-    gap: 6px;
-    text-align: left;
-  }
-  .gate-cctv-counter > strong {
-    font-size: 28px !important;
-  }
-  .gate-counting-actions .btn {
-    width: 100% !important;
-  }
+.gate-cctv-live-state > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
 }
 
-@media (max-width: 420px) {
-  .gate-stream-pills-bar > div {
-    padding: 2px 5px !important;
-    font-size: 9px !important;
-  }
-  .gate-cctv-counter > strong {
-    font-size: 24px !important;
-  }
-  .gate-counting-total strong {
-    font-size: 20px !important;
-  }
+.gate-cctv-live-state.is-live {
+  border-color: rgba(22, 163, 74, 0.28);
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
 }
 
-/* Compact Camera Gate tabs + internal scroll lists */
+.gate-cctv-live-state.is-live > span {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+}
+
+.gate-cctv-live-state.is-error {
+  border-color: rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.09);
+  color: #b91c1c;
+}
+
+.gate-cctv-live-state.is-error > span {
+  background: #ef4444;
+}
+
+/* Segmented mobile tab switcher */
 .gate-mobile-tabs {
   display: none;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--neu-surface-inset, rgba(15, 23, 42, 0.05));
+  border: 1px solid var(--neu-border-light, var(--gate-border));
+  gap: 4px;
   margin-bottom: 0;
+}
+
+.gate-mobile-tabs .breeding-main-tab {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Workspace grid */
+.gate-cctv-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 390px);
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.gate-cctv-camera-panel,
+.gate-cctv-summary-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--neu-border-light, var(--gate-border));
+  border-radius: 20px;
+  background: var(--alpafarm-surface-raised, var(--alpafarm-surface));
+  box-shadow: var(--neu-shadow-sm, 0 8px 24px rgba(15, 23, 42, 0.06));
+}
+
+.gate-cctv-camera-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.gate-cctv-camera-panel .gate-farmer-video-frame {
+  min-height: 280px;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  background: #0b130e;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Stream Video Overlay HUD Pills */
+.gate-stream-pills-bar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 4;
+  flex-wrap: wrap;
+  pointer-events: none;
+  max-width: calc(100% - 20px);
+}
+
+.gate-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.gate-hud-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+}
+
+.gate-hud-pill.is-entry {
+  color: #86efac;
+}
+
+.gate-hud-pill.is-inside {
+  background: rgba(21, 128, 61, 0.88);
+  border-color: rgba(134, 239, 172, 0.3);
+  color: #ffffff;
+}
+
+.gate-hud-pill.is-zone-outside {
+  background: rgba(194, 65, 12, 0.88);
+  border-color: rgba(253, 186, 116, 0.3);
+  color: #ffffff;
+}
+
+.gate-hud-pill.is-zone-inside {
+  background: rgba(21, 128, 61, 0.88);
+  border-color: rgba(134, 239, 172, 0.3);
+  color: #ffffff;
+}
+
+.gate-zone-badge.is-bottom-zone {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.gate-count-line {
+  height: 20px;
+}
+
+.gate-count-line > span {
+  width: 100%;
+  border-top: 1.5px dashed rgba(255, 255, 255, 0.88);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+  font-size: 0;
+}
+
+.gate-count-line::after {
+  top: 0;
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(21, 128, 61, 0.88);
+  font-size: 9px;
+}
+
+.gate-flow-badges {
+  right: 54px;
+  gap: 4px;
+}
+
+.gate-flow-indicator {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  border-radius: 999px;
+}
+
+/* Live Counter Strip inside Camera Panel */
+.gate-cctv-counter {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid rgba(22, 163, 74, 0.22);
+  border-radius: 16px;
+  background: var(--alpafarm-primary-soft, rgba(22, 163, 74, 0.08));
+}
+
+.gate-cctv-counter-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gate-cctv-counter-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gate-cctv-counter-label {
+  color: var(--gate-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.gate-cctv-counter-value-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.gate-cctv-counter-value-row > strong {
+  color: var(--alpafarm-primary-strong, #15803d);
+  font-size: clamp(28px, 3.6vw, 36px);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-cctv-counter-remaining {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--alpafarm-primary-strong, #15803d);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.gate-cctv-monitoring-state {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--gate-border);
+  background: var(--alpafarm-surface, #ffffff);
+  color: var(--gate-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.gate-cctv-monitoring-state.is-ongoing {
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #15803d;
+}
+
+.gate-cctv-monitoring-state.is-complete {
+  border-color: rgba(22, 163, 74, 0.4);
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.gate-cctv-monitoring-state.is-missing {
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.gate-counter-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+}
+
+.gate-counter-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #16a34a, #22c55e);
+  transition: width 260ms ease;
+}
+
+.gate-cctv-counter-sub {
+  color: var(--gate-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Gate Direction & Controls Bar */
+.gate-count-controls {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--neu-border-light, var(--gate-border));
+  border-radius: 14px;
+  background: var(--neu-surface-inset, var(--alpafarm-surface-soft));
+}
+
+.gate-count-readonly-field {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--gate-border);
+}
+
+.gate-count-readonly-field > span {
+  color: var(--gate-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gate-count-controls strong {
+  color: var(--gate-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.gate-direction-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  justify-self: end;
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 750;
+  background: var(--alpafarm-surface-raised, #ffffff);
+  color: var(--alpafarm-primary-strong, #15803d);
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.gate-direction-toggle-btn:hover:not(:disabled) {
+  background: rgba(22, 163, 74, 0.08);
+  border-color: var(--alpafarm-primary, #16a34a);
+}
+
+.gate-direction-toggle-btn:focus-visible {
+  outline: 2px solid var(--gate-green);
+  outline-offset: 2px;
+}
+
+.gate-direction-toggle-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gate-count-settings-status {
+  grid-column: 1 / -1;
+  color: var(--gate-muted);
+  font-size: 12px;
+}
+
+.gate-count-settings-status.is-error {
+  color: #b91c1c;
+}
+
+/* Primary Counting Actions inside Camera Panel */
+.gate-counting-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.gate-counting-start-row {
+  display: grid;
+  grid-template-columns: minmax(145px, auto) minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+
+.gate-counting-period-select {
+  display: grid;
+  gap: 5px;
+  color: var(--gate-muted);
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+.gate-counting-period-select select {
+  min-height: 44px;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--neu-border, var(--gate-border));
+  border-radius: 12px;
+  background-color: var(--input-bg, var(--alpafarm-surface));
+  color: var(--alpafarm-text, var(--gate-ink));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gate-camera-auto-hint {
+  color: var(--gate-muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 2px 0;
+}
+
+.gate-cctv-camera-panel .gate-farmer-camera-actions {
+  margin-top: 0;
+}
+
+.gate-cctv-camera-panel .gate-farmer-camera-actions .btn { width: 100%; }
+.gate-cctv-camera-panel .gate-farmer-camera-actions button:focus-visible {
+  outline: 2px solid var(--gate-green);
+  outline-offset: 2px;
+}
+
+/* Right-hand Bilangan & Kasaysayan Summary Panel */
+.gate-cctv-summary-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.gate-counting-session-panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gate-cctv-summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gate-cctv-summary-heading > div:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.gate-cctv-summary-heading > div:first-child > span {
+  color: var(--gate-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.gate-cctv-summary-heading h2 {
+  margin: 0;
+  color: var(--gate-ink);
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}
+
+.gate-count-session-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--gate-border);
+  border-radius: 999px;
+  background: var(--alpafarm-surface-soft);
+  color: var(--gate-ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  flex: 0 0 auto;
+}
+
+.gate-count-session-status.is-complete,
+.gate-count-session-status.is-ongoing {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.1);
+  color: var(--alpafarm-primary-strong, #15803d);
+}
+
+.gate-count-session-status.is-missing {
+  border-color: rgba(217, 119, 6, 0.4);
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.gate-count-session-status.is-cancelled {
+  opacity: 0.78;
+}
+
+.gate-counting-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 14px;
+  border: 1px solid rgba(22, 163, 74, 0.22);
+  border-radius: 14px;
+  background: var(--alpafarm-primary-soft, rgba(22, 163, 74, 0.08));
+}
+
+.gate-counting-total > span {
+  grid-column: 1 / -1;
+  color: var(--gate-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.gate-counting-total strong {
+  color: var(--alpafarm-primary-strong, #15803d);
+  font-size: 26px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-counting-total small {
+  color: #b45309;
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+.gate-counting-species-sub {
+  grid-column: 1 / -1;
+  color: var(--gate-muted) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  margin-top: 2px;
+}
+
+.gate-counting-note {
+  padding: 10px 12px;
+  border: 1px solid rgba(149, 100, 16, 0.25);
+  border-radius: 12px;
+  background: rgba(219, 168, 48, 0.1);
+  color: var(--gate-ink);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.gate-counting-note.is-success {
+  border-color: rgba(22, 163, 74, 0.3);
+  background: var(--alpafarm-primary-soft, rgba(22, 163, 74, 0.1));
+}
+
+.gate-counting-note.is-complete-banner {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.14);
+  color: var(--alpafarm-primary-strong, #15803d);
+  font-weight: 700;
+}
+
+.gate-counting-note.is-warning {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: rgba(217, 119, 6, 0.11);
+}
+
+.gate-counting-note.is-missing-banner {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.gate-counting-deadline {
+  display: grid;
+  gap: 3px;
+  padding: 11px 12px;
+  border: 1px solid var(--gate-border);
+  border-radius: 12px;
+  background: var(--alpafarm-surface-soft);
+}
+
+.gate-counting-deadline span {
+  color: var(--gate-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gate-counting-deadline strong {
+  color: var(--gate-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-counting-deadline small {
+  color: var(--gate-muted);
+  font-size: 11.5px;
+}
+
+.gate-counting-deadline small.is-expired {
+  color: #ef4444;
+  font-weight: 700;
+}
+
+.gate-counting-empty {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--gate-border);
+  border-radius: 14px;
+  background: var(--alpafarm-surface-soft);
+}
+
+.gate-counting-empty-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gate-counting-ready-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+  flex: 0 0 auto;
+}
+
+.gate-counting-empty-status strong {
+  font-size: 13.5px;
+  color: var(--gate-ink);
+}
+
+.gate-counting-empty-metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--gate-ink);
+  font-weight: 600;
+}
+
+.gate-counting-empty-metric strong {
+  color: var(--alpafarm-primary-strong, #15803d);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-counting-empty-hint {
+  color: var(--gate-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  border-top: 1px solid var(--gate-border);
+  padding-top: 8px;
+  margin-top: 2px;
+}
+
+/* History Tabs & Scrollable List */
+.gate-counting-history {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gate-counting-history > small {
+  color: var(--gate-muted);
+  font-size: 12.5px;
+  padding: 6px 2px;
 }
 
 .gate-history-section-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-  padding: 3px;
+  gap: 4px;
+  padding: 4px;
   border: 1px solid var(--gate-border);
-  border-radius: 10px;
-  background: var(--alpafarm-surface-soft);
+  border-radius: 12px;
+  background: var(--neu-surface-inset, var(--alpafarm-surface-soft));
 }
 
 .gate-history-section-tabs button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 4px 8px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 9px;
   background: transparent;
   color: var(--gate-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease;
 }
 
 .gate-history-section-tabs button.is-active {
-  background: var(--alpafarm-surface);
-  color: var(--alpafarm-primary-strong);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, .08);
+  background: var(--alpafarm-surface-raised, #ffffff);
+  color: var(--alpafarm-primary-strong, #15803d);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .gate-history-tab-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 5px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: var(--alpafarm-primary-soft);
-  color: var(--alpafarm-primary-strong);
-  font-size: 9px;
+  background: var(--alpafarm-primary-soft, rgba(22, 163, 74, 0.14));
+  color: var(--alpafarm-primary-strong, #15803d);
+  font-size: 10.5px;
   font-weight: 800;
 }
 
+.gate-counting-history-tools {
+  display: grid;
+  gap: 8px;
+}
+
+.gate-counting-history-tools > div {
+  display: flex;
+  gap: 6px;
+}
+
+.gate-counting-history-tools > div button,
+.gate-counting-history-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--gate-border);
+  border-radius: 10px;
+  background: var(--alpafarm-surface-soft);
+  color: var(--gate-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.gate-counting-history-tools > div button {
+  flex: 1 1 0;
+}
+
+.gate-counting-history-tools > div button[aria-pressed="true"] {
+  border-color: var(--alpafarm-primary);
+  background: var(--alpafarm-primary-soft);
+  color: var(--alpafarm-primary-strong);
+}
+
+.gate-counting-history-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--gate-border);
+  border-radius: 10px;
+  background: var(--input-bg, var(--alpafarm-surface));
+  color: var(--gate-muted);
+}
+
+.gate-counting-history-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--gate-ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.gate-counting-history ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .gate-history-scroll-list {
-  max-height: 240px;
+  max-height: 290px;
   overflow-y: auto;
   padding-right: 4px !important;
 }
 
-.gate-crossing-item {
+.gate-counting-history-record {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--gate-border);
+  border-radius: 12px;
+  background: var(--alpafarm-surface-soft);
+}
+
+.gate-counting-history-record > div:first-child {
   display: grid;
   gap: 3px;
-  padding: 8px 9px;
+  min-width: 0;
+}
+
+.gate-counting-history-record span {
+  color: var(--gate-muted);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.gate-counting-history-record strong {
+  color: var(--gate-ink);
+  font-size: 13px;
+}
+
+.gate-counting-history-record small {
+  color: var(--gate-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.gate-counting-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gate-counting-history-actions button {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+
+.gate-counting-history-actions button:hover:not(:disabled) {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.gate-counting-history-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gate-crossing-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
   border: 1px solid var(--gate-border);
-  border-radius: 9px;
+  border-radius: 11px;
   background: var(--alpafarm-surface-soft);
 }
 
 .gate-crossing-item span {
   color: var(--gate-ink);
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 750;
 }
 
 .gate-crossing-item small {
   color: var(--gate-muted);
-  font-size: 9px;
+  font-size: 11.5px;
 }
 
+.gate-cctv-diagnostics {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--gate-border);
+  color: var(--gate-muted);
+  font-size: 12px;
+}
+
+.gate-cctv-diagnostics > summary {
+  color: var(--gate-ink);
+  font-size: 12.5px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.gate-cctv-diagnostics > div {
+  display: grid;
+  gap: 6px;
+}
+
+.gate-cctv-diagnostics ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+}
+
+/* Counting Modals & Session Details Dialog */
+.gate-counting-dialog-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(9, 22, 13, 0.65);
+  backdrop-filter: blur(4px);
+}
+
+.gate-counting-dialog {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 440px);
+  padding: 22px;
+  border: 1px solid var(--gate-border);
+  border-radius: 20px;
+  background: var(--alpafarm-surface-raised, var(--alpafarm-surface));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+  color: var(--gate-ink);
+}
+
+.gate-counting-dialog > svg {
+  color: var(--alpafarm-primary-strong);
+}
+
+.gate-counting-dialog h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.gate-counting-dialog p {
+  margin: 0;
+  color: var(--gate-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.gate-counting-dialog > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gate-counting-details-backdrop {
+  align-items: start;
+  overflow-y: auto;
+}
+
+.gate-counting-dialog.gate-counting-details {
+  width: min(100%, 860px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.gate-counting-details > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gate-counting-details > header > div {
+  display: grid;
+  gap: 8px;
+}
+
+.gate-counting-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  border: 1px solid var(--gate-border);
+  border-radius: 10px;
+  background: var(--alpafarm-surface-soft);
+  color: var(--gate-ink);
+  cursor: pointer;
+}
+
+.gate-counting-detail-section {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--gate-border);
+}
+
+.gate-counting-detail-section h3 {
+  margin: 0;
+  color: var(--gate-ink);
+  font-size: 14px;
+}
+
+.gate-counting-detail-section > p {
+  margin: 0;
+  color: var(--gate-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.gate-counting-detail-section dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.gate-counting-detail-section dl > div {
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--gate-border);
+  border-radius: 10px;
+  background: var(--alpafarm-surface-soft);
+}
+
+.gate-counting-detail-section dt {
+  margin-bottom: 4px;
+  color: var(--gate-muted);
+  font-size: 11px;
+}
+
+.gate-counting-detail-section dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--gate-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.gate-counting-timeline {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0 0 0 10px;
+  list-style: none;
+}
+
+.gate-counting-timeline li {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 0 0 15px 18px;
+  border-left: 1px solid var(--gate-border);
+}
+
+.gate-counting-timeline li::before {
+  position: absolute;
+  top: 3px;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--alpafarm-primary);
+  content: "";
+}
+
+.gate-counting-timeline li:last-child {
+  padding-bottom: 2px;
+  border-left-color: transparent;
+}
+
+.gate-counting-timeline time {
+  color: var(--gate-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-counting-timeline strong {
+  color: var(--gate-ink);
+  font-size: 12.5px;
+}
+
+.gate-counting-timeline span {
+  color: var(--gate-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Dark Theme Overrides */
+html[data-theme="dark"] .gate-cctv-camera-panel,
+html[data-theme="dark"] .gate-cctv-summary-panel,
+html[data-theme="dark"] .gate-counting-dialog {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: #1e2631;
+  box-shadow: var(--neu-shadow-raised);
+}
+
+html[data-theme="dark"] .gate-cctv-live-state.is-live,
+html[data-theme="dark"] .gate-cctv-monitoring-state.is-ongoing,
+html[data-theme="dark"] .gate-cctv-monitoring-state.is-complete,
+html[data-theme="dark"] .gate-count-session-status.is-complete,
+html[data-theme="dark"] .gate-count-session-status.is-ongoing {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(74, 222, 128, 0.32);
+  color: #4ade80;
+}
+
+html[data-theme="dark"] .gate-cctv-live-state.is-error {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .gate-cctv-counter,
+html[data-theme="dark"] .gate-counting-total {
+  border-color: rgba(74, 222, 128, 0.24);
+  background: rgba(34, 197, 94, 0.1);
+}
+
+html[data-theme="dark"] .gate-cctv-counter-value-row > strong,
+html[data-theme="dark"] .gate-counting-total strong,
+html[data-theme="dark"] .gate-counting-empty-metric strong {
+  color: #4ade80;
+}
+
+html[data-theme="dark"] .gate-cctv-counter-remaining {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+}
+
+html[data-theme="dark"] .gate-counter-progress-track {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .gate-count-controls,
+html[data-theme="dark"] .gate-counting-empty,
+html[data-theme="dark"] .gate-counting-deadline,
+html[data-theme="dark"] .gate-counting-history-record,
+html[data-theme="dark"] .gate-crossing-item,
+html[data-theme="dark"] .gate-counting-detail-section dl > div {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .gate-direction-toggle-btn {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+
+html[data-theme="dark"] .gate-direction-toggle-btn:hover:not(:disabled) {
+  background: rgba(34, 197, 94, 0.24);
+}
+
+html[data-theme="dark"] .gate-history-section-tabs button.is-active {
+  background: #273241;
+  color: #86efac;
+}
+
+html[data-theme="dark"] .gate-counting-note.is-complete-banner {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+}
+
+html[data-theme="dark"] .gate-counting-note.is-missing-banner {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+/* Responsive Breakpoints */
 @media (max-width: 900px) {
   .gate-mobile-tabs {
     display: flex;
+  }
+  .gate-cctv-workspace {
+    grid-template-columns: minmax(0, 1fr);
   }
   .gate-cctv-workspace[data-mobile-tab="camera"] .gate-cctv-summary-panel,
   .gate-cctv-workspace[data-mobile-tab="history"] .gate-cctv-camera-panel {
@@ -1605,12 +2389,80 @@ html[data-theme="dark"] .gate-cctv-flow-counts > div.is-exit > span { color: #5E
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
+  .gate-cctv-count-page {
+    gap: 10px;
+  }
+  .gate-cctv-count-page .gate-farmer-heading {
+    flex-direction: row;
+    align-items: center;
+  }
+  .gate-cctv-count-page .gate-farmer-heading-copy h1 {
+    font-size: 21px;
+  }
+  .gate-cctv-count-page .gate-farmer-heading-copy p {
+    font-size: 12px;
+  }
+  .gate-cctv-workspace {
+    gap: 10px;
+  }
+  .gate-cctv-camera-panel,
+  .gate-cctv-summary-panel {
+    padding: 12px;
+    border-radius: 16px;
+  }
   .gate-cctv-camera-panel .gate-farmer-video-frame {
-    max-height: min(44svh, 340px);
+    min-height: 220px;
+    max-height: min(44svh, 360px);
+    aspect-ratio: 4 / 3;
+    border-radius: 14px;
+  }
+  .gate-stream-pills-bar {
+    gap: 5px;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
+  .gate-hud-pill {
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+  .gate-zone-badge.is-bottom-zone {
+    bottom: 8px;
+    left: 8px;
+  }
+  .gate-cctv-counter {
+    padding: 12px;
+  }
+  .gate-count-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .gate-count-readonly-field {
+    padding-right: 0;
+    border-right: 0;
+  }
+  .gate-direction-toggle-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-self: stretch;
+  }
+  .gate-counting-start-row {
+    grid-template-columns: 1fr;
+  }
+  .gate-counting-actions .btn {
+    width: 100% !important;
   }
   .gate-history-scroll-list {
-    max-height: 280px;
+    max-height: 300px;
+  }
+  .gate-counting-dialog.gate-counting-details {
+    max-height: calc(100dvh - 16px);
+    padding: 16px;
+  }
+  .gate-counting-detail-section dl {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

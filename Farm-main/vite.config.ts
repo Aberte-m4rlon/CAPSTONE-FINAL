@@ -131,7 +131,7 @@ function offlinePrecacheManifestPlugin() {
         .sort();
       fs.writeFileSync(
         path.join(outDir, 'offline-assets.json'),
-        JSON.stringify({ version: 'v27', generatedAt: new Date().toISOString(), assets }, null, 2),
+        JSON.stringify({ version: 'v28', generatedAt: new Date().toISOString(), assets }, null, 2),
         'utf8',
       );
     },
