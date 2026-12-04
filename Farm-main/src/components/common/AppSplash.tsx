@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type SplashPhase = 'visible' | 'leaving' | 'hidden';
 
-const SPLASH_HOLD_MS = 6200;
-const SPLASH_EXIT_MS = 900;
+const SPLASH_HOLD_MS = 5600;
+const SPLASH_MAX_HOLD_MS = 6800;
+const SPLASH_EXIT_MS = 560;
 const SPLASH_VIDEO_SRC = '/brand/alpasfarm-intro.mp4';
 
 /**
@@ -18,12 +19,25 @@ export function AppSplash() {
     return 'visible';
   });
   const [videoFailed, setVideoFailed] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+
+  const dismissSplash = useCallback(() => {
+    setPhase((current) => (current === 'visible' ? 'leaving' : current));
+  }, []);
 
   useEffect(() => {
     if (phase !== 'visible') return;
-    const holdTimer = window.setTimeout(() => setPhase('leaving'), SPLASH_HOLD_MS);
+    const hardCapTimer = window.setTimeout(dismissSplash, SPLASH_MAX_HOLD_MS);
+    return () => window.clearTimeout(hardCapTimer);
+  }, [phase, dismissSplash]);
+
+  useEffect(() => {
+    if (phase !== 'visible') return;
+    if (!videoReady && !videoFailed) return;
+    const holdDuration = videoFailed ? 2200 : SPLASH_HOLD_MS;
+    const holdTimer = window.setTimeout(dismissSplash, holdDuration);
     return () => window.clearTimeout(holdTimer);
-  }, [phase]);
+  }, [phase, videoReady, videoFailed, dismissSplash]);
 
   useEffect(() => {
     if (phase !== 'leaving') return;
@@ -43,17 +57,24 @@ export function AppSplash() {
       <div className="alpas-splash__aura" aria-hidden="true" />
       <div className="alpas-splash__emblem alpas-splash__emblem--video" aria-hidden="true">
         <span className="alpas-splash__emblem-float">
-          <img className="alpas-splash__still" src="/icons/icon-256.webp?v=4" alt="" fetchPriority="high" />
+          <img
+            className={`alpas-splash__still${videoReady && !videoFailed ? ' is-hidden' : ''}`}
+            src="/icons/icon-256.webp?v=4"
+            alt=""
+            fetchPriority="high"
+          />
           {!videoFailed && (
             <video
-              className="alpas-splash__video"
+              className={`alpas-splash__video${videoReady ? ' is-ready' : ''}`}
               src={SPLASH_VIDEO_SRC}
               poster="/icons/icon-256.webp?v=4"
               autoPlay
               muted
               loop
               playsInline
-              preload="metadata"
+              preload="auto"
+              onPlaying={() => setVideoReady(true)}
+              onCanPlayThrough={() => setVideoReady(true)}
               onError={() => setVideoFailed(true)}
             />
           )}
@@ -66,6 +87,14 @@ export function AppSplash() {
       <div className="alpas-splash__track" aria-hidden="true">
         <span />
       </div>
+      <button
+        type="button"
+        className="alpas-splash__skip"
+        onClick={dismissSplash}
+        aria-label="Laktawan ang splash screen"
+      >
+        Laktawan ›
+      </button>
     </div>
   );
 }

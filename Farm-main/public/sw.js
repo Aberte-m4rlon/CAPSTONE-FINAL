@@ -1,7 +1,7 @@
 // ALPASFARM Progressive Web App Service Worker
 // Version: 10.0.0
-const CACHE_NAME = 'alpasfarm-shell-v13';
-const STATIC_CACHE = 'alpasfarm-static-v13';
+const CACHE_NAME = 'alpasfarm-shell-v14';
+const STATIC_CACHE = 'alpasfarm-static-v14';
 
 // Static assets forming the core application shell
 const APP_SHELL = [
@@ -111,10 +111,14 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/rest/v1/') ||
     url.pathname.includes('/storage/v1/');
 
-  // Never intercept OAuth / auth API redirects or live MJPEG camera streams
-  // so browsers handle 302s, HttpOnly cookies, and streaming frames natively
-  // without Service Worker IPC buffering or idle aborts.
-  if (isAuthRedirectFlow || isLiveCameraStream) {
+  // Never intercept OAuth / auth API redirects, live MJPEG streams, or Range/MP4 media
+  // so browsers handle 302s, HttpOnly cookies, 206 partial content, and streaming natively.
+  if (
+    isAuthRedirectFlow
+    || isLiveCameraStream
+    || req.headers.has('range')
+    || url.pathname.endsWith('.mp4')
+  ) {
     return;
   }
 
