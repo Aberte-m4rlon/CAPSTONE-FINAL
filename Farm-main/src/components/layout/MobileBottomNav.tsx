@@ -8,10 +8,9 @@ import { MoreMenuSheet } from './MoreMenuSheet';
 export interface MobileBottomNavProps {
   role: string | null;
   getBadge: (to: string) => number;
-  onOpenSupport?: () => void;
 }
 
-export function MobileBottomNav({ role, getBadge, onOpenSupport }: MobileBottomNavProps) {
+export function MobileBottomNav({ role, getBadge }: MobileBottomNavProps) {
   const location = useLocation();
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
@@ -80,7 +79,9 @@ export function MobileBottomNav({ role, getBadge, onOpenSupport }: MobileBottomN
     location.pathname === '/dashboard' ||
     location.pathname === '/';
   const isAnimalsActive = location.pathname.startsWith('/animals');
-  const isCameraActive = location.pathname.startsWith('/livestock-monitoring');
+  const isCameraActive =
+    location.pathname.startsWith('/livestock-monitoring') ||
+    location.pathname.startsWith('/camera-screening');
   const isHealthScanActive =
     location.pathname.startsWith('/health-screening') ||
     location.pathname.startsWith('/camera-screening');
@@ -137,7 +138,6 @@ export function MobileBottomNav({ role, getBadge, onOpenSupport }: MobileBottomN
         onClose={() => setMoreMenuOpen(false)}
         role={role}
         getBadge={getBadge}
-        onOpenSupport={onOpenSupport}
       />
     </>
   );

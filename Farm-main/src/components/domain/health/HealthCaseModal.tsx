@@ -14,7 +14,6 @@ import { useFarmData } from '../../../lib/useFarmData';
 import { useAuth } from '../../../lib/auth';
 import { useToast } from '../../ui/Toast';
 import { Button } from '../../ui/Button';
-import { isAnimalActive } from '../../../lib/animalLifecycle';
 import {
   createHealthCase,
   generateCaseNumber,
@@ -28,11 +27,6 @@ interface HealthCaseModalProps {
   onCaseCreated?: () => void;
 }
 
-function getLocalToday(): string {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().split('T')[0];
-}
-
 export function HealthCaseModal({
   isOpen,
   onClose,
@@ -43,13 +37,11 @@ export function HealthCaseModal({
   const { user } = useAuth();
   const toast = useToast();
 
-  const activeAnimals = useMemo(() => animals.filter(isAnimalActive), [animals]);
-
   const [selectedAnimalId, setSelectedAnimalId] = useState<string>(preselectedAnimalId || '');
   const [caseNumber, setCaseNumber] = useState<string>('');
   const [suspectedCondition, setSuspectedCondition] = useState<string>('');
   const [confirmedDiagnosis, setConfirmedDiagnosis] = useState<string>('');
-  const [dateReported, setDateReported] = useState<string>(getLocalToday);
+  const [dateReported, setDateReported] = useState<string>(new Date().toISOString().split('T')[0]);
   const [severity, setSeverity] = useState<CaseSeverity>('Moderate');
   const [attendingVet, setAttendingVet] = useState<string>('');
   const [clinicalNotes, setClinicalNotes] = useState<string>('');
@@ -60,40 +52,25 @@ export function HealthCaseModal({
   useEffect(() => {
     if (isOpen) {
       setCaseNumber(generateCaseNumber());
-      setSuspectedCondition('');
-      setConfirmedDiagnosis('');
-      setDateReported(getLocalToday());
-      setSeverity('Moderate');
-      setAttendingVet('');
-      setClinicalNotes('');
-      setCaseStatus('Open');
-      setFollowUpDate('');
-      if (preselectedAnimalId && activeAnimals.some((a) => a.id === preselectedAnimalId)) {
-        setSelectedAnimalId(preselectedAnimalId);
-      } else {
-        setSelectedAnimalId(activeAnimals[0]?.id || '');
-      }
     }
-  }, [isOpen, preselectedAnimalId, activeAnimals]);
+  }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSubmitting) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, isSubmitting, onClose]);
+    if (preselectedAnimalId) {
+      setSelectedAnimalId(preselectedAnimalId);
+    } else if (animals.length > 0 && !selectedAnimalId) {
+      setSelectedAnimalId(animals[0].id);
+    }
+  }, [preselectedAnimalId, animals, selectedAnimalId]);
 
   const currentAnimal: Animal | undefined = useMemo(() => {
-    return activeAnimals.find((a: Animal) => a.id === selectedAnimalId);
-  }, [activeAnimals, selectedAnimalId]);
+    return animals.find((a: Animal) => a.id === selectedAnimalId);
+  }, [animals, selectedAnimalId]);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
     if (!currentAnimal || !user) {
       toast('Pumili ng alaga bago itala ang case.', 'error');
       return;
@@ -134,9 +111,6 @@ export function HealthCaseModal({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      onClick={(e) => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -152,7 +126,7 @@ export function HealthCaseModal({
     >
       <div
         style={{
-          backgroundColor: 'var(--alpafarm-surface, var(--surface, #ffffff))',
+          backgroundColor: 'var(--surface, #ffffff)',
           borderRadius: '16px',
           width: '100%',
           maxWidth: '680px',
@@ -160,7 +134,7 @@ export function HealthCaseModal({
           display: 'flex',
           flexDirection: 'column',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          border: '1px solid var(--alpafarm-border, #e5e7eb)',
+          border: '1px solid var(--border, #e5e7eb)',
           overflow: 'hidden',
         }}
       >
@@ -168,7 +142,7 @@ export function HealthCaseModal({
         <div
           style={{
             padding: '18px 24px',
-            borderBottom: '1px solid var(--alpafarm-border, #e5e7eb)',
+            borderBottom: '1px solid var(--border, #e5e7eb)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -191,24 +165,21 @@ export function HealthCaseModal({
               <Stethoscope size={22} />
             </div>
             <div>
-              <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: 'var(--alpafarm-text, #111827)' }}>
+              <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: 'var(--text, #111827)' }}>
                 Magbukas ng Health Case / Diagnosis
               </h2>
-              <p style={{ fontSize: 13, color: 'var(--alpafarm-text-secondary, #6b7280)', margin: 0 }}>
+              <p style={{ fontSize: 13, color: 'var(--text-secondary, #6b7280)', margin: 0 }}>
                 Case File: <strong>{caseNumber}</strong>
               </p>
             </div>
           </div>
           <button
-            type="button"
             onClick={onClose}
-            disabled={isSubmitting}
-            aria-label="Isara"
             style={{
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              color: 'var(--alpafarm-text-secondary, #9ca3af)',
+              color: 'var(--text-secondary, #9ca3af)',
               padding: 6,
               borderRadius: '8px',
             }}
@@ -221,7 +192,7 @@ export function HealthCaseModal({
         <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
           {/* Animal Selector */}
           <div>
-            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--alpafarm-text, #374151)', display: 'block', marginBottom: 4 }}>
+            <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text, #374151)', display: 'block', marginBottom: 4 }}>
               Alaga (Kambing o Tupa) *
             </label>
             <select
@@ -236,12 +207,11 @@ export function HealthCaseModal({
                 border: '1px solid var(--input-border, rgba(18, 59, 38, 0.16))',
                 background: 'var(--input-bg, #FFFFFF)',
                 color: 'var(--alpafarm-text, #123B26)',
-                fontSize: 16,
+                fontSize: 14,
                 fontWeight: 600,
               }}
             >
-              {activeAnimals.length === 0 && <option value="">Walang aktibong kambing o tupa</option>}
-              {activeAnimals.map((a: Animal) => (
+              {animals.map((a: Animal) => (
                 <option key={a.id} value={a.id}>
                   {a.tag_id} — {a.name} ({a.species === 'Goat' ? 'Kambing' : 'Tupa'})
                 </option>
@@ -252,7 +222,7 @@ export function HealthCaseModal({
           {/* Suspected vs Confirmed Diagnosis (Strictly kept separate per medical best practices) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
             <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-warning, #b45309)', display: 'block', marginBottom: 4 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#b45309', display: 'block', marginBottom: 4 }}>
                 Pinaghihinalaang Karamdaman (Suspected) *
               </label>
               <input
@@ -267,16 +237,14 @@ export function HealthCaseModal({
                   padding: '9px 12px',
                   borderRadius: '8px',
                   border: '1px solid #f59e0b',
-                  background: 'var(--input-bg, #FFFFFF)',
-                  color: 'var(--alpafarm-text, #111827)',
-                  fontSize: 16,
+                  fontSize: 14,
                 }}
               />
-              <span style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary, #6b7280)' }}>Obserbasyon o paunang palagay bago kumpirmahin.</span>
+              <span style={{ fontSize: 11, color: '#6b7280' }}>Obserbasyon o paunang palagay bago kumpirmahin.</span>
             </div>
 
             <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-primary, #15803d)', display: 'block', marginBottom: 4 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: '#15803d', display: 'block', marginBottom: 4 }}>
                 Kumpirmadong Diagnosis ng Beterinaryo (Confirmed)
               </label>
               <input
@@ -290,9 +258,7 @@ export function HealthCaseModal({
                   padding: '9px 12px',
                   borderRadius: '8px',
                   border: '1px solid #10b981',
-                  background: 'var(--input-bg, #FFFFFF)',
-                  color: 'var(--alpafarm-text, #111827)',
-                  fontSize: 16,
+                  fontSize: 14,
                 }}
               />
               <span style={{ fontSize: 11, color: '#6b7280' }}>Itala kapag may opisyal na pagsusuri ang lisensyadong vet.</span>

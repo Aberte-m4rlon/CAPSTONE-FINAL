@@ -227,12 +227,11 @@ function CardTitle({ icon: Icon, title }: { icon?: React.ComponentType<any>; tit
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
 function StatusBadge({ label, color, bg }: { label: string; color: string; bg: string }) {
-  const borderColor = color.startsWith('#') ? `${color}44` : 'var(--alpafarm-border-strong, rgba(8, 120, 63, 0.25))';
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5,
       padding: '4px 11px', borderRadius: 999,
-      background: bg, border: `1px solid ${borderColor}`,
+      background: bg, border: `1px solid ${color}44`,
       fontSize: 12, fontWeight: 700, color, whiteSpace: 'nowrap' as const,
       letterSpacing: '0.3px',
     }}>
@@ -354,20 +353,16 @@ export function AnimalProfilePage() {
   const toast = useToast();
   const isSuperAdmin = profile?.role === 'super_admin';
 
-  type ProfileTab = 'overview' | 'camera' | 'health' | 'records';
-  const normalizeProfileTab = (raw: string | null): ProfileTab => {
-    if (raw === 'camera') return 'camera';
-    if (raw === 'health' || raw === 'vaccination' || raw === 'inventory') return 'health';
-    if (raw === 'records' || raw === 'breeding' || raw === 'sales' || raw === 'report') return 'records';
-    return 'overview';
-  };
   const requestedTab = new URLSearchParams(location.search).get('tab');
-  const [tab, setTab] = useState<ProfileTab>(() => normalizeProfileTab(requestedTab));
+  type ProfileTab = 'overview' | 'camera' | 'health' | 'breeding' | 'vaccination' | 'inventory' | 'records' | 'sales' | 'report';
+  const VALID_TABS: readonly ProfileTab[] = ['overview', 'camera', 'health', 'breeding', 'vaccination', 'inventory', 'records', 'sales', 'report'] as const;
+  const initialTab: ProfileTab = requestedTab && (VALID_TABS as readonly string[]).includes(requestedTab) ? (requestedTab as ProfileTab) : 'overview';
+  const [tab, setTab] = useState<ProfileTab>(initialTab);
 
   useEffect(() => {
     const currentRequestedTab = new URLSearchParams(location.search).get('tab');
-    if (currentRequestedTab) {
-      setTab(normalizeProfileTab(currentRequestedTab));
+    if (currentRequestedTab && (VALID_TABS as readonly string[]).includes(currentRequestedTab)) {
+      setTab(currentRequestedTab as ProfileTab);
     }
   }, [location.search]);
   const [animalQRModalOpen, setAnimalQRModalOpen] = useState(false);
@@ -467,7 +462,7 @@ export function AnimalProfilePage() {
   );
   const activeMortalityRecord = animalMortalityHistory.find((record) => !record.corrected_at) ?? null;
   // Sales are the source of truth for sold status. Do not rely on optional legacy animal columns.
-  const isSold = Boolean(animalSale || animal?.is_sold || (animal?.status ?? '').toLowerCase() === 'sold');
+  const isSold = Boolean(animalSale);
   const isArchived = Boolean(animal?.archived);
   const isDeceased = Boolean(activeMortalityRecord) || isAnimalDeceased(animal ?? {});
   const isUnavailable = isSold || isArchived || isDeceased;
@@ -647,7 +642,7 @@ export function AnimalProfilePage() {
     .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] ?? null;
 
   useEffect(() => {
-    if (animal && !editOpen) {
+    if (animal) {
       setEditForm({
         tag_id: animal.tag_id, eartag_number: animal.eartag_number == null ? '' : String(animal.eartag_number), name: animal.name, species: animal.species,
         breed: animal.breed ?? '', sex: animal.sex,
@@ -655,7 +650,7 @@ export function AnimalProfilePage() {
         weight_kg: animal.weight_kg ? String(animal.weight_kg) : '', notes: animal.notes ?? '',
       });
     }
-  }, [animal, editOpen]);
+  }, [animal]);
 
   if (farmData.loading) {
     return <div className="loading-center"><div className="spinner" /></div>;
@@ -691,7 +686,6 @@ export function AnimalProfilePage() {
   const speciesLabel = isSheep ? 'Tupa' : 'Kambing';
 
   const closeEdit = () => {
-    if (saving) return;
     photoCheckGenerationRef.current += 1;
     setEditOpen(false);
     setProfilePhoto(null);
@@ -724,26 +718,7 @@ export function AnimalProfilePage() {
   };
 
   const handleSaveEdit = async () => {
-    if (!animal || !user || saving || processingPhoto) return;
-    if (!editForm.name.trim()) {
-      toast('Ilagay ang pangalan ng alaga.', 'error');
-      return;
-    }
-    if (editForm.date_of_birth) {
-      const now = new Date();
-      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      if (editForm.date_of_birth > localToday) {
-        toast('Hindi maaaring nasa hinaharap ang petsa ng kapanganakan.', 'error');
-        return;
-      }
-    }
-    if (editForm.weight_kg !== '' && editForm.weight_kg !== null) {
-      const parsedWeight = Number(editForm.weight_kg);
-      if (!Number.isFinite(parsedWeight) || parsedWeight < 0) {
-        toast('Ilagay ang tamang timbang (0 pataas).', 'error');
-        return;
-      }
-    }
+    if (!animal || !user) return;
     const rawEartag = editForm.eartag_number.trim();
     if (rawEartag && !/^[0-9]{1,6}$/.test(rawEartag)) {
       toast('Numero ng eartag ay dapat 1 hanggang 6 na numero.', 'error');
@@ -803,10 +778,7 @@ export function AnimalProfilePage() {
         });
       }
       toast(`Matagumpay na na-update ang impormasyon ng ${speciesLabel.toLowerCase()}.`, 'success');
-      photoCheckGenerationRef.current += 1;
-      setEditOpen(false);
-      setProfilePhoto(null);
-      setProcessingPhoto(false);
+      closeEdit();
       await farmData.refresh();
     } catch (error) {
       if (uploadedPhotoPath) {
@@ -825,8 +797,7 @@ export function AnimalProfilePage() {
   };
 
   const handleDelete = async () => {
-    if (!animal || !user || saving) return;
-    setSaving(true);
+    if (!animal || !user) return;
     try {
       let query = supabase.from('animals').update({
         archived: true,
@@ -839,20 +810,16 @@ export function AnimalProfilePage() {
       const { data, error } = await query.select('id').maybeSingle();
       if (error) throw error;
       if (!data) throw new Error('Hindi nahanap ang active animal record.');
-      setConfirmDelete(false);
       await farmData.refresh();
       toast(`Na-archive ang ${speciesLabel.toLowerCase()}. Maaari itong ibalik sa Archived Records.`, 'success');
       navigate('/animals');
     } catch {
       toast(`Hindi ma-archive ang ${speciesLabel.toLowerCase()}. Pakisubukan muli.`, 'error');
-    } finally {
-      setSaving(false);
     }
   };
 
   const handleRestore = async () => {
-    if (!animal || !user || isSold || saving) return;
-    setSaving(true);
+    if (!animal || !user || isSold) return;
     try {
       let query = supabase.from('animals').update({
         archived: false,
@@ -868,8 +835,6 @@ export function AnimalProfilePage() {
       toast(`Naibalik si ${animal.name} sa active herd.`, 'success');
     } catch {
       toast('Hindi maibalik ang alaga. Pakisubukan muli.', 'error');
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -1020,10 +985,6 @@ export function AnimalProfilePage() {
                 {!isUnavailable && <ActionBtn icon={<Pencil size={13} />} label="I-edit" onClick={() => setEditOpen(true)} variant="neutral" />}
                 {!isUnavailable && <ActionBtn icon={<Pill size={13} />} label="Gamutan" onClick={() => setAdministerModalOpen(true)} variant="neutral" />}
                 {!isUnavailable && <ActionBtn icon={<Stethoscope size={13} />} label="AI Scan" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} variant="green" />}
-                {!isUnavailable && <ActionBtn icon={<Activity size={13} />} label="AI Assistant" onClick={askAssistantAboutAnimal} variant="neutral" />}
-                {!isUnavailable && <ActionBtn icon={<AlertTriangle size={13} />} label="Namatay" onClick={() => setMortalityModalOpen(true)} variant="red" />}
-                {!isUnavailable && <ActionBtn icon={<Trash2 size={13} />} label="I-archive" onClick={() => setConfirmDelete(true)} variant="red" />}
-                {isArchived && !isSold && !isDeceased && <ActionBtn icon={<RotateCcw size={13} />} label={saving ? 'Ibinabalik...' : 'Ibalik sa Aktibo'} onClick={() => void handleRestore()} variant="green" />}
               </div>
             </div>
 
@@ -1659,8 +1620,8 @@ export function AnimalProfilePage() {
                 <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--alpafarm-text)', marginTop: 2 }}>{animalBreedings.length}</div>
               </a>
               <a href="#ap-rec-sales" style={{ textDecoration: 'none', padding: '12px 14px', borderRadius: 16, background: 'var(--neu-surface)', border: '1px solid var(--neu-border-light)', boxShadow: 'var(--neu-shadow-sm)' }}>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Benta / Status</div>
-                <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--alpafarm-text)', marginTop: 2 }}>{isSold ? 'Nabenta' : isDeceased ? 'Namatay' : isArchived ? 'Naka-archive' : 'Aktibo'}</div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Benta</div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--alpafarm-text)', marginTop: 2 }}>{animalSale ? 'Nabenta' : 'Aktibo'}</div>
               </a>
               <a href="#ap-rec-activity" style={{ textDecoration: 'none', padding: '12px 14px', borderRadius: 16, background: 'var(--neu-surface)', border: '1px solid var(--neu-border-light)', boxShadow: 'var(--neu-shadow-sm)' }}>
                 <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--alpafarm-text-secondary)' }}>Gawain & Alerts</div>
@@ -2219,8 +2180,8 @@ export function AnimalProfilePage() {
           </div>
         </ModalBody>
         <ModalFooter>
-          <Button variant="secondary" onClick={closeEdit} disabled={saving}>Kanselahin</Button>
-          <Button variant="primary" onClick={handleSaveEdit} loading={saving} disabled={processingPhoto || saving}>I-save ang Pagbabago</Button>
+          <Button variant="secondary" onClick={closeEdit}>Kanselahin</Button>
+          <Button variant="primary" onClick={handleSaveEdit} loading={saving} disabled={processingPhoto}>I-save ang Pagbabago</Button>
         </ModalFooter>
       </Modal>
 

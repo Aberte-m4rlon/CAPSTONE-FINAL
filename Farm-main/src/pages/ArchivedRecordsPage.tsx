@@ -9,7 +9,6 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { useToast } from '../components/ui/Toast';
 import { useAuth } from '../lib/auth';
-import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
 
 const ARCHIVE_TABLES = [
@@ -118,8 +117,6 @@ export function ArchivedRecordsPage() {
     return !query || `${record.label} ${record.name} ${record.archive_reason ?? ''}`.toLowerCase().includes(query);
   }), [records, tableFilter, search]);
 
-  const farmData = useFarmData();
-
   const restoreRecord = async (record: ArchivedRecord) => {
     if (!user || restoringId) return;
     setRestoringId(record.id);
@@ -132,15 +129,8 @@ export function ArchivedRecordsPage() {
       if (error) throw error;
       toast('Naibalik ang record sa aktibong listahan.', 'success');
       setRecords((current) => current.filter((entry) => entry.id !== record.id || entry.table !== record.table));
-      void farmData.refresh();
-    } catch (err: any) {
-      const code = String(err?.code || '');
-      const msg = String(err?.message || '').toLowerCase();
-      if (code === '23505' || msg.includes('eartag') || msg.includes('duplicate')) {
-        toast('Hindi maibalik dahil may aktibong hayop na may kaparehong numero ng eartag. Baguhin muna ang eartag sa aktibong listahan.', 'danger');
-      } else {
-        toast('Hindi naibalik ang record. Pakisubukan muli.', 'danger');
-      }
+    } catch {
+      toast('Hindi naibalik ang record. Pakisubukan muli.', 'danger');
     } finally {
       setRestoringId(null);
     }
@@ -158,22 +148,14 @@ export function ArchivedRecordsPage() {
       toast('Binura nang tuluyan ang record.', 'success');
       setRecords((current) => current.filter((entry) => entry.id !== record.id || entry.table !== record.table));
       setConfirmPermanentDelete(null);
-      void farmData.refresh();
-    } catch (err: any) {
-      const code = String(err?.code || '');
-      const msg = String(err?.message || '').toLowerCase();
-      if (code === '42501' || msg.includes('permission denied')) {
-        toast('Naka-proteksyon sa audit policy ang permanenteng pagbura. Nananatiling ligtas ang tala sa Archive at maaaring ibalik anumang oras.', 'warning');
-        setConfirmPermanentDelete(null);
-      } else {
-        toast('Hindi mabura nang tuluyan ang record dahil maaaring ginagamit pa ito sa ibang tala.', 'danger');
-      }
+    } catch {
+      toast('Hindi mabura nang tuluyan ang record dahil maaaring ginagamit pa ito sa ibang tala.', 'danger');
     } finally {
       setDeletingId(null);
     }
   };
 
-  if (loading && records.length === 0) return <LoadingSpinner fullScreen text="Ikinakarga ang mga naka-archive..." />;
+  if (loading) return <LoadingSpinner fullScreen text="Ikinakarga ang mga naka-archive..." />;
 
   return (
     <div>

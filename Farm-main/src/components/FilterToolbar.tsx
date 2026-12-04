@@ -214,21 +214,10 @@ export function FilterDateRange({
   style,
 }: FilterDateRangeProps) {
   return (
-    <div
-      className="filter-control"
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 6,
-        maxWidth: '100%',
-        ...style,
-      }}
-    >
+    <div className="filter-control" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, ...style }}>
       <input
         type="date"
         className="filter-date-input"
-        style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '100%' }}
         value={fromValue}
         onChange={(e) => onFromChange(e.target.value)}
         title="Petsa mula"
@@ -238,7 +227,6 @@ export function FilterDateRange({
       <input
         type="date"
         className="filter-date-input"
-        style={{ flex: '1 1 130px', minWidth: 0, maxWidth: '100%' }}
         value={toValue}
         onChange={(e) => onToChange(e.target.value)}
         title="Petsa hanggang"

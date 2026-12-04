@@ -2,7 +2,6 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { applyApiCors } from '../_lib/cors';
 import { verifyJwtToken } from '../_lib/mysqlAuth';
-import { checkRateLimit } from '../_lib/rateLimit';
 
 export const config = { api: { bodyParser: { sizeLimit: '1mb' } }, maxDuration: 60 };
 
@@ -49,38 +48,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
     if (!userId) { respondError(res, 401, 'Nag-expire ang session. Mag-sign in muli.'); return; }
 
-    const rl = checkRateLimit(`vet-assistant:${userId}`, 30, 60_000);
-    if (!rl.allowed) {
-      res.setHeader('Retry-After', String(rl.retryAfterSeconds));
-      respondError(res, 429, 'Masyadong maraming tanong. Maghintay muna ng ilang segundo.');
-      return;
-    }
-
-    let body: {
+    const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as {
       animalId?: string;
       question?: string;
       conversationHistory?: Array<{ role: string; content: string }>;
     };
-    try {
-      body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) || {};
-    } catch {
-      respondError(res, 400, 'Hindi wastong JSON payload.');
-      return;
-    }
 
     const animalId = typeof body?.animalId === 'string' ? body.animalId.trim() : '';
-    const question = typeof body?.question === 'string' ? body.question.trim().slice(0, 2000) : '';
-    const safeHistory = Array.isArray(body?.conversationHistory)
-      ? body.conversationHistory
-          .filter((msg): msg is { role: string; content: string } =>
-            Boolean(msg) && typeof msg === 'object' && typeof msg.content === 'string' && msg.content.trim().length > 0)
-          .slice(-16)
-          .map((msg) => ({
-            role: msg.role === 'assistant' ? 'assistant' : 'user',
-            content: msg.content.trim().slice(0, 2000),
-          }))
-      : [];
-    body.conversationHistory = safeHistory;
+    const question = typeof body?.question === 'string' ? body.question.trim() : '';
 
     if (!question) {
       respondError(res, 400, 'Maglagay ng tanong para sa AI Vet Assistant.');

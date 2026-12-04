@@ -55,31 +55,19 @@ export function AIFloatingButton({
   const [mounted, setMounted] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [livePos, setLivePos] = useState<{ x: number; y: number } | null>(null);
-  const [viewportWidth, setViewportWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1024,
-  );
 
   const didMove = useRef(false);
   const startPt = useRef({ px: 0, py: 0 });
-  const dragCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setCorner(loadCorner());
     setMounted(true);
-    const onResize = () => setViewportWidth(window.innerWidth);
-    window.addEventListener('resize', onResize);
-    return () => {
-      window.removeEventListener('resize', onResize);
-      dragCleanupRef.current?.();
-      dragCleanupRef.current = null;
-    };
   }, []);
 
-  const size = viewportWidth <= 500 ? BTN_SIZE_M : BTN_SIZE;
+  const size = typeof window !== 'undefined' && window.innerWidth <= 500 ? BTN_SIZE_M : BTN_SIZE;
 
   // ── Drag physics ──
   const onPointerDown = useCallback((clientX: number, clientY: number) => {
-    dragCleanupRef.current?.();
     didMove.current = false;
     startPt.current = { px: clientX, py: clientY };
 
@@ -101,16 +89,11 @@ export function AIFloatingButton({
       }
     };
 
-    const cleanup = () => {
+    const onUp = (e: MouseEvent | TouchEvent) => {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
       window.removeEventListener('touchmove', onMove);
       window.removeEventListener('touchend', onUp);
-      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
-    };
-
-    const onUp = (e: MouseEvent | TouchEvent) => {
-      cleanup();
 
       if (didMove.current) {
         const cx = 'changedTouches' in e ? (e as TouchEvent).changedTouches[0].clientX : (e as MouseEvent).clientX;
@@ -123,7 +106,6 @@ export function AIFloatingButton({
       }
     };
 
-    dragCleanupRef.current = cleanup;
     window.addEventListener('mousemove', onMove, { passive: true });
     window.addEventListener('mouseup', onUp);
     window.addEventListener('touchmove', onMove, { passive: true });
@@ -154,7 +136,7 @@ export function AIFloatingButton({
 
   if (!mounted || modalOpen) return null;
 
-  const isMobile = viewportWidth <= 767;
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 767;
   const bottomOffset = isMobile ? 96 : 58;
   const rightOffset = isMobile ? MARGIN : 24;
 

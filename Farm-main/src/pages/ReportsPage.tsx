@@ -122,11 +122,9 @@ export function ReportsPage() {
     if (stockInTxs.length > 0) {
       return stockInTxs.reduce((sum, tx) => {
         const item = invMap.get(tx.inventory_item_id);
-        const unitCost = Number(tx.cost_per_unit ?? item?.cost ?? 0);
-        return sum + Number(tx.quantity || 0) * (Number.isFinite(unitCost) ? unitCost : 0);
+        return sum + Number(tx.quantity || 0) * Number(item?.cost || 0);
       }, 0);
     }
-    if (dateFrom || dateTo) return 0;
     return farmData.inventory.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.cost || 0), 0);
   }, [farmData.inventory, farmData.inventoryTransactions, dateFrom, dateTo]);
 
@@ -158,8 +156,7 @@ export function ReportsPage() {
       .filter((tx) => tx.type === 'STOCK_IN' && inDateRange(tx.created_at))
       .forEach((tx) => {
         const item = invMap.get(tx.inventory_item_id);
-        const unitCost = Number(tx.cost_per_unit ?? item?.cost ?? 0);
-        const amount = Number(tx.quantity || 0) * (Number.isFinite(unitCost) ? unitCost : 0);
+        const amount = Number(tx.quantity || 0) * Number(item?.cost || 0);
         rows.push({
           sortDate: (tx.created_at || '').slice(0, 10),
           Petsa: formatShortDate((tx.created_at || '').slice(0, 10)),
@@ -331,15 +328,13 @@ export function ReportsPage() {
           .filter((tx) => !tx.created_at || inDateRange(tx.created_at))
           .map((tx) => {
             const item = farmData.inventory.find((i) => i.id === tx.inventory_item_id);
-            const unitCost = Number(tx.cost_per_unit ?? item?.cost ?? 0);
             return {
               Petsa: tx.created_at ? formatShortDate(tx.created_at.slice(0, 10)) : '—',
               Uri: tx.type,
               Detalye: `${item?.name ?? 'Kagamitan'} (${tx.quantity} ${tx.unit || item?.unit || ''})`,
-              Halaga: unitCost > 0 ? formatPeso(unitCost * Number(tx.quantity || 0)) : '—',
+              Halaga: item?.cost ? formatPeso(Number(item.cost) * Number(tx.quantity || 0)) : '—',
             };
-          })
-          .filter((row) => !q || `${row.Petsa} ${row.Uri} ${row.Detalye} ${row.Halaga}`.toLowerCase().includes(q));
+          });
       case 'gate':
         return gateHistory.events
           .filter((e) => inDateRange(e.created_at))
@@ -348,8 +343,7 @@ export function ReportsPage() {
             Uri: e.direction === 'entry' ? 'Pagpasok' : 'Paglabas',
             Detalye: `${animalName(e.animal_id)}${e.eartag_number ? ` · Eartag ${e.eartag_number}` : ''} · Main Gate`,
             Halaga: e.eartag_verified ? 'Na-verify' : 'Pending',
-          }))
-          .filter((row) => !q || `${row.Petsa} ${row.Uri} ${row.Detalye} ${row.Halaga}`.toLowerCase().includes(q));
+          }));
       case 'counting':
         return cameraCountingHistory.sessions
           .filter((s) => inDateRange(s.started_at))
@@ -358,8 +352,7 @@ export function ReportsPage() {
             Uri: s.status,
             Detalye: `Pumasok: ${s.total_entered} / ${s.total_required} (Kulang: ${s.total_missing})`,
             Halaga: `${s.entry_event_count} events`,
-          }))
-          .filter((row) => !q || `${row.Petsa} ${row.Uri} ${row.Detalye} ${row.Halaga}`.toLowerCase().includes(q));
+          }));
       case 'mortality':
         return mortalityRecords
           .filter((m) => inDateRange(m.date_of_death))
@@ -368,8 +361,7 @@ export function ReportsPage() {
             Uri: m.cause_of_death.replace(/_/g, ' '),
             Detalye: `${animalName(m.animal_id)} · ${m.symptoms_before_death || m.cause_details || '—'}`,
             Halaga: 'NAMATAY NA',
-          }))
-          .filter((row) => !q || `${row.Petsa} ${row.Uri} ${row.Detalye} ${row.Halaga}`.toLowerCase().includes(q));
+          }));
       default:
         return [];
     }
@@ -609,7 +601,7 @@ export function ReportsPage() {
           </button>
         </div>
 
-        {/* Mobile: one dropdown replaces the category pills and stays synced with all report types. */}
+        {/* Mobile: one dropdown replaces the four wrapped category pills. */}
         <div className="reports-cat-mobile">
           <label className="reports-cat-label" htmlFor="reports-category-mobile">
             Uri ng Ulat
@@ -618,12 +610,13 @@ export function ReportsPage() {
             id="reports-category-mobile"
             className="reports-cat-select"
             aria-label="Piliin ang uri ng ulat"
-            value={reportType}
-            onChange={(event) => { setReportType(event.target.value as SubReportType); setPage(1); }}
+            value={activePrimary ?? 'overview'}
+            onChange={(event) => handleSelectCategory(event.target.value as PrimaryCategory)}
           >
-            {Object.entries(SUB_REPORT_LABELS).map(([k, label]) => (
-              <option key={k} value={k}>{label}</option>
-            ))}
+            <option value="overview">Pangkalahatang Ulat</option>
+            <option value="health">Health Report</option>
+            <option value="sales">Benta Report</option>
+            <option value="inventory">Inventory Report</option>
           </select>
         </div>
       </section>
@@ -634,7 +627,7 @@ export function ReportsPage() {
           <div className="reports-panel-title">
             <TrendingUp size={18} color="#16813F" />
             <span>
-              {reportType === 'overview'
+              {activePrimary === 'overview' || !activePrimary
                 ? 'Pangunahing Ulat'
                 : SUB_REPORT_LABELS[reportType]}
             </span>

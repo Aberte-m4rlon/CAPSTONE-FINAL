@@ -38,7 +38,7 @@ function renderMessageContent(text: string): ReactNode[] {
     if (!t) return <div key={idx} style={{ height: 6 }} />;
     if (t.startsWith('## ') || t.startsWith('# ')) {
       return (
-        <div key={idx} style={{ fontWeight: 800, fontSize: 15, margin: '8px 0 4px', color: 'var(--alpafarm-primary, #174B2A)' }}>
+        <div key={idx} style={{ fontWeight: 800, fontSize: 15, margin: '8px 0 4px', color: 'var(--brand-primary, #174B2A)' }}>
           {fmt(t.replace(/^#+\s*/, ''))}
         </div>
       );
@@ -46,7 +46,7 @@ function renderMessageContent(text: string): ReactNode[] {
     if (t.startsWith('- ') || t.startsWith('* ')) {
       return (
         <div key={idx} style={{ display: 'flex', gap: 6, margin: '2px 0 2px 8px' }}>
-          <span style={{ color: 'var(--alpafarm-primary, #238B45)' }}>•</span>
+          <span style={{ color: 'var(--brand-primary, #238B45)' }}>•</span>
           <span>{fmt(t.slice(2))}</span>
         </div>
       );
@@ -362,8 +362,8 @@ export function MyAIPage() {
                     padding: '8px 12px',
                     borderRadius: 10,
                     cursor: 'pointer',
-                    background: active ? 'var(--alpafarm-success-soft, #eaf6ed)' : 'transparent',
-                    color: active ? 'var(--alpafarm-primary, #176B35)' : 'var(--color-text-primary, #0F172A)',
+                    background: active ? 'var(--brand-primary-light, #eaf6ed)' : 'transparent',
+                    color: active ? 'var(--brand-primary, #176B35)' : 'var(--color-text-primary, #0F172A)',
                     fontWeight: active ? 700 : 500,
                     fontSize: 13,
                     transition: 'background 0.15s',
@@ -464,7 +464,7 @@ export function MyAIPage() {
                           background: 'var(--alpafarm-surface-soft, #f8fafc)',
                           fontSize: 13,
                           fontWeight: 600,
-                          color: 'var(--alpafarm-primary, #176B35)',
+                          color: 'var(--brand-primary, #176B35)',
                           textAlign: 'left',
                           cursor: 'pointer',
                           display: 'flex',
@@ -519,7 +519,7 @@ export function MyAIPage() {
                     <div style={{
                       padding: '12px 16px',
                       borderRadius: 14,
-                      background: isUser ? 'var(--alpafarm-primary, #1b4d3e)' : 'var(--alpafarm-surface-soft, #f8fafc)',
+                      background: isUser ? 'var(--brand-primary, #1b4d3e)' : 'var(--alpafarm-surface-soft, #f8fafc)',
                       color: isUser ? '#ffffff' : 'var(--color-text-primary, #0F172A)',
                       border: isUser ? 'none' : '1px solid var(--glass-border, #e2e8f0)',
                       fontSize: 14,

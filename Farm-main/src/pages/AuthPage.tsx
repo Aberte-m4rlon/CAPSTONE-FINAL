@@ -166,34 +166,19 @@ export function AuthPage() {
       if (googleBridgeAttemptRef.current === bridgeKey) return;
       googleBridgeAttemptRef.current = bridgeKey;
       setLoading(true);
-      let cancelled = false;
       void (async () => {
-        try {
-          const { error: bridgeErr } = await consumeGoogleOAuthSession();
-          if (!cancelled && bridgeErr) {
-            setLoading(false);
-            setError(bridgeErr);
-            navigate(location.pathname, { replace: true });
-          }
-        } catch (err) {
-          if (!cancelled) {
-            setLoading(false);
-            setError(err instanceof Error ? err.message : 'Hindi makakonekta sa Google Sign-In. Pakisubukan muli.');
-            navigate(location.pathname, { replace: true });
-          }
+        const { error: bridgeErr } = await consumeGoogleOAuthSession();
+        if (bridgeErr) {
+          setLoading(false);
+          setError(bridgeErr);
+          navigate(location.pathname, { replace: true });
         }
       })();
-      return () => { cancelled = true; };
+      return;
     }
     googleBridgeAttemptRef.current = null;
     if (callback.hasAuthCallbackParams) {
       setLoading(true);
-      const timer = window.setTimeout(() => {
-        setLoading(false);
-        setError('Nag-expire o hindi na-validate ang authentication link. Pakisubukang mag-sign in muli.');
-        navigate(location.pathname, { replace: true });
-      }, 7000);
-      return () => window.clearTimeout(timer);
     }
   }, [location.pathname, location.search, location.hash, navigate, consumeGoogleOAuthSession]);
 
@@ -247,28 +232,25 @@ export function AuthPage() {
 
     setError(null);
     setLoading(true);
-    try {
-      const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
-      if (captchaErr) {
-        setError(captchaErr);
-        setCaptchaRefreshKey((k) => k + 1);
-        return;
-      }
-      const { error: err } = await signIn(email, siPassword);
-      if (err) {
-        setError(err);
-        setCaptchaRefreshKey((k) => k + 1);
-        return;
-      }
-      toast.success('Magandang araw! Naka-sign in ka na.');
-      if (role) {
-        navigate(defaultRouteForRole(role), { replace: true });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Hindi makakonekta sa server. Pakisubukan muli.');
-      setCaptchaRefreshKey((k) => k + 1);
-    } finally {
+    const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
+    if (captchaErr) {
       setLoading(false);
+      setError(captchaErr);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
+    const { error: err } = await signIn(email, siPassword);
+    setLoading(false);
+
+    if (err) {
+      setError(err);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
+
+    toast.success('Magandang araw! Naka-sign in ka na.');
+    if (role) {
+      navigate(defaultRouteForRole(role), { replace: true });
     }
   };
 
@@ -277,15 +259,10 @@ export function AuthPage() {
     if (loading) return;
     setError(null);
     setLoading(true);
-    try {
-      const { error: err } = await signInWithGoogle();
-      if (err) {
-        setLoading(false);
-        setError(err);
-      }
-    } catch (err) {
+    const { error: err } = await signInWithGoogle();
+    if (err) {
       setLoading(false);
-      setError(err instanceof Error ? err.message : 'Hindi makapag-sign in gamit ang Google. Pakisubukan muli.');
+      setError(err);
     }
   };
 
@@ -300,27 +277,24 @@ export function AuthPage() {
 
     setError(null);
     setLoading(true);
-    try {
-      const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
-      if (captchaErr) {
-        setError(captchaErr);
-        setCaptchaRefreshKey((k) => k + 1);
-        return;
-      }
-      const res = await resetPassword(email);
-      if (res.error) {
-        setError(res.error);
-        setCaptchaRefreshKey((k) => k + 1);
-        return;
-      }
-      setForgotSuccess(true);
-      toast.success('Ipinadala na ang link sa pag-reset ng password sa iyong email.');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Hindi naipadala ang password reset link. Pakisubukan muli.');
-      setCaptchaRefreshKey((k) => k + 1);
-    } finally {
+    const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
+    if (captchaErr) {
       setLoading(false);
+      setError(captchaErr);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
     }
+    const res = await resetPassword(email);
+    setLoading(false);
+
+    if (res.error) {
+      setError(res.error);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
+
+    setForgotSuccess(true);
+    toast.success('Ipinadala na ang link sa pag-reset ng password sa iyong email.');
   };
 
   // ── Email Sign Up ───────────────────────────────────────────────────────────
@@ -340,42 +314,34 @@ export function AuthPage() {
     if (!captcha.answer.trim()) { setError('Pakikumpleto ang Security CAPTCHA verification.'); return; }
 
     setLoading(true);
-    try {
-      const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
-      if (captchaErr) {
-        setError(captchaErr);
-        setCaptchaRefreshKey((k) => k + 1);
-        return;
-      }
-      const signUpRes = await signUp({ email, password: suPassword, fullName: name }) as { error: string | null; needsConfirmation?: boolean };
-      if (signUpRes.error) {
-        setError(signUpRes.error);
-        setCaptchaRefreshKey((k) => k + 1);
-        return;
-      }
-      if (signUpRes.needsConfirmation) {
-        toast.success('Matagumpay na nagawa ang iyong account! Suriin ang iyong email para sa verification link bago mag-sign in.');
-        setSiEmail(email);
-        setSiPassword('');
-        switchView('signin');
-        return;
-      }
-
-      const signInRes = await signIn(email, suPassword);
-      if (!signInRes.error) {
-        toast.success('Maligayang pagdating sa ALPASFARM! Matagumpay na nagawa ang iyong account.');
-        navigate(defaultRouteForRole(role || 'farm_manager'), { replace: true });
-      } else {
-        toast.success('Matagumpay na nagawa ang iyong account! Mangyaring mag-sign in gamit ang iyong email at password.');
-        setSiEmail(email);
-        setSiPassword('');
-        switchView('signin');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Hindi nagawa ang account. Pakisubukan muli.');
-      setCaptchaRefreshKey((k) => k + 1);
-    } finally {
+    const captchaErr = await verifyCaptchaOnServer(captcha.token, captcha.answer);
+    if (captchaErr) {
       setLoading(false);
+      setError(captchaErr);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
+    const { error: err } = await signUp({ email, password: suPassword, fullName: name });
+    setLoading(false);
+
+    if (err) {
+      setError(err);
+      setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
+
+    setLoading(true);
+    const signInRes = await signIn(email, suPassword);
+    setLoading(false);
+
+    if (!signInRes.error) {
+      toast.success('Maligayang pagdating sa ALPASFARM! Matagumpay na nagawa ang iyong account.');
+      navigate(defaultRouteForRole(role || 'farm_manager'), { replace: true });
+    } else {
+      toast.success('Matagumpay na nagawa ang iyong account! Mangyaring mag-sign in gamit ang iyong email at password.');
+      setSiEmail(email);
+      setSiPassword('');
+      switchView('signin');
     }
   };
 
@@ -706,7 +672,6 @@ export function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setSuShowPw((v) => !v)}
-                          disabled={loading}
                           aria-label="Ipakita o itago ang password"
                           className="auth-pw-toggle"
                         >
@@ -772,7 +737,6 @@ export function AuthPage() {
                         <button
                           type="button"
                           onClick={() => setSuShowConfirmPw((v) => !v)}
-                          disabled={loading}
                           aria-label="Ipakita o itago ang kumpirmasyon ng password"
                           className="auth-pw-toggle"
                         >

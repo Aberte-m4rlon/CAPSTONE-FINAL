@@ -411,16 +411,14 @@ export function VetSelfTrainingPanel() {
                     Aprubahan
                   </Button>
 
-                  {isAdmin && (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={reviewingId === sample.id}
-                      onClick={() => void submitReview(sample.id, 'vet_confirmed', 'veterinarian_confirmed', true)}
-                    >
-                      Vet Kumpirma
-                    </Button>
-                  )}
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={reviewingId === sample.id}
+                    onClick={() => void submitReview(sample.id, 'vet_confirmed', 'veterinarian_confirmed', true)}
+                  >
+                    Vet Kumpirma
+                  </Button>
 
                   <Button
                     size="sm"
@@ -440,35 +438,25 @@ export function VetSelfTrainingPanel() {
       {/* ── Model Evaluations & Rollback Card ── */}
       <div
         style={{
-          background: 'var(--alpafarm-surface, var(--surface, #ffffff))',
-          border: '1px solid var(--alpafarm-border, rgba(0,0,0,0.08))',
+          background: 'var(--surface, #ffffff)',
+          border: '1px solid var(--border, rgba(0,0,0,0.08))',
           borderRadius: 14,
           padding: 20,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--alpafarm-text, var(--text))' }}>
+            <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--text)' }}>
               Model Evaluation Benchmarks & Rollback Registry
             </h3>
-            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--alpafarm-text-secondary, var(--text-secondary))' }}>
+            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
               Resulta ng precision, recall, at F1 score ng candidate models. Ang mga model lamang na pumasa sa baseline ang maaaring i-promote.
             </p>
           </div>
-          {isAdmin && datasets.length > 0 && (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={loading}
-              onClick={() => void handleEvaluate(datasets[0].version_tag)}
-            >
-              I-evaluate ang {datasets[0].version_tag}
-            </Button>
-          )}
         </div>
 
         {evaluations.length === 0 ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--alpafarm-text-secondary, var(--text-secondary))', fontSize: 13 }}>
+          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13 }}>
             Wala pang candidate evaluations. Pindutin ang "Bumuo ng Dataset" at magpatakbo ng evaluation kapag may sapat nang samples.
           </div>
         ) : (
@@ -479,8 +467,8 @@ export function VetSelfTrainingPanel() {
                 style={{
                   padding: 14,
                   borderRadius: 12,
-                  background: ev.status === 'deployed' ? 'rgba(34,197,94,0.08)' : 'var(--alpafarm-surface-soft, rgba(0,0,0,0.02))',
-                  border: ev.status === 'deployed' ? '1.5px solid #22c55e' : '1px solid var(--alpafarm-border, rgba(0,0,0,0.08))',
+                  background: ev.status === 'deployed' ? 'rgba(34,197,94,0.06)' : 'var(--surface-raised, rgba(0,0,0,0.02))',
+                  border: ev.status === 'deployed' ? '1.5px solid #22c55e' : '1px solid var(--border, rgba(0,0,0,0.08))',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -489,8 +477,8 @@ export function VetSelfTrainingPanel() {
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 15, color: 'var(--alpafarm-text, var(--text))' }}>{ev.model_version}</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ fontSize: 15, color: 'var(--text)' }}>{ev.model_version}</strong>
                     <span
                       style={{
                         fontSize: 10,
@@ -499,13 +487,13 @@ export function VetSelfTrainingPanel() {
                         borderRadius: 10,
                         textTransform: 'uppercase',
                         background: ev.status === 'deployed' ? 'rgba(34,197,94,0.15)' : 'rgba(0,0,0,0.06)',
-                        color: ev.status === 'deployed' ? '#15803d' : 'var(--alpafarm-text-secondary, var(--text-secondary))',
+                        color: ev.status === 'deployed' ? '#15803d' : 'var(--text-secondary)',
                       }}
                     >
                       {ev.status === 'deployed' ? 'ACTIVE IN PRODUCTION' : ev.status}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary, var(--text-secondary))', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, display: 'flex', gap: 14 }}>
                     <span>Accuracy: <strong>{(ev.overall_accuracy * 100).toFixed(1)}%</strong></span>
                     <span>Precision: <strong>{(ev.macro_precision * 100).toFixed(1)}%</strong></span>
                     <span>Recall: <strong>{(ev.macro_recall * 100).toFixed(1)}%</strong></span>
@@ -519,7 +507,6 @@ export function VetSelfTrainingPanel() {
                       <Button
                         size="sm"
                         variant="primary"
-                        disabled={loading}
                         onClick={() => void handlePromoteOrRollback(ev.id, 'promote_model')}
                       >
                         I-deploy sa Production
@@ -529,7 +516,6 @@ export function VetSelfTrainingPanel() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={loading}
                         onClick={() => void handlePromoteOrRollback(ev.id, 'rollback_model')}
                         leftIcon={<RotateCcw size={14} />}
                       >

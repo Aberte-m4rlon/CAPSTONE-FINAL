@@ -1,7 +1,7 @@
 import { type ReactNode, useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Leaf } from 'lucide-react';
-import { isAdminRole, SUPER_ADMIN_EMAILS_FALLBACK, useAuth } from '../../lib/auth';
+import { isAdminRole, useAuth } from '../../lib/auth';
 import { useFarmData } from '../../lib/useFarmData';
 import { isAnimalActive } from '../../lib/animalLifecycle';
 import { useNotifications } from '../../context/NotificationContext';
@@ -64,14 +64,9 @@ export function AppShell({ children }: AppShellProps) {
     setMobileSidebarOpen(false);
   }, [location.pathname]);
 
-  const pathKey = Object.keys(PAGE_TITLES)
-    .sort((a, b) => b.length - a.length)
-    .find((k) => location.pathname === k || location.pathname.startsWith(`${k}/`)) ?? '/dashboard';
+  const pathKey = Object.keys(PAGE_TITLES).find((k) => location.pathname.startsWith(k)) ?? '/dashboard';
   const pageTitle = PAGE_TITLES[pathKey] ?? { title: 'AlpasFarm', subtitle: '' };
   const pageOwnsTitle = PAGES_WITH_OWN_HEADING.has(pathKey);
-  const configuredAdminEmail = (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)?.trim()
-    || (SUPER_ADMIN_EMAILS_FALLBACK && SUPER_ADMIN_EMAILS_FALLBACK.length > 0 ? SUPER_ADMIN_EMAILS_FALLBACK[0] : '');
-  const configuredAdminPhone = (import.meta.env.VITE_ADMIN_PHONE as string | undefined)?.trim() || '';
 
   // ── Badges ──────────────────────────────────────────────────────────────────
   const isAdmin = isAdminRole(role);
@@ -154,7 +149,7 @@ export function AppShell({ children }: AppShellProps) {
       {!isAdmin && location.pathname !== '/livestock-monitoring' && <FloatingAICloud />}
 
       {/* Mobile Fixed Bottom Navigation (<= 768px) */}
-      <MobileBottomNav role={role} getBadge={getBadge} onOpenSupport={!isAdmin ? () => setSupportOpen(true) : undefined} />
+      <MobileBottomNav role={role} getBadge={getBadge} />
 
       {/* Admin Support Modal (Farm Manager only) */}
       {!isAdmin && (
@@ -165,8 +160,6 @@ export function AppShell({ children }: AppShellProps) {
             setSupportOpen(false);
             navigate('/settings');
           }}
-          adminEmail={configuredAdminEmail}
-          adminPhone={configuredAdminPhone}
         />
       )}
 

@@ -41,7 +41,7 @@ export function AppSidebar({
       ? 'Farm Manager'
       : role === 'worker'
       ? 'Farm Worker'
-      : 'Farm User';
+      : 'Admin';
 
   // Desktop and tablet sidebar stays expanded (or collapsible via topbar toggle).
   if (!isMobile) {

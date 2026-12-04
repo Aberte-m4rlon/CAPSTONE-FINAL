@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, useEffect, type ReactNode } from 'react';
 import { Check, X, AlertTriangle, Info } from 'lucide-react';
 import { publishModalFeedback } from '../../lib/modalFeedback';
 
@@ -120,15 +120,6 @@ function ToastItem({ toast: t, onRemove }: { toast: Toast; onRemove: () => void 
 // ── Toast Provider ────────────────────────────────────────────────────────────
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((timer) => clearTimeout(timer));
-      timers.clear();
-    };
-  }, []);
 
   const toast = useCallback((message: string, type: ToastType = 'success') => {
     const normalizedType = type === 'danger' ? 'error' : type;
@@ -140,11 +131,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
     const id = Math.random().toString(36).slice(2);
     setToasts((prev) => [...prev, { id, message, type: normalizedType }]);
-    const timer = setTimeout(() => {
-      timersRef.current.delete(id);
+    setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
-    timersRef.current.set(id, timer);
   }, []);
 
   const success = useCallback((msg: string) => toast(msg, 'success'), [toast]);
@@ -153,11 +142,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const info = useCallback((msg: string) => toast(msg, 'info'), [toast]);
 
   const remove = useCallback((id: string) => {
-    const timer = timersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      timersRef.current.delete(id);
-    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
@@ -172,8 +156,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         style={{
           position: 'fixed',
-          top: 'max(16px, env(safe-area-inset-top, 16px))',
-          right: 'max(16px, env(safe-area-inset-right, 16px))',
+          top: 16,
+          right: 16,
           zIndex: 99999,
           display: 'flex',
           flexDirection: 'column',

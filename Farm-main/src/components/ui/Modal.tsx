@@ -44,7 +44,6 @@ let openModalCount = 0;
 let prevBodyOverflow = '';
 let prevBodyPaddingRight = '';
 let nextUiModalSeq = 1;
-const openModalStack: number[] = [];
 
 function useScrollLock(active: boolean) {
   useEffect(() => {
@@ -77,30 +76,6 @@ function useScrollLock(active: boolean) {
   }, [active]);
 }
 
-function hasCompoundModalChild(nodes: ReactNode): boolean {
-  return Children.toArray(nodes).some((child) => {
-    if (!isValidElement(child)) return false;
-    const type = child.type as any;
-    const props = (child.props && typeof child.props === 'object' ? child.props : {}) as Record<string, any>;
-    if (
-      type === ModalHeader ||
-      type === ModalBody ||
-      type === ModalFooter ||
-      type?.name === 'ModalHeader' ||
-      type?.name === 'ModalBody' ||
-      type?.name === 'ModalFooter' ||
-      props.className?.includes?.('alpas-modal-body') ||
-      props.className?.includes?.('alpas-modal-header')
-    ) {
-      return true;
-    }
-    if (type === 'form' && props.children) {
-      return hasCompoundModalChild(props.children);
-    }
-    return false;
-  });
-}
-
 // ── Main Modal Component ──────────────────────────────────────────────────────
 export function Modal({
   open,
@@ -115,9 +90,6 @@ export function Modal({
   feedback: explicitFeedback,
   className = '',
   role = 'dialog',
-  'aria-labelledby': ariaLabelledBy,
-  'aria-describedby': ariaDescribedBy,
-  'aria-label': ariaLabel,
 }: ModalProps) {
   const reactId = useId();
   const modalIdRef = useRef<number | null>(null);
@@ -139,25 +111,11 @@ export function Modal({
   useScrollLock(rendered);
   useModalValidationFeedback(open && rendered, dialogRef, triggerFeedback, dismissFeedback);
 
-  // Track modal stacking order so Escape closes only the topmost modal
-  useEffect(() => {
-    if (!open) return;
-    const id = modalIdRef.current!;
-    openModalStack.push(id);
-    return () => {
-      const idx = openModalStack.lastIndexOf(id);
-      if (idx !== -1) openModalStack.splice(idx, 1);
-    };
-  }, [open]);
-
   // Keyboard Escape Handler
   useEffect(() => {
     if (!open || !closeOnEsc) return;
-    const id = modalIdRef.current!;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && openModalStack[openModalStack.length - 1] === id) {
-        onClose();
-      }
+      if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -176,8 +134,23 @@ export function Modal({
     }
   };
 
-  // Inspect children (including inside <form>) to determine if caller already provided compound elements
-  const hasCompoundContent = hasCompoundModalChild(children);
+  // Inspect children to determine if caller already provided compound elements
+  const hasCompoundContent = Children.toArray(children).some((child) => {
+    if (!isValidElement(child)) return false;
+    const type = child.type as any;
+    return (
+      type === ModalHeader ||
+      type === ModalBody ||
+      type === ModalFooter ||
+      type?.name === 'ModalHeader' ||
+      type?.name === 'ModalBody' ||
+      type?.name === 'ModalFooter' ||
+      (child.props && typeof child.props === 'object' && (
+        (child.props as any).className?.includes('alpas-modal-body') ||
+        (child.props as any).className?.includes('alpas-modal-header')
+      ))
+    );
+  });
 
   const phaseClass = `alpas-modal-phase-${phase}`;
   const feedbackAnimClass = animKind
@@ -192,9 +165,6 @@ export function Modal({
       onClick={!isExiting && closeOnOverlayClick ? onClose : undefined}
       role={role}
       aria-modal="true"
-      aria-labelledby={ariaLabelledBy}
-      aria-describedby={ariaDescribedBy}
-      aria-label={ariaLabel}
       style={{
         position: 'fixed',
         inset: 0,

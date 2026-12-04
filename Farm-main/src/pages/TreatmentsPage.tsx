@@ -33,12 +33,10 @@ export function TreatmentsPage() {
   const [search, setSearch] = useState('');
   const [mobileVisibleCount, setMobileVisibleCount] = useState(15);
   const [treatmentModalOpen, setTreatmentModalOpen] = useState(false);
-  const [modalAnimalId, setModalAnimalId] = useState<string | undefined>(undefined);
+  const preselectedAnimalId = searchParams.get('animalId') || undefined;
 
   useEffect(() => {
     if (searchParams.get('action') !== 'add') return;
-    const requestedAnimal = searchParams.get('animalId') || undefined;
-    setModalAnimalId(requestedAnimal);
     setTreatmentModalOpen(true);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('action');
@@ -86,10 +84,7 @@ export function TreatmentsPage() {
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [farmData.animals, farmData.inventory, farmData.inventoryUsage, farmData.treatmentRecords, search]);
 
-  const openModal = () => {
-    setModalAnimalId(undefined);
-    setTreatmentModalOpen(true);
-  };
+  const openModal = () => setTreatmentModalOpen(true);
 
   return (
     <div className="page-container" style={{ display: 'grid', gap: 12 }}>
@@ -245,8 +240,8 @@ export function TreatmentsPage() {
 
       <MedicationTreatmentModal
         open={treatmentModalOpen}
-        onClose={() => { setTreatmentModalOpen(false); setModalAnimalId(undefined); }}
-        preselectedAnimalId={modalAnimalId}
+        onClose={() => setTreatmentModalOpen(false)}
+        preselectedAnimalId={preselectedAnimalId}
         animals={farmData.animals}
         onSuccess={() => { void farmData.refresh(); }}
       />

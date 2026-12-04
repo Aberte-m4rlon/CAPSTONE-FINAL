@@ -169,6 +169,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           cursor: isDisabled ? 'not-allowed' : 'pointer',
           opacity: isDisabled ? 0.6 : 1,
           transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+          outline: 'none',
           userSelect: 'none',
           width: fullWidth ? '100%' : undefined,
           ...getVariantStyles(),

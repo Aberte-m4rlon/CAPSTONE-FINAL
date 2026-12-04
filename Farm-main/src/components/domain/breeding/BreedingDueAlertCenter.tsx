@@ -210,7 +210,6 @@ export function BreedingDueAlertCenter() {
 
   useEffect(() => {
     if (!alertsLoaded || !current?.due?.active) return;
-    if (step === 'success' || step === 'failed' || step === 'reschedule') return;
     const latest = alerts.find((alert) => alert.breeding.id === current.breeding.id);
     if (!latest || (latest.due?.acknowledged_at && !current.due.acknowledged_at)) {
       setCurrent(null);
@@ -219,7 +218,7 @@ export function BreedingDueAlertCenter() {
     if (latest.due?.acknowledged_at && latest.due.acknowledged_at !== current.due.acknowledged_at) {
       setCurrent(latest);
     }
-  }, [alerts, alertsLoaded, current, step]);
+  }, [alerts, alertsLoaded, current]);
 
   useEffect(() => {
     const breedingId = new URLSearchParams(location.search).get('breedingId');
@@ -239,8 +238,7 @@ export function BreedingDueAlertCenter() {
       setResultDate(localDateKey());
       setNewborns([newNewborn()]);
       setNotes('');
-      const exp = context.breeding.expected_kidding_date || '';
-      setRescheduledDate(exp > localDateKey() ? exp : tomorrowKey());
+      setRescheduledDate(context.breeding.expected_kidding_date || '');
       setReason('');
       setFormError('');
       setStep(context.due?.active || context.breeding.status === 'Pregnant' ? 'alert' : 'confirm');
@@ -262,15 +260,14 @@ export function BreedingDueAlertCenter() {
       setNotes('');
     }
     if (next === 'reschedule') {
-      const exp = current?.breeding?.expected_kidding_date || '';
-      setRescheduledDate(exp > localDateKey() ? exp : tomorrowKey());
+      setRescheduledDate(current?.breeding?.expected_kidding_date || '');
       setReason('');
     }
     setStep(next);
   };
 
   const acknowledge = async () => {
-    if (!current || saving) return;
+    if (!current) return;
     setSaving(true);
     setFormError('');
     try {
@@ -294,7 +291,6 @@ export function BreedingDueAlertCenter() {
   };
 
   const reschedule = async () => {
-    if (saving) return;
     if (!current || !rescheduledDate) {
       setFormError('Pumili ng bagong petsa ng panganganak.');
       return;
@@ -324,7 +320,7 @@ export function BreedingDueAlertCenter() {
   };
 
   const saveBirth = async (outcome: 'successful' | 'failed') => {
-    if (!current || saving) return;
+    if (!current) return;
     if (outcome === 'successful') {
       const invalidName = newborns.some((newborn) => !newborn.name.trim());
       const invalidWeight = newborns.some((newborn) => newborn.weight_kg && (!Number.isFinite(Number(newborn.weight_kg)) || Number(newborn.weight_kg) <= 0));

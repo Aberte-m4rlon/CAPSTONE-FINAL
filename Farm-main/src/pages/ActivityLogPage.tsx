@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { FilterDateRange, FilterResetButton, FilterSearch, FilterSelect, FilterToolbar } from '../components/FilterToolbar';
-import { useToast } from '../components/ui/Toast';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -36,10 +35,10 @@ const CATEGORY_LABELS: Record<ActivityCategory, string> = {
   Authentication: 'Pagpasok sa account', Users: 'Mga miyembro', Settings: 'Mga Setting', System: 'Sistema',
 };
 const CATEGORY_COLORS: Record<ActivityCategory, string> = {
-  Animals: '#20B86A', Health: '#20B86A', Treatment: '#20B86A', Weight: '#20B86A',
-  Breeding: '#20B86A', Vaccination: '#20B86A', Feed: '#20B86A', Milk: '#20B86A',
-  Inventory: '#20B86A', Sales: '#20B86A', Camera: '#20B86A', Alerts: '#EF4444',
-  Authentication: '#64748B', Users: '#64748B', Settings: '#64748B', System: '#64748B',
+  Animals: '#238B45', Health: '#176B35', Treatment: '#238B45', Weight: '#238B45',
+  Breeding: '#238B45', Vaccination: '#176B35', Feed: '#238B45', Milk: '#238B45',
+  Inventory: '#238B45', Sales: '#176B35', Camera: '#238B45', Alerts: '#DC2626',
+  Authentication: '#475569', Users: '#475569', Settings: '#64748B', System: '#64748B',
 };
 const CATEGORY_ICONS = {
   Animals: PawPrint, Health: HeartPulse, Treatment: Pill, Weight: Scale, Breeding: Heart,
@@ -102,10 +101,8 @@ function activityEntityLabel(record: ActivityRecord): string {
 }
 
 export function ActivityLogPage() {
-  const toast = useToast();
   const [records, setRecords] = useState<ActivityRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filterCategory, setFilterCategory] = useState('All');
   const [filterUser, setFilterUser] = useState('All');
@@ -116,55 +113,44 @@ export function ActivityLogPage() {
   const [page, setPage] = useState(1);
   const pageSize = 50;
 
-  const loadActivity = useCallback(async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
-    if (mode === 'initial') setLoading(true);
-    if (mode === 'refresh') setRefreshing(true);
-    if (mode !== 'silent') setLoadError(null);
+  const loadActivity = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    setLoadError(null);
     const loaded: ActivityRecord[] = [];
     let fetchError: { message?: string } | null = null;
-    try {
-      for (let offset = 0; offset < 5000; offset += 1000) {
-        const { data, error } = await supabase
-          .from('activity_logs')
-          .select('id,actor_id,actor_name,created_at,module,action,entity_id,entity_name,status,details')
-          .order('created_at', { ascending: false })
-          .range(offset, offset + 999);
-        if (error) {
-          fetchError = error;
-          break;
-        }
-        const chunk = (data ?? []) as ActivityRecord[];
-        loaded.push(...chunk);
-        if (chunk.length < 1000) break;
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const { data, error } = await supabase
+        .from('activity_logs')
+        .select('id,actor_id,actor_name,created_at,module,action,entity_id,entity_name,status,details')
+        .order('created_at', { ascending: false })
+        .range(offset, offset + 999);
+      if (error) {
+        fetchError = error;
+        break;
       }
-      if (fetchError) {
-        if (mode !== 'silent') {
-          setLoadError('Hindi mabuksan ang talaan ng gawain sa ngayon. Pakisubukan muli o humingi ng tulong sa tagapangasiwa.');
-        }
-      } else {
-        setLoadError(null);
-        setRecords(loaded.map((record) => ({
-          ...record,
-          actor_name: record.actor_name || (record.actor_id ? 'Miyembro ng bukid' : 'Sistema'),
-          module: CATEGORY_LABELS[record.module] ? record.module : 'System',
-          action: record.action || 'unknown',
-        })));
-      }
-    } catch {
-      if (mode !== 'silent') {
-        setLoadError('Hindi mabuksan ang talaan ng gawain sa ngayon. Suriin ang koneksyon at subukan muli.');
-      }
-    } finally {
-      if (mode === 'initial') setLoading(false);
-      if (mode === 'refresh') setRefreshing(false);
+      const chunk = (data ?? []) as ActivityRecord[];
+      loaded.push(...chunk);
+      if (chunk.length < 1000) break;
     }
+    if (fetchError) {
+      setLoadError('Hindi mabuksan ang talaan ng gawain sa ngayon. Pakisubukan muli o humingi ng tulong sa tagapangasiwa.');
+      setRecords([]);
+    } else {
+      setRecords(loaded.map((record) => ({
+        ...record,
+        actor_name: record.actor_name || (record.actor_id ? 'Miyembro ng bukid' : 'Sistema'),
+        module: CATEGORY_LABELS[record.module] ? record.module : 'System',
+        action: record.action || 'unknown',
+      })));
+    }
+    if (!silent) setLoading(false);
   }, []);
 
-  useEffect(() => { void loadActivity('initial'); }, [loadActivity]);
+  useEffect(() => { void loadActivity(); }, [loadActivity]);
 
   useEffect(() => {
     let refreshTimer: number | undefined;
-    const refreshQuietly = () => { void loadActivity('silent'); };
+    const refreshQuietly = () => { void loadActivity(true); };
     const channel = supabase
       .channel('activity-log-live')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_logs' }, () => {
@@ -218,7 +204,6 @@ export function ActivityLogPage() {
   };
 
   const handleDownloadCSV = () => {
-    if (filtered.length === 0) return;
     const rows = [
       ['Petsa at Oras', 'User', 'Aksyon', 'Module', 'Record', 'Status'],
       ...filtered.map((record) => [
@@ -237,19 +222,15 @@ export function ActivityLogPage() {
   };
 
   const handlePrint = () => {
-    if (filtered.length === 0) return;
     const rows = filtered.map((record) => `<tr><td>${escapeHtml(formatDateTime(record.created_at))}</td><td>${escapeHtml(record.actor_name || record.actor_id || 'System')}</td><td>${escapeHtml(ACTION_LABELS[record.action] || record.action)}</td><td>${escapeHtml(CATEGORY_LABELS[record.module] || record.module)}</td><td>${escapeHtml(activityEntityLabel(record))}</td><td>${escapeHtml(record.status)}</td></tr>`).join('');
     const win = window.open('', '_blank');
-    if (!win) {
-      toast('Na-block ng browser ang print popup. Pahintulutan ang popups para makapag-print.', 'warning');
-      return;
-    }
+    if (!win) return;
     win.document.write(`<html><head><title>ALPASFARM — Activity Log</title><style>body{font-family:Arial,sans-serif;font-size:12px;padding:24px;color:#1f2937}table{width:100%;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #e5e7eb;text-align:left}th{background:#f3f4f6}</style></head><body><h1>ALPASFARM — Activity Log</h1><p>${filtered.length} actual records · ${escapeHtml(new Date().toLocaleString())}</p><table><thead><tr><th>Date / Time</th><th>User</th><th>Action</th><th>Module</th><th>Record</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></body></html>`);
     win.document.close();
     win.print();
   };
 
-  if (loading && records.length === 0) return <LoadingSpinner fullScreen text="Ikinakarga ang totoong activity records..." />;
+  if (loading) return <LoadingSpinner fullScreen text="Ikinakarga ang totoong activity records..." />;
 
   return (
     <div>
@@ -259,9 +240,9 @@ export function ActivityLogPage() {
           <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 4 }}>{filtered.length.toLocaleString()} sa {records.length.toLocaleString()} totoong event · hanggang 5,000 record</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="secondary" onClick={() => void loadActivity('refresh')} loading={refreshing} leftIcon={<RefreshCw size={15} />}>I-refresh</Button>
-          <Button variant="secondary" onClick={handleDownloadCSV} disabled={filtered.length === 0} leftIcon={<Download size={15} />}>I-download ang CSV</Button>
-          <Button variant="primary" onClick={handlePrint} disabled={filtered.length === 0} leftIcon={<Printer size={15} />}>I-print</Button>
+          <Button variant="secondary" onClick={() => void loadActivity()} loading={loading} leftIcon={<RefreshCw size={15} />}>I-refresh</Button>
+          <Button variant="secondary" onClick={handleDownloadCSV} leftIcon={<Download size={15} />}>I-download ang CSV</Button>
+          <Button variant="primary" onClick={handlePrint} leftIcon={<Printer size={15} />}>I-print</Button>
         </div>
       </div>
 

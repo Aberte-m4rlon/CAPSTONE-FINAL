@@ -114,20 +114,14 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (status) setEmailProviderStatus(status);
   }, [user]);
 
-  const lastEmailStatusFilterRef = useRef<string>('all');
-
   const refreshEmailHistory = useCallback(async (statusFilter?: string) => {
-    const effectiveFilter = statusFilter !== undefined ? statusFilter : lastEmailStatusFilterRef.current;
-    if (statusFilter !== undefined) {
-      lastEmailStatusFilterRef.current = statusFilter;
-    }
     if (!user) {
       setEmailHistory([]);
       return;
     }
     setEmailHistoryLoading(true);
     try {
-      const items = await notificationService.fetchEmailHistory(effectiveFilter);
+      const items = await notificationService.fetchEmailHistory(statusFilter);
       setEmailHistory(items);
     } finally {
       setEmailHistoryLoading(false);

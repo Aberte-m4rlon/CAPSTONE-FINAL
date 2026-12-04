@@ -32,9 +32,8 @@ export function QuickAddSheet({ isOpen, onClose }: QuickAddSheetProps) {
 
   // Close sheet on Escape key
   useEffect(() => {
-    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && isOpen) {
         onClose();
       }
     };
@@ -42,84 +41,83 @@ export function QuickAddSheet({ isOpen, onClose }: QuickAddSheetProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Lock body scroll when open on mobile without clobbering other modals
+  // Lock body scroll when open on mobile
   useEffect(() => {
-    if (!isOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = '';
     };
   }, [isOpen]);
 
   if (!isOpen) return null;
-
-  const primaryIconColor = 'var(--alpafarm-primary, #238B45)';
-  const softIconBg = 'var(--alpafarm-success-soft, #EAF6ED)';
 
   const actions: QuickAction[] = [
     {
       id: 'add-animal',
       title: 'Magdagdag ng Kambing o Tupa',
       subtitle: 'Magrehistro ng bagong kambing o tupa',
-      icon: <GoatIcon size={22} color={primaryIconColor} strokeWidth={2.2} />,
+      icon: <GoatIcon size={22} color="#238B45" strokeWidth={2.2} />,
       to: '/animals?action=add',
-      color: primaryIconColor,
-      bgColor: softIconBg,
+      color: '#238B45',
+      bgColor: '#EAF6ED',
     },
     {
       id: 'record-health',
       title: 'Camera Monitoring',
       subtitle: 'Subaybayan ang pagdaan at kilalanin sa QR ang hayop',
-      icon: <Camera size={22} color={primaryIconColor} strokeWidth={2.2} />,
+      icon: <Camera size={22} color="#238B45" strokeWidth={2.2} />,
       to: '/livestock-monitoring',
-      color: primaryIconColor,
-      bgColor: softIconBg,
+      color: '#238B45',
+      bgColor: '#EAF6ED',
     },
     {
       id: 'record-sale',
       title: 'Magbenta ng Kambing o Tupa',
       subtitle: 'Itala ang benta ng kambing o tupa at kita',
-      icon: <DollarSign size={22} color={primaryIconColor} strokeWidth={2.2} />,
+      icon: <DollarSign size={22} color="#238B45" strokeWidth={2.2} />,
       to: '/sales?action=add',
-      color: primaryIconColor,
-      bgColor: softIconBg,
+      color: '#238B45',
+      bgColor: '#EAF6ED',
     },
     {
       id: 'add-vaccination',
       title: 'Mag-record ng Bakuna',
       subtitle: 'Itala ang naibigay o susunod na bakuna',
-      icon: <Syringe size={22} color={primaryIconColor} strokeWidth={2.2} />,
+      icon: <Syringe size={22} color="#238B45" strokeWidth={2.2} />,
       to: '/vaccinations?action=add',
-      color: primaryIconColor,
-      bgColor: softIconBg,
+      color: '#238B45',
+      bgColor: '#EAF6ED',
     },
     {
       id: 'add-inventory',
       title: 'Magdagdag ng Stock',
       subtitle: 'Magdagdag ng gamot, bakuna, o pangunahing pangangailangan ng alaga',
-      icon: <Package size={22} color={primaryIconColor} strokeWidth={2.2} />,
+      icon: <Package size={22} color="#238B45" strokeWidth={2.2} />,
       to: '/inventory?action=add',
-      color: primaryIconColor,
-      bgColor: softIconBg,
+      color: '#238B45',
+      bgColor: '#EAF6ED',
     },
     {
       id: 'record-breeding',
       title: 'Mag-record ng Breeding',
       subtitle: 'Itala ang pagtatalik o inaasahang panganganak',
-      icon: <Heart size={22} color={primaryIconColor} strokeWidth={2.2} />,
+      icon: <Heart size={22} color="#238B45" strokeWidth={2.2} />,
       to: '/breeding?action=add',
-      color: primaryIconColor,
-      bgColor: softIconBg,
+      color: '#238B45',
+      bgColor: '#EAF6ED',
     },
     {
       id: 'record-treatment',
       title: 'Mag-record ng Gamutan',
       subtitle: 'Itala ang gamot at treatment para sa alaga',
-      icon: <PlusCircle size={22} color={primaryIconColor} strokeWidth={2.2} />,
+      icon: <PlusCircle size={22} color="#238B45" strokeWidth={2.2} />,
       to: '/treatments?action=add',
-      color: primaryIconColor,
-      bgColor: softIconBg,
+      color: '#238B45',
+      bgColor: '#EAF6ED',
     },
   ];
 

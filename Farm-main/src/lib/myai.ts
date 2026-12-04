@@ -115,7 +115,7 @@ export type AIStatus =
 let cachedAiStatus: { value: AIStatus; ts: number } | null = null;
 const AI_STATUS_CACHE_MS = 5 * 60_000;
 
-export async function checkAIStatus(force = false): Promise<AIStatus> {
+export async function checkAIStatus(): Promise<AIStatus> {
   // Local mode: test Ollama directly
   if (AI_MODE === 'local') {
     if (!OLLAMA_URL) return 'offline';
@@ -133,7 +133,7 @@ export async function checkAIStatus(force = false): Promise<AIStatus> {
     }
   }
 
-  if (!force && cachedAiStatus && Date.now() - cachedAiStatus.ts < AI_STATUS_CACHE_MS) {
+  if (cachedAiStatus && Date.now() - cachedAiStatus.ts < AI_STATUS_CACHE_MS) {
     return cachedAiStatus.value;
   }
 
@@ -147,7 +147,6 @@ export async function checkAIStatus(force = false): Promise<AIStatus> {
     cachedAiStatus = { value: status, ts: Date.now() };
     return status;
   } catch {
-    cachedAiStatus = null;
     return 'unavailable';
   }
 }

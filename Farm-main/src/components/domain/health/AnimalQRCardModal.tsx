@@ -59,15 +59,6 @@ export function AnimalQRCardModal({
     }
   }, [qrUrl, animal, isOpen, publicEnabled]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !savingPublicSetting) onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, savingPublicSetting, onClose]);
-
   if (!isOpen || !animal) return null;
 
   const downloadQR = () => {
@@ -96,10 +87,7 @@ export function AnimalQRCardModal({
 
     const dataUrl = canvas.toDataURL('image/png');
     const win = window.open('', '_blank');
-    if (!win) {
-      toast('Naka-block ang pop-up sa browser. Payagan ang pop-up para mai-print ang QR card.', 'warning');
-      return;
-    }
+    if (!win) return;
 
     win.document.write(`<!DOCTYPE html><html><head>
       <title>QR Tag Card — ${escapeHtml(animal.name)} (${escapeHtml(animal.tag_id)})</title>
@@ -210,53 +198,40 @@ export function AnimalQRCardModal({
     if (!animal || savingPublicSetting) return;
     setSavingPublicSetting(true);
     const nextEnabled = !publicEnabled;
-    try {
-      const { error } = await supabase
-        .from('animals')
-        .update({ public_profile_enabled: nextEnabled })
-        .eq('id', animal.id)
-        .eq('user_id', animal.user_id);
-      if (error) {
-        toast('Hindi na-update ang public profile. Subukan muli.', 'error');
-        return;
-      }
-      setPublicEnabled(nextEnabled);
-      toast(nextEnabled ? 'Naka-enable na ang public profile.' : 'Naka-disable na ang public profile.', 'success');
-    } catch {
+    const { error } = await supabase
+      .from('animals')
+      .update({ public_profile_enabled: nextEnabled })
+      .eq('id', animal.id)
+      .eq('user_id', animal.user_id);
+    setSavingPublicSetting(false);
+    if (error) {
       toast('Hindi na-update ang public profile. Subukan muli.', 'error');
-    } finally {
-      setSavingPublicSetting(false);
+      return;
     }
+    setPublicEnabled(nextEnabled);
+    toast(nextEnabled ? 'Naka-enable na ang public profile.' : 'Naka-disable na ang public profile.', 'success');
   };
 
   const toggleBirthDate = async () => {
     if (!animal || savingPublicSetting) return;
     setSavingPublicSetting(true);
     const nextValue = !showBirthDate;
-    try {
-      const { error } = await supabase
-        .from('animals')
-        .update({ public_show_birth_date: nextValue })
-        .eq('id', animal.id)
-        .eq('user_id', animal.user_id);
-      if (error) {
-        toast('Hindi na-update ang public information. Subukan muli.', 'error');
-        return;
-      }
-      setShowBirthDate(nextValue);
-      toast(nextValue ? 'Ipinapakita na sa public profile ang petsa ng kapanganakan.' : 'Nakatago na ang petsa ng kapanganakan.', 'success');
-    } catch {
+    const { error } = await supabase
+      .from('animals')
+      .update({ public_show_birth_date: nextValue })
+      .eq('id', animal.id)
+      .eq('user_id', animal.user_id);
+    setSavingPublicSetting(false);
+    if (error) {
       toast('Hindi na-update ang public information. Subukan muli.', 'error');
-    } finally {
-      setSavingPublicSetting(false);
+      return;
     }
+    setShowBirthDate(nextValue);
+    toast(nextValue ? 'Ipinapakita na sa public profile ang petsa ng kapanganakan.' : 'Nakatago na ang petsa ng kapanganakan.', 'success');
   };
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Animal QR Identification"
       style={{
         position: 'fixed',
         inset: 0,
@@ -268,16 +243,15 @@ export function AnimalQRCardModal({
         justifyContent: 'center',
         padding: '16px',
       }}
-      onClick={() => { if (!savingPublicSetting) onClose(); }}
+      onClick={onClose}
     >
       <div
         style={{
-          backgroundColor: 'var(--alpafarm-surface, var(--surface, #ffffff))',
+          backgroundColor: 'var(--surface, #ffffff)',
           borderRadius: '20px',
-          border: '1px solid var(--alpafarm-border, #e5e7eb)',
+          border: '1px solid var(--border, #e5e7eb)',
           width: '100%',
           maxWidth: '460px',
-          maxHeight: '90dvh',
           boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
           overflow: 'hidden',
           display: 'flex',
@@ -289,11 +263,10 @@ export function AnimalQRCardModal({
         <div
           style={{
             padding: '16px 20px',
-            borderBottom: '1px solid var(--alpafarm-border, #e5e7eb)',
+            borderBottom: '1px solid var(--border, #e5e7eb)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -312,23 +285,21 @@ export function AnimalQRCardModal({
               <QrCode size={20} />
             </div>
             <div>
-              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--alpafarm-text, #111827)' }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0, color: 'var(--text, #111827)' }}>
                 Animal QR Identification
               </h3>
-              <p style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary, #6b7280)', margin: 0 }}>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary, #6b7280)', margin: 0 }}>
                 {animal.tag_id} — {animal.name}
               </p>
             </div>
           </div>
           <button
-            type="button"
             onClick={onClose}
-            aria-label="Isara"
             style={{
               border: 'none',
               background: 'transparent',
               cursor: 'pointer',
-              color: 'var(--alpafarm-text-secondary, #9ca3af)',
+              color: 'var(--text-secondary, #9ca3af)',
               padding: 6,
               borderRadius: '8px',
             }}
@@ -338,24 +309,24 @@ export function AnimalQRCardModal({
         </div>
 
         {/* Content & QR Card Preview */}
-        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', overflowY: 'auto', flex: 1 }}>
-          <div style={{ width: '100%', maxWidth: 320, marginBottom: 16, padding: 12, borderRadius: 12, background: publicEnabled ? 'var(--alpafarm-success-soft, rgba(35,139,69,.08))' : 'var(--alpafarm-danger-soft, rgba(180,35,24,.08))', color: publicEnabled ? 'var(--alpafarm-primary-strong, #176b39)' : 'var(--alpafarm-danger, #b42318)', fontSize: 13 }}>
+        <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+          <div style={{ width: '100%', maxWidth: 320, marginBottom: 16, padding: 12, borderRadius: 12, background: publicEnabled ? 'rgba(35,139,69,.08)' : 'rgba(180,35,24,.08)', color: publicEnabled ? '#176b39' : '#b42318', fontSize: 13 }}>
             {publicEnabled ? 'Public profile: naka-enable' : 'Public profile: naka-disable'}
             <button type="button" onClick={() => { void togglePublicProfile(); }} disabled={savingPublicSetting} style={{ display: 'block', margin: '8px auto 0', border: 0, background: 'transparent', color: 'inherit', fontWeight: 700, cursor: savingPublicSetting ? 'wait' : 'pointer', textDecoration: 'underline' }}>
               {savingPublicSetting ? 'Sine-save…' : publicEnabled ? 'I-disable ang public profile' : 'I-enable ang public profile'}
             </button>
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 9, maxWidth: 320, marginBottom: 16, color: 'var(--alpafarm-text, #17231c)', fontSize: 13 }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 9, maxWidth: 320, marginBottom: 16, color: 'var(--text, #17231c)', fontSize: 13 }}>
             <input type="checkbox" checked={showBirthDate} onChange={() => { void toggleBirthDate(); }} disabled={savingPublicSetting} />
             Ipakita ang petsa ng kapanganakan sa public profile
           </label>
           <div
             ref={printRef}
             style={{
-              background: 'var(--alpafarm-surface-soft, var(--surface, #ffffff))',
-              border: '2px dashed var(--alpafarm-border, #d1d5db)',
+              background: 'var(--surface, #ffffff)',
+              border: '2px dashed var(--border, #d1d5db)',
               borderRadius: '16px',
-              padding: '20px',
+              padding: '24px',
               width: '100%',
               maxWidth: '320px',
               boxSizing: 'border-box',
@@ -367,11 +338,11 @@ export function AnimalQRCardModal({
             <div style={{ fontSize: 13, fontWeight: 800, color: '#238B45', letterSpacing: 1, marginBottom: 2 }}>
               ALPASFARM ID
             </div>
-            <div style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary, #6b7280)', marginBottom: 14 }}>
+            <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 14 }}>
               Tag ID: <strong>{animal.tag_id}</strong>
             </div>
 
-            {/* Rendered Canvas for downloading/printing (QR always needs white quiet zone) */}
+            {/* Rendered Canvas for downloading/printing */}
             <div
               style={{
                 background: '#ffffff',
@@ -388,26 +359,26 @@ export function AnimalQRCardModal({
                   style={{ width: 200, height: 200, display: 'block', borderRadius: 8 }}
                 />
               ) : (
-                <div style={{ width: 200, height: 200, display: 'grid', placeItems: 'center', color: '#475569', fontSize: 13, lineHeight: 1.4 }}>
+                <div style={{ width: 200, height: 200, display: 'grid', placeItems: 'center', color: 'var(--text-secondary, #6b7280)', fontSize: 13, lineHeight: 1.4 }}>
                   {!qrUrl ? 'I-update muna ang app at database para makagawa ng secure QR.' : 'Hindi available ang QR habang naka-disable ang profile.'}
                 </div>
               )}
             </div>
 
-            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--alpafarm-text, #111827)', marginBottom: 2 }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text, #111827)', marginBottom: 2 }}>
               {animal.name}
             </div>
-            <div style={{ fontSize: 13, color: 'var(--alpafarm-text-secondary, #4b5563)', marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary, #4b5563)', marginBottom: 12 }}>
               {animal.species === 'Goat' ? 'Kambing' : 'Tupa'} · {animal.breed || 'Standard'} · {animal.sex === 'Female' ? 'Babae' : 'Lalaki'}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--alpafarm-primary, #238B45)', background: 'var(--alpafarm-success-soft, rgba(35, 139, 69, 0.08))', padding: '4px 10px', borderRadius: 999 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#238B45', background: 'rgba(35, 139, 69, 0.08)', padding: '4px 10px', borderRadius: 999 }}>
               <ShieldCheck size={13} />
               <span>Opisyal na Tag ng Alaga</span>
             </div>
           </div>
 
-          <div style={{ marginTop: 16, fontSize: 12, color: 'var(--alpafarm-text-secondary, #6b7280)', maxWidth: 320 }}>
+          <div style={{ marginTop: 16, fontSize: 12, color: 'var(--text-secondary, #6b7280)', maxWidth: 320 }}>
             Ilakip ang QR code sa ear tag o card. Puwedeng i-scan gamit ang Google Lens o camera app para makita ang public profile nang walang ALPASFARM login.
           </div>
         </div>
@@ -416,13 +387,11 @@ export function AnimalQRCardModal({
         <div
           style={{
             padding: '14px 20px',
-            borderTop: '1px solid var(--alpafarm-border, #e5e7eb)',
-            backgroundColor: 'var(--alpafarm-surface-soft, #f9fafb)',
+            borderTop: '1px solid var(--border, #e5e7eb)',
+            backgroundColor: 'var(--surface-muted, #f9fafb)',
             display: 'flex',
-            flexWrap: 'wrap',
             justifyContent: 'flex-end',
             gap: 10,
-            flexShrink: 0,
           }}
         >
           <Button

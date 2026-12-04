@@ -482,12 +482,6 @@ export function HealthScreeningPage() {
     }
   }, [farmAnimals, requestedAnimalId]);
 
-  const recordingAbortedRef = useRef(false);
-  const selectedDeviceIdRef = useRef(selectedDeviceId);
-  const cameraFacingRef = useRef(cameraFacing);
-  useEffect(() => { selectedDeviceIdRef.current = selectedDeviceId; }, [selectedDeviceId]);
-  useEffect(() => { cameraFacingRef.current = cameraFacing; }, [cameraFacing]);
-
   // ── Camera Control Helpers ─────────────────────────────────────────────────
   const stopCamera = useCallback(() => {
     cameraRequestRef.current += 1;
@@ -495,12 +489,7 @@ export function HealthScreeningPage() {
       window.clearInterval(liveScanTimerRef.current);
       liveScanTimerRef.current = null;
     }
-    if (recordingTimerRef.current !== null) {
-      window.clearInterval(recordingTimerRef.current);
-      recordingTimerRef.current = null;
-    }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      recordingAbortedRef.current = true;
       try {
         mediaRecorderRef.current.stop();
       } catch {}
@@ -512,9 +501,7 @@ export function HealthScreeningPage() {
     setIsRecordingVideo(false);
   }, []);
 
-  const startCamera = useCallback(async (deviceId?: string, facing?: 'environment' | 'user') => {
-    const targetDeviceId = deviceId !== undefined ? deviceId : selectedDeviceIdRef.current;
-    const targetFacing = facing ?? cameraFacingRef.current;
+  const startCamera = useCallback(async (deviceId = selectedDeviceId, facing = cameraFacing) => {
     stopCamera();
     const requestId = cameraRequestRef.current;
     setCameraState('starting');
@@ -530,9 +517,9 @@ export function HealthScreeningPage() {
         video: {
           width: { ideal: 1280 },
           height: { ideal: 720 },
-          ...(targetDeviceId
-            ? { deviceId: { exact: targetDeviceId } }
-            : { facingMode: { ideal: targetFacing } }),
+          ...(deviceId
+            ? { deviceId: { exact: deviceId } }
+            : { facingMode: { ideal: facing } }),
         },
       };
 
@@ -561,10 +548,7 @@ export function HealthScreeningPage() {
         setDevices(videoDevs);
         const activeTrack = stream.getVideoTracks()[0];
         const activeDevId = activeTrack?.getSettings()?.deviceId;
-        if (activeDevId) {
-          selectedDeviceIdRef.current = activeDevId;
-          setSelectedDeviceId(activeDevId);
-        }
+        if (activeDevId) setSelectedDeviceId(activeDevId);
       } catch {}
     } catch (error) {
       if (requestId !== cameraRequestRef.current) return;
@@ -579,19 +563,15 @@ export function HealthScreeningPage() {
         setCameraError('Hindi mabuksan ang camera. Pakitingnan ang camera access at subukan muli.');
       }
     }
-  }, [stopCamera]);
+  }, [cameraFacing, selectedDeviceId, stopCamera]);
 
-  // Automatic camera lifecycle synced with active scanner tab (prevents hardware LED leak on Mga Rekord tab)
+  // Automatic camera initialization on mount
   useEffect(() => {
-    if (activeTab !== 'scanner') {
-      stopCamera();
-      return;
-    }
     void startCamera();
     return () => {
       stopCamera();
     };
-  }, [activeTab, startCamera, stopCamera]);
+  }, [startCamera, stopCamera]);
 
   useEffect(() => {
     initialCapturedPhotoRef.current = initialCapturedPhoto;
@@ -1069,18 +1049,13 @@ export function HealthScreeningPage() {
     setLiveScanActive(false);
 
     try {
-      recordingAbortedRef.current = false;
       const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
         ? 'video/webm;codecs=vp9'
         : MediaRecorder.isTypeSupported('video/webm')
           ? 'video/webm'
-          : MediaRecorder.isTypeSupported('video/mp4')
-            ? 'video/mp4'
-            : '';
+          : 'video/mp4';
 
-      const recorder = mime
-        ? new MediaRecorder(mediaStreamRef.current, { mimeType: mime })
-        : new MediaRecorder(mediaStreamRef.current);
+      const recorder = new MediaRecorder(mediaStreamRef.current, { mimeType: mime });
       mediaRecorderRef.current = recorder;
 
       recorder.ondataavailable = (event) => {
@@ -1095,12 +1070,7 @@ export function HealthScreeningPage() {
           recordingTimerRef.current = null;
         }
         setIsRecordingVideo(false);
-        if (recordingAbortedRef.current) {
-          recordingAbortedRef.current = false;
-          recordedChunksRef.current = [];
-          return;
-        }
-        const blob = new Blob(recordedChunksRef.current, { type: mime || recorder.mimeType || 'video/webm' });
+        const blob = new Blob(recordedChunksRef.current, { type: mime });
         if (blob.size === 0) {
           toast('Walang video data na naitala. Subukan muli.', 'warning');
           return;
@@ -1156,15 +1126,13 @@ export function HealthScreeningPage() {
     sampleCount = 6,
   ): Promise<{ frames: Array<{ image: string; timestampSec: number }>; duration: number }> => {
     const tempVideo = document.createElement('video');
+    tempVideo.src = videoUrl;
     tempVideo.muted = true;
     tempVideo.playsInline = true;
-    tempVideo.preload = 'auto';
 
     await new Promise<void>((resolve, reject) => {
-      const metaTimer = window.setTimeout(() => reject(new Error('Nag-timeout ang pagbasa ng video metadata.')), 10_000);
-      tempVideo.onloadedmetadata = () => { window.clearTimeout(metaTimer); resolve(); };
-      tempVideo.onerror = () => { window.clearTimeout(metaTimer); reject(new Error('Hindi mabuksan ang video file.')); };
-      tempVideo.src = videoUrl;
+      tempVideo.onloadedmetadata = () => resolve();
+      tempVideo.onerror = () => reject(new Error('Hindi mabuksan ang video file.'));
     });
 
     const rawDur = Number.isFinite(tempVideo.duration) && tempVideo.duration > 0
@@ -1187,16 +1155,7 @@ export function HealthScreeningPage() {
       setManualProgress(15 + Math.round(((i + 1) / timestamps.length) * 35));
 
       await new Promise<void>((resSeek) => {
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          window.clearTimeout(seekTimer);
-          tempVideo.onseeked = null;
-          tempVideo.onerror = null;
-          resSeek();
-        };
-        const seekTimer = window.setTimeout(finish, 3500);
+        tempVideo.currentTime = ts;
         tempVideo.onseeked = () => {
           try {
             const { dataUrl, quality } = captureFrameFromVideo(tempVideo);
@@ -1204,10 +1163,8 @@ export function HealthScreeningPage() {
             fallbackFrames.push(frameEntry);
             if (quality.isAcceptable) acceptableFrames.push(frameEntry);
           } catch {}
-          finish();
+          resSeek();
         };
-        tempVideo.onerror = finish;
-        tempVideo.currentTime = ts;
       });
     }
 
@@ -1840,9 +1797,6 @@ export function HealthScreeningPage() {
   // Switch camera facing mode (front/rear)
   const toggleCameraFacing = () => {
     const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
-    cameraFacingRef.current = nextFacing;
-    selectedDeviceIdRef.current = '';
-    setSelectedDeviceId('');
     setCameraFacing(nextFacing);
     void startCamera('', nextFacing);
   };
@@ -2371,7 +2325,7 @@ export function HealthScreeningPage() {
 
         {/* Scan Result & Guided Video Confirmation Modal (Zero-Scroll Main Screen) */}
         <Modal
-          open={showResultsModal && hasResultsPanel && !isRecordingVideo}
+          open={showResultsModal && hasResultsPanel}
           onClose={() => setShowResultsModal(false)}
           size="lg"
         >
@@ -2667,8 +2621,6 @@ export function HealthScreeningPage() {
                 onCreateTreatment={() => {
                   if (selectedAnimal) {
                     navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`);
-                  } else {
-                    navigate('/treatments?action=add');
                   }
                 }}
               />

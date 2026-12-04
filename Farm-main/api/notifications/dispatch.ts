@@ -83,17 +83,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return;
   }
 
-  let parsedBody: unknown = req.body;
-  if (typeof parsedBody === 'string') {
-    try {
-      parsedBody = JSON.parse(parsedBody);
-    } catch {
-      res.status(400).json({ error: 'Invalid JSON payload.' });
-      return;
-    }
-  }
-
-  const body = parsedBody as DispatchRequestBody;
+  const body = req.body as DispatchRequestBody;
   if (!body || typeof body !== 'object' || Array.isArray(body)
     || !body.userId || !body.title || (!body.message && !body.description)) {
     res.status(400).json({
@@ -211,8 +201,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const emailCtx = supabase ? await resolveUserEmailContext(supabase, userId) : null;
-  const targetEmail = (recipientEmail && recipientEmail.trim()) || emailCtx?.email || email;
-  const targetPhone = (recipientPhone && recipientPhone.trim()) || phone;
+  const targetEmail = emailCtx?.email || email;
   const category = normalizeEmailCategory(type, relatedType);
   const resolvedSeverity = normalizeSeverity(body.severity, priority);
   const cleanTitle = sanitizeNotificationText(title);
@@ -356,7 +345,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // ── 5. Dispatch SMS (if enabled and phone available) ──────────────────────
   if (shouldSendSms) {
-    if (!targetPhone) {
+    if (!phone) {
       deliveries.push({
         channel: 'sms',
         recipient: '',
@@ -364,12 +353,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         error: 'User has no phone number configured in profile.',
       });
     } else {
-      const normalized = normalizePhoneNumber(targetPhone);
+      const normalized = normalizePhoneNumber(phone);
       if (!normalized.valid) {
-        const errMsg = `Invalid Philippine or international phone format: ${targetPhone}`;
+        const errMsg = `Invalid Philippine or international phone format: ${phone}`;
         deliveries.push({
           channel: 'sms',
-          recipient: targetPhone,
+          recipient: phone,
           status: 'failed',
           error: errMsg,
         });
@@ -379,7 +368,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             user_id: userId,
             notification_id: notificationId,
             channel: 'sms',
-            recipient: targetPhone,
+            recipient: phone,
             status: 'failed',
             error_message: errMsg,
           });

@@ -52,7 +52,7 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
     { to: '/mortality', label: 'Mga Namatay na Hayop', icon: <HeartCrack size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/livestock-monitoring', label: 'Camera sa Gate', icon: <ScanLine size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/health-screening', label: 'Suriin ang Hayop', icon: <Stethoscope size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
-    { to: '/inventory', label: 'Gamot at Gamit', icon: <Package size={20} strokeWidth={2.2} />, badgeKey: 'inventory', roles: FARM_ROLES },
+    { to: '/inventory', label: 'Gamot at Damit', icon: <Package size={20} strokeWidth={2.2} />, badgeKey: 'inventory', roles: FARM_ROLES },
     { to: '/breeding', label: 'Pagpaparami', icon: <Heart size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
     { to: '/vaccinations', label: 'Bakuna', icon: <Syringe size={20} strokeWidth={2.2} />, badgeKey: 'vaccinations', roles: FARM_ROLES },
     { to: '/treatments', label: 'Gamutan', icon: <HeartPulse size={20} strokeWidth={2.2} />, roles: FARM_ROLES },

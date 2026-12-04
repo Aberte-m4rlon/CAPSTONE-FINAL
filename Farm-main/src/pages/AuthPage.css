@@ -864,12 +864,6 @@
   }
 }
 
-@media (max-width: 767px) {
-  .auth-input {
-    font-size: 16px;
-  }
-}
-
 @media (max-width: 480px) {
   .auth-topbar {
     padding: 12px 14px 6px;

@@ -97,23 +97,20 @@ function AppRoutes() {
   const { user, role, loading, isPasswordRecovery } = useAuth();
   const location = useLocation();
 
-  // Standalone public animal passport view (e.g. scanned via ear tag QR code)
-  // Render immediately without waiting for user authentication.
-  if (location.pathname === '/public' || location.pathname.startsWith('/public/')) {
-    return (
-      <Routes>
-        <Route path="/public/:id" element={<PublicAnimalPage />} />
-        <Route path="/public/*" element={<PublicAnimalPage />} />
-        <Route path="/public" element={<PublicAnimalPage />} />
-      </Routes>
-    );
-  }
-
   if (loading || (user && !role)) {
     return (
       <div className="loading-center">
         <div className="spinner" />
       </div>
+    );
+  }
+
+  // Standalone public animal passport view (e.g. scanned via ear tag QR code)
+  if (location.pathname.startsWith('/public/')) {
+    return (
+      <Routes>
+        <Route path="/public/:id" element={<PublicAnimalPage />} />
+      </Routes>
     );
   }
 

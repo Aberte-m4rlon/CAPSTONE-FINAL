@@ -26,11 +26,11 @@ export function FloatingAICloud() {
   // Panel State
   const [open, setOpen] = useState(false);
   const [aiStatus, setAiStatus] = useState<AIStatus>('checking');
+  const [retryCount, setRetryCount] = useState(0);
 
   // Conversations are scoped to the signed-in user by useUserConversations.
   const { conversations, setConversations, activeId, setActiveId, removeConversation } = useUserConversations();
   const [streaming, setStreaming] = useState(false);
-  const [streamingConvId, setStreamingConvId] = useState<string | null>(null);
   const [streamingText, setStreamText] = useState('');
 
   const abortRef = useRef<AbortController | null>(null);
@@ -38,19 +38,17 @@ export function FloatingAICloud() {
   const handleSendRef = useRef<(text: string, image?: string, profileContext?: string) => Promise<void>>(async () => undefined);
 
   // Status Polling
-  const checkStatus = useCallback(async (force = false) => {
-    if (force) setAiStatus('checking');
-    setAiStatus(await checkAIStatus(force));
+  const checkStatus = useCallback(async () => {
+    setAiStatus(await checkAIStatus());
   }, []);
 
   useEffect(() => {
-    void checkStatus();
-    pollRef.current = setInterval(() => { void checkStatus(); }, 30000);
+    checkStatus();
+    pollRef.current = setInterval(checkStatus, 30000);
     return () => {
       if (pollRef.current) clearInterval(pollRef.current);
-      abortRef.current?.abort();
     };
-  }, [checkStatus]);
+  }, [checkStatus, retryCount]);
 
   // Listen for global open event from sidebar AI Cloud launcher and Vet AI consults
   useEffect(() => {
@@ -81,13 +79,6 @@ export function FloatingAICloud() {
   };
 
   const handleDelConv = (id: string) => {
-    if (streamingConvId === id) {
-      abortRef.current?.abort();
-      abortRef.current = null;
-      setStreaming(false);
-      setStreamingConvId(null);
-      setStreamText('');
-    }
     removeConversation(id);
   };
 
@@ -101,7 +92,6 @@ export function FloatingAICloud() {
       abortRef.current = null;
     }
     setStreaming(false);
-    setStreamingConvId(null);
   };
 
   const isOffline = aiStatus === 'offline' || aiStatus === 'no_model' || aiStatus === 'unavailable';
@@ -134,11 +124,9 @@ export function FloatingAICloud() {
       timestamp: Date.now(),
     };
 
-    const targetConvId = conv.id;
-
     setConversations((p) =>
       p.map((c) =>
-        c.id === targetConvId
+        c.id === conv!.id
           ? { ...c, messages: [...c.messages, userMsg], updatedAt: Date.now() }
           : c
       )
@@ -180,12 +168,10 @@ export function FloatingAICloud() {
     ];
 
     setStreaming(true);
-    setStreamingConvId(targetConvId);
     setStreamText('');
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     let full = '';
-    let wasAborted = false;
 
     try {
       for await (const _ of streamChat(
@@ -199,43 +185,36 @@ export function FloatingAICloud() {
         /* streaming */
       }
     } catch (err: any) {
-      if (err?.name === 'AbortError' || ctrl.signal.aborted) {
-        wasAborted = true;
-      } else {
+      if (err?.name !== 'AbortError') {
         full = `${err?.message ?? 'Pansamantalang hindi maabot ang AI service. Pakisubukan muli.'}`;
         setStreamText(full);
-        void checkStatus(true);
+        checkStatus();
       }
     }
 
-    if (!wasAborted || full.trim()) {
-      const aMsg: MyAIMessage = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: full || '(no response)',
-        timestamp: Date.now(),
-      };
+    const aMsg: MyAIMessage = {
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      content: full || '(no response)',
+      timestamp: Date.now(),
+    };
 
-      setConversations((p) =>
-        p.map((c) =>
-          c.id === targetConvId
-            ? { ...c, messages: [...c.messages, aMsg], updatedAt: Date.now() }
-            : c
-        )
-      );
-    }
+    setConversations((p) =>
+      p.map((c) =>
+        c.id === conv!.id
+          ? { ...c, messages: [...c.messages, aMsg], updatedAt: Date.now() }
+          : c
+      )
+    );
 
     setStreamText('');
     setStreaming(false);
-    setStreamingConvId(null);
     abortRef.current = null;
   };
 
   useEffect(() => {
     handleSendRef.current = handleSend;
   }, [handleSend]);
-
-  const isStreamingActiveConv = streaming && streamingConvId === activeId;
 
   return (
     <>
@@ -257,10 +236,11 @@ export function FloatingAICloud() {
         onSendMessage={handleSend}
         onStopStreaming={handleStopStreaming}
         onRetryStatus={() => {
-          void checkStatus(true);
+          setRetryCount((r) => r + 1);
+          checkStatus();
         }}
-        streaming={isStreamingActiveConv}
-        streamingText={isStreamingActiveConv ? streamingText : ''}
+        streaming={streaming}
+        streamingText={streamingText}
       />
     </>
   );

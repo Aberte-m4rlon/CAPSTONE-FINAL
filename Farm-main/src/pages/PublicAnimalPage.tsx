@@ -56,9 +56,7 @@ function statusLabel(status: string | null | undefined): string {
 }
 
 function formatDate(value: string): string {
-  const date = value.includes('T') ? new Date(value) : new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString('fil-PH', {
+  return new Date(`${value}T00:00:00`).toLocaleDateString('fil-PH', {
     year: 'numeric', month: 'long', day: 'numeric',
   });
 }
@@ -243,7 +241,7 @@ export function PublicAnimalPage() {
                 position: 'relative',
                 minHeight: animal.photo_url ? 230 : 148,
                 backgroundImage: animal.photo_url
-                  ? `linear-gradient(180deg, rgba(0, 40, 24, 0.08) 0%, rgba(18, 62, 44, 0.58) 100%), url("${encodeURI(animal.photo_url).replace(/"/g, '%22')}")`
+                  ? `linear-gradient(180deg, rgba(0, 40, 24, 0.08) 0%, rgba(18, 62, 44, 0.58) 100%), url(${animal.photo_url})`
                   : `linear-gradient(135deg, rgba(232, 248, 232, 0.52) 0%, rgba(189, 232, 255, 0.35) 100%), url('/hero-pasture.jpg')`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
@@ -383,7 +381,7 @@ export function PublicAnimalPage() {
                     </span>
                     <div style={{ minWidth: 0 }}>
                       <dt style={{ color: 'var(--secondary-text, #58786B)', fontSize: 11.5, fontWeight: 600 }}>Panganganak</dt>
-                      <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{animal.birth_count ?? 0} beses</dd>
+                      <dd style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{animal.birth_count} beses</dd>
                     </div>
                   </div>
                 )}
@@ -403,7 +401,7 @@ export function PublicAnimalPage() {
                     color: 'var(--primary-text, #123E2C)',
                   }}
                 >
-                  <Palette size={16} color="var(--alpafarm-primary-strong, #08783F)" style={{ flexShrink: 0 }} />
+                  <Palette size={16} color="#08783F" style={{ flexShrink: 0 }} />
                   <span>
                     <strong style={{ color: 'var(--secondary-text, #58786B)', fontWeight: 600 }}>Kulay / Marka: </strong>
                     {animal.color_markings}
@@ -519,7 +517,7 @@ export function PublicAnimalPage() {
           }}
         >
           <span>Ipinapakita lamang ang impormasyong itinakdang pampubliko ng may-ari.</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600, color: 'var(--alpafarm-primary-strong, #08783F)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600, color: '#08783F' }}>
             <Leaf size={13} />
             <span>ALPASFARM</span>
           </span>

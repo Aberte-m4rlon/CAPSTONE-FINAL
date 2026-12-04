@@ -49,11 +49,11 @@ export function CameraGatewayStatusCard({ compact = false, showCounts = true }: 
       ]);
       const status = statusResult.status === 'fulfilled' ? statusResult.value : null;
       const count = countResult.status === 'fulfilled' ? countResult.value : null;
-      setSnapshot((prev) => ({
-        status: status ?? prev.status,
-        count: count ?? prev.count,
-        failed: statusResult.status === 'rejected' || (showCounts && countResult.status === 'rejected' && Boolean((status ?? prev.status)?.active)),
-      }));
+      setSnapshot({
+        status,
+        count,
+        failed: statusResult.status === 'rejected' || (showCounts && countResult.status === 'rejected' && Boolean(status?.active)),
+      });
     } finally {
       refreshInFlight.current = false;
       setRefreshing(false);

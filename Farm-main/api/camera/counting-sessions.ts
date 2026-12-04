@@ -32,8 +32,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const userId = await authenticateCameraOwner(req, res);
   if (!userId) return;
 
-  const attachRecordings = async (overview: Awaited<ReturnType<typeof loadCameraCountingOverview>>) => {
+  if (req.method === 'GET') {
+    const requested = req.query.session_id;
+    if (Array.isArray(requested) || (requested !== undefined && (typeof requested !== 'string' || !UUID_PATTERN.test(requested)))) {
+      res.status(400).json({ error: 'Hindi wastong counting session.' });
+      return;
+    }
     try {
+      const overview = await loadCameraCountingOverview(userId, requested as string | undefined);
       const recordingSummaries = await loadCameraRecordingSummaries(
         userId,
         overview.sessions.map((session) => session.id),
@@ -46,20 +52,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       if (overview.active_session) {
         overview.active_session = overview.sessions.find((session) => session.id === overview.active_session?.id) ?? overview.active_session;
       }
-    } catch (recErr) {
-      console.warn('Could not attach camera recording summaries.', recErr);
-    }
-    return overview;
-  };
-
-  if (req.method === 'GET') {
-    const requested = req.query.session_id;
-    if (Array.isArray(requested) || (requested !== undefined && (typeof requested !== 'string' || !UUID_PATTERN.test(requested)))) {
-      res.status(400).json({ error: 'Hindi wastong counting session.' });
-      return;
-    }
-    try {
-      const overview = await attachRecordings(await loadCameraCountingOverview(userId, requested as string | undefined));
       res.status(200).json(overview);
     } catch (error) {
       console.error('Could not load camera counting sessions.', error);
@@ -75,7 +67,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
   try {
     if (body.action === 'start'
-      && Object.keys(body).every((key) => key === 'action' || key === 'period_hours' || key === 'custom_herd')
+      && Object.keys(body).every((key) => key === 'action' || key === 'period_hours')
       && Number.isInteger(body.period_hours) && Number(body.period_hours) >= 1 && Number(body.period_hours) <= 24) {
       const sessionId = await startCameraCountingSession(userId, Number(body.period_hours));
       resetServerDetectorTracks();
@@ -89,7 +81,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       } catch (recordingError) {
         console.warn('upsertCameraSessionRecording skipped in dev.', recordingError);
       }
-      const overview = await attachRecordings(await loadCameraCountingOverview(userId, sessionId));
+      const overview = await loadCameraCountingOverview(userId, sessionId);
       res.status(200).json({ created: overview.active_session?.id === sessionId, overview });
       return;
     }
@@ -97,15 +89,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       && Object.keys(body).every((key) => key === 'action' || key === 'session_id')
       && typeof body.session_id === 'string' && UUID_PATTERN.test(body.session_id)) {
       await finishCameraCountingSession(userId, body.session_id, 'CANCELLED');
-      try {
-        await updateCameraSessionRecordingStatus(body.session_id, userId, {
-          status: 'FINALIZING',
-          ended_at: new Date().toISOString(),
-        });
-      } catch (recordingError) {
-        console.warn('updateCameraSessionRecordingStatus failed after session cancel.', recordingError);
-      }
-      const overview = await attachRecordings(await loadCameraCountingOverview(userId, body.session_id));
+      await updateCameraSessionRecordingStatus(body.session_id, userId, {
+        status: 'FINALIZING',
+        ended_at: new Date().toISOString(),
+      });
+      const overview = await loadCameraCountingOverview(userId, body.session_id);
       res.status(200).json({ overview });
       return;
     }
@@ -113,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       && Object.keys(body).every((key) => key === 'action' || key === 'session_id')
       && typeof body.session_id === 'string' && UUID_PATTERN.test(body.session_id)) {
       await setCameraCountingSessionArchived(userId, body.session_id, body.action === 'archive');
-      const overview = await attachRecordings(await loadCameraCountingOverview(userId, body.session_id));
+      const overview = await loadCameraCountingOverview(userId, body.session_id);
       res.status(200).json({ overview });
       return;
     }
