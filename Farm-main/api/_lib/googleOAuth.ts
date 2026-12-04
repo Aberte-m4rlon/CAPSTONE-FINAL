@@ -86,9 +86,15 @@ function normalizeOrigin(raw?: string | null): string | null {
 
 export function getAllowedFrontendOrigins(env: NodeJS.ProcessEnv = process.env): Set<string> {
   const configured = env.ALLOWED_FRONTEND_ORIGINS;
+  const vercelProd = env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
+  const vercelPreview = env.VERCEL_URL ? `https://${env.VERCEL_URL}` : '';
   const defaults = [
     'https://alpasfarm.tech',
     'https://www.alpasfarm.tech',
+    env.APP_URL || '',
+    env.VITE_APP_URL || '',
+    vercelProd,
+    vercelPreview,
     'http://localhost:5173',
     'http://127.0.0.1:5173',
   ];
@@ -104,7 +110,7 @@ export function isHttpsRequest(req: VercelRequest): boolean {
   const proto = (Array.isArray(xfProto) ? xfProto[0] : xfProto || '').split(',')[0].trim().toLowerCase();
   if (proto === 'https') return true;
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
-  if (host === 'alpasfarm.tech' || host.endsWith('.alpasfarm.tech')) return true;
+  if (host === 'alpasfarm.tech' || host.endsWith('.alpasfarm.tech') || host.endsWith('.vercel.app')) return true;
   if (proto === 'http') return false;
   return false;
 }
@@ -116,7 +122,9 @@ export function resolveRequestAppOrigin(req: VercelRequest, env: NodeJS.ProcessE
   const reqOrigin = host ? normalizeOrigin(`${scheme}://${host}`) : null;
   if (reqOrigin && allowed.has(reqOrigin)) return reqOrigin;
 
-  const envOrigin = normalizeOrigin(env.APP_URL || env.VITE_APP_URL);
+  const vercelProd = env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
+  const vercelPreview = env.VERCEL_URL ? `https://${env.VERCEL_URL}` : '';
+  const envOrigin = normalizeOrigin(env.APP_URL || env.VITE_APP_URL || vercelProd || vercelPreview);
   if (envOrigin) return envOrigin;
   return DEFAULT_APP_ORIGIN;
 }
@@ -127,9 +135,11 @@ export function resolveGoogleOAuthConfig(
 ): GoogleOAuthConfig {
   const clientId = (env.GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID).trim();
   const clientSecret = (env.GOOGLE_CLIENT_SECRET || '').trim();
+  const vercelProd = env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
+  const vercelPreview = env.VERCEL_URL ? `https://${env.VERCEL_URL}` : '';
   const appOrigin = req
     ? resolveRequestAppOrigin(req, env)
-    : (normalizeOrigin(env.APP_URL || env.VITE_APP_URL) || DEFAULT_APP_ORIGIN);
+    : (normalizeOrigin(env.APP_URL || env.VITE_APP_URL || vercelProd || vercelPreview) || DEFAULT_APP_ORIGIN);
   const explicitRedirect = (env.GOOGLE_REDIRECT_URI || '').trim();
   const redirectUri = explicitRedirect || `${appOrigin}/api/auth/google/callback`;
 

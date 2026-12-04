@@ -13,10 +13,12 @@ function getClientIp(req: VercelRequest): string {
 }
 
 function resolveBaseOrigin(): string {
-  const raw = (process.env.APP_URL || process.env.VITE_APP_URL || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
+  const vercelPreview = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '';
+  const raw = (process.env.APP_URL || process.env.VITE_APP_URL || vercelProd || vercelPreview || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
   try {
     const parsed = new URL(raw);
-    if (parsed.hostname.endsWith('vercel.app') || parsed.hostname.endsWith('supabase.co')) {
+    if (parsed.hostname.endsWith('supabase.co')) {
       return DEFAULT_APP_ORIGIN;
     }
     return parsed.origin;

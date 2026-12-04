@@ -271,7 +271,10 @@ function escapeHtml(raw: unknown): string {
 }
 
 function sanitizeActionUrl(raw?: string | null): string {
-  const baseOrigin = (process.env.APP_URL || process.env.VITE_APP_URL || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
+  const vercelOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '');
+  const baseOrigin = (process.env.APP_URL || process.env.VITE_APP_URL || vercelOrigin || DEFAULT_APP_ORIGIN).trim().replace(/\/+$/, '');
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
   if (!trimmed) return `${baseOrigin}/daily-alerts`;
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
@@ -282,7 +285,13 @@ function sanitizeActionUrl(raw?: string | null): string {
     const baseHost = new URL(baseOrigin).hostname;
     if (
       (parsed.protocol === 'https:' || parsed.protocol === 'http:')
-      && (parsed.hostname === baseHost || parsed.hostname === 'alpasfarm.tech' || parsed.hostname === 'www.alpasfarm.tech' || parsed.hostname === 'localhost')
+      && (
+        parsed.hostname === baseHost
+        || parsed.hostname === 'alpasfarm.tech'
+        || parsed.hostname === 'www.alpasfarm.tech'
+        || parsed.hostname.endsWith('.vercel.app')
+        || parsed.hostname === 'localhost'
+      )
     ) {
       return parsed.toString();
     }
