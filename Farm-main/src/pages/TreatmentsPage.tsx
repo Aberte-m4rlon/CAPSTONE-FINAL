@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ClipboardList, Pill, Plus, Search } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MedicationTreatmentModal } from '../components/domain/health/MedicationTreatmentModal';
 import { useFarmData } from '../lib/useFarmData';
+import type { TreatmentPrefillPayload } from '../lib/healthMedicationAdvisor';
 
 type TreatmentRow = {
   id: string;
@@ -29,20 +30,26 @@ function statusLabel(status: string): string {
 
 export function TreatmentsPage() {
   const farmData = useFarmData();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [mobileVisibleCount, setMobileVisibleCount] = useState(15);
   const [treatmentModalOpen, setTreatmentModalOpen] = useState(false);
-  const preselectedAnimalId = searchParams.get('animalId') || undefined;
+  const [preselectedAnimalId, setPreselectedAnimalId] = useState<string | undefined>(() => searchParams.get('animalId') || undefined);
+  const [treatmentPrefill, setTreatmentPrefill] = useState<TreatmentPrefillPayload | null>(null);
 
   useEffect(() => {
-    if (searchParams.get('action') !== 'add') return;
+    const routeState = (location.state as { prefillTreatment?: TreatmentPrefillPayload } | null) || null;
+    if (searchParams.get('action') !== 'add' && !routeState?.prefillTreatment) return;
+    const paramAnimalId = searchParams.get('animalId') || routeState?.prefillTreatment?.animalId || undefined;
+    if (paramAnimalId) setPreselectedAnimalId(paramAnimalId);
+    if (routeState?.prefillTreatment) setTreatmentPrefill(routeState.prefillTreatment);
     setTreatmentModalOpen(true);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('action');
     nextParams.delete('animalId');
-    setSearchParams(nextParams, { replace: true });
-  }, [searchParams, setSearchParams]);
+    setSearchParams(nextParams, { replace: true, state: null });
+  }, [location.state, searchParams, setSearchParams]);
 
   const rows = useMemo<TreatmentRow[]>(() => {
     const planned = farmData.treatmentRecords.map((record) => ({
@@ -84,7 +91,11 @@ export function TreatmentsPage() {
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [farmData.animals, farmData.inventory, farmData.inventoryUsage, farmData.treatmentRecords, search]);
 
-  const openModal = () => setTreatmentModalOpen(true);
+  const openModal = () => {
+    setPreselectedAnimalId(undefined);
+    setTreatmentPrefill(null);
+    setTreatmentModalOpen(true);
+  };
 
   return (
     <div className="page-container" style={{ display: 'grid', gap: 12 }}>
@@ -240,8 +251,13 @@ export function TreatmentsPage() {
 
       <MedicationTreatmentModal
         open={treatmentModalOpen}
-        onClose={() => setTreatmentModalOpen(false)}
+        onClose={() => {
+          setTreatmentModalOpen(false);
+          setTreatmentPrefill(null);
+          setPreselectedAnimalId(undefined);
+        }}
         preselectedAnimalId={preselectedAnimalId}
+        prefill={treatmentPrefill}
         animals={farmData.animals}
         onSuccess={() => { void farmData.refresh(); }}
       />

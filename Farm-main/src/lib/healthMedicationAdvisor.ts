@@ -1,9 +1,10 @@
-import type { InventoryItem, VetAssessment } from '../types';
+import type { InventoryItem, TreatmentStatus, VetAssessment } from '../types';
 
 export interface SuggestedMedication {
   name: string;
   purpose: string;
   usageNote: string;
+  matchTerms?: string[];
   matchedInventory?: {
     id: string;
     name: string;
@@ -249,6 +250,52 @@ function findMatchingInventory(
   return null;
 }
 
+export interface TreatmentPrefillPayload {
+  animalId?: string;
+  recommendedInventoryId?: string;
+  recommendedMedicineName: string;
+  matchTerms: string[];
+  conditionLabel: string;
+  status: TreatmentStatus;
+  quantity: string;
+  dosage: string;
+  frequency: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  notes: string;
+}
+
+function inferFrequencyFromNote(note: string): string {
+  const lower = note.toLowerCase();
+  if (/2x|dalawang beses|1[–-]2x/.test(lower)) return 'Dalawang beses sa isang araw';
+  if (/kada 8/.test(lower)) return 'Kada 8 oras';
+  if (/kada 12/.test(lower)) return 'Kada 12 oras';
+  if (/linggo/.test(lower)) return 'Kada linggo';
+  if (/isang beses lamang|minsan lamang/.test(lower)) return 'Isang beses lamang';
+  if (/1x|araw-araw|bawat araw/.test(lower)) return 'Isang beses sa isang araw';
+  return 'Ayon sa payo ng Beterinaryo';
+}
+
+function inferEndDateIso(usageNote: string, followUpDate?: string | null): string {
+  if (followUpDate) {
+    const parsed = new Date(followUpDate);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
+  }
+  const daysMatch = usageNote.match(/(\d+)\s*(?:[–-]\s*\d+\s*)?araw/i);
+  const days = daysMatch ? Math.min(14, Math.max(1, Number(daysMatch[1]))) : 3;
+  const target = new Date();
+  target.setDate(target.getDate() + days);
+  return target.toISOString().slice(0, 10);
+}
+
+function inferDosageSnippet(usageNote: string, unit?: string): string {
+  const doseMatch = usageNote.match(/(\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?\s*(?:ml|mg|g|tablet|capsule|drops)(?:\s*bawat\s*\d+\s*kg)?)/i);
+  if (doseMatch) return doseMatch[1].trim();
+  if (unit) return `1 ${unit}`;
+  return usageNote.slice(0, 60);
+}
+
 /**
  * Derive disease-specific medication & first-aid recommendations from an AI VetAssessment,
  * cross-referenced against the farmer's live Inventory items.
@@ -295,9 +342,64 @@ export function buildDiseaseCarePlan(
       name: med.name,
       purpose: med.purpose,
       usageNote: med.usageNote,
+      matchTerms: med.matchTerms,
       matchedInventory: findMatchingInventory(med.matchTerms, inventoryItems),
     })),
     firstAidSteps: chosen.firstAidSteps,
     vetWarning: chosen.vetWarning,
+  };
+}
+
+/**
+ * Build a complete auto-fill payload for MedicationTreatmentModal from the AI Final Result.
+ */
+export function buildTreatmentPrefill(
+  assessment: VetAssessment | null | undefined,
+  inventoryItems: InventoryItem[] = [],
+  animalId?: string,
+): TreatmentPrefillPayload | null {
+  if (!assessment) return null;
+
+  const carePlan = buildDiseaseCarePlan(assessment, inventoryItems);
+  const chosenRuleMed = carePlan?.medications.find((m) => m.matchedInventory && m.matchedInventory.quantity > 0)
+    ?? carePlan?.medications.find((m) => m.matchedInventory)
+    ?? carePlan?.medications[0];
+
+  const today = new Date().toISOString().slice(0, 10);
+  const symptomNames = (assessment.observedSymptoms || [])
+    .map((s) => s.tagalog || s.name)
+    .filter(Boolean)
+    .slice(0, 3);
+
+  const conditionLabel = carePlan?.conditionLabel
+    || assessment.possibleConditions?.[0]?.condition
+    || (assessment.riskLevel === 'NORMAL' ? 'Preventive / Suportang Bitamina' : 'Obserbasyon sa Kalusugan');
+
+  const recommendedName = chosenRuleMed?.name || 'Vitamin B-Complex + Oral Electrolytes';
+  const usageNote = chosenRuleMed?.usageNote || 'Ihalo o ibigay ayon sa gabay sa label.';
+  const matchedInv = chosenRuleMed?.matchedInventory;
+  const matchTerms = (chosenRuleMed as (SuggestedMedication & { matchTerms?: string[] }) | undefined)?.matchTerms
+    || ['vitamin', 'b-complex', 'electrolyte'];
+
+  const reasonParts = [conditionLabel, ...symptomNames].filter(Boolean);
+  const reasonText = Array.from(new Set(reasonParts)).join(' — ').slice(0, 180);
+
+  const firstAidSummary = carePlan?.firstAidSteps?.[0] ? ` | Pangunang lunas: ${carePlan.firstAidSteps[0]}` : '';
+  const notesText = `AI Rekomendasyon: ${recommendedName}. Gabay: ${usageNote}${firstAidSummary}`.slice(0, 420);
+
+  return {
+    animalId: animalId && animalId !== 'unassigned' ? animalId : undefined,
+    recommendedInventoryId: matchedInv && matchedInv.quantity > 0 ? matchedInv.id : undefined,
+    recommendedMedicineName: recommendedName,
+    matchTerms,
+    conditionLabel,
+    status: 'Kasalukuyang Ginagamot',
+    quantity: '1',
+    dosage: inferDosageSnippet(usageNote, matchedInv?.unit),
+    frequency: inferFrequencyFromNote(usageNote),
+    startDate: today,
+    endDate: inferEndDateIso(usageNote, assessment.followUpDate),
+    reason: reasonText,
+    notes: notesText,
   };
 }

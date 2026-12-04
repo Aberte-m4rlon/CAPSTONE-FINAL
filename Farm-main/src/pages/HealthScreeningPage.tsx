@@ -42,6 +42,7 @@ import { Button } from '../components/ui/Button';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { VetAssessmentCard } from '../components/domain/health/VetAssessmentCard';
+import { buildTreatmentPrefill } from '../lib/healthMedicationAdvisor';
 import './HealthScreeningPage.css';
 
 function animalLabel(animal: Animal): string {
@@ -1448,11 +1449,11 @@ export function HealthScreeningPage() {
         setMovementPhaseStatus('URGENT: Agarang atensyong beterinaryo ang inirerekomenda!');
         toast('BABALA: May agarang senyales na nakita! Kumonsulta agad sa beterinaryo.', 'error');
       } else if (!isFinalStage && (reqEv.length > 0 || !resolvedFinal)) {
-        updateStageState(4, 'completed', 'Handa na ang resulta at rekomendasyon mula sa larawan.');
-        updateStageState(5, 'completed', 'Opsyonal: Mag-video para sa pinal na kumpirmasyon.');
-        setConfirmationVideoMode(false);
-        setScannerRuntimeState('Assessment completed');
-        setMovementPhaseStatus('Handa na ang resulta! Puwedeng i-save o mag-video kung nais kumpirmahin.');
+        updateStageState(4, 'completed', 'Nakita ang paunang senyales — kailangan ng karagdagang scan.');
+        updateStageState(5, 'running', 'Hinihintay ang required video o close-up scan bago ang Final Result.');
+        setConfirmationVideoMode(true);
+        setScannerRuntimeState('Additional evidence required');
+        setMovementPhaseStatus('Paunang pagsusuri lamang — mag-record o mag-upload ng required scan para sa Final Result.');
       } else {
         updateStageState(4, 'completed', 'Kumpleto ang pagsusuri.');
         updateStageState(5, 'completed', isFinalStage ? 'Kumpleto ang Final AI Veterinary Assessment.' : 'Normal ang obserbasyon — walang dagdag na ebidensya.');
@@ -1463,9 +1464,17 @@ export function HealthScreeningPage() {
 
       setLiveScanActive(false);
       setManualProgress(100);
-      setManualStatusText('Kumpleto ang pagsusuri!');
+      setManualStatusText(
+        !isFinalStage && (reqEv.length > 0 || !resolvedFinal)
+          ? 'Kailangan pa ng required scan para sa Final Result'
+          : 'Kumpleto ang pagsusuri!',
+      );
       if (!isEmergency) {
-        toast(`Kumpleto ang pagsusuri: ${newAssessment.assessmentStatus || newAssessment.riskLevel}`, 'success');
+        if (!isFinalStage && (reqEv.length > 0 || !resolvedFinal)) {
+          toast('Paunang pagsusuri: Mag-record o mag-upload ng required video/photo para lumabas ang Final Result.', 'info');
+        } else {
+          toast(`Kumpleto ang Final Result: ${newAssessment.assessmentStatus || newAssessment.riskLevel}`, 'success');
+        }
       }
 
       // Automatically save completed assessments when an animal profile is matched
@@ -2183,7 +2192,7 @@ export function HealthScreeningPage() {
           size="lg"
         >
           <ModalHeader
-            title={assessment?.isFinalAssessment ? 'Final AI Health Result' : 'AI Health Screening Result'}
+            title={assessment?.isFinalAssessment ? 'Final AI Health Result' : 'Paunang Pagsusuri · Kailangan ng Scan'}
             subtitle={selectedAnimal ? `${selectedAnimal.name} · ${selectedAnimal.species === 'Sheep' ? 'Tupa' : 'Kambing'}` : 'Pangkalahatang Pagsusuri'}
             onClose={() => setShowResultsModal(false)}
           />
@@ -2230,7 +2239,7 @@ export function HealthScreeningPage() {
               <div className="video-confirm-panel">
                 <div className="video-confirm-header">
                   <h4>
-                    <Video size={15} /> Kumpirmahin gamit ang Video
+                    <Video size={15} /> Kailangan ng Required Scan para sa Final Result
                   </h4>
                   <button
                     type="button"
@@ -2245,8 +2254,18 @@ export function HealthScreeningPage() {
                 </div>
 
                 <p className="ai-instruction-line" style={{ margin: 0 }}>
-                  Mag-record o mag-upload ng maikling video — awtomatikong lalabas agad ang <strong>Final Result</strong> pagkatapos.
+                  Mag-record o mag-upload ng required na video o malapitang larawan upang makumpleto ang pagsusuri at lumabas ang <strong>Final Result</strong> at rekomendadong gamot.
                 </p>
+
+                {assessment?.requiredEvidence && assessment.requiredEvidence.length > 0 && (
+                  <ul style={{ margin: '2px 0 4px', paddingLeft: 18, fontSize: 12.5, display: 'grid', gap: 3, color: 'var(--alpafarm-text, #1e293b)' }}>
+                    {assessment.requiredEvidence.map((req) => (
+                      <li key={req.id}>
+                        <strong>{req.title}:</strong> {req.aiInstruction}
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 {(cameraState === 'on' || cameraState === 'starting') && (
                   <div className="guided-live-preview-wrap">
@@ -2273,6 +2292,8 @@ export function HealthScreeningPage() {
                           className="guided-flip-btn"
                           onClick={() => {
                             const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+                            cameraFacingRef.current = nextFacing;
+                            selectedDeviceIdRef.current = '';
                             setCameraFacing(nextFacing);
                             setSelectedDeviceId('');
                             void startCamera('', nextFacing);
@@ -2393,9 +2414,16 @@ export function HealthScreeningPage() {
                   setConfirmationVideoMode(true);
                 }}
                 onCreateTreatment={() => {
+                  const prefillTreatment = buildTreatmentPrefill(
+                    assessment,
+                    inventory,
+                    selectedAnimal?.id,
+                  );
                   if (selectedAnimal) {
                     setShowResultsModal(false);
-                    navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`);
+                    navigate(`/treatments?action=add&animalId=${encodeURIComponent(selectedAnimal.id)}`, {
+                      state: { prefillTreatment },
+                    });
                   } else {
                     setPendingAnimalAction('treatment');
                     toast('Pumili muna ng alagang hayop para ma-record ang gamutan.', 'info');
@@ -2729,8 +2757,11 @@ export function HealthScreeningPage() {
                           };
                           setAssessment(updatedAssessment);
                           if (nextAction === 'treatment') {
+                            const prefillTreatment = buildTreatmentPrefill(updatedAssessment, inventory, a.id);
                             setShowResultsModal(false);
-                            navigate(`/treatments?action=add&animalId=${encodeURIComponent(a.id)}`);
+                            navigate(`/treatments?action=add&animalId=${encodeURIComponent(a.id)}`, {
+                              state: { prefillTreatment },
+                            });
                             return;
                           }
                           if (nextAction === 'save') {

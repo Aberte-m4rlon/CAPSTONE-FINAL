@@ -18,12 +18,14 @@ import { useAuth } from '../../../lib/auth';
 import { supabase } from '../../../lib/supabase';
 import { administerMedicationTreatment, isTreatmentInventoryItem } from '../../../lib/inventoryOperations';
 import { isAnimalActive } from '../../../lib/animalLifecycle';
+import type { TreatmentPrefillPayload } from '../../../lib/healthMedicationAdvisor';
 import type { Animal, InventoryItem, TreatmentStatus } from '../../../types';
 
 export interface MedicationTreatmentModalProps {
   open: boolean;
   onClose: () => void;
   preselectedAnimalId?: string;
+  prefill?: TreatmentPrefillPayload | null;
   animals?: Animal[];
   onSuccess?: () => void;
 }
@@ -74,6 +76,7 @@ export function MedicationTreatmentModal({
   open,
   onClose,
   preselectedAnimalId,
+  prefill,
   animals: initialAnimals,
   onSuccess,
 }: MedicationTreatmentModalProps) {
@@ -90,39 +93,35 @@ export function MedicationTreatmentModal({
   );
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
 
-  // Form Fields — Initial state adheres strictly to farmer-first guidelines:
-  // Alaga: [ Piliin ang kambing o tupa ]
-  // Gamot / Item: [ Piliin ang gamot mula sa imbentaryo ]
-  // Dami: [ 1 ]
-  // Unit: [ -- ]
-  const [selectedAnimalId, setSelectedAnimalId] = useState<string>(preselectedAnimalId || '');
-  const [selectedInventoryId, setSelectedInventoryId] = useState<string>('');
-  const [status, setStatus] = useState<TreatmentStatus>('Kasalukuyang Ginagamot');
-  const [quantity, setQuantity] = useState<string>('1');
-  const [dosage, setDosage] = useState<string>('');
-  const [frequency, setFrequency] = useState<string>('Isang beses sa isang araw');
-  const [startDate, setStartDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [endDate, setEndDate] = useState<string>('');
-  const [reason, setReason] = useState<string>('');
-  const [notes, setNotes] = useState<string>('');
+  // Form Fields
+  const [selectedAnimalId, setSelectedAnimalId] = useState<string>(prefill?.animalId || preselectedAnimalId || '');
+  const [selectedInventoryId, setSelectedInventoryId] = useState<string>(prefill?.recommendedInventoryId || '');
+  const [status, setStatus] = useState<TreatmentStatus>(prefill?.status || 'Kasalukuyang Ginagamot');
+  const [quantity, setQuantity] = useState<string>(prefill?.quantity || '1');
+  const [dosage, setDosage] = useState<string>(prefill?.dosage || '');
+  const [frequency, setFrequency] = useState<string>(prefill?.frequency || 'Isang beses sa isang araw');
+  const [startDate, setStartDate] = useState<string>(() => prefill?.startDate || new Date().toISOString().slice(0, 10));
+  const [endDate, setEndDate] = useState<string>(prefill?.endDate || '');
+  const [reason, setReason] = useState<string>(prefill?.reason || '');
+  const [notes, setNotes] = useState<string>(prefill?.notes || '');
 
-  // Reset clean state whenever modal opens or preselectedAnimalId changes
+  // Reset / auto-fill state whenever modal opens or prefill changes
   useEffect(() => {
     if (open) {
       setErrorMessage(null);
       setSuccessMessage(null);
-      setSelectedAnimalId(preselectedAnimalId || '');
-      setSelectedInventoryId('');
-      setQuantity('1');
-      setDosage('');
-      setStatus('Kasalukuyang Ginagamot');
-      setFrequency('Isang beses sa isang araw');
-      setStartDate(new Date().toISOString().slice(0, 10));
-      setEndDate('');
-      setReason('');
-      setNotes('');
+      setSelectedAnimalId(prefill?.animalId || preselectedAnimalId || '');
+      setSelectedInventoryId(prefill?.recommendedInventoryId || '');
+      setQuantity(prefill?.quantity || '1');
+      setDosage(prefill?.dosage || '');
+      setStatus(prefill?.status || 'Kasalukuyang Ginagamot');
+      setFrequency(prefill?.frequency || 'Isang beses sa isang araw');
+      setStartDate(prefill?.startDate || new Date().toISOString().slice(0, 10));
+      setEndDate(prefill?.endDate || '');
+      setReason(prefill?.reason || '');
+      setNotes(prefill?.notes || '');
     }
-  }, [open, preselectedAnimalId]);
+  }, [open, preselectedAnimalId, prefill]);
 
   // Fetch authenticated user's inventory & animals from database
   useEffect(() => {
@@ -186,9 +185,26 @@ export function MedicationTreatmentModal({
           setAnimals(activeAnimals);
           setInventoryItems(treatmentItems);
 
-          // If preselected animal was passed, maintain selection; otherwise leave unselected
-          if (preselectedAnimalId) {
-            setSelectedAnimalId(preselectedAnimalId);
+          const resolvedAnimalId = prefill?.animalId || preselectedAnimalId;
+          if (resolvedAnimalId) {
+            setSelectedAnimalId(resolvedAnimalId);
+          }
+
+          if (prefill) {
+            const directMatch = prefill.recommendedInventoryId
+              ? treatmentItems.find((item) => item.id === prefill.recommendedInventoryId && Number(item.quantity) > 0)
+              : undefined;
+            const termMatch = !directMatch && prefill.matchTerms?.length
+              ? treatmentItems.find(
+                  (item) =>
+                    Number(item.quantity) > 0 &&
+                    prefill.matchTerms.some((term) => item.name.toLowerCase().includes(term.toLowerCase())),
+                )
+              : undefined;
+            const picked = directMatch || termMatch;
+            if (picked) {
+              setSelectedInventoryId(picked.id);
+            }
           }
         }
       } catch (err: any) {
@@ -206,7 +222,7 @@ export function MedicationTreatmentModal({
     return () => {
       isMounted = false;
     };
-  }, [open, user?.id, preselectedAnimalId]);
+  }, [open, user?.id, preselectedAnimalId, prefill]);
 
   // Derived selected objects
   const selectedAnimal = useMemo(
@@ -343,6 +359,33 @@ export function MedicationTreatmentModal({
           gap: 14,
         }}
       >
+        {/* AI Final Result Auto-Fill Banner */}
+        {prefill && (
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: 12,
+              background: 'rgba(22, 163, 74, 0.1)',
+              border: '1px solid rgba(22, 163, 74, 0.28)',
+              color: 'var(--alpafarm-text, #0f172a)',
+              fontSize: '12.5px',
+              display: 'grid',
+              gap: 3,
+            }}
+          >
+            <strong style={{ color: 'var(--alpafarm-primary-strong, #15803d)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Pill size={14} /> Auto-fill mula sa AI Final Result
+            </strong>
+            <span>
+              Kondisyon: <strong>{prefill.conditionLabel}</strong>
+            </span>
+            <span>
+              Inirerekomenda: <strong>{prefill.recommendedMedicineName}</strong>
+              {!selectedInventoryId && !fetching && ' (Piliin ang katugmang gamot sa imbentaryo sa ibaba)'}
+            </span>
+          </div>
+        )}
+
         {/* Error Notification Banner */}
         {errorMessage && (
           <div
@@ -567,8 +610,8 @@ export function MedicationTreatmentModal({
         />
 
         {/* Mga opsyonal na detalye ng gamutan */}
-        <details className="farmer-form-more">
-          <summary>Iba pang detalye (opsyonal)</summary>
+        <details className="farmer-form-more" open={Boolean(prefill)}>
+          <summary>{prefill ? 'Mga detalye ng gamutan (auto-filled)' : 'Iba pang detalye (opsyonal)'}</summary>
           <div className="farmer-form-more-content">
             <div className="modal-form-grid-2">
               <Input

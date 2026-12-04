@@ -57,15 +57,31 @@ test('Result modal wires save, treatment, camera opener, video upload, and hides
   );
 });
 
-test('VetAssessmentCard displays recommended care plan immediately without waiting for second video scan', () => {
+test('VetAssessmentCard gates final care plan behind required confirmation scan and treatment modal supports AI prefill', () => {
   assert.ok(
-    vetCardSource.includes('{carePlan && ('),
-    'Care plan (medications and first aid) must render immediately on initial screening',
+    vetCardSource.includes('const isFinalResult = Boolean(assessment.isFinalAssessment);'),
+    'VetAssessmentCard must distinguish preliminary scans from Final Results',
   );
-  assert.equal(
-    vetCardSource.includes('Kailangan Muna ng Video para sa Final Result'),
-    false,
-    'Blocking video-required notice must not hide or delay care plan visibility',
+  assert.ok(
+    vetCardSource.includes('{isFinalResult && carePlan && ('),
+    'Care plan (medications and first aid) must render only once Final Result is ready',
+  );
+  assert.ok(
+    vetCardSource.includes('Kailangan Muna ng Required Scan para sa Final Result'),
+    'Pending confirmation notice must prompt farmer to upload/record required evidence before Final Result',
+  );
+  assert.ok(
+    healthPageSource.includes('buildTreatmentPrefill'),
+    'HealthScreeningPage must generate AI treatment prefill when launching Gamutan',
+  );
+  const treatmentModalSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/domain/health/MedicationTreatmentModal.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    treatmentModalSource.includes('prefill?: TreatmentPrefillPayload | null') &&
+      treatmentModalSource.includes('Auto-fill mula sa AI Final Result'),
+    'MedicationTreatmentModal must accept and display AI Final Result auto-fill payload',
   );
 });
 

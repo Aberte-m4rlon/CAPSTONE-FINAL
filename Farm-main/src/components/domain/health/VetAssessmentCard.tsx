@@ -84,6 +84,8 @@ export function VetAssessmentCard({
       (assessment.videoAnalysisFindings && assessment.videoAnalysisFindings.length > 0),
   );
 
+  const isFinalResult = Boolean(assessment.isFinalAssessment);
+
   return (
     <div
       className="vet-assessment-card"
@@ -150,7 +152,7 @@ export function VetAssessmentCard({
             {assessment.explanation ||
               (assessment.riskLevel === 'NORMAL'
                 ? 'Malusog at walang nakitang senyales ng sakit.'
-                : 'May nakitang senyales na kailangang bantayan.')}
+                : 'May nakitang paunang senyales na kailangang kumpirmahin.')}
           </p>
         </div>
       </div>
@@ -165,11 +167,11 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* Observed Symptoms (only shown if any symptoms were detected) */}
+      {/* Observed Symptoms (shown as initial or confirmed signs) */}
       {assessment.observedSymptoms.length > 0 && (
         <div>
           <h3 className="vet-section-heading" style={{ marginBottom: 6 }}>
-            Mga Nakitang Senyales
+            {isFinalResult ? 'Mga Nakitang Senyales' : 'Paunang Nakitang Senyales'}
           </h3>
           <div className="vet-symptoms-grid">
             {assessment.observedSymptoms.map((sym: VetObservedSymptom) => (
@@ -205,34 +207,50 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* Possible Conditions (concise summary + guided evidence CTA if needed) */}
+      {/* Possible Conditions */}
       {assessment.possibleConditions.length > 0 && (
         <div style={{ fontSize: 13, color: 'var(--text-secondary, #475569)' }}>
-          <strong>Posibleng Kondisyon:</strong>{' '}
+          <strong>{isFinalResult ? 'Posibleng Kondisyon:' : 'Paunang Hinala:'}</strong>{' '}
           {assessment.possibleConditions.map((c: VetPossibleCondition) => c.condition).join(', ')}
         </div>
       )}
 
-      {onStartVideoConfirmation && !assessment.isFinalAssessment && assessment.species !== 'unsupported' && (
-        <div className="vet-video-confirm-cta" style={{ padding: '10px 12px' }}>
-          <div className="cta-copy">
-            <strong>Kumpirmahin gamit ang Video</strong>
-            <span>Mag-record o mag-upload ng maikling video para lumabas agad ang Final Result.</span>
+      {/* Pending Required Evidence Gate — NO Final Result or Medications Yet */}
+      {!isFinalResult && assessment.species !== 'unsupported' && assessment.evidenceQuality !== 'insufficient' && (
+        <div className="vet-video-confirm-cta" style={{ padding: '12px 14px', flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div className="cta-copy">
+              <strong>Kailangan Muna ng Required Scan para sa Final Result</strong>
+              <span>
+                Paunang pagsusuri pa lamang ito. Mag-record o mag-upload muna ng required video o close-up photo sa itaas bago lumabas ang Final Result at rekomendadong gamot.
+              </span>
+            </div>
+            {onStartVideoConfirmation && (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={onStartVideoConfirmation}
+                leftIcon={<Camera size={15} />}
+              >
+                Mag-upload / Mag-video
+              </Button>
+            )}
           </div>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={onStartVideoConfirmation}
-            leftIcon={<Camera size={15} />}
-          >
-            Mag-video
-          </Button>
+          {Array.isArray(assessment.requiredEvidence) && assessment.requiredEvidence.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, display: 'grid', gap: 4 }}>
+              {assessment.requiredEvidence.map((req) => (
+                <li key={req.id}>
+                  <strong>{req.title}:</strong> {req.aiInstruction}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* Next Actions (concise 1-3 bullets) */}
-      {nextActions.length > 0 && (
+      {/* Next Actions (Only shown after Final Assessment is ready) */}
+      {isFinalResult && nextActions.length > 0 && (
         <div style={{ borderTop: '1px solid var(--border, rgba(0,0,0,0.08))', paddingTop: 10 }}>
           <h3 className="vet-section-heading" style={{ marginBottom: 6 }}>
             Ano ang Dapat Gawin
@@ -245,8 +263,8 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* Disease-Specific Medication & First-Aid Recommendations (Always shown immediately when matched) */}
-      {carePlan && (
+      {/* Disease-Specific Medication & First-Aid Recommendations (Shown ONLY on Final Result) */}
+      {isFinalResult && carePlan && (
         <div className="vet-medication-panel">
           <div className="vet-medication-head">
             <div className="vet-medication-title-row">
@@ -294,8 +312,8 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* Optional Collapsible Details (hidden by default to keep result clean) */}
-      {hasExtraDetails && (
+      {/* Optional Collapsible Details */}
+      {isFinalResult && hasExtraDetails && (
         <div className="vet-collapsible-details">
           <button
             type="button"
@@ -336,8 +354,8 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* Save & Record Treatment Actions */}
-      {assessment.evidenceQuality !== 'insufficient' && (
+      {/* Save & Record Treatment Actions (Only on Final Assessment) */}
+      {isFinalResult && assessment.evidenceQuality !== 'insufficient' && (
         <div className="vet-card-footer-wrap">
           <div className="vet-auto-status-row" style={{ gap: 8, flexWrap: 'wrap' }}>
             {onSave && (
