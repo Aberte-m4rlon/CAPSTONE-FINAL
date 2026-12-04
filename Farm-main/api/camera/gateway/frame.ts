@@ -11,9 +11,10 @@ import {
   persistCameraGatewayHeartbeat,
   setCameraCorsHeaders,
 } from '../../_lib/cameraGateway';
+import { persistLiveCameraFrame } from '../../_lib/cameraLiveRelay';
 import { triggerServerFallbackDetection } from '../../_lib/cameraServerDetector';
 
-export const config = { api: { bodyParser: false }, maxDuration: 10 };
+export const config = { api: { bodyParser: false }, maxDuration: 30 };
 
 async function readFrame(req: VercelRequest): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -96,10 +97,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   notifyCameraFrameListeners();
   triggerServerFallbackDetection();
   const ownerId = cameraGatewayOwnerId();
-  if (!isLocalGatewayTestRequest(req)) {
-    void persistCameraGatewayHeartbeat(ownerId ?? undefined).catch((error) => {
-      console.error('Could not persist the Tapo camera heartbeat.', error);
-    });
+  if (!isLocalGatewayTestRequest(req) && ownerId) {
+    await Promise.allSettled([
+      persistLiveCameraFrame(ownerId, frame),
+      persistCameraGatewayHeartbeat(ownerId),
+    ]);
   }
   res.status(204).end();
 }

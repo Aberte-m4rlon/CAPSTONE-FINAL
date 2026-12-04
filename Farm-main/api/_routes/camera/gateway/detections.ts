@@ -13,6 +13,7 @@ import {
   storeCameraCount,
   type CameraCountPayload,
 } from '../../../_lib/cameraGateway';
+import { persistLiveCameraCount } from '../../../_lib/cameraLiveRelay';
 
 export const config = { api: { bodyParser: { sizeLimit: '64kb' } }, maxDuration: 10 };
 
@@ -65,7 +66,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   try {
     // Keep the live OpenCV count fresh while the durable crossing outbox retries a DB error.
     storeCameraCount(payload);
-    const persistence = await persistCameraCountingCrossingsWithStatus(ownerId ?? '', payload.crossings ?? []);
+    const [persistence] = await Promise.all([
+      persistCameraCountingCrossingsWithStatus(ownerId ?? '', payload.crossings ?? []),
+      persistLiveCameraCount(ownerId, payload),
+    ]);
     if (payload.config_revision !== undefined) {
       if (ownerId) await acknowledgeCameraGateSettings(ownerId, payload.config_revision);
     }

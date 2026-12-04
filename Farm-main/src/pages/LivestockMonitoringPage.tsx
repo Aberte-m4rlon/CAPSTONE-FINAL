@@ -1844,6 +1844,13 @@ export function LivestockMonitoringPage() {
       // slow device from displaying a growing queue of old camera images.
       pendingFrame = frame;
       if (!renderingFrame) void renderLatestFrame();
+    }).then(() => {
+      if (controller.signal.aborted || !mountedRef.current || cameraSource !== 'farm') return;
+      window.setTimeout(() => {
+        if (!controller.signal.aborted && mountedRef.current) {
+          setFarmCameraStreamVersion((version) => version + 1);
+        }
+      }, 150);
     }).catch(handleStreamError);
     return () => {
       controller.abort();
