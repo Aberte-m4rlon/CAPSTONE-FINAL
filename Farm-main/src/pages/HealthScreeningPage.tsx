@@ -135,136 +135,8 @@ const INITIAL_SCAN_STAGES: ScanStageItem[] = [
   { step: 2, title: '2/5 · Species Confirmation (Kambing / Tupa)', status: 'pending', detail: 'Kinukumpirma kung Kambing o Tupa ang nasa harap ng camera…' },
   { step: 3, title: '3/5 · Automatic Initial Photo Capture', status: 'pending', detail: 'Kukuha ng malinaw na unang larawan kapag nakumpirma ang hayop…' },
   { step: 4, title: '4/5 · Initial Photo Symptom Assessment', status: 'pending', detail: 'Susuriin ang mata, ilong, bibig, balat, at anumang visible sign…' },
-  { step: 5, title: '5/5 · AI-Guided Evidence & Final Assessment', status: 'pending', detail: 'Mangongolekta ng photo o video evidence kung kinakailangan…' },
+  { step: 5, title: '5/5 · Final AI Veterinary Assessment', status: 'pending', detail: 'Handa ang pinal na resulta at rekomendasyon…' },
 ];
-
-const MANUAL_GUIDED_EVIDENCE_CATALOG: GuidedEvidenceRequest[] = [
-  {
-    id: 'ev-eye',
-    evidenceType: 'eye',
-    captureFormat: 'photo',
-    title: 'A. Mata (Close-Up Eye Photo)',
-    initialFinding: 'Pagsusuri kung may muta, pamumula, o pamamaga sa mata.',
-    aiInstruction: 'Please capture a clear close-up photo of both eyes.',
-    targetBodyPart: 'Mga Mata (Both Eyes & Surrounding Area)',
-    instructions: [
-      'Please capture a clear close-up photo of both eyes.',
-      'Ilapit ang camera sa parehong mata sa maliwanag na ilaw.',
-      'Ipakita kung may muta (discharge), pamumula, pamamaga, o pagkalabo.',
-    ],
-    priority: 'high',
-    reasonFromMovement: 'Suriin nang malapitan ang mata at paligid nito gamit ang malinaw na larawan.',
-  },
-  {
-    id: 'ev-nose',
-    evidenceType: 'nose',
-    captureFormat: 'photo',
-    title: 'B. Ilong at Nguso (Close-Up Nose Photo)',
-    initialFinding: 'Pagsusuri kung may sipon o sugat sa ilong at nguso.',
-    aiInstruction: 'Please capture a clear close-up photo of the nostrils and muzzle.',
-    targetBodyPart: 'Mga Butas ng Ilong at Nguso',
-    instructions: [
-      'Please capture a clear close-up photo of the nostrils and muzzle.',
-      'I-focus nang malinaw ang dalawang butas ng ilong at nguso.',
-      'Tingnan kung may sipon (nasal discharge) o pamamaga.',
-    ],
-    priority: 'high',
-    reasonFromMovement: 'Suriin kung may sipon, sugat, o pamamaga sa ilong gamit ang close-up photo.',
-  },
-  {
-    id: 'ev-mouth',
-    evidenceType: 'mouth',
-    captureFormat: 'photo',
-    title: 'C. Bibig at Labi (Close-Up Mouth Photo)',
-    initialFinding: 'Pagsusuri kung may sugat sa bibig, singaw, o labis na laway.',
-    aiInstruction: 'Please capture a clear close-up photo of the mouth and lips.',
-    targetBodyPart: 'Bibig at Nguso (Mouth & Lips)',
-    instructions: [
-      'Please capture a clear close-up photo of the mouth and lips.',
-      'Kunin ang bibig at labi nang malinaw sa maliwanag na ilaw.',
-      'Tingnan kung may singaw, sugat (lesions), pamamaga, o labis na paglalaway.',
-    ],
-    priority: 'high',
-    reasonFromMovement: 'Suriin ang bibig at labi para sa sugat o pamamaga.',
-  },
-  {
-    id: 'ev-skin_body',
-    evidenceType: 'skin_body',
-    captureFormat: 'photo',
-    title: 'D. Balat at Katawan (Close-Up Skin Photo)',
-    initialFinding: 'Pagsusuri kung may sugat, galis, bukol, o paglalagas ng balahibo.',
-    aiInstruction: 'Please capture a clear close-up photo of the affected skin, coat, wound, or swelling.',
-    targetBodyPart: 'Apektadong Bahagi ng Balat/Katawan',
-    instructions: [
-      'Please capture a clear close-up photo of the affected skin, coat, wound, or swelling.',
-      'Ilapit ang camera sa apektadong bahagi ng balat, sugat, o bukol.',
-      'Ipakita kung may galis, scabs, garapata, o paglalagas ng balahibo.',
-    ],
-    priority: 'medium',
-    reasonFromMovement: 'Suriin ang apektadong balat, sugat, o balahibo gamit ang close-up photo.',
-  },
-  {
-    id: 'ev-breathing',
-    evidenceType: 'breathing',
-    captureFormat: 'video',
-    title: 'E. Paghinga (15–30s Breathing Video)',
-    initialFinding: 'Pagsusuri kung may kakaibang pagtaas-baba ng dibdib o hirap sa paghinga.',
-    aiInstruction: "Please record the animal's chest and abdominal movement for 15–30 seconds.",
-    targetBodyPart: 'Dibdib at Tiyan (Chest & Abdominal Flank)',
-    instructions: [
-      "Please record the animal's chest and abdominal movement for 15–30 seconds.",
-      'I-record ang pagtaas-baba ng dibdib at tiyan mula sa gilid nang 15–30 segundo.',
-      'Obserbahan kung mabilis, mabigat, o nakabuka ang bibig habang humihinga.',
-    ],
-    recommendedDurationSec: 20,
-    priority: 'high',
-    reasonFromMovement: 'Suriin ang pattern ng paghinga sa loob ng 15–30 segundong video.',
-  },
-  {
-    id: 'ev-walking',
-    evidenceType: 'walking',
-    captureFormat: 'video',
-    title: 'F. Paglakad at Binti (15–30s Walking Video)',
-    initialFinding: 'Pagsusuri kung may pilay, hindi pantay na hakbang, o hirap sa pagtayo.',
-    aiInstruction: 'Please record the animal walking and standing for 15–30 seconds.',
-    targetBodyPart: 'Apat na Binti at Paglakad (Legs & Gait)',
-    instructions: [
-      'Please record the animal walking and standing for 15–30 seconds.',
-      'I-record ang paglakad ng hayop mula sa gilid nang 15–30 segundo.',
-      'Obserbahan kung may pilay, hindi pantay na hakbang, o hirap sa pagtayo.',
-    ],
-    recommendedDurationSec: 20,
-    priority: 'high',
-    reasonFromMovement: 'Suriin ang apat na binti at lakad gamit ang 15–30 segundong video.',
-  },
-  {
-    id: 'ev-behavior',
-    evidenceType: 'behavior',
-    captureFormat: 'video',
-    title: 'G. Kilos at Tindig (15–30s Behavior Video)',
-    initialFinding: 'Pagsusuri kung may panghihina, hirap tumayo, o paulit-ulit na kakaibang kilos.',
-    aiInstruction: "Please record the animal's posture and behavior for 15–30 seconds.",
-    targetBodyPart: 'Buong Katawan at Pag-uugali',
-    instructions: [
-      "Please record the animal's posture and behavior for 15–30 seconds.",
-      'I-record ang kilos at tindig nang 15–30 segundo upang makita kung may abnormalidad sa paggalaw.',
-    ],
-    recommendedDurationSec: 20,
-    priority: 'medium',
-    reasonFromMovement: 'Obserbahan ang kilos at pagbabago ng tindig sa video.',
-  },
-];
-
-interface CollectedEvidenceItem {
-  id: string;
-  evidenceType: MovementEvidenceType;
-  captureFormat: 'photo' | 'video';
-  title: string;
-  imageUrl?: string;
-  videoUrl?: string;
-  durationSec?: number;
-  frames?: Array<{ image: string; timestampSec: number }>;
-}
 
 async function compressImageFileToDataUrl(file: File, maxWidth = 840, quality = 0.78): Promise<string> {
   const rawUrl = await new Promise<string>((resolve, reject) => {
@@ -371,11 +243,6 @@ export function HealthScreeningPage() {
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [uploadScanMode, setUploadScanMode] = useState<'photo' | 'video'>('photo');
   const [confirmationVideoMode, setConfirmationVideoMode] = useState(false);
-  const [activeEvidenceId, setActiveEvidenceId] = useState<string>('');
-  const [capturedEvidenceMap, setCapturedEvidenceMap] = useState<Record<string, CollectedEvidenceItem>>({});
-  const [pendingPhotoUrl, setPendingPhotoUrl] = useState<string>('');
-  const [recordedVideoUrl, setRecordedVideoUrl] = useState('');
-  const [recordedDurationSec, setRecordedDurationSec] = useState(0);
   const recordingTimerRef = useRef<number | null>(null);
   const recordingSecondsRef = useRef(0);
   const submittedVideoSigRef = useRef<string>('');
@@ -600,7 +467,7 @@ export function HealthScreeningPage() {
   }, []);
 
   useEffect(() => {
-    if (!showResultsModal || !confirmationVideoMode || cameraState !== 'on' || pendingPhotoUrl || recordedVideoUrl) {
+    if (!showResultsModal || !confirmationVideoMode || cameraState !== 'on') {
       return;
     }
     const el = guidedPreviewVideoRef.current;
@@ -611,7 +478,7 @@ export function HealthScreeningPage() {
       }
       void el.play().catch(() => {});
     }
-  }, [showResultsModal, confirmationVideoMode, cameraState, cameraFacing, pendingPhotoUrl, recordedVideoUrl, activeEvidenceId]);
+  }, [showResultsModal, confirmationVideoMode, cameraState, cameraFacing]);
 
   // ── Frame Capture Helper ───────────────────────────────────────────────────
   const captureFrameFromVideo = useCallback(
@@ -671,14 +538,6 @@ export function HealthScreeningPage() {
     setConfirmedConfidence(0);
     setInitialCapturedPhoto('');
     initialCapturedPhotoRef.current = '';
-    setCapturedEvidenceMap({});
-    setPendingPhotoUrl('');
-    setRecordedVideoUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return '';
-    });
-    setRecordedDurationSec(0);
-    setActiveEvidenceId('');
     setConfirmationVideoMode(false);
     setShowResultsModal(false);
     setPendingAnimalAction(null);
@@ -1052,7 +911,33 @@ export function HealthScreeningPage() {
     }
   };
 
-  // ── Guided PHOTO Evidence Capture (Live Camera or Retake) ──────────────────
+  // ── Instant Close-Up Photo -> Direct Final Result ───────────────────────────
+  const analyzeCloseUpPhotoImmediately = (dataUrl: string) => {
+    setConfirmationVideoMode(false);
+    void executeManualAnalysis({
+      initialPhoto: initialCapturedPhotoRef.current || undefined,
+      additionalPhotos: [
+        {
+          id: `closeup-${Date.now()}`,
+          evidenceType: 'skin_body',
+          title: 'Malapitang Larawan',
+          image: dataUrl,
+        },
+      ],
+      scanMethod: 'live_camera',
+      stage: 'final_evidence_assessment',
+      initialAssessment: assessment,
+      evidenceCollected: [
+        {
+          evidenceType: 'skin_body',
+          captureFormat: 'photo',
+          title: 'Malapitang Larawan',
+          frameCount: 1,
+        },
+      ],
+    });
+  };
+
   const handleCaptureGuidedPhoto = () => {
     const activeVideo =
       guidedPreviewVideoRef.current &&
@@ -1060,34 +945,29 @@ export function HealthScreeningPage() {
       guidedPreviewVideoRef.current.videoWidth > 0
         ? guidedPreviewVideoRef.current
         : videoRef.current;
-    if (!activeVideo || cameraState !== 'on') return;
+    if (!activeVideo || cameraState !== 'on' || analyzingManual) return;
     try {
       const { dataUrl, quality } = captureFrameFromVideo(activeVideo, { maxWidth: 760, quality: 0.82 });
       if (!quality.isAcceptable) {
-        toast(quality.reason || 'Malabo o madilim ang close-up photo. Subukan muli nang maliwanag.', 'warning');
+        toast(quality.reason || 'Malabo o madilim ang kuha. Subukan muli nang maliwanag.', 'warning');
         return;
       }
-      setPendingPhotoUrl(dataUrl);
-      toast('Malinaw ang larawan! Suriin ito at pindutin ang "Ilakip ang Photo".', 'info');
+      toast('Sinusuri na ang malapitang kuha para sa Final Result…', 'info');
+      analyzeCloseUpPhotoImmediately(dataUrl);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Hindi makunan ang close-up photo.', 'error');
     }
   };
 
-  // ── Video Recording (15–30s Confirmation Clip with Review/Retake) ───────────
+  // ── Video Recording (15–30s Confirmation Clip -> Instant Final Result) ──────
   const startRecordingShortVideo = () => {
     if (!mediaStreamRef.current || cameraState !== 'on') return;
     if (recordingTimerRef.current !== null) {
       window.clearInterval(recordingTimerRef.current);
       recordingTimerRef.current = null;
     }
-    if (recordedVideoUrl) {
-      URL.revokeObjectURL(recordedVideoUrl);
-      setRecordedVideoUrl('');
-    }
     recordedChunksRef.current = [];
     recordingSecondsRef.current = 0;
-    setRecordedDurationSec(0);
     setConfirmationVideoMode(true);
     setLiveScanActive(false);
 
@@ -1120,10 +1000,9 @@ export function HealthScreeningPage() {
         }
         const durSec = Math.max(1, recordingSecondsRef.current);
         const videoUrl = URL.createObjectURL(blob);
-        setRecordedVideoUrl('');
-        setRecordedDurationSec(0);
         submittedVideoSigRef.current = '';
-        toast('Naitala ang video! Awtomatikong sinusuri ng AI para sa Final Result…', 'info');
+        setConfirmationVideoMode(false);
+        toast('Naitala ang video! Ginagawa na ang Final Result…', 'info');
         void extractFramesAndAnalyzeVideo(videoUrl, {
           durationSec: durSec,
           initialAssessment: assessment,
@@ -1218,172 +1097,13 @@ export function HealthScreeningPage() {
     return { frames, duration: Math.round(duration) };
   };
 
-  const advanceToNextRequiredEvidence = (completedId: string, updatedMap: Record<string, CollectedEvidenceItem>) => {
-    const reqList = assessment?.requiredEvidence && assessment.requiredEvidence.length > 0
-      ? assessment.requiredEvidence
-      : MANUAL_GUIDED_EVIDENCE_CATALOG;
-    const nextPending = reqList.find((item) => item.id !== completedId && !updatedMap[item.id]);
-    if (nextPending) setActiveEvidenceId(nextPending.id);
-  };
-
-  // ── Attach Captured PHOTO Evidence to Specific AI-Requested Item ──────────
-  const attachGuidedPhotoEvidence = (ev: GuidedEvidenceRequest, photoUrl = pendingPhotoUrl) => {
-    if (!photoUrl || analyzingManual) return;
-    const entry: CollectedEvidenceItem = {
-      id: ev.id,
-      evidenceType: ev.evidenceType,
-      captureFormat: 'photo',
-      title: ev.title,
-      imageUrl: photoUrl,
-    };
-    const nextMap = { ...capturedEvidenceMap, [ev.id]: entry };
-    setCapturedEvidenceMap(nextMap);
-    setPendingPhotoUrl('');
-    toast(`Nailakip ang close-up PHOTO para sa ${ev.title}!`, 'success');
-    advanceToNextRequiredEvidence(ev.id, nextMap);
-  };
-
-  // ── Attach Reviewed VIDEO Recording to Specific AI-Requested Item ──────────
-  const attachRecordedVideoToEvidence = async (ev: GuidedEvidenceRequest) => {
-    if (!recordedVideoUrl || analyzingManual) return;
-    setAnalyzingManual(true);
-    setManualProgress(10);
-    setManualStatusText(`Kinukuha ang sampled keyframes para sa ${ev.title}…`);
-    try {
-      const { frames, duration } = await extractFramesFromVideoUrl(recordedVideoUrl, recordedDurationSec || 15, 4);
-      const entry: CollectedEvidenceItem = {
-        id: ev.id,
-        evidenceType: ev.evidenceType,
-        captureFormat: 'video',
-        title: ev.title,
-        videoUrl: recordedVideoUrl,
-        durationSec: recordedDurationSec || duration,
-        frames,
-      };
-      const nextMap = { ...capturedEvidenceMap, [ev.id]: entry };
-      setCapturedEvidenceMap(nextMap);
-      setRecordedVideoUrl('');
-      setRecordedDurationSec(0);
-      toast(`Nailakip ang VIDEO para sa ${ev.title}!`, 'success');
-      advanceToNextRequiredEvidence(ev.id, nextMap);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Hindi ma-process ang na-record na video.', 'error');
-    } finally {
-      setAnalyzingManual(false);
-    }
-  };
-
-  const handleUploadGuidedVideo = async (file: File, ev: GuidedEvidenceRequest) => {
-    if (analyzingManual) return;
-    if (recordedVideoUrl) {
-      URL.revokeObjectURL(recordedVideoUrl);
-    }
-    const videoUrl = URL.createObjectURL(file);
-    setAnalyzingManual(true);
-    setManualProgress(15);
-    setManualStatusText(`Kinukuha ang keyframes mula sa na-upload na video para sa ${ev.title}…`);
-    try {
-      const { frames, duration } = await extractFramesFromVideoUrl(videoUrl, 15, 4);
-      const roundedDuration = Math.max(1, Math.round(duration));
-      const entry: CollectedEvidenceItem = {
-        id: ev.id,
-        evidenceType: ev.evidenceType,
-        captureFormat: 'video',
-        title: ev.title,
-        videoUrl,
-        durationSec: roundedDuration,
-        frames,
-      };
-      const nextMap = { ...capturedEvidenceMap, [ev.id]: entry };
-      setCapturedEvidenceMap(nextMap);
-      setRecordedVideoUrl('');
-      setRecordedDurationSec(0);
-      toast(`Nailakip ang video (${roundedDuration}s) para sa ${ev.title}!`, 'success');
-      advanceToNextRequiredEvidence(ev.id, nextMap);
-    } catch (err) {
-      URL.revokeObjectURL(videoUrl);
-      toast(err instanceof Error ? err.message : 'Hindi mabasa ang napiling video file.', 'error');
-    } finally {
-      setAnalyzingManual(false);
-    }
-  };
-
-  // ── Submit All Collected Guided Evidence (Photos + Videos) for Final AI Assessment
-  const submitCollectedEvidence = async () => {
-    const entries = Object.values(capturedEvidenceMap);
-    if (entries.length === 0 || analyzingManual) {
-      toast('Maglakip muna ng kahit isang hinihinging larawan o video evidence bago i-submit.', 'warning');
-      return;
-    }
-
-    const additionalPhotos: Array<{ id: string; evidenceType: MovementEvidenceType; title: string; image: string }> = [];
-    const combinedFrames: Array<{ image: string; timestampSec: number }> = [];
-    let totalDuration = 0;
-
-    const evidenceCollected = entries.map((item) => {
-      if (item.captureFormat === 'photo' && item.imageUrl) {
-        additionalPhotos.push({
-          id: item.id,
-          evidenceType: item.evidenceType,
-          title: item.title,
-          image: item.imageUrl,
-        });
-        return {
-          evidenceType: item.evidenceType,
-          captureFormat: 'photo' as const,
-          title: item.title,
-          previewUrl: item.imageUrl,
-          frameCount: 1,
-        };
-      }
-      const dur = item.durationSec || 15;
-      totalDuration += dur;
-      const frames = item.frames || [];
-      for (const f of frames) {
-        if (combinedFrames.length < 10) {
-          combinedFrames.push({
-            image: f.image,
-            timestampSec: Number((f.timestampSec + totalDuration - dur).toFixed(2)),
-          });
-        }
-      }
-      return {
-        evidenceType: item.evidenceType,
-        captureFormat: 'video' as const,
-        title: item.title,
-        durationSec: dur,
-        frameCount: frames.length,
-      };
-    });
-
-    const sig = `final-${entries.map((e) => `${e.evidenceType}:${e.captureFormat}:${e.durationSec || 0}`).join('|')}-${additionalPhotos[0]?.image.slice(-20) || combinedFrames[0]?.image.slice(-20) || ''}`;
-    if (submittedVideoSigRef.current === sig) {
-      toast('Nasuri na ang nakolektang evidence set na ito.', 'warning');
-      return;
-    }
-    submittedVideoSigRef.current = sig;
-
-    const hasVideo = combinedFrames.length > 0;
-    await executeManualAnalysis({
-      initialPhoto: initialCapturedPhotoRef.current || undefined,
-      additionalPhotos,
-      frames: hasVideo ? combinedFrames : undefined,
-      scanMethod: hasVideo ? 'video_scan' : 'live_camera',
-      stage: 'final_evidence_assessment',
-      videoDurationSec: hasVideo ? totalDuration : undefined,
-      submissionSignature: sig,
-      initialAssessment: assessment,
-      evidenceCollected: evidenceCollected.map(({ previewUrl: _omit, ...rest }) => rest),
-      richEvidenceCollected: evidenceCollected,
-    });
-  };
-
-  // ── Multi-Frame Single Video Extraction & Analysis (Optional Upload Drawer) ──
+  // ── Multi-Frame Single Video Extraction & Immediate Final Analysis ────────
   const extractFramesAndAnalyzeVideo = async (
     videoUrl: string,
     options?: { durationSec?: number; initialAssessment?: VetAssessment | null },
   ) => {
     if (analyzingManual) return;
+    setConfirmationVideoMode(false);
     setAnalyzingManual(true);
     setManualProgress(15);
     setManualStatusText('Kumukuha ng mga keyframes mula sa video clip…');
@@ -1407,26 +1127,14 @@ export function HealthScreeningPage() {
         void identifyCapturedFrame(refFrame, confirmedSpecies);
       }
 
-      const reqList = assessment?.requiredEvidence && assessment.requiredEvidence.length > 0
-        ? assessment.requiredEvidence
-        : MANUAL_GUIDED_EVIDENCE_CATALOG;
-      const activeEv = reqList.find((e) => e.id === activeEvidenceId);
       const dur = Math.round(options?.durationSec ?? duration);
-      const evSummary = activeEv
-        ? [{
-            evidenceType: activeEv.evidenceType,
-            captureFormat: 'video' as const,
-            title: activeEv.title,
-            durationSec: dur,
-            frameCount: frames.length,
-          }]
-        : [{
-            evidenceType: 'walking' as const,
-            captureFormat: 'video' as const,
-            title: 'Guided Video Evidence',
-            durationSec: dur,
-            frameCount: frames.length,
-          }];
+      const evSummary = [{
+        evidenceType: 'walking' as const,
+        captureFormat: 'video' as const,
+        title: 'Video Assessment Clip',
+        durationSec: dur,
+        frameCount: frames.length,
+      }];
 
       await executeManualAnalysis({
         initialPhoto: initialCapturedPhotoRef.current || undefined,
@@ -1656,8 +1364,9 @@ export function HealthScreeningPage() {
 
       if (normalizedQuality === 'insufficient' || data.animal_visible === false || normSpecies === 'unsupported') {
         updateStageState(4, 'insufficient_evidence', data.concern || 'Hindi sapat ang linaw ng larawan o hindi kambing/tupa.');
+        setConfirmationVideoMode(false);
         setScannerRuntimeState('Insufficient evidence');
-        setMovementPhaseStatus('Malabo o hindi malinaw ang kuha — gamitin ang "Retake Initial Photo".');
+        setMovementPhaseStatus('Malabo o hindi malinaw ang kuha — gamitin ang "Scan Ulit".');
       } else if (isEmergency) {
         updateStageState(4, 'completed', 'URGENT WARNING: Nakakita ng seryosong senyales!');
         updateStageState(5, 'completed', 'Agarang babala naipakita — tumawag agad sa beterinaryo.');
@@ -1666,24 +1375,15 @@ export function HealthScreeningPage() {
         setMovementPhaseStatus('URGENT: Agarang atensyong beterinaryo ang inirerekomenda!');
         toast('BABALA: May agarang senyales na nakita! Kumonsulta agad sa beterinaryo.', 'error');
       } else if (!isFinalStage && (reqEv.length > 0 || !resolvedFinal)) {
-        const videoEvFallback = reqEv.length > 0
-          ? reqEv
-          : MANUAL_GUIDED_EVIDENCE_CATALOG.filter((e) => e.captureFormat === 'video');
-        updateStageState(4, 'completed', 'Natapos ang initial photo screening — kailangan ng video para sa Final Result.');
-        updateStageState(5, 'running', 'Kumuha o mag-upload ng maikling video para sa auto AI scan at Final Result…');
-        setCapturedEvidenceMap({});
-        setPendingPhotoUrl('');
-        setRecordedVideoUrl('');
-        setActiveEvidenceId(videoEvFallback[0]?.id || 'breathing_video');
-        setConfirmationVideoMode(true);
-        setScannerRuntimeState('Additional evidence required');
-        setMovementPhaseStatus('May nakitang senyales sa larawan — kumuha o mag-upload ng video para sa Final Result at rekomendasyon ng gamot.');
+        updateStageState(4, 'completed', 'Handa na ang resulta at rekomendasyon mula sa larawan.');
+        updateStageState(5, 'completed', 'Opsyonal: Mag-video para sa pinal na kumpirmasyon.');
+        setConfirmationVideoMode(false);
+        setScannerRuntimeState('Assessment completed');
+        setMovementPhaseStatus('Handa na ang resulta! Puwedeng i-save o mag-video kung nais kumpirmahin.');
       } else {
-        updateStageState(4, 'completed', 'Kumpleto ang initial photo analysis.');
+        updateStageState(4, 'completed', 'Kumpleto ang pagsusuri.');
         updateStageState(5, 'completed', isFinalStage ? 'Kumpleto ang Final AI Veterinary Assessment.' : 'Normal ang obserbasyon — walang dagdag na ebidensya.');
         setConfirmationVideoMode(false);
-        setPendingPhotoUrl('');
-        setRecordedVideoUrl('');
         setScannerRuntimeState('Assessment completed');
         setMovementPhaseStatus('Kumpleto ang AI Veterinary Assessment!');
       }
@@ -2408,7 +2108,7 @@ export function HealthScreeningPage() {
           size="lg"
         >
           <ModalHeader
-            title={assessment?.isFinalAssessment ? 'Final AI Health Result' : 'Initial Screening at Video Confirmation'}
+            title={assessment?.isFinalAssessment ? 'Final AI Health Result' : 'AI Health Screening Result'}
             subtitle={selectedAnimal ? `${selectedAnimal.name} · ${selectedAnimal.species === 'Sheep' ? 'Tupa' : 'Kambing'}` : 'Pangkalahatang Pagsusuri'}
             onClose={() => setShowResultsModal(false)}
           />
@@ -2450,322 +2150,153 @@ export function HealthScreeningPage() {
               </div>
             )}
 
-            {/* Compact AI-Guided PHOTO / VIDEO Evidence Capture Panel */}
+            {/* Direct 1-Tap Video / Close-Up Confirmation Panel */}
             {confirmationVideoMode && (
               <div className="video-confirm-panel">
-                {(() => {
-                  const reqList: GuidedEvidenceRequest[] =
-                    assessment?.requiredEvidence && assessment.requiredEvidence.length > 0
-                      ? assessment.requiredEvidence
-                      : MANUAL_GUIDED_EVIDENCE_CATALOG;
-                  const activeEv = reqList.find((r) => r.id === activeEvidenceId) || reqList[0];
-                  const capturedCount = Object.keys(capturedEvidenceMap).length;
-                  const isAlreadyAttached = Boolean(capturedEvidenceMap[activeEv.id]);
-                  const isPhotoEvidence = activeEv.captureFormat === 'photo';
+                <div className="video-confirm-header">
+                  <h4>
+                    <Video size={15} /> Kumpirmahin gamit ang Video
+                  </h4>
+                  <button
+                    type="button"
+                    className="scanner-toggle-controls-btn"
+                    onClick={() => {
+                      if (isRecordingVideo) stopRecordingVideo();
+                      setConfirmationVideoMode(false);
+                    }}
+                  >
+                    <X size={13} /> Itago
+                  </button>
+                </div>
 
-                  return (
-                    <>
-                      <div className="video-confirm-header">
-                        <h4>
-                          {isPhotoEvidence ? <Camera size={15} /> : <Video size={15} />}{' '}
-                          Evidence Collection ({capturedCount}/{reqList.length})
-                        </h4>
+                <p className="ai-instruction-line" style={{ margin: 0 }}>
+                  Mag-record o mag-upload ng maikling video — awtomatikong lalabas agad ang <strong>Final Result</strong> pagkatapos.
+                </p>
+
+                {(cameraState === 'on' || cameraState === 'starting') && (
+                  <div className="guided-live-preview-wrap">
+                    <video
+                      ref={attachGuidedPreviewVideo}
+                      muted
+                      autoPlay
+                      playsInline
+                      className={`guided-live-preview ${cameraFacing === 'user' ? 'mirrored' : ''}`}
+                    />
+                    <div className="guided-live-overlay-top">
+                      {isRecordingVideo ? (
+                        <span className="guided-rec-pill">
+                          REC {recordingSeconds}s / 30s
+                        </span>
+                      ) : (
+                        <span className="guided-live-badge">
+                          {cameraState === 'starting' ? 'Binubuksan ang camera…' : 'LIVE CAMERA'}
+                        </span>
+                      )}
+                      {!isRecordingVideo && cameraState === 'on' && (
                         <button
                           type="button"
-                          className="scanner-toggle-controls-btn"
+                          className="guided-flip-btn"
                           onClick={() => {
-                            if (isRecordingVideo) stopRecordingVideo();
-                            if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
-                            setRecordedVideoUrl('');
-                            setRecordedDurationSec(0);
-                            setPendingPhotoUrl('');
-                            setConfirmationVideoMode(false);
+                            const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
+                            setCameraFacing(nextFacing);
+                            setSelectedDeviceId('');
+                            void startCamera('', nextFacing);
                           }}
                         >
-                          <X size={13} /> Itago
+                          <RefreshCw size={12} /> Ikot
                         </button>
-                      </div>
-
-                      {/* Compact Pending vs Completed Evidence Pills */}
-                      <div className="guided-evidence-tabs">
-                        {reqList.map((ev) => {
-                          const done = Boolean(capturedEvidenceMap[ev.id]);
-                          const isActive = activeEv.id === ev.id;
-                          return (
-                            <button
-                              key={ev.id}
-                              type="button"
-                              className={`guided-ev-tab ${isActive ? 'active' : ''} ${done ? 'done' : ''}`}
-                              onClick={() => {
-                                if (!isRecordingVideo) {
-                                  setPendingPhotoUrl('');
-                                  if (recordedVideoUrl) {
-                                    URL.revokeObjectURL(recordedVideoUrl);
-                                    setRecordedVideoUrl('');
-                                    setRecordedDurationSec(0);
-                                  }
-                                  setActiveEvidenceId(ev.id);
-                                }
-                              }}
-                            >
-                              {done ? (
-                                <CheckCircle2 size={12} />
-                              ) : ev.captureFormat === 'photo' ? (
-                                <Camera size={12} />
-                              ) : (
-                                <Video size={12} />
-                              )}
-                              <span>{ev.title.split('(')[0].trim()}</span>
-                              <em className={`format-chip ${ev.captureFormat}`}>
-                                {ev.captureFormat === 'photo' ? 'PHOTO' : 'VIDEO'}
-                              </em>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Compact Instruction Strip */}
-                      <div className="video-confirm-checklist">
-                        <div className="evidence-finding-header">
-                          <span className={`evidence-type-pill ${activeEv.captureFormat}`}>
-                            {activeEv.captureFormat === 'photo' ? 'PHOTO REQUIRED' : 'VIDEO REQUIRED (15–30s)'}
-                          </span>
-                          <span className={`evidence-status-pill ${isAlreadyAttached ? 'done' : 'req'}`}>
-                            {isAlreadyAttached ? 'COMPLETED' : 'PENDING'}
-                          </span>
-                        </div>
-                        <p className="ai-instruction-line">{activeEv.aiInstruction}</p>
-                        <span className="checklist-reason">{activeEv.initialFinding}</span>
-                      </div>
-
-                      {/* Live Camera Feed inside Guided Panel */}
-                      {!pendingPhotoUrl && !recordedVideoUrl && (cameraState === 'on' || cameraState === 'starting') && (
-                        <div className="guided-live-preview-wrap">
-                          <video
-                            ref={attachGuidedPreviewVideo}
-                            muted
-                            autoPlay
-                            playsInline
-                            className={`guided-live-preview ${cameraFacing === 'user' ? 'mirrored' : ''}`}
-                          />
-                          <div className="guided-live-overlay-top">
-                            {isRecordingVideo ? (
-                              <span className="guided-rec-pill">
-                                REC {recordingSeconds}s / 30s
-                              </span>
-                            ) : (
-                              <span className="guided-live-badge">
-                                {cameraState === 'starting' ? 'Binubuksan ang camera…' : 'LIVE CAMERA'}
-                              </span>
-                            )}
-                            {!isRecordingVideo && cameraState === 'on' && (
-                              <button
-                                type="button"
-                                className="guided-flip-btn"
-                                onClick={() => {
-                                  const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
-                                  setCameraFacing(nextFacing);
-                                  setSelectedDeviceId('');
-                                  void startCamera('', nextFacing);
-                                }}
-                              >
-                                <RefreshCw size={12} /> Ikot
-                              </button>
-                            )}
-                          </div>
-                        </div>
                       )}
+                    </div>
+                  </div>
+                )}
 
-                      {/* Dynamic Capture Controls: PHOTO vs VIDEO */}
-                      {isPhotoEvidence ? (
-                        !pendingPhotoUrl ? (
-                          <div className="video-review-actions">
-                            {cameraState === 'on' ? (
-                              <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                onClick={handleCaptureGuidedPhoto}
-                                disabled={analyzingManual}
-                                leftIcon={<Camera size={14} />}
-                              >
-                                {isAlreadyAttached ? 'Kumuha Ulit' : 'Capture Photo'}
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                onClick={() => void startCamera()}
-                                disabled={cameraState === 'starting' || analyzingManual}
-                                leftIcon={<Camera size={14} />}
-                              >
-                                {cameraState === 'starting' ? 'Binubuksan…' : 'Buksan ang Camera'}
-                              </Button>
-                            )}
-                            <label className="upload-inline-photo-btn">
-                              <Upload size={13} /> Upload Photo
-                              <input
-                                type="file"
-                                accept="image/*"
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  e.target.value = '';
-                                  if (!file) return;
-                                  void compressImageFileToDataUrl(file).then((url) => {
-                                    if (url) setPendingPhotoUrl(url);
-                                  }).catch((err) => {
-                                    toast(err instanceof Error ? err.message : 'Hindi mabasa ang larawan.', 'error');
-                                  });
-                                }}
-                                hidden
-                              />
-                            </label>
-                          </div>
-                        ) : (
-                          <>
-                            <img
-                              src={pendingPhotoUrl}
-                              alt={`Preview for ${activeEv.title}`}
-                              className="video-review-player"
-                            />
-                            <div className="video-review-actions">
-                              <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                disabled={analyzingManual}
-                                onClick={() => attachGuidedPhotoEvidence(activeEv)}
-                                leftIcon={<CheckCircle2 size={14} />}
-                              >
-                                Ilakip ang Photo
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                disabled={analyzingManual}
-                                onClick={() => setPendingPhotoUrl('')}
-                                leftIcon={<RefreshCw size={14} />}
-                              >
-                                Palitan
-                              </Button>
-                            </div>
-                          </>
-                        )
-                      ) : !recordedVideoUrl ? (
-                        <div className="video-review-actions">
-                          {isRecordingVideo ? (
-                            <Button
-                              type="button"
-                              variant="danger"
-                              size="sm"
-                              onClick={stopRecordingVideo}
-                              leftIcon={<Square size={14} />}
-                            >
-                              Stop ({recordingSeconds}s / 30s)
-                            </Button>
-                          ) : (
-                            <>
-                              {cameraState === 'on' ? (
-                                <Button
-                                  type="button"
-                                  variant="primary"
-                                  size="sm"
-                                  onClick={startRecordingShortVideo}
-                                  disabled={analyzingManual}
-                                  leftIcon={<Video size={14} />}
-                                >
-                                  {isAlreadyAttached ? 'I-record Ulit (15–30s)' : 'Record Video (15–30s)'}
-                                </Button>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  variant="primary"
-                                  size="sm"
-                                  onClick={() => void startCamera()}
-                                  disabled={cameraState === 'starting' || analyzingManual}
-                                  leftIcon={<Video size={14} />}
-                                >
-                                  {cameraState === 'starting' ? 'Binubuksan…' : 'Buksan ang Camera'}
-                                </Button>
-                              )}
-                              <label className="upload-inline-photo-btn">
-                                <Upload size={13} /> Upload Video
-                                <input
-                                  type="file"
-                                  accept="video/*"
-                                  onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    e.target.value = '';
-                                    if (!file) return;
-                                    void handleUploadGuidedVideo(file, activeEv);
-                                  }}
-                                  hidden
-                                />
-                              </label>
-                            </>
-                          )}
-                        </div>
-                      ) : (
+                <div className="video-review-actions">
+                  {isRecordingVideo ? (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      onClick={stopRecordingVideo}
+                      leftIcon={<Square size={14} />}
+                    >
+                      Stop ({recordingSeconds}s / 30s) — Auto Result
+                    </Button>
+                  ) : (
+                    <>
+                      {cameraState === 'on' ? (
                         <>
-                          <video
-                            src={recordedVideoUrl}
-                            controls
-                            playsInline
-                            className="video-review-player"
-                          />
-                          <div className="video-review-actions">
-                            <Button
-                              type="button"
-                              variant="primary"
-                              size="sm"
-                              loading={analyzingManual}
-                              disabled={analyzingManual}
-                              onClick={() => void attachRecordedVideoToEvidence(activeEv)}
-                              leftIcon={<CheckCircle2 size={14} />}
-                            >
-                              Ilakip ang Video ({recordedDurationSec}s)
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              disabled={analyzingManual}
-                              onClick={() => {
-                                URL.revokeObjectURL(recordedVideoUrl);
-                                setRecordedVideoUrl('');
-                                setRecordedDurationSec(0);
-                              }}
-                              leftIcon={<RefreshCw size={14} />}
-                            >
-                              Palitan
-                            </Button>
-                          </div>
-                        </>
-                      )}
-
-                      {capturedCount > 0 && !recordedVideoUrl && !pendingPhotoUrl && (
-                        <div className="guided-submit-bar">
-                          <span>
-                            <strong>{capturedCount}</strong>/{reqList.length} ready
-                          </span>
                           <Button
                             type="button"
                             variant="primary"
                             size="sm"
-                            loading={analyzingManual}
+                            onClick={startRecordingShortVideo}
                             disabled={analyzingManual}
-                            onClick={() => void submitCollectedEvidence()}
-                            leftIcon={<Sparkles size={14} />}
+                            leftIcon={<Video size={14} />}
                           >
-                            Generate Final Assessment
+                            Record Video
                           </Button>
-                        </div>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={handleCaptureGuidedPhoto}
+                            disabled={analyzingManual}
+                            leftIcon={<Camera size={14} />}
+                          >
+                            Close-Up Photo
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => void startCamera()}
+                          disabled={cameraState === 'starting' || analyzingManual}
+                          leftIcon={<Video size={14} />}
+                        >
+                          {cameraState === 'starting' ? 'Binubuksan…' : 'Buksan ang Camera'}
+                        </Button>
                       )}
+                      <label className="upload-inline-photo-btn">
+                        <Upload size={13} /> Upload Video
+                        <input
+                          type="file"
+                          accept="video/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            submittedVideoSigRef.current = '';
+                            const url = URL.createObjectURL(file);
+                            void extractFramesAndAnalyzeVideo(url, {
+                              initialAssessment: assessment,
+                            });
+                          }}
+                          hidden
+                        />
+                      </label>
+                      <label className="upload-inline-photo-btn">
+                        <Upload size={13} /> Upload Photo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            void compressImageFileToDataUrl(file).then((url) => {
+                              if (url) analyzeCloseUpPhotoImmediately(url);
+                            }).catch((err) => {
+                              toast(err instanceof Error ? err.message : 'Hindi mabasa ang larawan.', 'error');
+                            });
+                          }}
+                          hidden
+                        />
+                      </label>
                     </>
-                  );
-                })()}
+                  )}
+                </div>
               </div>
             )}
 
@@ -2784,13 +2315,6 @@ export function HealthScreeningPage() {
                 }}
                 onStartVideoConfirmation={confirmationVideoMode ? undefined : () => {
                   setLiveScanActive(false);
-                  if (recordedVideoUrl) URL.revokeObjectURL(recordedVideoUrl);
-                  setRecordedVideoUrl('');
-                  setRecordedDurationSec(0);
-                  setPendingPhotoUrl('');
-                  if (assessment.requiredEvidence && assessment.requiredEvidence.length > 0 && !activeEvidenceId) {
-                    setActiveEvidenceId(assessment.requiredEvidence[0].id);
-                  }
                   setConfirmationVideoMode(true);
                 }}
                 onCreateTreatment={() => {

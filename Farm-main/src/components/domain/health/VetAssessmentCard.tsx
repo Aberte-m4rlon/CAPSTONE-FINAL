@@ -74,18 +74,6 @@ export function VetAssessmentCard({
           ? 'Hindi Matukoy'
           : 'Kambing';
 
-  const hasAdditionalRequired = (assessment.requiredEvidence?.length ?? 0) > 0;
-  const needsEvidenceConfirmation =
-    !assessment.isFinalAssessment &&
-    (assessment.evidenceQuality === 'insufficient' ||
-      hasAdditionalRequired ||
-      (assessment.possibleConditions.length > 0 &&
-        (!assessment.isVideoReassessment ||
-          assessment.assessmentStatus === 'ADDITIONAL EVIDENCE NEEDED' ||
-          assessment.assessmentStatus === 'ADDITIONAL PHOTO REQUIRED' ||
-          assessment.assessmentStatus === 'ADDITIONAL VIDEO REQUIRED' ||
-          assessment.assessmentStatus === 'MORE EVIDENCE NEEDED')));
-
   const needsVet =
     assessment.vetExaminationRecommended === 'urgent' || assessment.vetExaminationRecommended === 'yes';
 
@@ -225,11 +213,11 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {onStartVideoConfirmation && needsEvidenceConfirmation && (
+      {onStartVideoConfirmation && !assessment.isFinalAssessment && assessment.species !== 'unsupported' && (
         <div className="vet-video-confirm-cta" style={{ padding: '10px 12px' }}>
           <div className="cta-copy">
-            <strong>Kailangan ng Dagdag na Kuha</strong>
-            <span>Kumuha ng malapitang larawan o maikling video para makumpirma.</span>
+            <strong>Kumpirmahin gamit ang Video</strong>
+            <span>Mag-record o mag-upload ng maikling video para lumabas agad ang Final Result.</span>
           </div>
           <Button
             type="button"
@@ -238,7 +226,7 @@ export function VetAssessmentCard({
             onClick={onStartVideoConfirmation}
             leftIcon={<Camera size={15} />}
           >
-            Kumuha ng Ebidensya
+            Mag-video
           </Button>
         </div>
       )}
@@ -257,8 +245,8 @@ export function VetAssessmentCard({
         </div>
       )}
 
-      {/* Disease-Specific Medication & First-Aid Recommendations (ONLY after Final Result) */}
-      {carePlan && assessment.isFinalAssessment && (
+      {/* Disease-Specific Medication & First-Aid Recommendations (Always shown immediately when matched) */}
+      {carePlan && (
         <div className="vet-medication-panel">
           <div className="vet-medication-head">
             <div className="vet-medication-title-row">
@@ -303,18 +291,6 @@ export function VetAssessmentCard({
           </div>
 
           <div className="vet-vet-note">{carePlan.vetWarning}</div>
-        </div>
-      )}
-
-      {carePlan && !assessment.isFinalAssessment && (
-        <div className="vet-insufficient-banner" style={{ background: 'rgba(14, 165, 233, 0.08)', borderColor: 'rgba(14, 165, 233, 0.35)', color: 'var(--text, #0f172a)' }}>
-          <Info size={18} style={{ flexShrink: 0, color: '#0284c7' }} />
-          <div>
-            <strong style={{ display: 'block', marginBottom: 2 }}>Kailangan Muna ng Video para sa Final Result</strong>
-            <span style={{ fontSize: 12.5 }}>
-              Pagkatapos makakuha o mag-upload ng video, awtomatikong magsa-scan ang AI para sa Final Result at ipapakita ang rekomendadong gamot at pangunang lunas.
-            </span>
-          </div>
         </div>
       )}
 

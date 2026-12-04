@@ -40,8 +40,12 @@ test('Result modal wires save, treatment, camera opener, video upload, and hides
     'Guided evidence controls must allow starting the camera when cameraState !== on',
   );
   assert.ok(
-    healthPageSource.includes('Upload Video') && healthPageSource.includes('handleUploadGuidedVideo'),
-    'Guided video evidence must support uploading a video file as an alternative to live recording',
+    healthPageSource.includes('Upload Video') && healthPageSource.includes('extractFramesAndAnalyzeVideo'),
+    'Video confirmation must allow uploading a video file and jump straight to final result',
+  );
+  assert.ok(
+    healthPageSource.includes('analyzeCloseUpPhotoImmediately'),
+    'Close-up photo capture/upload must analyze immediately without multi-step attach clicks',
   );
   assert.ok(
     healthPageSource.includes('<ModalFooter>') && healthPageSource.includes('Scan Ulit'),
@@ -53,10 +57,15 @@ test('Result modal wires save, treatment, camera opener, video upload, and hides
   );
 });
 
-test('VetAssessmentCard shows evidence CTA on insufficient quality and skips redundant explanation details', () => {
+test('VetAssessmentCard displays recommended care plan immediately without waiting for second video scan', () => {
   assert.ok(
-    vetCardSource.includes("assessment.evidenceQuality === 'insufficient' ||"),
-    'Insufficient quality results must keep Kumuha ng Ebidensya available when not in final state',
+    vetCardSource.includes('{carePlan && ('),
+    'Care plan (medications and first aid) must render immediately on initial screening',
+  );
+  assert.equal(
+    vetCardSource.includes('Kailangan Muna ng Video para sa Final Result'),
+    false,
+    'Blocking video-required notice must not hide or delay care plan visibility',
   );
 });
 
