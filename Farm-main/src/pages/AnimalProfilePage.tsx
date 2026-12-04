@@ -1154,17 +1154,6 @@ export function AnimalProfilePage() {
                   </div>
                   <ArrowRight size={16} className="ap-quick-arrow" aria-hidden="true" />
                 </button>
-
-                <button type="button" className="ap-quick-card" onClick={() => navigate('/livestock-monitoring')}>
-                  <span className="ap-quick-icon is-blue">
-                    <Plus size={20} strokeWidth={2.4} />
-                  </span>
-                  <div className="ap-quick-body">
-                    <span className="ap-quick-label">Huling nakita</span>
-                    <span className="ap-quick-value">{formatFarmerLastSeen(cameraLastSeenAt)}</span>
-                  </div>
-                  <ArrowRight size={16} className="ap-quick-arrow" aria-hidden="true" />
-                </button>
               </div>
               {(activeReminders.length > 0 || animalHealthAlerts.some((alert) => !alert.is_resolved)) && (
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: '12px 14px', borderRadius: 14, background: 'var(--alpafarm-warning-soft, rgba(255, 243, 224, 0.72))', border: '1px solid rgba(245, 124, 0, 0.28)', color: 'var(--primary-text, #123E2C)', fontSize: 13, lineHeight: 1.5 }}>
