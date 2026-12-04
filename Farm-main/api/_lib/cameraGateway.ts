@@ -1387,7 +1387,7 @@ export async function loadCameraGateDailyMetrics(userId: string): Promise<Camera
   const state = getCameraGatewayState();
   const owned = await loadOwnedActiveAnimalCounts(userId);
   const clampTotal = (val: number) => (owned.total > 0 ? Math.min(val, owned.total) : val);
-  const clampGoat = (val: number) => (owned.goat > 0 ? Math.min(val, owned.goat) : val);
+  const clampGoat = (val: number) => (owned.goats > 0 ? Math.min(val, owned.goats) : val);
   const clampSheep = (val: number) => (owned.sheep > 0 ? Math.min(val, owned.sheep) : val);
 
   const fallbackMetrics: CameraGateDailyMetrics = {
