@@ -6823,31 +6823,116 @@ html[data-theme="dark"] .settings-notice.error {
   text-align: center;
   color: #FFFFFF;
   opacity: 1;
-  background: radial-gradient(circle at 50% 42%, #137644 0%, #095832 45%, #053E23 78%, #032515 100%);
+  background: radial-gradient(circle at 50% 42%, #18824C 0%, #0D6439 44%, #064225 78%, #032514 100%);
   will-change: opacity, transform;
 }
 
 .alpas-splash--leaving {
   pointer-events: none;
-  animation: alpasSplashOut 0.85s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: alpasSplashOut 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 .alpas-splash__aura {
   position: absolute;
-  width: min(96vw, 640px);
+  width: min(98vw, 660px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(134, 239, 172, 0.22) 0%, rgba(74, 222, 128, 0.06) 42%, rgba(74, 222, 128, 0) 72%);
-  animation: alpasAuraPulse 5.6s ease-in-out infinite;
+  background: radial-gradient(circle, rgba(134, 239, 172, 0.26) 0%, rgba(52, 211, 153, 0.08) 44%, rgba(74, 222, 128, 0) 72%);
+  animation: alpasAuraPulse 5.4s ease-in-out infinite;
   pointer-events: none;
   will-change: transform, opacity;
 }
 
+.alpas-splash__aura--secondary {
+  width: min(74vw, 440px);
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.14) 0%, rgba(167, 243, 208, 0.08) 42%, transparent 72%);
+  animation: alpasAuraPulse 4.6s ease-in-out infinite reverse;
+}
+
+.alpas-splash__stage {
+  position: relative;
+  width: clamp(232px, 56vw, 300px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+
+.alpas-splash__ripple {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(167, 243, 208, 0.34);
+  pointer-events: none;
+  opacity: 0;
+  animation: alpasRippleExpand 4.2s cubic-bezier(0.2, 0.75, 0.35, 1) infinite;
+}
+
+.alpas-splash__ripple--inner {
+  inset: 14%;
+  border-color: rgba(254, 240, 138, 0.28);
+  animation-delay: 1.4s;
+}
+
+.alpas-splash__spark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FEF9C3 0%, #86EFAC 55%, transparent 100%);
+  box-shadow: 0 0 14px rgba(254, 240, 138, 0.72), 0 0 24px rgba(134, 239, 172, 0.48);
+  opacity: 0;
+  pointer-events: none;
+  animation: alpasSparkFloat 4.8s ease-in-out infinite;
+}
+
+.alpas-splash__orbit-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.alpas-splash__halo-disc {
+  transform-origin: 160px 160px;
+  animation: alpasHaloBreathe 4.8s ease-in-out infinite;
+}
+
+.alpas-splash__ring-draw {
+  transform-origin: 160px 160px;
+  animation:
+    alpasRingDraw 2.1s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both,
+    alpasOrbitSpin 26s linear 2.2s infinite;
+}
+
+.alpas-splash__ring-dashes {
+  transform-origin: 160px 160px;
+  animation: alpasOrbitSpinReverse 34s linear infinite;
+}
+
+.alpas-splash__comet-group {
+  transform-origin: 160px 160px;
+  opacity: 0;
+  animation:
+    alpasSplashIn 0.8s ease 0.4s forwards,
+    alpasOrbitSpin 7.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) 0.4s infinite;
+}
+
+.alpas-splash__comet-group--counter {
+  animation:
+    alpasSplashIn 0.9s ease 0.7s forwards,
+    alpasOrbitSpinReverse 9.6s ease-in-out 0.7s infinite;
+}
+
 .alpas-splash__emblem {
   position: relative;
-  width: clamp(112px, 30vw, 176px);
+  z-index: 2;
+  width: 63%;
   aspect-ratio: 1;
-  animation: alpasEmblemEnter 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: alpasEmblemEnter 1.55s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
   will-change: transform, opacity;
 }
 
@@ -6857,112 +6942,57 @@ html[data-theme="dark"] .settings-notice.error {
   width: 100%;
   height: 100%;
   isolation: isolate;
-  animation: alpasSplashFloat 5.2s ease-in-out infinite;
+  animation: alpasSplashFloat 5.6s ease-in-out infinite;
   will-change: transform;
 }
 
-.alpas-splash__emblem--video {
-  width: min(84vw, 376px);
-  aspect-ratio: 1.06 / 1;
+.alpas-splash__emblem-float::before {
+  display: none;
 }
 
-.alpas-splash__emblem--video .alpas-splash__emblem-float {
-  border-radius: 38px;
+.alpas-splash__crest-clip {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 24%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 46%, #132c1f 0%, #0d1d15 62%, #08130d 100%);
-  border: 1.5px solid rgba(187, 247, 208, 0.36);
-  box-shadow:
-    0 28px 68px rgba(1, 24, 12, 0.58),
-    0 0 0 6px rgba(255, 255, 255, 0.05),
-    0 0 58px rgba(74, 222, 128, 0.2);
-  animation: alpasSplashFloat 6.4s ease-in-out infinite;
+  filter:
+    drop-shadow(0 20px 38px rgba(1, 30, 14, 0.5))
+    drop-shadow(0 0 26px rgba(167, 243, 208, 0.3));
+}
+
+.alpas-splash__crest-shine {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(108deg, transparent 36%, rgba(255, 255, 255, 0.45) 50%, transparent 64%);
+  transform: translate3d(-140%, 0, 0);
+  opacity: 0;
+  pointer-events: none;
+  animation: alpasSplashShine 4.6s cubic-bezier(0.25, 0.8, 0.35, 1) 1.5s infinite;
+  will-change: transform, opacity;
 }
 
 .alpas-splash__emblem-float::after {
   content: '';
   position: absolute;
-  inset: -10%;
+  inset: -16%;
   z-index: -1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(168, 240, 196, 0.2) 0%, rgba(168, 240, 196, 0) 70%);
-  animation: alpasSplashGlow 4s linear infinite;
+  background: radial-gradient(circle, rgba(167, 243, 208, 0.34) 0%, rgba(74, 222, 128, 0.14) 44%, rgba(168, 240, 196, 0) 74%);
+  animation: alpasSplashGlow 4.8s ease-in-out infinite;
   pointer-events: none;
   will-change: transform, opacity;
 }
 
-.alpas-splash__emblem--video .alpas-splash__emblem-float::after {
-  inset: 0;
-  z-index: 2;
-  border-radius: inherit;
-  background: none;
-  box-shadow: inset 0 0 38px rgba(6, 36, 20, 0.82);
-  animation: none;
-}
-
-.alpas-splash__emblem img {
+.alpas-splash__emblem img,
+.alpas-splash__still {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   clip-path: none;
-  filter: drop-shadow(0 16px 30px rgba(0, 0, 0, 0.32));
-}
-
-.alpas-splash__preload-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 34%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2.5px solid rgba(134, 239, 172, 0.42);
-  box-shadow: 0 0 28px rgba(74, 222, 128, 0.28), inset 0 0 18px rgba(74, 222, 128, 0.14);
-  transform: translate3d(-50%, -50%, 0);
-  animation: alpasPreloadRing 1.9s ease-in-out infinite;
-  transition: opacity 0.4s ease;
-  pointer-events: none;
-}
-
-.alpas-splash__preload-ring.is-hidden {
-  opacity: 0;
-}
-
-.alpas-splash__still,
-.alpas-splash__video {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.alpas-splash__still {
-  opacity: 1;
-  padding: 11%;
-  object-fit: contain;
-  box-sizing: border-box;
-}
-
-.alpas-splash__still.is-hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.alpas-splash__video {
-  opacity: 0;
-  transform: scale(1.06);
-  filter: saturate(1.06) contrast(1.03);
-}
-
-.alpas-splash__video.is-ready {
-  opacity: 1;
-}
-
-.alpas-splash__emblem--video .alpas-splash__emblem-float::before {
-  display: none;
+  border-radius: 24%;
 }
 
 .alpas-splash__brand {
@@ -6971,26 +7001,27 @@ html[data-theme="dark"] .settings-notice.error {
   flex-direction: column;
   gap: 6px;
   padding: 0 16px;
+  margin-top: 2px;
 }
 
 .alpas-splash__name {
-  font-size: clamp(16px, 3.6vw, 22px);
+  font-size: clamp(18px, 4.2vw, 25px);
   font-weight: 800;
   letter-spacing: 0.28em;
   line-height: 1.15;
   color: #FFFFFF;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.32);
-  animation: alpasTextEnter 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
+  animation: alpasTextEnter 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
   will-change: transform, opacity;
 }
 
 .alpas-splash__tagline {
-  color: rgba(214, 250, 228, 0.88);
-  font-size: clamp(9px, 2vw, 11px);
+  color: rgba(214, 250, 228, 0.9);
+  font-size: clamp(9.5px, 2.2vw, 11.5px);
   font-weight: 700;
   letter-spacing: 0.24em;
   line-height: 1.4;
-  animation: alpasTextEnter 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+  animation: alpasTextEnter 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
   will-change: transform, opacity;
 }
 
@@ -7002,7 +7033,7 @@ html[data-theme="dark"] .settings-notice.error {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
-  animation: alpasTextEnter 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
+  animation: alpasTextEnter 1s cubic-bezier(0.22, 1, 0.36, 1) 0.65s both;
 }
 
 .alpas-splash__track span {
@@ -7011,15 +7042,9 @@ html[data-theme="dark"] .settings-notice.error {
   height: 100%;
   border-radius: inherit;
   transform-origin: left center;
-  transform: scale3d(0.06, 1, 1);
   background: linear-gradient(90deg, #4ADE80, #DCFCE7, #FFFFFF);
-  animation: alpasSplashProgress 10.4s cubic-bezier(0.25, 0.8, 0.35, 1) both;
-  animation-play-state: paused;
+  animation: alpasSplashProgress 6.2s cubic-bezier(0.25, 0.85, 0.35, 1) both;
   will-change: transform;
-}
-
-.alpas-splash__track span.is-running {
-  animation-play-state: running;
 }
 
 .alpas-splash__skip {
@@ -7038,7 +7063,7 @@ html[data-theme="dark"] .settings-notice.error {
   cursor: pointer;
   backdrop-filter: blur(10px);
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-  animation: alpasTextEnter 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+  animation: alpasTextEnter 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
 }
 
 .alpas-splash__skip:hover,
@@ -7050,54 +7075,86 @@ html[data-theme="dark"] .settings-notice.error {
 }
 
 [data-theme="dark"] .alpas-splash {
-  background: radial-gradient(circle at 50% 42%, #106A3E 0%, #074C2B 45%, #04331D 78%, #021E11 100%);
+  background: radial-gradient(circle at 50% 42%, #136B42 0%, #0A492C 46%, #062D1B 80%, #031A0F 100%);
 }
 
 @media (max-width: 520px) {
   .alpas-splash {
     gap: 16px;
   }
-  .alpas-splash__emblem--video {
-    width: min(88vw, 356px);
-  }
-  .alpas-splash__emblem--video .alpas-splash__emblem-float {
-    border-radius: 28px;
+  .alpas-splash__stage {
+    width: clamp(216px, 64vw, 276px);
   }
 }
 
-@keyframes alpasPreloadRing {
-  0%, 100% { transform: translate3d(-50%, -50%, 0) scale3d(0.94, 0.94, 1); opacity: 0.55; }
-  50% { transform: translate3d(-50%, -50%, 0) scale3d(1.06, 1.06, 1); opacity: 0.95; }
+@keyframes alpasRingDraw {
+  from { stroke-dashoffset: 842; opacity: 0.25; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes alpasOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes alpasOrbitSpinReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes alpasRippleExpand {
+  0% { transform: scale3d(0.74, 0.74, 1); opacity: 0; }
+  25% { opacity: 0.65; }
+  100% { transform: scale3d(1.16, 1.16, 1); opacity: 0; }
+}
+
+@keyframes alpasSparkFloat {
+  0%, 100% { transform: translate3d(0, 6px, 0) scale3d(0.55, 0.55, 1); opacity: 0; }
+  45% { transform: translate3d(0, -6px, 0) scale3d(1.08, 1.08, 1); opacity: 0.92; }
+  80% { transform: translate3d(0, -14px, 0) scale3d(0.75, 0.75, 1); opacity: 0.35; }
+}
+
+@keyframes alpasHaloBreathe {
+  0%, 100% { transform: scale3d(0.95, 0.95, 1); opacity: 0.72; }
+  50% { transform: scale3d(1.06, 1.06, 1); opacity: 1; }
+}
+
+@keyframes alpasSplashShine {
+  0%, 62% { transform: translate3d(-140%, 0, 0); opacity: 0; }
+  70% { opacity: 0.9; }
+  86% { transform: translate3d(140%, 0, 0); opacity: 0.9; }
+  94%, 100% { transform: translate3d(140%, 0, 0); opacity: 0; }
 }
 
 @keyframes alpasSplashIn {
-  from { opacity: 1; }
+  from { opacity: 0; }
   to { opacity: 1; }
 }
 
 @keyframes alpasSplashOut {
   from { opacity: 1; transform: scale3d(1, 1, 1); }
-  to { opacity: 0; transform: scale3d(1.02, 1.02, 1); }
+  to { opacity: 0; transform: scale3d(1.025, 1.025, 1); }
 }
 
 @keyframes alpasAuraPulse {
-  0%, 100% { transform: scale3d(0.92, 0.92, 1); opacity: 0.55; }
-  50% { transform: scale3d(1.08, 1.08, 1); opacity: 0.95; }
+  0%, 100% { transform: scale3d(0.92, 0.92, 1); opacity: 0.58; }
+  50% { transform: scale3d(1.08, 1.08, 1); opacity: 0.98; }
 }
 
 @keyframes alpasEmblemEnter {
-  from { opacity: 0; transform: translate3d(0, 24px, 0) scale3d(0.88, 0.88, 1); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  0% { opacity: 0; transform: translate3d(0, 18px, 0) scale3d(0.74, 0.74, 1); }
+  65% { opacity: 1; transform: translate3d(0, -3px, 0) scale3d(1.025, 1.025, 1); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
 }
 
 @keyframes alpasSplashFloat {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -4px, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
 }
 
 @keyframes alpasSplashGlow {
-  0%, 100% { opacity: 0.35; transform: scale3d(0.9, 0.9, 1); }
-  50% { opacity: 0.92; transform: scale3d(1.08, 1.08, 1); }
+  0%, 100% { opacity: 0.45; transform: scale3d(0.92, 0.92, 1); }
+  50% { opacity: 0.95; transform: scale3d(1.08, 1.08, 1); }
 }
 
 @keyframes alpasTextEnter {
@@ -7124,13 +7181,17 @@ html[data-theme="dark"] .settings-notice.error {
   .alpas-logo-animated-img,
   .alpas-splash,
   .alpas-splash__aura,
+  .alpas-splash__ripple,
+  .alpas-splash__spark,
+  .alpas-splash__halo-disc,
+  .alpas-splash__ring-draw,
+  .alpas-splash__ring-dashes,
+  .alpas-splash__comet-group,
   .alpas-splash__emblem,
   .alpas-splash__emblem-float,
   .alpas-splash__emblem-float::before,
   .alpas-splash__emblem-float::after,
   .alpas-splash__emblem img,
-  .alpas-splash__preload-ring,
-  .alpas-splash__video,
   .alpas-splash__name,
   .alpas-splash__tagline,
   .alpas-splash__brand,
