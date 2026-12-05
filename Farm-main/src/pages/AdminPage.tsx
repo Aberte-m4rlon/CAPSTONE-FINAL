@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 22792)
+Total output lines: 1657
+
 import { useState, useEffect, useMemo, Fragment } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -58,6 +61,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ConfirmDialog, Modal, ModalBody, ModalFooter, ModalHeader } from '../components/ui/Modal';
 import { FormField, Input, Select } from '../components/ui/Input';
 import { FilterSearch, FilterSelect, FilterToolbar } from '../components/FilterToolbar';
+import { ChangeEmailForm } from '../components/auth/ChangeEmailForm';
 
 interface UserRecordBreakdown {
   animals: number;
@@ -184,9 +188,9 @@ function formatMonthLabel(ym: string): string {
 }
 
 function formatPhtDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return 'â€”';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return 'â€”';
   return d.toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -479,7 +483,7 @@ export function AdminPage() {
       { key: 'camera_health_screenings', tableName: 'camera_health_screenings', label: 'AI Health Screenings', count: tc.cameraHealthScreenings, category: 'operations' as const, logModule: 'Health', icon: <Stethoscope size={18} />, desc: 'Mga camera scan at visual health check' },
       { key: 'treatment_records', tableName: 'treatment_records', label: 'Mga Gamutan', count: tc.treatmentRecords, category: 'operations' as const, logModule: 'Treatment', icon: <HeartPulse size={18} />, desc: 'Mga naibigay na gamot at treatment log' },
       { key: 'vaccinations', tableName: 'vaccinations', label: 'Mga Bakuna', count: tc.vaccinations, category: 'operations' as const, logModule: 'Vaccination', icon: <Syringe size={18} />, desc: 'Iskedyul at tala ng bakuna ng kawan' },
-      { key: 'animals', tableName: 'animals', label: 'Kambing at Tupa', count: tc.animals, category: 'herd' as const, logModule: 'Animals', icon: <PawPrint size={18} />, desc: `${tc.goatsActive} aktibong kambing · ${tc.sheepActive} tupa` },
+      { key: 'animals', tableName: 'animals', label: 'Kambing at Tupa', count: tc.animals, category: 'herd' as const, logModule: 'Animals', icon: <PawPrint size={18} />, desc: `${tc.goatsActive} aktibong kambing Â· ${tc.sheepActive} tupa` },
       { key: 'breeding_records', tableName: 'breeding_records', label: 'Pagpaparami (Breeding)', count: tc.breedingRecords, category: 'herd' as const, logModule: 'Breeding', icon: <Heart size={18} />, desc: 'Pagbubuntis, mating, at birth monitoring' },
       { key: 'animal_sales', tableName: 'animal_sales', label: 'Benta ng Hayop', count: tc.animalSales, category: 'herd' as const, logModule: 'Sales', icon: <DollarSign size={18} />, desc: 'Mga naibentang alaga at kita ng bukid' },
       { key: 'mortality_records', tableName: 'mortality_records', label: 'Namatay na Hayop', count: tc.mortalityRecords, category: 'herd' as const, logModule: 'Animals', icon: <HeartCrack size={18} />, desc: 'Talaan ng mortality at kalagayan' },
@@ -492,7 +496,7 @@ export function AdminPage() {
       { key: 'gate_sessions', tableName: 'gate_sessions', label: 'Camera Gate Sessions', count: tc.gateSessions, category: 'camera' as const, logModule: 'Camera', icon: <Activity size={18} />, desc: 'Aktibo at natapos na pagsubaybay sa gate' },
       { key: 'activity_logs', tableName: 'activity_logs', label: 'Kasaysayan / Audit Logs', count: tc.activityLogs, category: 'audit' as const, logModule: 'all', icon: <History size={18} />, desc: 'Lahat ng naitalang aksyon at oras ng paggamit' },
       { key: 'notifications', tableName: 'notifications', label: 'Mga Paalala at Alerto', count: tc.notifications, category: 'audit' as const, logModule: 'Alerts', icon: <Bell size={18} />, desc: 'Mga alerto sa kalusugan, bakuna, at pagbubuntis' },
-      { key: 'profiles', tableName: 'profiles + settings', label: 'Mga Account at Bukid', count: tc.profiles + tc.settings, category: 'audit' as const, logModule: 'Authentication', icon: <Users size={18} />, desc: `${tc.profiles} profiles · ${tc.settings} farm settings` },
+      { key: 'profiles', tableName: 'profiles + settings', label: 'Mga Account at Bukid', count: tc.profiles + tc.settings, category: 'audit' as const, logModule: 'Authentication', icon: <Users size={18} />, desc: `${tc.profiles} profiles Â· ${tc.settings} farm settings` },
     ];
   }, [overview]);
 
@@ -584,7 +588,7 @@ export function AdminPage() {
 
   return (
     <div className="admin-shell">
-      {/* ── Top Command Header ── */}
+      {/* â”€â”€ Top Command Header â”€â”€ */}
       <div className="admin-header-bar">
         <div style={{ minWidth: 0, flex: '1 1 260px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -597,10 +601,10 @@ export function AdminPage() {
             </span>
           </div>
           <p style={{ color: 'var(--alpafarm-text-secondary)', fontSize: 13, margin: '5px 0 0' }}>
-            Nakalaan lamang para sa pamamahala ng buong sistema — <strong>{user?.email}</strong>
+            Nakalaan lamang para sa pamamahala ng buong sistema â€” <strong>{user?.email}</strong>
             {overview?.generatedAt && (
               <span style={{ marginLeft: 8, opacity: 0.78 }}>
-                · Synced {formatPhtDateTime(overview.generatedAt)} ({overview.queryDurationMs} ms)
+                Â· Synced {formatPhtDateTime(overview.generatedAt)} ({overview.queryDurationMs} ms)
               </span>
             )}
           </p>
@@ -616,7 +620,7 @@ export function AdminPage() {
         </div>
       </div>
 
-      {/* ── Interactive Section Navigation Pills ── */}
+      {/* â”€â”€ Interactive Section Navigation Pills â”€â”€ */}
       <div className="admin-nav-pills" role="tablist" aria-label="Admin Sections">
         {navTabs.map((t) => (
           <button
@@ -637,583 +641,7 @@ export function AdminPage() {
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 16px', borderRadius: 16, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.30)' }}>
           <AlertTriangle size={18} color="#EF4444" style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <div style={{ fontWeight: 800, fontSize: 13.5, color: '#EF4444' }}>May problema sa pagkuha ng system data</div>
-            <div style={{ fontSize: 12.5, color: 'var(--alpafarm-text-secondary)' }}>{loadError}</div>
-          </div>
-        </div>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════════ */}
-      {/* SECTION 1: ADMIN DASHBOARD                                          */}
-      {/* ════════════════════════════════════════════════════════════════════ */}
-      {section === 'dashboard' && (
-        <>
-          <section className="admin-hero-banner" aria-label="Buod ng Datos sa Buong Sistema">
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 11px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 11.5, fontWeight: 700, marginBottom: 10 }}>
-                <Activity size={13} /> Live Database Monitoring
-              </div>
-              <h2 style={{ fontSize: 'clamp(19px, 5vw, 24px)', fontWeight: 900, margin: '0 0 6px', lineHeight: 1.2, color: '#FFFFFF' }}>
-                Kabuuang Kalagayan at Datos ng Platform
-              </h2>
-              <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'rgba(255,255,255,0.9)', lineHeight: 1.5 }}>
-                Subaybayan ang lahat ng bukid, rehistradong user, timbang, AI health scans, bakuna, gamutan, imbentaryo, at camera gate records sa iisang dashboard.
-              </p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/data')}
-                  style={{
-                    padding: '9px 16px', borderRadius: 999, border: 'none', cursor: 'pointer',
-                    background: '#FFFFFF', color: '#124B29', fontWeight: 800, fontSize: 13,
-                    display: 'inline-flex', alignItems: 'center', gap: 7, boxShadow: '0 6px 18px rgba(0,0,0,0.18)',
-                  }}
-                >
-                  <Database size={15} /> Tingnan Lahat ng Datos
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/admin/users')}
-                  style={{
-                    padding: '9px 16px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.35)', cursor: 'pointer',
-                    background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', fontWeight: 700, fontSize: 13,
-                    display: 'inline-flex', alignItems: 'center', gap: 7,
-                  }}
-                >
-                  <Users size={15} /> Pamahalaan ang Mga User
-                </button>
-              </div>
-            </div>
-
-            <div className="admin-hero-total-box">
-              <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'rgba(255,255,255,0.85)' }}>
-                Kabuuang Data Records
-              </span>
-              <div style={{ fontSize: 'clamp(30px, 10vw, 42px)', fontWeight: 900, lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', color: '#FFFFFF' }}>
-                {loading ? '—' : summaryStats.grandTotalRecords.toLocaleString()}
-              </div>
-              <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.9)', display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 4 }}>
-                <span><strong>{summaryStats.totalUsers}</strong> users</span>
-                <span>·</span>
-                <span><strong>{summaryStats.activeFarms}</strong> aktibong bukid</span>
-                <span>·</span>
-                <span><strong>{overview?.tableCounts.animals ?? 0}</strong> hayop</span>
-              </div>
-            </div>
-          </section>
-
-          {/* Interactive Clickable KPI Cards */}
-          <div className="admin-kpi-grid">
-            <StatCard
-              icon={<Users size={20} />}
-              accentColor="green"
-              loading={loading}
-              value={summaryStats.totalUsers}
-              label="Mga User sa Sistema"
-              subtext={`${summaryStats.activeUsers} aktibo · ${summaryStats.admins} admin`}
-              onClick={() => navigate('/admin/users')}
-            />
-            <StatCard
-              icon={<PawPrint size={20} />}
-              accentColor="green"
-              loading={loading}
-              value={overview?.tableCounts.animals ?? 0}
-              label="Kambing at Tupa"
-              subtext={`${overview?.tableCounts.goatsActive ?? 0} kambing · ${overview?.tableCounts.sheepActive ?? 0} tupa`}
-              onClick={() => navigate('/admin/data?cat=herd')}
-            />
-            <StatCard
-              icon={<HeartPulse size={20} />}
-              accentColor="primary"
-              loading={loading}
-              value={summaryStats.coreOperationsTotal.toLocaleString()}
-              label="Farm Operations Data"
-              subtext="Timbang, scan, gamot, bakuna, stock"
-              onClick={() => navigate('/admin/data?cat=operations')}
-            />
-            <StatCard
-              icon={<Camera size={20} />}
-              accentColor="info"
-              loading={loading}
-              value={summaryStats.cameraGateTotal.toLocaleString()}
-              label="Camera Gate & Counting"
-              subtext={`${overview?.tableCounts.gateEvents ?? 0} gate · ${overview?.tableCounts.countingSessionEvents ?? 0} CCTV`}
-              onClick={() => navigate('/admin/data?cat=camera')}
-            />
-            <StatCard
-              icon={<History size={20} />}
-              accentColor="warning"
-              loading={loading}
-              value={summaryStats.activityLogs.toLocaleString()}
-              label="Kasaysayan / Audit Logs"
-              subtext={`${summaryStats.notifications.toLocaleString()} sistema paalala`}
-              onClick={() => navigate('/admin/data?cat=audit')}
-            />
-          </div>
-
-          {/* Interactive Charts Grid */}
-          <div className="admin-charts-grid">
-            <Card variant="glass" padding="md">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <BarChart3 size={18} color="var(--alpafarm-primary)" /> Buwanang Aktibidad ng Sistema
-                  </h3>
-                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
-                    Pumili ng module chip para suriin ang buwanang pagdami ng records
-                  </p>
-                </div>
-                {chartData.length > 0 && (() => {
-                  const totalMetric = chartData.reduce((acc, row) => acc + Number(row[chartMetric] || 0), 0);
-                  const peakRow = chartData.reduce(
-                    (best, cur) => (Number(cur[chartMetric] || 0) > Number(best[chartMetric] || 0) ? cur : best),
-                    chartData[0],
-                  );
-                  return (
-                    <span className="admin-chart-pill">
-                      <span>{totalMetric} kabuuan</span>
-                      {peakRow && Number(peakRow[chartMetric] || 0) > 0 && (
-                        <span>· Peak: {peakRow.label} ({peakRow[chartMetric]})</span>
-                      )}
-                    </span>
-                  );
-                })()}
-              </div>
-
-              <div className="admin-filter-row" style={{ marginBottom: 14 }}>
-                {CHART_METRIC_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    className={`admin-filter-chip ${chartMetric === opt.key ? 'is-active' : ''}`}
-                    onClick={() => setChartMetric(opt.key)}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              {loading ? (
-                <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><div className="spinner" /></div>
-              ) : chartData.length === 0 ? (
-                <EmptyState icon={<BarChart3 size={30} />} title="Wala pang buwanang datos" description="Lalabas dito ang buwanang bilang kapag may mga record na." />
-              ) : (
-                <div style={{ width: '100%', height: 270 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="adminBarGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={activeChartMeta.color} stopOpacity={0.95} />
-                          <stop offset="100%" stopColor={activeChartMeta.color} stopOpacity={0.68} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(18,59,38,0.09)'} />
-                      <XAxis dataKey="label" tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12, fontWeight: 600 }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12 }} allowDecimals={false} axisLine={false} tickLine={false} />
-                      <Tooltip
-                        cursor={{ fill: darkMode ? 'rgba(255,255,255,0.05)' : 'rgba(22,163,74,0.06)' }}
-                        contentStyle={{
-                          background: darkMode ? '#1E2732' : '#FFFFFF',
-                          border: `1px solid ${darkMode ? 'rgba(255,255,255,0.14)' : 'rgba(22,163,74,0.2)'}`,
-                          borderRadius: 14,
-                          boxShadow: darkMode ? '0 10px 26px rgba(0,0,0,0.4)' : '0 10px 24px rgba(15,45,28,0.12)',
-                          color: darkMode ? '#F1F5F2' : '#123B26',
-                          fontSize: 12.5,
-                          fontWeight: 700,
-                        }}
-                      />
-                      <Bar
-                        dataKey={chartMetric}
-                        name={activeChartMeta.label}
-                        fill="url(#adminBarGrad)"
-                        radius={[10, 10, 0, 0]}
-                        maxBarSize={48}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              )}
-            </Card>
-
-            {/* Interactive Module Data Breakdown */}
-            <Card variant="glass" padding="md">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Database size={18} color="var(--alpafarm-primary)" /> Bilang ng Datos bawat Table
-                  </h3>
-                  <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
-                    Pindutin para buksan sa Datos Explorer
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-                {tableCatalog.slice(0, 8).map((item) => {
-                  const pct = summaryStats.grandTotalRecords > 0
-                    ? Math.max(4, Math.round((item.count / summaryStats.grandTotalRecords) * 100))
-                    : 0;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => {
-                        setSelectedTableKey(item.key);
-                        setDataCategory(item.category);
-                        setLogModuleFilter(item.logModule === 'all' ? 'all' : item.logModule);
-                        navigate('/admin/data');
-                      }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 0,
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 5,
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                        <span style={{ fontWeight: 700, color: 'var(--alpafarm-text)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                          {item.icon} {item.label}
-                        </span>
-                        <span style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--alpafarm-primary)' }}>
-                          {item.count.toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="admin-progress-track">
-                        <div className="admin-progress-fill" style={{ width: `${Math.min(100, pct)}%` }} />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-          </div>
-
-          {/* Top Active Farms Leaderboard */}
-          <Card variant="glass" padding="none">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid var(--neu-border-subtle)', flexWrap: 'wrap', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <PawPrint size={17} color="var(--alpafarm-primary)" /> Mga Pinaka-Aktibong Bukid (Top Farms by Data)
-              </h3>
-              <Button variant="ghost" size="sm" onClick={() => navigate('/admin/users')}>
-                Tingnan Lahat ({users.length})
-              </Button>
-            </div>
-            {loading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: 36 }}><div className="spinner" /></div>
-            ) : topFarms.length === 0 ? (
-              <EmptyState icon={<Users size={30} />} title="Wala pang aktibong bukid" description="Wala pang naitalang records sa mga bukid." />
-            ) : (
-              <>
-                <div className="table-wrap report-table-desktop" style={{ boxShadow: 'none', border: 'none' }}>
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Bukid / Account</th>
-                        <th style={{ textAlign: 'center' }}>Hayop</th>
-                        <th style={{ textAlign: 'center' }}>Timbang</th>
-                        <th style={{ textAlign: 'center' }}>AI Scans</th>
-                        <th style={{ textAlign: 'center' }}>Gamot & Bakuna</th>
-                        <th style={{ textAlign: 'center' }}>Imbentaryo</th>
-                        <th style={{ textAlign: 'center' }}>Gate Events</th>
-                        <th style={{ textAlign: 'right' }}>Kabuuang Records</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {topFarms.map((u) => {
-                        const b = u.record_breakdown;
-                        return (
-                          <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => void openFarmInspector(u)}>
-                            <td>
-                              <div style={{ fontWeight: 700, fontSize: 13 }}>{u.farm_name || u.full_name || u.email}</div>
-                              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>{u.email}</div>
-                            </td>
-                            <td style={{ textAlign: 'center', fontWeight: 700 }}>{u.animal_count}</td>
-                            <td style={{ textAlign: 'center' }}>{b?.weights ?? 0}</td>
-                            <td style={{ textAlign: 'center' }}>{b?.screenings ?? 0}</td>
-                            <td style={{ textAlign: 'center' }}>{(b?.treatments ?? 0) + (b?.vaccinations ?? 0)}</td>
-                            <td style={{ textAlign: 'center' }}>{b?.inventory ?? 0}</td>
-                            <td style={{ textAlign: 'center' }}>{b?.cameraGate ?? 0}</td>
-                            <td style={{ textAlign: 'right', fontWeight: 900, color: 'var(--alpafarm-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                              {(u.total_records ?? 0).toLocaleString()}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="report-cards-mobile">
-                  {topFarms.map((u) => {
-                    const b = u.record_breakdown;
-                    return (
-                      <article
-                        key={u.id}
-                        className="report-mobile-card"
-                        onClick={() => void openFarmInspector(u)}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        <h3>{u.farm_name || u.full_name || u.email}</h3>
-                        <p style={{ margin: '0 0 10px', fontSize: 11.5, color: 'var(--alpafarm-text-secondary)', overflowWrap: 'anywhere' }}>
-                          {u.email}
-                        </p>
-                        <dl>
-                          <div><dt>Hayop</dt><dd>{u.animal_count}</dd></div>
-                          <div><dt>Timbang</dt><dd>{b?.weights ?? 0}</dd></div>
-                          <div><dt>AI Scans</dt><dd>{b?.screenings ?? 0}</dd></div>
-                          <div><dt>Gamot & Bakuna</dt><dd>{(b?.treatments ?? 0) + (b?.vaccinations ?? 0)}</dd></div>
-                          <div><dt>Imbentaryo</dt><dd>{b?.inventory ?? 0}</dd></div>
-                          <div><dt>Gate Events</dt><dd>{b?.cameraGate ?? 0}</dd></div>
-                          <div><dt>Kabuuang Records</dt><dd style={{ color: 'var(--alpafarm-primary)', fontWeight: 900 }}>{(u.total_records ?? 0).toLocaleString()}</dd></div>
-                        </dl>
-                      </article>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </Card>
-        </>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════════ */}
-      {/* SECTION 2: MGA USER AT BUKID                                        */}
-      {/* ════════════════════════════════════════════════════════════════════ */}
-      {section === 'users' && (
-        <>
-          <FilterToolbar
-            rightAction={
-              <span style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)', fontWeight: 700 }}>
-                {filteredUsers.length} sa {users.length} users
-              </span>
-            }
-          >
-            <FilterSearch placeholder="Maghanap ng email, pangalan, o bukid..." value={search} onChange={setSearch} minWidth={230} />
-            <FilterSelect
-              value={roleFilter}
-              onChange={setRoleFilter}
-              options={[
-                { value: 'all', label: 'Lahat ng Tungkulin' },
-                { value: 'admin', label: 'Admin' },
-                { value: 'farm_manager', label: 'Farm Manager' },
-              ]}
-              ariaLabel="Filter tungkulin"
-              minWidth={165}
-            />
-            <FilterSelect
-              value={statusFilter}
-              onChange={(v) => setStatusFilter(v as 'all' | 'active' | 'inactive')}
-              options={[
-                { value: 'all', label: 'Lahat ng Katayuan' },
-                { value: 'active', label: 'Aktibo' },
-                { value: 'inactive', label: 'Hindi Aktibo' },
-              ]}
-              ariaLabel="Filter status"
-              minWidth={145}
-            />
-            <FilterSelect
-              value={sortBy}
-              onChange={(v) => setSortBy(v as 'records' | 'animals' | 'newest' | 'login')}
-              options={[
-                { value: 'records', label: 'Pinakamaraming Data' },
-                { value: 'animals', label: 'Pinakamaraming Hayop' },
-                { value: 'login', label: 'Huling Pag-login' },
-                { value: 'newest', label: 'Bagong Rehistro' },
-              ]}
-              ariaLabel="Sort users"
-              minWidth={170}
-            />
-          </FilterToolbar>
-
-          <Card variant="glass" padding="none">
-            {loading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}><div className="spinner" /></div>
-            ) : filteredUsers.length === 0 ? (
-              <EmptyState icon={<Users size={32} />} title="Walang nahanap na user" description="Subukang palitan ang search o filter." />
-            ) : (
-              <>
-                <div className="table-wrap report-table-desktop" style={{ boxShadow: 'none', border: 'none' }}>
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>User at Bukid</th>
-                        <th>Tungkulin</th>
-                        <th>Katayuan</th>
-                        <th style={{ textAlign: 'center' }}>Hayop</th>
-                        <th style={{ textAlign: 'right' }}>Kabuuang Data</th>
-                        <th>Huling Login</th>
-                        <th>Mga Aksyon</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredUsers.map((u) => {
-                        const rb = roleBadgeStyle(u.role);
-                        const isMe = u.id === user?.id;
-                        return (
-                          <tr key={u.id} style={{ cursor: 'pointer', opacity: u.is_active ? 1 : 0.6 }} onClick={() => void openFarmInspector(u)}>
-                            <td>
-                              <div style={{ fontWeight: 700, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                <span>{u.full_name || u.email}</span>
-                                {isMe && <Badge variant="primary" size="sm">Ikaw</Badge>}
-                              </div>
-                              <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)' }}>
-                                {u.email}{u.farm_name ? ` · ${u.farm_name}` : ''}
-                              </div>
-                            </td>
-                            <td>
-                              <span style={{ display: 'inline-flex', padding: '3px 9px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: rb.bg, border: `1px solid ${rb.border}`, color: rb.color, whiteSpace: 'nowrap' }}>
-                                {rb.label}
-                              </span>
-                            </td>
-                            <td>
-                              <Badge variant={u.is_active ? 'success' : 'danger'} size="sm">
-                                {u.is_active ? 'Aktibo' : 'Hindi Aktibo'}
-                              </Badge>
-                            </td>
-                            <td style={{ textAlign: 'center', fontWeight: 700 }}>{u.animal_count}</td>
-                            <td style={{ textAlign: 'right', fontWeight: 900, color: 'var(--alpafarm-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                              {(u.total_records ?? 0).toLocaleString()}
-                            </td>
-                            <td style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
-                              {u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Wala pa'}
-                            </td>
-                            <td onClick={(e) => e.stopPropagation()}>
-                              <div className="row-actions">
-                                <Button variant="ghost" size="sm" title="Suriin ang datos ng bukid" onClick={() => void openFarmInspector(u)}>
-                                  <Eye size={14} />
-                                </Button>
-                                {canManageAccounts && !isMe && (
-                                  <Button variant="ghost" size="sm" title="Palitan ang tungkulin" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}>
-                                    <UserCog size={14} />
-                                  </Button>
-                                )}
-                                {canManageAccounts && !isMe && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    title={u.is_active ? 'I-deactivate' : 'I-activate'}
-                                    onClick={() => setConfirmDeactivate(u)}
-                                    style={{ color: u.is_active ? '#F59E0B' : '#16A34A' }}
-                                  >
-                                    {u.is_active ? <UserMinus size={14} /> : <UserRoundCheck size={14} />}
-                                  </Button>
-                                )}
-                                <Button variant="ghost" size="sm" title="Magpadala ng password reset" onClick={() => void sendPasswordReset(u.email)}>
-                                  <Mail size={14} />
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="report-cards-mobile">
-                  {filteredUsers.map((u) => {
-                    const rb = roleBadgeStyle(u.role);
-                    const isMe = u.id === user?.id;
-                    return (
-                      <article key={u.id} className="report-mobile-card" onClick={() => void openFarmInspector(u)} style={{ cursor: 'pointer', opacity: u.is_active ? 1 : 0.65 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
-                          <div style={{ minWidth: 0 }}>
-                            <h3 style={{ margin: 0, fontSize: 14, overflowWrap: 'anywhere' }}>
-                              {u.full_name || u.email} {isMe && <Badge variant="primary" size="sm">Ikaw</Badge>}
-                            </h3>
-                            <div style={{ fontSize: 11.5, color: 'var(--alpafarm-text-secondary)', overflowWrap: 'anywhere' }}>{u.email}</div>
-                            <span style={{ display: 'inline-flex', marginTop: 4, padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: rb.bg, border: `1px solid ${rb.border}`, color: rb.color }}>
-                              {rb.label}
-                            </span>
-                          </div>
-                          <Badge variant={u.is_active ? 'success' : 'danger'} size="sm">{u.is_active ? 'Aktibo' : 'Hindi Aktibo'}</Badge>
-                        </div>
-                        <dl>
-                          <div><dt>Bukid</dt><dd>{u.farm_name ?? '—'}</dd></div>
-                          <div><dt>Hayop</dt><dd>{u.animal_count}</dd></div>
-                          <div><dt>Total Records</dt><dd style={{ fontWeight: 800, color: 'var(--alpafarm-primary)' }}>{(u.total_records ?? 0).toLocaleString()}</dd></div>
-                          <div><dt>Huling login</dt><dd>{u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Wala pa'}</dd></div>
-                        </dl>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
-                          <Button variant="secondary" size="sm" onClick={() => void openFarmInspector(u)} leftIcon={<Eye size={13} />}>Suriin</Button>
-                          {canManageAccounts && !isMe && (
-                            <Button variant="ghost" size="sm" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}><UserCog size={14} /></Button>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </Card>
-        </>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════════ */}
-      {/* SECTION 3: DATOS NG SISTEMA                                         */}
-      {/* ════════════════════════════════════════════════════════════════════ */}
-      {section === 'data' && (
-        <>
-          <Card variant="glass" padding="md">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
-              <div>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Database size={18} color="var(--alpafarm-primary)" /> Imbentaryo ng Datos sa Database
-                </h2>
-                <p style={{ margin: '3px 0 0', fontSize: 12.5, color: 'var(--alpafarm-text-secondary)' }}>
-                  Kabuuang <strong>{summaryStats.grandTotalRecords.toLocaleString()}</strong> live records sa 19 tables ng ALPASFARM
-                </p>
-              </div>
-              <div className="admin-filter-row">
-                {([
-                  ['all', 'Lahat'],
-                  ['operations', 'Kalusugan & Timbang'],
-                  ['herd', 'Kawan & Benta'],
-                  ['inventory', 'Imbentaryo'],
-                  ['camera', 'Camera Gate'],
-                  ['audit', 'Audit & Accounts'],
-                ] as Array<[DataCategory, string]>).map(([catKey, label]) => (
-                  <button
-                    key={catKey}
-                    type="button"
-                    className={`admin-filter-chip ${dataCategory === catKey ? 'is-active' : ''}`}
-                    onClick={() => setDataCategory(catKey)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {loading ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><div className="spinner" /></div>
-            ) : (
-              <div className="admin-data-grid">
-                {filteredTables.map((tile) => {
-                  const isSel = selectedTableKey === tile.key;
-                  const pct = summaryStats.grandTotalRecords > 0
-                    ? ((tile.count / summaryStats.grandTotalRecords) * 100).toFixed(1)
-                    : '0.0';
-                  return (
-                    <button
-                      key={tile.key}
-                      type="button"
-                      className={`admin-table-tile ${isSel ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        setSelectedTableKey(isSel ? null : tile.key);
-                        setLogModuleFilter(!isSel && tile.logModule !== 'all' ? tile.logModule : 'all');
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ display: 'inline-flex', padding: 8, borderRadius: 12, background: 'var(--alpafarm-primary-soft)', color: 'var(--alpafarm-primary)' }}>
-                          {tile.icon}
-                        </span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--alpafarm-text-muted)' }}>
-                          {pct}% ng DB
+            <div style={{ fontWeight: 800, fontSize: 13.5, color: '#EF4444' }}>May p…8792 tokens truncated…                         {pct}% ng DB
                         </span>
                       </div>
                       <div>
@@ -1292,7 +720,7 @@ export function AdminPage() {
                           </td>
                           <td><Badge variant="success" size="sm">{log.module}</Badge></td>
                           <td style={{ fontSize: 12.5, fontWeight: 600 }}>{log.action}</td>
-                          <td style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>{log.entity_name || '—'}</td>
+                          <td style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>{log.entity_name || 'â€”'}</td>
                           <td><Badge variant={log.status === 'success' ? 'success' : 'warning'} size="sm">{log.status || 'success'}</Badge></td>
                         </tr>
                       ))}
@@ -1304,12 +732,12 @@ export function AdminPage() {
                     <article key={log.id} className="report-mobile-card">
                       <h3>{log.action}</h3>
                       <p style={{ margin: '0 0 10px', fontSize: 11.5, color: 'var(--alpafarm-text-secondary)', overflowWrap: 'anywhere' }}>
-                        {log.actor_name || log.farm_email || 'System'}{log.farm_name ? ` · ${log.farm_name}` : ''}
+                        {log.actor_name || log.farm_email || 'System'}{log.farm_name ? ` Â· ${log.farm_name}` : ''}
                       </p>
                       <dl>
                         <div><dt>Petsa / Oras</dt><dd>{formatPhtDateTime(log.created_at)}</dd></div>
                         <div><dt>Module</dt><dd>{log.module}</dd></div>
-                        <div><dt>Detalye</dt><dd>{log.entity_name || '—'}</dd></div>
+                        <div><dt>Detalye</dt><dd>{log.entity_name || 'â€”'}</dd></div>
                         <div><dt>Status</dt><dd>{log.status || 'success'}</dd></div>
                       </dl>
                     </article>
@@ -1321,9 +749,9 @@ export function AdminPage() {
         </>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {/* SECTION 4: SISTEMA AT SEGURIDAD                                     */}
-      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {section === 'system' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Card variant="glass" padding="lg">
@@ -1332,8 +760,8 @@ export function AdminPage() {
             </h2>
             {[
               { label: 'Admin Authentication Session', status: user ? `Aktibo (${user.email})` : 'Walang session', ok: Boolean(user) },
-              { label: 'Admin Route & Role Isolation', status: 'Aktibo — Admin Workspace Only', ok: true },
-              { label: 'Database & Service-Role API', status: loading ? 'Sinusuri...' : loadError ? 'May Problema' : `Konektado (${overview?.queryDurationMs ?? 0} ms · ${summaryStats.grandTotalRecords.toLocaleString()} records)`, ok: loading ? null : !loadError },
+              { label: 'Admin Route & Role Isolation', status: 'Aktibo â€” Admin Workspace Only', ok: true },
+              { label: 'Database & Service-Role API', status: loading ? 'Sinusuri...' : loadError ? 'May Problema' : `Konektado (${overview?.queryDurationMs ?? 0} ms Â· ${summaryStats.grandTotalRecords.toLocaleString()} records)`, ok: loading ? null : !loadError },
               { label: 'Client Web App Build', status: 'Online at Handa', ok: true },
             ].map((row) => (
               <div key={row.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '12px 0', borderBottom: '1px solid var(--neu-border-subtle)' }}>
@@ -1371,9 +799,9 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {/* SECTION 5: ACCOUNT AT SETTING (ADMIN ONLY)                          */}
-      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {section === 'settings' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16 }}>
           <Card variant="glass" padding="lg">
@@ -1381,9 +809,7 @@ export function AdminPage() {
               <User size={18} color="var(--alpafarm-primary)" /> Profile ng Administrator
             </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <FormField label="Email Address">
-                <Input value={user?.email || ''} disabled />
-              </FormField>
+              {user?.email && <ChangeEmailForm currentEmail={user.email} />}
               <FormField label="Tungkulin">
                 <Input value={getRoleLabel(role)} disabled />
               </FormField>
@@ -1423,14 +849,14 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {/* MODAL: INTERACTIVE FARM DATA INSPECTOR                              */}
-      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {inspectUser && (
         <Modal open={!!inspectUser} onClose={() => setInspectUser(null)} size="lg">
           <ModalHeader
             title={inspectUser.farm_name || inspectUser.full_name || inspectUser.email}
-            subtitle={`${inspectUser.email} · ${getRoleLabel(inspectUser.role)}`}
+            subtitle={`${inspectUser.email} Â· ${getRoleLabel(inspectUser.role)}`}
             icon={<Database size={18} color="var(--alpafarm-primary)" />}
           />
           <ModalBody>
@@ -1504,7 +930,7 @@ export function AdminPage() {
                             border: '1px solid var(--neu-border-light)',
                           }}
                         >
-                          {a.name} ({a.tag_id}) · {a.species} {a.weight_kg ? `· ${a.weight_kg}kg` : ''}
+                          {a.name} ({a.tag_id}) Â· {a.species} {a.weight_kg ? `Â· ${a.weight_kg}kg` : ''}
                         </span>
                       ))}
                     </div>
@@ -1528,7 +954,7 @@ export function AdminPage() {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                         {(detail.treatments || []).slice(0, 8).map((t: any) => (
                           <span key={t.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
-                            {t.medicine_name} ({t.dosage} {t.unit}) · {formatDate(t.start_date)}
+                            {t.medicine_name} ({t.dosage} {t.unit}) Â· {formatDate(t.start_date)}
                           </span>
                         ))}
                       </div>
@@ -1538,7 +964,7 @@ export function AdminPage() {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                         {detail.vaccinations.slice(0, 8).map((v: any) => (
                           <span key={v.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
-                            {v.vaccine_name} · {formatDate(v.date_given)}
+                            {v.vaccine_name} Â· {formatDate(v.date_given)}
                           </span>
                         ))}
                       </div>
@@ -1563,7 +989,7 @@ export function AdminPage() {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                         {(detail.gateSessions || []).map((g: any) => (
                           <span key={g.id} style={{ padding: '4px 9px', borderRadius: 8, background: 'var(--neu-surface-soft)' }}>
-                            {g.session_name || formatPhtDateTime(g.started_at)} · In {g.total_entry_count ?? 0} / Out {g.total_exit_count ?? 0}
+                            {g.session_name || formatPhtDateTime(g.started_at)} Â· In {g.total_entry_count ?? 0} / Out {g.total_exit_count ?? 0}
                           </span>
                         ))}
                       </div>
@@ -1575,7 +1001,7 @@ export function AdminPage() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto', fontSize: 12 }}>
                     {(detail.activityLogs || []).map((l: any) => (
                       <div key={l.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '6px 10px', borderRadius: 10, background: 'var(--neu-surface-soft)' }}>
-                        <span><strong>[{l.module}]</strong> {l.action} · {l.entity_name || 'Record'}</span>
+                        <span><strong>[{l.module}]</strong> {l.action} Â· {l.entity_name || 'Record'}</span>
                         <span style={{ color: 'var(--alpafarm-text-secondary)', whiteSpace: 'nowrap' }}>{formatPhtDateTime(l.created_at)}</span>
                       </div>
                     ))}
@@ -1655,3 +1081,4 @@ export function AdminPage() {
     </div>
   );
 }
+
