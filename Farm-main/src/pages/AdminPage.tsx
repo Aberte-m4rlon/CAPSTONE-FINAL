@@ -763,6 +763,21 @@ export function AdminPage() {
                     Pumili ng module chip para suriin ang buwanang pagdami ng records
                   </p>
                 </div>
+                {chartData.length > 0 && (() => {
+                  const totalMetric = chartData.reduce((acc, row) => acc + Number(row[chartMetric] || 0), 0);
+                  const peakRow = chartData.reduce(
+                    (best, cur) => (Number(cur[chartMetric] || 0) > Number(best[chartMetric] || 0) ? cur : best),
+                    chartData[0],
+                  );
+                  return (
+                    <span className="admin-chart-pill">
+                      <span>{totalMetric} kabuuan</span>
+                      {peakRow && Number(peakRow[chartMetric] || 0) > 0 && (
+                        <span>· Peak: {peakRow.label} ({peakRow[chartMetric]})</span>
+                      )}
+                    </span>
+                  );
+                })()}
               </div>
 
               <div className="admin-filter-row" style={{ marginBottom: 14 }}>
@@ -785,15 +800,23 @@ export function AdminPage() {
               ) : (
                 <div style={{ width: '100%', height: 270 }}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={chartData} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(18,59,38,0.09)'} />
-                      <XAxis dataKey="label" tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12 }} />
-                      <YAxis tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12 }} allowDecimals={false} />
+                    <BarChart data={chartData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="adminBarGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={activeChartMeta.color} stopOpacity={0.95} />
+                          <stop offset="100%" stopColor={activeChartMeta.color} stopOpacity={0.68} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(18,59,38,0.09)'} />
+                      <XAxis dataKey="label" tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12, fontWeight: 600 }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fill: darkMode ? '#A6B3BD' : '#4C6959', fontSize: 12 }} allowDecimals={false} axisLine={false} tickLine={false} />
                       <Tooltip
+                        cursor={{ fill: darkMode ? 'rgba(255,255,255,0.05)' : 'rgba(22,163,74,0.06)' }}
                         contentStyle={{
-                          background: darkMode ? '#222B36' : '#F8FBFA',
-                          border: `1px solid ${darkMode ? 'rgba(255,255,255,0.12)' : 'rgba(18,59,38,0.12)'}`,
+                          background: darkMode ? '#1E2732' : '#FFFFFF',
+                          border: `1px solid ${darkMode ? 'rgba(255,255,255,0.14)' : 'rgba(22,163,74,0.2)'}`,
                           borderRadius: 14,
+                          boxShadow: darkMode ? '0 10px 26px rgba(0,0,0,0.4)' : '0 10px 24px rgba(15,45,28,0.12)',
                           color: darkMode ? '#F1F5F2' : '#123B26',
                           fontSize: 12.5,
                           fontWeight: 700,
@@ -802,8 +825,9 @@ export function AdminPage() {
                       <Bar
                         dataKey={chartMetric}
                         name={activeChartMeta.label}
-                        fill={activeChartMeta.color}
-                        radius={[8, 8, 0, 0]}
+                        fill="url(#adminBarGrad)"
+                        radius={[10, 10, 0, 0]}
+                        maxBarSize={48}
                       />
                     </BarChart>
                   </ResponsiveContainer>

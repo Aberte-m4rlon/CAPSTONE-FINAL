@@ -413,19 +413,46 @@ export function SalesPage() {
             {sales.length === 0 ? (
               <div className="sales-analytics-empty">Wala pang naitalang benta para maipakita ang trend.</div>
             ) : (
-              <div className="sales-month-chart" role="img" aria-label="Bar chart ng kabuuang benta sa bawat buwan sa huling anim na buwan">
-                {salesAnalytics.months.map((month) => {
-                  const barHeight = salesAnalytics.maxMonthlyRevenue ? Math.max(month.revenue ? 8 : 3, month.revenue / salesAnalytics.maxMonthlyRevenue * 100) : 3;
+              <>
+                {(() => {
+                  const sixMonthTotal = salesAnalytics.months.reduce((sum, m) => sum + m.revenue, 0);
+                  const sixMonthAvg = sixMonthTotal / Math.max(1, salesAnalytics.months.length);
+                  const peakMonth = salesAnalytics.months.reduce(
+                    (best, cur) => (cur.revenue > best.revenue ? cur : best),
+                    salesAnalytics.months[0],
+                  );
                   return (
-                    <div className="sales-month-column" key={month.key} title={`${month.label}: ${formatPeso(month.revenue)}, ${month.count} benta`}>
-                      <strong className="sales-month-value">{month.revenue ? formatPeso(month.revenue) : '₱0'}</strong>
-                      <div className="sales-month-track"><div className="sales-month-bar" style={{ height: `${barHeight}%` }} /></div>
-                      <span>{month.label}</span>
-                      <small>{month.count} {month.count === 1 ? 'benta' : 'benta'}</small>
+                    <div className="sales-analytics-metrics-strip">
+                      <div className="sales-analytics-mini-stat">
+                        <span>6-Buwang Benta</span>
+                        <strong>{formatPeso(sixMonthTotal)}</strong>
+                      </div>
+                      <div className="sales-analytics-mini-stat">
+                        <span>Pinakamataas</span>
+                        <strong>{peakMonth ? `${peakMonth.label} (${formatPeso(peakMonth.revenue)})` : '—'}</strong>
+                      </div>
+                      <div className="sales-analytics-mini-stat">
+                        <span>Average / buwan</span>
+                        <strong>{formatPeso(sixMonthAvg)}</strong>
+                      </div>
                     </div>
                   );
-                })}
-              </div>
+                })()}
+                <div className="sales-month-chart" role="img" aria-label="Bar chart ng kabuuang benta sa bawat buwan sa huling anim na buwan">
+                  {salesAnalytics.months.map((month) => {
+                    const barHeight = salesAnalytics.maxMonthlyRevenue ? Math.max(month.revenue ? 8 : 3, month.revenue / salesAnalytics.maxMonthlyRevenue * 100) : 3;
+                    const isPeak = salesAnalytics.maxMonthlyRevenue > 0 && month.revenue === salesAnalytics.maxMonthlyRevenue;
+                    return (
+                      <div className={`sales-month-column${isPeak ? ' is-peak' : ''}`} key={month.key} title={`${month.label}: ${formatPeso(month.revenue)}, ${month.count} benta`}>
+                        <strong className="sales-month-value">{month.revenue ? formatPeso(month.revenue) : '₱0'}</strong>
+                        <div className="sales-month-track"><div className={`sales-month-bar${month.revenue === 0 ? ' is-zero' : ''}`} style={{ height: `${barHeight}%` }} /></div>
+                        <span>{month.label}</span>
+                        <small>{month.count} {month.count === 1 ? 'benta' : 'benta'}</small>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
           <div className="sales-analytics-panel">
@@ -438,11 +465,20 @@ export function SalesPage() {
             ) : (
               <div className="sales-species-breakdown">
                 {([
-                  { key: 'goat', label: 'Kambing', color: 'var(--alpafarm-primary)', ...salesAnalytics.goats },
-                  { key: 'sheep', label: 'Tupa', color: 'var(--alpafarm-leaf)', ...salesAnalytics.sheep },
+                  { key: 'goat', label: 'Kambing', color: 'var(--alpafarm-primary, #16A34A)', ...salesAnalytics.goats },
+                  { key: 'sheep', label: 'Tupa', color: '#0284c7', ...salesAnalytics.sheep },
                 ]).map((item) => (
                   <div className="sales-species-row" key={item.key}>
-                    <div className="sales-species-row-heading"><strong>{item.label}</strong><span>{item.count} ulo · {formatPeso(item.revenue)}</span></div>
+                    <div className="sales-species-row-heading">
+                      <span className="sales-species-label-wrap">
+                        <i className="sales-species-dot" style={{ background: item.color }} aria-hidden="true" />
+                        <strong>{item.label}</strong>
+                      </span>
+                      <span className="sales-species-label-wrap">
+                        <span>{item.count} ulo · {formatPeso(item.revenue)}</span>
+                        <span className="dash-analytics-pct-badge">{Math.round(item.share)}%</span>
+                      </span>
+                    </div>
                     <div className="sales-species-track" role="progressbar" aria-label={`Bahagi ng ${item.label} sa benta`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.share)}>
                       <div style={{ width: `${item.share}%`, background: item.color }} />
                     </div>

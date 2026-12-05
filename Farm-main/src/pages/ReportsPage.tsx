@@ -504,11 +504,14 @@ export function ReportsPage() {
           </span>
           <div className="reports-stat-val">{activeAnimals.length}</div>
           <div className="reports-stat-lbl">Kabuuang Hayop</div>
+          <div className="reports-stat-sub">
+            {activeAnimals.filter((a) => a.species !== 'Sheep').length} kambing · {activeAnimals.filter((a) => a.species === 'Sheep').length} tupa
+          </div>
         </button>
 
         <button
           type="button"
-          className="reports-stat-card is-green"
+          className="reports-stat-card is-blue"
           onClick={() => handleSelectCategory('health')}
         >
           <span className="reports-stat-icon">
@@ -516,11 +519,14 @@ export function ReportsPage() {
           </span>
           <div className="reports-stat-val">{healthPct}%</div>
           <div className="reports-stat-lbl">Kalusugan</div>
+          <div className="reports-stat-sub">
+            {farmData.healthAlerts.filter((a) => !a.is_resolved && a.severity !== 'info' && activeAnimalIds.has(a.animal_id)).length} aktibong alerto
+          </div>
         </button>
 
         <button
           type="button"
-          className="reports-stat-card is-green"
+          className="reports-stat-card is-amber"
           onClick={() => handleSelectCategory('sales')}
         >
           <span className="reports-stat-icon">
@@ -528,11 +534,14 @@ export function ReportsPage() {
           </span>
           <div className="reports-stat-val">{formatPeso(totalSalesAmount)}</div>
           <div className="reports-stat-lbl">Kabuuang Benta</div>
+          <div className="reports-stat-sub">
+            {(farmData.sales || []).filter((s) => inDateRange(s.sale_date)).length} naitalang benta
+          </div>
         </button>
 
         <button
           type="button"
-          className="reports-stat-card is-green"
+          className="reports-stat-card is-purple"
           onClick={() => handleSelectCategory('inventory')}
         >
           <span className="reports-stat-icon">
@@ -540,6 +549,9 @@ export function ReportsPage() {
           </span>
           <div className="reports-stat-val">{formatPeso(totalExpensesAmount)}</div>
           <div className="reports-stat-lbl">Gastos</div>
+          <div className="reports-stat-sub">
+            {farmData.inventory.length} gamit sa imbentaryo
+          </div>
         </button>
       </section>
 

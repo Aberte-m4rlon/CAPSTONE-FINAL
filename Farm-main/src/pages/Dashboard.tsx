@@ -355,24 +355,40 @@ export function Dashboard() {
 
         {/* Connected Analytics Metric Strip */}
         <div className="dash-analytics-kpis">
-          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/sales')}>
+          <button type="button" className="dash-analytics-kpi is-green" onClick={() => navigate('/sales')}>
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon"><TrendingUp size={15} strokeWidth={2.3} /></span>
+              <ChevronRight size={14} className="dash-kpi-arrow" aria-hidden="true" />
+            </div>
             <span className="dash-analytics-kpi-label">Kabuuang Benta</span>
             <strong className="dash-analytics-kpi-val">{formatPeso(salesAnalytics.totalRevenue)}</strong>
             <span className="dash-analytics-kpi-sub">{farmData.sales.length} naitalang benta</span>
           </button>
-          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/health-screening')}>
+          <button type="button" className="dash-analytics-kpi is-blue" onClick={() => navigate('/health-screening')}>
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon"><HeartPulse size={15} strokeWidth={2.3} /></span>
+              <ChevronRight size={14} className="dash-kpi-arrow" aria-hidden="true" />
+            </div>
             <span className="dash-analytics-kpi-label">Kalusugan Rate</span>
             <strong className="dash-analytics-kpi-val">{healthRatePct}%</strong>
             <span className="dash-analytics-kpi-sub">{farmData.cameraHealthScreenings.length} AI scan</span>
           </button>
-          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/vaccinations')}>
+          <button type="button" className="dash-analytics-kpi is-amber" onClick={() => navigate('/vaccinations')}>
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon"><Syringe size={15} strokeWidth={2.3} /></span>
+              <ChevronRight size={14} className="dash-kpi-arrow" aria-hidden="true" />
+            </div>
             <span className="dash-analytics-kpi-label">Bakuna at Pag-aanak</span>
             <strong className="dash-analytics-kpi-val">
               {vaccStats.overdue > 0 ? `${vaccStats.overdue} lampas` : `${vaccStats.upToDate} ayos`}
             </strong>
             <span className="dash-analytics-kpi-sub">{pregnantCount} buntis · {vaccStats.scheduled} iskedyul</span>
           </button>
-          <button type="button" className="dash-analytics-kpi" onClick={() => navigate('/livestock-monitoring')}>
+          <button type="button" className="dash-analytics-kpi is-purple" onClick={() => navigate('/livestock-monitoring')}>
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon"><Scale size={15} strokeWidth={2.3} /></span>
+              <ChevronRight size={14} className="dash-kpi-arrow" aria-hidden="true" />
+            </div>
             <span className="dash-analytics-kpi-label">Timbang at Gate</span>
             <strong className="dash-analytics-kpi-val">{farmData.weightRecords.length} timbang</strong>
             <span className="dash-analytics-kpi-sub">{gateEntriesToday} pumasok sa gate</span>
@@ -407,9 +423,10 @@ export function Dashboard() {
                     ? Math.max(month.revenue ? 8 : 3, (month.revenue / salesAnalytics.maxMonthlyRevenue) * 100)
                     : 3;
                   const isSelected = selectedSalesMonthKey === month.key;
+                  const isPeak = salesAnalytics.maxMonthlyRevenue > 0 && month.revenue === salesAnalytics.maxMonthlyRevenue;
                   return (
                     <div
-                      className={`sales-month-column${isSelected ? ' is-selected' : ''}`}
+                      className={`sales-month-column${isSelected ? ' is-selected' : ''}${isPeak ? ' is-peak' : ''}`}
                       key={month.key}
                       role="button"
                       tabIndex={0}
@@ -424,7 +441,7 @@ export function Dashboard() {
                     >
                       <strong className="sales-month-value">{month.revenue ? formatPeso(month.revenue) : '₱0'}</strong>
                       <div className="sales-month-track">
-                        <div className="sales-month-bar" style={{ height: `${barHeight}%` }} />
+                        <div className={`sales-month-bar${month.revenue === 0 ? ' is-zero' : ''}`} style={{ height: `${barHeight}%` }} />
                       </div>
                       <span>{month.label}</span>
                       <small>{month.count} benta</small>
@@ -436,7 +453,7 @@ export function Dashboard() {
                 const picked = salesAnalytics.months.find((m) => m.key === selectedSalesMonthKey);
                 if (!picked) return null;
                 return (
-                  <div style={{ marginTop: 10, padding: '10px 14px', borderRadius: 12, background: 'var(--neu-surface-soft)', border: '1px solid var(--neu-border-light)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12.5 }}>
+                  <div className="dash-sales-selected-callout">
                     <span>
                       <strong>{picked.label}</strong>: {formatPeso(picked.revenue)} mula sa <strong>{picked.count}</strong> naibenta
                     </span>
@@ -471,7 +488,10 @@ export function Dashboard() {
                 >
                   <div className="sales-species-row-heading">
                     <strong>{row.label}</strong>
-                    <span>{row.detail}</span>
+                    <span className="sales-species-label-wrap">
+                      <span>{row.detail}</span>
+                      <span className="dash-analytics-pct-badge">{Math.round(row.pct)}%</span>
+                    </span>
                   </div>
                   <div
                     className="sales-species-track"
@@ -482,7 +502,16 @@ export function Dashboard() {
                     aria-valuenow={Math.round(row.pct)}
                   >
                     <div style={{ width: `${Math.min(100, Math.max(0, row.pct))}%`, background: row.color }} />
+                    {typeof row.secondPct === 'number' && row.secondPct > 0 && (
+                      <div style={{ width: `${Math.min(100, Math.max(0, row.secondPct))}%`, background: '#0284c7' }} />
+                    )}
                   </div>
+                  {typeof row.secondPct === 'number' && (
+                    <div className="dash-analytics-legend">
+                      <span><i className="sales-species-dot" style={{ background: row.color }} />Kambing {Math.round(row.pct)}%</span>
+                      <span><i className="sales-species-dot" style={{ background: '#0284c7' }} />Tupa {Math.round(row.secondPct)}%</span>
+                    </div>
+                  )}
                 </button>
               ))}
             </div>

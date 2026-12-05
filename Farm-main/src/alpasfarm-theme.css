@@ -7099,3 +7099,588 @@ html[data-theme="dark"] .settings-notice.error {
     animation: none !important;
   }
 }
+
+/* ── Analytics UI/UX Upgrade (v33) ─────────────────────────────────────────── */
+.dash-analytics-card {
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid rgba(22, 163, 74, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 252, 248, 0.96) 100%);
+  box-shadow: 0 12px 32px rgba(15, 45, 28, 0.06);
+}
+
+[data-theme="dark"] .dash-analytics-card {
+  border-color: rgba(52, 211, 153, 0.16);
+  background: linear-gradient(180deg, rgba(24, 34, 44, 0.96) 0%, rgba(18, 27, 36, 0.98) 100%);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+}
+
+.dash-analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.dash-analytics-kpi {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 15px;
+  border-radius: 16px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.dash-analytics-kpi::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+  opacity: 0.9;
+}
+
+.dash-analytics-kpi.is-blue::before {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.dash-analytics-kpi.is-amber::before {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+.dash-analytics-kpi.is-purple::before {
+  background: linear-gradient(90deg, #7c3aed, #a78bfa);
+}
+
+.dash-analytics-kpi:hover {
+  transform: translateY(-2px);
+  border-color: rgba(22, 163, 74, 0.32);
+  box-shadow: 0 10px 24px rgba(15, 45, 28, 0.09);
+}
+
+.dash-analytics-kpi.is-blue:hover {
+  border-color: rgba(2, 132, 199, 0.34);
+}
+
+.dash-analytics-kpi.is-amber:hover {
+  border-color: rgba(217, 119, 6, 0.34);
+}
+
+.dash-analytics-kpi.is-purple:hover {
+  border-color: rgba(124, 58, 237, 0.34);
+}
+
+[data-theme="dark"] .dash-analytics-kpi {
+  background: rgba(30, 41, 54, 0.9);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+[data-theme="dark"] .dash-analytics-kpi:hover {
+  background: rgba(36, 49, 64, 0.96);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32);
+}
+
+.dash-kpi-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash-kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  flex-shrink: 0;
+}
+
+.dash-analytics-kpi.is-blue .dash-kpi-icon {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+}
+
+.dash-analytics-kpi.is-amber .dash-kpi-icon {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.dash-analytics-kpi.is-purple .dash-kpi-icon {
+  background: rgba(124, 58, 237, 0.12);
+  color: #6d28d9;
+}
+
+[data-theme="dark"] .dash-kpi-icon {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+[data-theme="dark"] .dash-analytics-kpi.is-blue .dash-kpi-icon {
+  background: rgba(56, 189, 248, 0.18);
+  color: #38bdf8;
+}
+
+[data-theme="dark"] .dash-analytics-kpi.is-amber .dash-kpi-icon {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .dash-analytics-kpi.is-purple .dash-kpi-icon {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+}
+
+.dash-kpi-arrow {
+  color: var(--alpafarm-text-secondary, #64748b);
+  opacity: 0.45;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.dash-analytics-kpi:hover .dash-kpi-arrow {
+  opacity: 1;
+  transform: translateX(2px);
+}
+
+.dash-analytics-kpi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--alpafarm-text-secondary, #475569);
+}
+
+.dash-analytics-kpi-val {
+  font-size: clamp(1.18rem, 2vw, 1.48rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--alpafarm-text, #0f172a);
+}
+
+.dash-analytics-kpi-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--alpafarm-text-secondary, #64748b);
+}
+
+[data-theme="dark"] .dash-analytics-kpi-val {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .dash-analytics-kpi-label,
+[data-theme="dark"] .dash-analytics-kpi-sub {
+  color: #94a3b8;
+}
+
+@media (max-width: 960px) {
+  .dash-analytics-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .dash-analytics-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .dash-analytics-kpi {
+    padding: 12px;
+  }
+}
+
+/* Upgraded Shared Analytics Panels & 6-Month Bar Chart */
+.sales-analytics-panel {
+  border-radius: 18px;
+  border: 1px solid rgba(22, 163, 74, 0.14);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 20px rgba(15, 45, 28, 0.04);
+  padding: 16px 18px;
+}
+
+[data-theme="dark"] .sales-analytics-panel {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(22, 31, 41, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.sales-analytics-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sales-analytics-mini-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(22, 163, 74, 0.06);
+  border: 1px solid rgba(22, 163, 74, 0.12);
+  min-width: 0;
+}
+
+[data-theme="dark"] .sales-analytics-mini-stat {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(74, 222, 128, 0.18);
+}
+
+.sales-analytics-mini-stat span {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--alpafarm-text-secondary, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sales-analytics-mini-stat strong {
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--alpafarm-text, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-theme="dark"] .sales-analytics-mini-stat strong {
+  color: #f1f5f9;
+}
+
+.sales-month-chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  height: 204px;
+  margin-top: 14px;
+  padding: 8px 6px 4px;
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(
+      to top,
+      rgba(15, 23, 42, 0.06) 0,
+      rgba(15, 23, 42, 0.06) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    rgba(248, 250, 252, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .sales-month-chart {
+  background:
+    repeating-linear-gradient(
+      to top,
+      rgba(255, 255, 255, 0.07) 0,
+      rgba(255, 255, 255, 0.07) 1px,
+      transparent 1px,
+      transparent 44px
+    ),
+    rgba(15, 23, 34, 0.56);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.sales-month-column {
+  display: grid;
+  grid-template-rows: 22px minmax(0, 1fr) 18px 16px;
+  justify-items: center;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 4px 3px;
+}
+
+.sales-month-column:hover,
+.sales-month-column.is-selected {
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.28);
+  transform: translateY(-2px);
+}
+
+[data-theme="dark"] .sales-month-column:hover,
+[data-theme="dark"] .sales-month-column.is-selected {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(74, 222, 128, 0.34);
+}
+
+.sales-month-value {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--alpafarm-text, #0f172a);
+}
+
+[data-theme="dark"] .sales-month-value {
+  color: #e2e8f0;
+}
+
+.sales-month-track {
+  display: flex;
+  align-items: flex-end;
+  width: min(100%, 36px);
+  height: 100%;
+  border-radius: 9px 9px 4px 4px;
+  background: rgba(22, 163, 74, 0.1);
+  overflow: hidden;
+}
+
+[data-theme="dark"] .sales-month-track {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.sales-month-bar {
+  width: 100%;
+  min-height: 4px;
+  border-radius: 9px 9px 4px 4px;
+  background: linear-gradient(180deg, #34d399 0%, #16a34a 55%, #15803d 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.sales-month-column.is-peak .sales-month-bar {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  box-shadow: 0 0 12px rgba(22, 163, 74, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.sales-month-bar.is-zero {
+  background: rgba(148, 163, 184, 0.45);
+  box-shadow: none;
+}
+
+.sales-month-column small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--alpafarm-text-secondary, #64748b);
+}
+
+.dash-sales-selected-callout {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(22, 163, 74, 0.08);
+  border: 1px solid rgba(22, 163, 74, 0.22);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--alpafarm-text, #0f172a);
+}
+
+[data-theme="dark"] .dash-sales-selected-callout {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.28);
+  color: #f1f5f9;
+}
+
+/* Herd Status & Species Breakdown Bars */
+.dash-analytics-row {
+  border-radius: 14px;
+  padding: 10px 12px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  background: rgba(248, 250, 252, 0.8);
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.dash-analytics-row:hover {
+  background: rgba(22, 163, 74, 0.06);
+  border-color: rgba(22, 163, 74, 0.22);
+  transform: translateX(2px);
+}
+
+[data-theme="dark"] .dash-analytics-row {
+  background: rgba(15, 23, 34, 0.52);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+[data-theme="dark"] .dash-analytics-row:hover {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(74, 222, 128, 0.24);
+}
+
+.dash-analytics-pct-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .dash-analytics-pct-badge {
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+}
+
+.sales-species-track {
+  display: flex;
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+  gap: 2px;
+}
+
+.sales-species-track > div {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.sales-species-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sales-species-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dash-analytics-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--alpafarm-text-secondary, #64748b);
+}
+
+.dash-analytics-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Reports Summary Cards (Semantic Accents + Live Sublabels) */
+.reports-stat-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.reports-stat-card.is-amber {
+  border-color: rgba(217, 119, 6, 0.22);
+  background: linear-gradient(180deg, rgba(255, 251, 235, 0.95) 0%, #ffffff 100%);
+}
+
+.reports-stat-card.is-amber .reports-stat-icon {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.reports-stat-card.is-purple {
+  border-color: rgba(124, 58, 237, 0.2);
+  background: linear-gradient(180deg, rgba(245, 243, 255, 0.95) 0%, #ffffff 100%);
+}
+
+.reports-stat-card.is-purple .reports-stat-icon {
+  background: rgba(124, 58, 237, 0.12);
+  color: #6d28d9;
+}
+
+[data-theme="dark"] .reports-stat-card.is-amber {
+  border-color: rgba(251, 191, 36, 0.24);
+  background: linear-gradient(180deg, rgba(69, 44, 12, 0.42) 0%, rgba(24, 34, 44, 0.95) 100%);
+}
+
+[data-theme="dark"] .reports-stat-card.is-amber .reports-stat-icon {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fbbf24;
+}
+
+[data-theme="dark"] .reports-stat-card.is-purple {
+  border-color: rgba(167, 139, 250, 0.24);
+  background: linear-gradient(180deg, rgba(46, 26, 74, 0.45) 0%, rgba(24, 34, 44, 0.95) 100%);
+}
+
+[data-theme="dark"] .reports-stat-card.is-purple .reports-stat-icon {
+  background: rgba(167, 139, 250, 0.18);
+  color: #c4b5fd;
+}
+
+.reports-stat-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.reports-stat-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--alpafarm-text-secondary, #64748b);
+}
+
+[data-theme="dark"] .reports-stat-sub {
+  color: #94a3b8;
+}
+
+/* Admin Chart Summary Pill */
+.admin-chart-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.1);
+  border: 1px solid rgba(22, 163, 74, 0.2);
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .admin-chart-pill {
+  background: rgba(74, 222, 128, 0.14);
+  border-color: rgba(74, 222, 128, 0.24);
+  color: #86efac;
+}
+
+@media (max-width: 520px) {
+  .sales-month-chart {
+    gap: 4px;
+    height: 186px;
+    padding: 6px 4px 4px;
+  }
+  .sales-month-value {
+    font-size: 9.5px;
+  }
+  .sales-month-column small {
+    font-size: 9px;
+  }
+  .sales-analytics-metrics-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
