@@ -3,11 +3,12 @@ import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
 import { getRoleLabel, useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/Toast';
-import { User, Building2, Camera, MapPin, Phone, Mail, Save, Trash2, CheckCircle2 } from 'lucide-react';
+import { User, Building2, Camera, MapPin, Phone, Mail, Save, Trash2 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
 import { removeFarmerAvatar, uploadFarmerAvatar } from '../lib/userAvatar';
+import { ChangeEmailForm } from '../components/auth/ChangeEmailForm';
 
 export function SettingsPage() {
   const farmData = useFarmData();
@@ -31,7 +32,7 @@ export function SettingsPage() {
   });
   const [saving, setSaving] = useState(false);
 
-  // ── Farmer Profile Picture ───────────────────────────────────────────────────
+  // â”€â”€ Farmer Profile Picture â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -213,14 +214,14 @@ export function SettingsPage() {
         <p>I-edit ang iyong pangalan, larawan, at pangunahing impormasyon ng bukid.</p>
       </header>
 
-      {/* ── Farmer Profile Hero Card ── */}
+      {/* â”€â”€ Farmer Profile Hero Card â”€â”€ */}
       <Card variant="glass" padding="none" className="settings-card settings-hero-card">
         <div className="farmer-profile-banner" aria-hidden="true" />
         <div className="farmer-profile-hero-body">
           <div className="farmer-profile-hero">
             <label
               className={`farmer-profile-avatar farmer-profile-avatar-editable${uploadingAvatar ? ' is-uploading' : ''}`}
-              title={uploadingAvatar ? 'Nina-upload ang profile picture…' : 'Pindutin para palitan ang profile picture'}
+              title={uploadingAvatar ? 'Nina-upload ang profile pictureâ€¦' : 'Pindutin para palitan ang profile picture'}
             >
               {avatarUrl && !avatarLoadFailed ? (
                 <img
@@ -256,7 +257,7 @@ export function SettingsPage() {
                 {farmLocation && <span><MapPin size={13} /> {farmLocation}</span>}
               </div>
               <div className="farmer-profile-avatar-actions">
-                <small>{uploadingAvatar ? 'Nina-upload ang larawan…' : 'Pindutin ang larawan para palitan.'}</small>
+                <small>{uploadingAvatar ? 'Nina-upload ang larawanâ€¦' : 'Pindutin ang larawan para palitan.'}</small>
                 {avatarUrl && (
                   <button
                     type="button"
@@ -288,7 +289,7 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      {/* ── Profile Name Edit & Information Card ── */}
+      {/* â”€â”€ Profile Name Edit & Information Card â”€â”€ */}
       <Card variant="glass" padding="lg" className="settings-card farmer-profile-form-card">
         <div className="farmer-profile-card-head">
           <div className="farmer-profile-card-icon" aria-hidden="true">
@@ -338,20 +339,7 @@ export function SettingsPage() {
           </FormField>
         </div>
 
-        {user?.email && (
-          <div className="farmer-profile-email-row">
-            <div className="farmer-profile-email-info">
-              <Mail size={15} />
-              <div>
-                <small>Nakarehistrong Email</small>
-                <strong>{user.email}</strong>
-              </div>
-            </div>
-            <span className="farmer-profile-verified-chip">
-              <CheckCircle2 size={13} /> Verified Account
-            </span>
-          </div>
-        )}
+        {user?.email && <ChangeEmailForm currentEmail={user.email} />}
 
         <div className="settings-actions settings-actions-with-status farmer-profile-actions">
           <span className="farmer-profile-save-hint" aria-live="polite">
@@ -372,4 +360,5 @@ export function SettingsPage() {
     </div>
   );
 }
+
 
