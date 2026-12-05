@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 type SplashPhase = 'visible' | 'leaving' | 'hidden';
 
-const SPLASH_HOLD_MS = 4800;
-const SPLASH_MAX_HOLD_MS = 6200;
-const SPLASH_LOAD_FALLBACK_MS = 1800;
-const SPLASH_EXIT_MS = 500;
-const SPLASH_VIDEO_PLAYBACK_RATE = 1.65;
+const SPLASH_HOLD_MS = 10400;
+const SPLASH_FINAL_SETTLE_MS = 750;
+const SPLASH_MAX_HOLD_MS = 13500;
+const SPLASH_LOAD_FALLBACK_MS = 3500;
+const SPLASH_EXIT_MS = 850;
+const SPLASH_VIDEO_PLAYBACK_RATE = 0.95;
 const SPLASH_VIDEO_SRC = '/brand/alpasfarm-intro.mp4';
 
 /**
@@ -23,6 +24,8 @@ export function AppSplash() {
   const [videoFailed, setVideoFailed] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const finaleReachedRef = useRef(false);
+  const settleTimerRef = useRef<number | null>(null);
 
   const dismissSplash = useCallback(() => {
     setPhase((current) => (current === 'visible' ? 'leaving' : current));
@@ -30,7 +33,7 @@ export function AppSplash() {
 
   const syncPlaybackRate = useCallback(() => {
     const el = videoRef.current;
-    if (!el) return;
+    if (!el || finaleReachedRef.current) return;
     if (el.playbackRate !== SPLASH_VIDEO_PLAYBACK_RATE) {
       el.playbackRate = SPLASH_VIDEO_PLAYBACK_RATE;
     }
@@ -40,6 +43,27 @@ export function AppSplash() {
         playAttempt.catch(() => setVideoFailed(true));
       }
     }
+  }, []);
+
+  const handleVideoTimeUpdate = useCallback(() => {
+    const el = videoRef.current;
+    if (!el || finaleReachedRef.current || phase !== 'visible') return;
+    if (Number.isFinite(el.duration) && el.duration > 1 && el.currentTime >= el.duration - 0.45) {
+      finaleReachedRef.current = true;
+      el.pause();
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+      }
+      settleTimerRef.current = window.setTimeout(dismissSplash, SPLASH_FINAL_SETTLE_MS);
+    }
+  }, [phase, dismissSplash]);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -54,13 +78,14 @@ export function AppSplash() {
     return () => window.clearTimeout(fallbackTimer);
   }, [phase, videoReady, videoFailed]);
 
+  const activeHoldMs = videoFailed ? 3400 : SPLASH_HOLD_MS;
+
   useEffect(() => {
     if (phase !== 'visible') return;
     if (!videoReady && !videoFailed) return;
-    const holdDuration = videoFailed ? 2200 : SPLASH_HOLD_MS;
-    const holdTimer = window.setTimeout(dismissSplash, holdDuration);
+    const holdTimer = window.setTimeout(dismissSplash, activeHoldMs);
     return () => window.clearTimeout(holdTimer);
-  }, [phase, videoReady, videoFailed, dismissSplash]);
+  }, [phase, videoReady, videoFailed, activeHoldMs, dismissSplash]);
 
   useEffect(() => {
     if (phase !== 'visible') return;
@@ -97,6 +122,7 @@ export function AppSplash() {
       </button>
       <div className="alpas-splash__emblem alpas-splash__emblem--video" aria-hidden="true">
         <span className="alpas-splash__emblem-float">
+          <span className={`alpas-splash__preload-ring${videoReady || videoFailed ? ' is-hidden' : ''}`} />
           <img
             className={`alpas-splash__still${videoFailed ? '' : ' is-hidden'}`}
             src="/icons/icon-256.webp?v=4"
@@ -120,6 +146,7 @@ export function AppSplash() {
                 setVideoReady(true);
               }}
               onCanPlay={syncPlaybackRate}
+              onTimeUpdate={handleVideoTimeUpdate}
               onError={() => setVideoFailed(true)}
             />
           )}
@@ -130,7 +157,10 @@ export function AppSplash() {
         <span className="alpas-splash__tagline">SMART LIVESTOCK MANAGEMENT SYSTEM</span>
       </div>
       <div className="alpas-splash__track" aria-hidden="true">
-        <span />
+        <span
+          className={videoReady || videoFailed ? 'is-running' : ''}
+          style={{ animationDuration: `${activeHoldMs}ms` }}
+        />
       </div>
     </div>
   );
