@@ -607,7 +607,7 @@ export function AuthPage() {
 
                     <SecurityCaptcha refreshKey={captchaRefreshKey} disabled={loading} onChange={setCaptcha} />
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <button type="submit" disabled={loading} className="auth-submit-btn">
                         {loading ? (
                           <><span className="auth-spinner" /> Pumapasok na…</>
@@ -780,7 +780,7 @@ export function AuthPage() {
 
                     <SecurityCaptcha refreshKey={captchaRefreshKey} disabled={loading} onChange={setCaptcha} />
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <button type="submit" disabled={loading} className="auth-submit-btn">
                         {loading ? (
                           <><span className="auth-spinner" /> Ginagawa ang account…</>

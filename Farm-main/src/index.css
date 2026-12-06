@@ -7894,23 +7894,23 @@ div[id*="qr"] canvas {
   display: flex !important;
   justify-content: center !important;
   align-items: center !important;
-  margin: 0 auto 16px !important;
+  margin: 0 auto 4px !important;
   width: 100% !important;
 }
 
 .alpas-logo-login .alpas-official-logo-img {
-  width: clamp(200px, 24vw, 245px) !important;
+  width: clamp(114px, 12vw, 140px) !important;
   height: auto !important;
-  max-height: 150px !important;
+  max-height: 84px !important;
 }
 
 @media (max-width: 767px) {
   .alpas-logo-login {
-    margin-bottom: 12px !important;
+    margin-bottom: 4px !important;
   }
   .alpas-logo-login .alpas-official-logo-img {
-    width: clamp(155px, 46vw, 188px) !important;
-    max-height: 120px !important;
+    width: clamp(104px, 28vw, 128px) !important;
+    max-height: 76px !important;
   }
 }
 
