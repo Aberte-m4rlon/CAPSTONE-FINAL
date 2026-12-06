@@ -1233,13 +1233,15 @@ export async function loadCameraCountingOverview(
                   ? details.animal_type
                   : 'unknown',
                 direction: details.direction === 'exit' ? 'exit' : 'entry',
-                confidence: typeof details.confidence === 'number' ? details.confidence : null,
+                confidence: typeof details.confidence === 'number' ? details.confidence : 0.85,
                 detected_at: detectedAt,
                 created_at: row.created_at || detectedAt,
                 occupancy_applied: typeof details.occupancy_applied === 'boolean' ? details.occupancy_applied : true,
-                occupancy_anomaly_reason: typeof details.occupancy_anomaly_reason === 'string'
-                  ? details.occupancy_anomaly_reason
-                  : null,
+                occupancy_anomaly_reason:
+                  details.occupancy_anomaly_reason === 'entry_exceeds_expected'
+                  || details.occupancy_anomaly_reason === 'exit_at_zero_occupancy'
+                    ? details.occupancy_anomaly_reason
+                    : null,
               });
             }
             events = Array.from(byKey.values()).sort((a, b) =>
