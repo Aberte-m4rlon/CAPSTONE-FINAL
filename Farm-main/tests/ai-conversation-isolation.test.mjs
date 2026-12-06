@@ -93,3 +93,38 @@ test('AI conversation API verifies the bearer and isolates every storage path by
     'Hostinger API server must register the conversation storage route',
   );
 });
+
+test('AI chat and Vet Assistant share rich AIMessageRenderer formatting and responsive theme-aware conversation styling', () => {
+  const renderer = readRepoFile('src/components/ai/AIMessageRenderer.tsx');
+  const aiChat = readRepoFile('src/components/ai/AIChat.tsx');
+  const vetChat = readRepoFile('src/components/domain/health/VetChatAssistantPanel.tsx');
+  const themeCss = readRepoFile('src/alpasfarm-theme.css');
+
+  assert.ok(
+    renderer.includes('export function AIMessageRenderer') &&
+    renderer.includes('alpas-ai-table') &&
+    renderer.includes('alpas-ai-callout') &&
+    renderer.includes('alpas-ai-list'),
+    'AIMessageRenderer must format headings, lists, callouts, and tables cleanly',
+  );
+  assert.ok(
+    aiChat.includes('AIMessageRenderer') &&
+    aiChat.includes('alpas-ai-typing-dots') &&
+    aiChat.includes('alpas-ai-prompt-card') &&
+    aiChat.includes('alpas-ai-new-btn'),
+    'AIChat must render structured AI replies, typing animation, quick prompts, and new chat control',
+  );
+  assert.ok(
+    vetChat.includes('AIMessageRenderer') &&
+    vetChat.includes('alpas-vet-chat-panel') &&
+    vetChat.includes('alpas-ai-typing-dots'),
+    'VetChatAssistantPanel must render structured AI replies and theme-aware chat UI',
+  );
+  assert.ok(
+    themeCss.includes('.alpas-ai-chat-panel') &&
+    themeCss.includes('.alpas-ai-markdown') &&
+    themeCss.includes('.alpas-ai-bubble.is-assistant'),
+    'alpasfarm-theme.css must define cohesive light/dark/mobile styles for AI conversations',
+  );
+});
+

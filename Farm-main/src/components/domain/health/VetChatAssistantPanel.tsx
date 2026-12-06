@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Bot, Send, Sparkles, AlertCircle, RefreshCw, User, Stethoscope, ChevronRight } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Bot, Send, AlertCircle, User, Stethoscope, Copy, Check } from 'lucide-react';
 import { useAuth } from '../../../lib/auth';
 import type { Animal } from '../../../types';
 import { Button } from '../../ui/Button';
+import { AIMessageRenderer } from '../../ai/AIMessageRenderer';
 
 export interface VetChatAssistantPanelProps {
   selectedAnimal?: Animal | null;
@@ -25,6 +26,26 @@ const QUICK_QUESTIONS = [
   'May pagbabago ba kumpara sa dating scan?',
   'Aling mga alaga sa bukid ang kailangan ng agarang atensyon?',
 ];
+
+function VetCopyBtn({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        navigator.clipboard.writeText(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }}
+      className={`alpas-ai-copy-btn ${copied ? 'is-copied' : ''}`}
+      title="Kopyahin ang sagot"
+      aria-label="Kopyahin ang sagot"
+    >
+      {copied ? <Check size={12} /> : <Copy size={12} />}
+      <span>{copied ? 'Nakopya' : 'Kopyahin'}</span>
+    </button>
+  );
+}
 
 export function VetChatAssistantPanel({
   selectedAnimal,
@@ -106,7 +127,6 @@ export function VetChatAssistantPanel({
     }
   };
 
-  // Handle auto-triggering prompt from outside
   useEffect(() => {
     if (initialPrompt) {
       void sendMessage(initialPrompt);
@@ -115,49 +135,19 @@ export function VetChatAssistantPanel({
   }, [initialPrompt]);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '620px',
-        maxHeight: '80vh',
-        background: 'var(--surface, #ffffff)',
-        border: '1px solid var(--border, rgba(0,0,0,0.08))',
-        borderRadius: 16,
-        overflow: 'hidden',
-        boxShadow: '0 8px 30px rgba(0,0,0,0.05)',
-      }}
-    >
+    <div className="alpas-vet-chat-panel">
       {/* ── Chat Header ── */}
-      <div
-        style={{
-          padding: '14px 18px',
-          background: 'rgba(35,139,69,0.06)',
-          borderBottom: '1px solid var(--border, rgba(0,0,0,0.08))',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              background: '#238b45',
-              color: '#ffffff',
-              display: 'grid',
-              placeItems: 'center',
-            }}
-          >
-            <Stethoscope size={20} />
-          </span>
-          <div>
-            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: 'var(--text, #1e293b)' }}>
+      <div className="alpas-ai-header">
+        <div className="alpas-ai-header-left">
+          <div className="alpas-ai-brand-avatar">
+            <Stethoscope size={19} />
+            <span className="alpas-ai-status-dot is-online" aria-hidden="true" />
+          </div>
+          <div className="alpas-ai-brand-text">
+            <h3 className="alpas-ai-brand-title" style={{ margin: 0 }}>
               AI Veterinary Assistant
             </h3>
-            <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary, #64748b)' }}>
+            <p className="alpas-ai-brand-sub" style={{ margin: 0 }}>
               {selectedAnimal
                 ? `Pagsusuri para kay: ${selectedAnimal.name} (${selectedAnimal.species === 'Sheep' ? 'Tupa' : 'Kambing'})`
                 : 'Pangkalahatang konsultasyon sa kalusugan ng Kambing at Tupa'}
@@ -167,160 +157,86 @@ export function VetChatAssistantPanel({
       </div>
 
       {/* ── Messages List ── */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: 18,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 14,
-        }}
-      >
+      <div className="alpas-ai-feed">
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
           return (
-            <div
-              key={msg.id}
-              style={{
-                display: 'flex',
-                gap: 10,
-                alignSelf: isUser ? 'flex-end' : 'flex-start',
-                maxWidth: '85%',
-              }}
-            >
+            <div key={msg.id} className={`alpas-ai-msg-row ${isUser ? 'is-user' : 'is-assistant'}`}>
               {!isUser && (
-                <span
-                  style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 10,
-                    background: '#238b45',
-                    color: '#ffffff',
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                    marginTop: 4,
-                  }}
-                >
-                  <Bot size={16} />
-                </span>
+                <div className="alpas-ai-msg-meta">
+                  <span className="alpas-ai-mini-avatar is-bot" aria-hidden="true">
+                    <Bot size={13} />
+                  </span>
+                  <span className="alpas-ai-sender-name">AI Vet Assistant</span>
+                  <span className="alpas-ai-time">{msg.timestamp}</span>
+                </div>
               )}
 
-              <div
-                style={{
-                  padding: '12px 16px',
-                  borderRadius: isUser ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
-                  background: isUser ? '#238b45' : 'var(--surface-raised, rgba(0,0,0,0.03))',
-                  color: isUser ? '#ffffff' : 'var(--text, #1e293b)',
-                  border: isUser ? 'none' : '1px solid var(--border, rgba(0,0,0,0.06))',
-                  fontSize: 14,
-                  lineHeight: 1.5,
-                  whiteSpace: 'pre-wrap',
-                }}
-              >
-                {msg.content}
-                <div
-                  style={{
-                    fontSize: 10,
-                    color: isUser ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary, #64748b)',
-                    textAlign: isUser ? 'right' : 'left',
-                    marginTop: 6,
-                  }}
-                >
-                  {msg.timestamp}
+              <div className={`alpas-ai-msg-shell ${isUser ? 'is-user' : 'is-assistant'}`}>
+                <div className={`alpas-ai-bubble ${isUser ? 'is-user' : 'is-assistant'}`}>
+                  {isUser ? (
+                    <div className="alpas-ai-user-text">{msg.content}</div>
+                  ) : (
+                    <AIMessageRenderer content={msg.content} />
+                  )}
                 </div>
+                {isUser && (
+                  <span className="alpas-ai-mini-avatar is-user" aria-hidden="true">
+                    <User size={13} />
+                  </span>
+                )}
               </div>
 
-              {isUser && (
-                <span
-                  style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 10,
-                    background: 'rgba(0,0,0,0.08)',
-                    color: 'var(--text)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                    marginTop: 4,
-                  }}
-                >
-                  <User size={16} />
-                </span>
+              {isUser ? (
+                <div className="alpas-ai-msg-footer is-user">
+                  <span className="alpas-ai-time">{msg.timestamp}</span>
+                </div>
+              ) : (
+                <div className="alpas-ai-msg-footer is-assistant">
+                  <VetCopyBtn text={msg.content} />
+                </div>
               )}
             </div>
           );
         })}
 
         {loading && (
-          <div style={{ display: 'flex', gap: 10, alignSelf: 'flex-start', maxWidth: '85%' }}>
-            <span
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 10,
-                background: '#238b45',
-                color: '#ffffff',
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Bot size={16} />
-            </span>
-            <div
-              style={{
-                padding: '12px 16px',
-                borderRadius: '16px 16px 16px 4px',
-                background: 'var(--surface-raised, rgba(0,0,0,0.03))',
-                color: 'var(--text-secondary, #64748b)',
-                fontSize: 13,
-                fontStyle: 'italic',
-              }}
-            >
-              Sinusuri ang rekord ng alaga at inihahanda ang sagot…
+          <div className="alpas-ai-msg-row is-assistant">
+            <div className="alpas-ai-msg-meta">
+              <span className="alpas-ai-mini-avatar is-bot" aria-hidden="true">
+                <Bot size={13} />
+              </span>
+              <span className="alpas-ai-sender-name">AI Vet Assistant</span>
+              <span className="alpas-ai-typing-pill">Sumasagot…</span>
+            </div>
+            <div className="alpas-ai-bubble is-assistant">
+              <div className="alpas-ai-typing-dots" aria-label="Inihahanda ang sagot">
+                <span /><span /><span />
+                <small>Sinusuri ang rekord ng alaga…</small>
+              </div>
             </div>
           </div>
         )}
 
         {error && (
-          <div style={{ padding: 10, borderRadius: 8, background: 'rgba(239,68,68,0.1)', color: '#dc2626', fontSize: 13 }}>
-            {error}
+          <div className="alpas-ai-offline-banner" role="alert">
+            <AlertCircle size={15} />
+            <span>{error}</span>
           </div>
         )}
 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* ── Quick Prompts ── */}
-      <div
-        style={{
-          padding: '8px 14px',
-          background: 'rgba(0,0,0,0.02)',
-          borderTop: '1px solid var(--border, rgba(0,0,0,0.06))',
-          display: 'flex',
-          gap: 6,
-          overflowX: 'auto',
-          whiteSpace: 'nowrap',
-        }}
-      >
+      {/* ── Quick Prompts Strip ── */}
+      <div className="alpas-vet-quick-strip">
         {QUICK_QUESTIONS.map((q, idx) => (
           <button
             key={idx}
             type="button"
             onClick={() => void sendMessage(q)}
             disabled={loading}
-            style={{
-              padding: '6px 12px',
-              borderRadius: 20,
-              border: '1px solid var(--border, rgba(0,0,0,0.1))',
-              background: 'var(--surface, #ffffff)',
-              fontSize: 12,
-              color: 'var(--text, #1e293b)',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+            className="alpas-vet-quick-chip"
           >
             {q}
           </button>
@@ -328,16 +244,7 @@ export function VetChatAssistantPanel({
       </div>
 
       {/* ── Chat Input ── */}
-      <div
-        style={{
-          padding: '12px 16px',
-          borderTop: '1px solid var(--border, rgba(0,0,0,0.08))',
-          background: 'var(--surface, #ffffff)',
-          display: 'flex',
-          gap: 8,
-          alignItems: 'center',
-        }}
-      >
+      <div className="alpas-ai-composer">
         <input
           type="text"
           value={input}
@@ -347,25 +254,20 @@ export function VetChatAssistantPanel({
           }}
           placeholder="Magtanong tungkol sa kalusugan, sintomas, o gabay ng hayop…"
           disabled={loading}
-          style={{
-            flex: 1,
-            padding: '10px 14px',
-            borderRadius: 10,
-            border: '1px solid var(--border, rgba(0,0,0,0.15))',
-            background: 'var(--surface-raised, #ffffff)',
-            color: 'var(--text, #1e293b)',
-            fontSize: 14,
-            outline: 'none',
-          }}
+          className="alpas-ai-textarea"
+          style={{ minHeight: 40 }}
         />
         <Button
           type="button"
           variant="primary"
+          size="sm"
           onClick={() => void sendMessage()}
           disabled={loading || !input.trim()}
           loading={loading}
+          className="alpas-ai-send-btn"
+          aria-label="Ipadala ang tanong"
         >
-          <Send size={16} />
+          <Send size={15} />
         </Button>
       </div>
     </div>
