@@ -7,7 +7,7 @@ import { generateDailyAlerts, type DailyAlert } from '../lib/recommendations';
 import { matchDailyAlertsWithReadState } from '../lib/dailyAlertMatching';
 import type { Notification } from '../types';
 import { FilterPill } from '../components/FilterToolbar';
-import { sendPushNotifications, generateAlertSummary, copyAlertSummaryToClipboard } from '../lib/alertNotifications';
+import { generateAlertSummary, copyAlertSummaryToClipboard } from '../lib/alertNotifications';
 import { NotificationPreferencesCard } from '../components/domain/notifications/NotificationPreferencesCard';
 import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 import { useToast } from '../components/ui/Toast';
@@ -70,8 +70,6 @@ export function DailyAlertsPage() {
     markAllAsRead,
     deleteNotification,
     syncAlerts,
-    dispatchNotification,
-    refreshEmailHistory,
   } = useNotifications();
 
   const { user } = useAuth();
@@ -82,7 +80,6 @@ export function DailyAlertsPage() {
   const [emailSettingsOpen, setEmailSettingsOpen] = useState(
     () => new URLSearchParams(location.search).get('tab') === 'notifications',
   );
-  const [sending, setSending] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [visibleLimit, setVisibleLimit] = useState(100);
   const actionsMenuRef = useRef<HTMLDetailsElement>(null);
@@ -235,65 +232,6 @@ export function DailyAlertsPage() {
     return matched;
   };
 
-  const handleSendPushNotifications = async () => {
-    if (combinedAlerts.length === 0) return;
-    setSending(true);
-    try {
-      const farmLabel = (settings?.farm_name || 'AlpasFarm').trim();
-      const summaryText = (
-        rawAlerts.length > 0
-          ? alertSummary
-          : [
-              `${farmLabel} Mga Paalala (${combinedAlerts.length} aktibo)`,
-              '',
-              ...combinedAlerts.slice(0, 25).map((a, idx) => `${idx + 1}. [${a.priority}] ${a.title} — ${a.description}`),
-            ].join('\n')
-      ).slice(0, 3800);
-
-      const hasCritical = combinedAlerts.some((a) => a.priority === 'Critical');
-      const hasWarning = combinedAlerts.some((a) => a.priority === 'Warning');
-      const topPriority = hasCritical ? 'Critical' : hasWarning ? 'Warning' : 'Normal';
-
-      const emailRes = await dispatchNotification({
-        type: 'System',
-        title: `Paalala sa Bukid (${combinedAlerts.length} aktibo)`.slice(0, 160),
-        message: summaryText,
-        priority: topPriority,
-        link: '/daily-alerts',
-        eventKey: `manual-email-reminder:${user?.id || 'user'}:${Date.now()}`,
-        channels: {
-          inApp: false,
-          sms: false,
-          email: true,
-        },
-      });
-
-      void refreshEmailHistory();
-
-      if (rawAlerts.length > 0) {
-        void sendPushNotifications(rawAlerts).catch(() => {});
-      }
-
-      const emailDelivery = emailRes.deliveries?.find((d) => d.channel === 'email');
-      const deliveryError =
-        emailDelivery?.error_message || (emailDelivery as { error?: string } | undefined)?.error;
-      if (emailRes.success && emailDelivery?.status === 'sent') {
-        const recipientLabel = emailDelivery.recipient ? ` (${emailDelivery.recipient})` : '';
-        toast(`Naipadala na ang mga paalala sa iyong email${recipientLabel}!`, 'success');
-      } else if (deliveryError) {
-        toast(deliveryError, 'warning');
-      } else if (emailRes.success) {
-        toast('Naipadala na ang paalala sa email.', 'success');
-      } else {
-        toast('Hindi naipadala ang mga paalala sa email. Suriin ang koneksyon o Email Settings at subukan muli.', 'danger');
-      }
-    } catch {
-      toast('Hindi naipadala ang mga paalala sa email. Suriin ang koneksyon at subukan muli.', 'danger');
-    } finally {
-      setSending(false);
-    }
-  };
-
   const handleCopySummary = async () => {
     try {
       await copyAlertSummaryToClipboard(rawAlerts, farmData.settings?.farm_name ?? 'AlpasFarm');
@@ -391,17 +329,6 @@ export function DailyAlertsPage() {
         </div>
         {combinedAlerts.length > 0 && (
           <div className="alerts-actions-grid">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleSendPushNotifications}
-              loading={sending}
-              leftIcon={<Mail size={14} />}
-              title="Ipadala ang mga paalala sa iyong email"
-            >
-              Ipadala ang Paalala
-            </Button>
-
             <details ref={actionsMenuRef} className="alerts-more-menu">
               <summary className="alerts-more-trigger" title="Iba pang aksyon" aria-label="Iba pang aksyon">
                 <MoreHorizontal size={16} />

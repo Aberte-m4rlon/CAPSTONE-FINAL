@@ -755,7 +755,7 @@ test('10. Background Web Push notifications work across SW, /api/push, cron, ser
   assert.ok(prefsCardSrc.includes('Awtomatikong aktibo') && prefsCardSrc.includes('sendServerTestPush'));
   assert.ok(!alertsPageSrc.includes('I-on ang Background Push'), 'DailyAlertsPage must not force a manual I-on button');
   assert.ok(
-    alertsPageSrc.includes('dispatchNotification') && alertsPageSrc.includes('email: true'),
-    'DailyAlertsPage Ipadala ang Paalala button must dispatch alerts via email',
+    !alertsPageSrc.includes('Ipadala ang Paalala'),
+    'DailyAlertsPage must not show the removed manual Ipadala ang Paalala button',
   );
 });
