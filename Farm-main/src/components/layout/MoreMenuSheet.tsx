@@ -22,6 +22,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/admin': 'Pangkalahatang buod at estadistika ng sistema',
   '/admin/users': 'Mga rehistradong user, bukid, at pamamahala ng role',
   '/admin/data': 'Kabuuang bilang ng datos sa lahat ng module',
+  '/admin/support': 'Mga mensahe at tulong mula sa mga magsasaka',
   '/admin/system': 'Kalusugan ng server, seguridad, at antas ng tungkulin',
   '/admin/settings': 'Personal na impormasyon, Email / Gmail, at password',
   '/livestock-monitoring': 'Bilangin ang mga hayop na dumadaan sa gate',

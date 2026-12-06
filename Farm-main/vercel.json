@@ -43,6 +43,7 @@
     { "source": "/api/health/vet-assistant", "destination": "/api/router?__route=/api/health/vet-assistant" },
     { "source": "/api/notifications/dispatch", "destination": "/api/router?__route=/api/notifications/dispatch" },
     { "source": "/api/notifications/test", "destination": "/api/router?__route=/api/notifications/test" },
+    { "source": "/api/support", "destination": "/api/router?__route=/api/support" },
     {
       "source": "/((?!api/|models/).*)",
       "destination": "/index.html"

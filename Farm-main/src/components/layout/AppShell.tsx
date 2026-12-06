@@ -1,7 +1,7 @@
 import { type ReactNode, useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Leaf } from 'lucide-react';
-import { isAdminRole, useAuth } from '../../lib/auth';
+import { isAdminRole, SUPER_ADMIN_EMAILS_FALLBACK, useAuth } from '../../lib/auth';
 import { useFarmData } from '../../lib/useFarmData';
 import { isAnimalActive } from '../../lib/animalLifecycle';
 import { useNotifications } from '../../context/NotificationContext';
@@ -32,6 +32,7 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
   '/admin':            { title: 'Admin Dashboard', subtitle: 'Buod ng sistema, bilang ng datos, at mga aktibong bukid' },
   '/admin/users':      { title: 'Mga User at Bukid', subtitle: 'Pamamahala ng mga rehistradong account at detalye ng bukid' },
   '/admin/data':       { title: 'Datos ng Sistema', subtitle: 'Kabuuang talaan sa lahat ng module at live activity stream' },
+  '/admin/support':    { title: 'Mga Mensahe ng Magsasaka', subtitle: 'Suporta at mga katanungan mula sa mga bukid' },
   '/admin/system':     { title: 'Sistema at Seguridad', subtitle: 'Kalusugan ng server, mga tungkulin, at audit overview' },
   '/admin/settings':   { title: 'Aking Profile', subtitle: 'Personal na impormasyon, Email / Gmail, at password' },
   '/super-admin':      { title: 'Admin Dashboard', subtitle: 'Pangkalahatang kontrol sa system' },
@@ -41,7 +42,7 @@ export const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = 
 const PAGES_WITH_OWN_HEADING = new Set([
   '/dashboard', '/animals', '/mortality', '/treatments', '/breeding', '/sales', '/vaccinations',
   '/inventory', '/reports', '/daily-alerts', '/activity-log', '/archived-records',
-  '/livestock-monitoring', '/health-screening', '/admin', '/admin/users', '/admin/data', '/admin/system', '/admin/settings', '/super-admin', '/settings',
+  '/livestock-monitoring', '/health-screening', '/admin', '/admin/users', '/admin/data', '/admin/support', '/admin/system', '/admin/settings', '/super-admin', '/settings',
 ]);
 
 export interface AppShellProps {
@@ -159,6 +160,18 @@ export function AppShell({ children }: AppShellProps) {
           onSelectForgotPassword={() => {
             setSupportOpen(false);
             navigate('/settings');
+          }}
+          adminEmail={
+            (import.meta.env.VITE_ADMIN_EMAIL as string | undefined)?.trim()
+            || SUPER_ADMIN_EMAILS_FALLBACK[0]
+            || 'admin@alpasfarm.com'
+          }
+          adminPhone={(import.meta.env.VITE_ADMIN_PHONE as string | undefined)?.trim() || ''}
+          senderDefaults={{
+            name: typeof user?.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '',
+            email: user?.email || '',
+            phone: typeof user?.user_metadata?.phone === 'string' ? user.user_metadata.phone : '',
+            farmName: farmData.settings?.farm_name || '',
           }}
         />
       )}

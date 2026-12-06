@@ -20,6 +20,7 @@ import {
   KeyRound,
   LayoutDashboard,
   Mail,
+  MessageSquare,
   Package,
   PawPrint,
   Pencil,
@@ -27,6 +28,7 @@ import {
   RefreshCw,
   Save,
   Scale,
+  Send,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -167,7 +169,26 @@ interface FarmDetail {
   settings: any | null;
 }
 
-type AdminSection = 'dashboard' | 'users' | 'data' | 'system' | 'settings';
+interface SupportInquiry {
+  id: string;
+  ticketId: string;
+  referenceCode: string;
+  senderName: string;
+  senderEmail: string;
+  senderPhone: string;
+  farmName: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: 'open' | 'replied' | 'resolved';
+  adminReply: string | null;
+  repliedAt: string | null;
+  repliedByEmail: string | null;
+  farmUserId: string | null;
+  createdAt: string;
+}
+
+type AdminSection = 'dashboard' | 'users' | 'data' | 'support' | 'system' | 'settings';
 type ChartMetricKey = 'total' | 'weights' | 'screenings' | 'treatments' | 'vaccinations' | 'inventory' | 'gateEvents' | 'logs';
 type DataCategory = 'all' | 'herd' | 'operations' | 'inventory' | 'camera' | 'audit';
 type InspectorTab = 'summary' | 'animals' | 'care' | 'inventory' | 'logs';
@@ -175,6 +196,7 @@ type InspectorTab = 'summary' | 'animals' | 'care' | 'inventory' | 'logs';
 function resolveSectionFromPath(pathname: string): AdminSection {
   if (pathname.startsWith('/admin/users')) return 'users';
   if (pathname.startsWith('/admin/data')) return 'data';
+  if (pathname.startsWith('/admin/support')) return 'support';
   if (pathname.startsWith('/admin/system')) return 'system';
   if (pathname.startsWith('/admin/settings')) return 'settings';
   return 'dashboard';
@@ -290,6 +312,15 @@ export function AdminPage() {
   const [showAdminConfirmPw, setShowAdminConfirmPw] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
 
+  // Farmer Support Inbox state
+  const [supportInquiries, setSupportInquiries] = useState<SupportInquiry[]>([]);
+  const [supportContact, setSupportContact] = useState<{ name: string; email: string; phone: string } | null>(null);
+  const [supportFilter, setSupportFilter] = useState<'all' | 'open' | 'replied' | 'resolved'>('all');
+  const [supportSearch, setSupportSearch] = useState('');
+  const [replyTarget, setReplyTarget] = useState<SupportInquiry | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+
   const currentAdminEmail = adminEmailOverride ?? user?.email ?? '';
 
   useEffect(() => {
@@ -317,11 +348,27 @@ export function AdminPage() {
     }
   }, [user?.email, adminEmailOverride]);
 
+  const loadSupportInbox = async () => {
+    try {
+      const payload = await adminApi<{
+        contact?: { name: string; email: string; phone: string };
+        inquiries?: SupportInquiry[];
+      }>('/api/support?inbox=1');
+      if (payload.contact) setSupportContact(payload.contact);
+      if (Array.isArray(payload.inquiries)) setSupportInquiries(payload.inquiries);
+    } catch {
+      // Keep non-blocking if support inbox has no messages yet
+    }
+  };
+
   const loadAdminData = async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const payload = await adminApi<{ users: AdminUserRow[]; systemOverview?: SystemOverview }>('/api/admin/users');
+      const [payload] = await Promise.all([
+        adminApi<{ users: AdminUserRow[]; systemOverview?: SystemOverview }>('/api/admin/users'),
+        loadSupportInbox(),
+      ]);
       setUsers(payload.users || []);
       setOverview(payload.systemOverview || null);
     } catch (err) {
@@ -336,6 +383,52 @@ export function AdminPage() {
   useEffect(() => {
     if (isAdmin) void loadAdminData();
   }, [isAdmin]);
+
+  const handleSendSupportReply = async () => {
+    if (!replyTarget || sendingReply) return;
+    const clean = replyText.trim();
+    if (clean.length < 2) {
+      toast('Maglagay ng mensahe bilang sagot sa magsasaka.', 'warning');
+      return;
+    }
+    setSendingReply(true);
+    try {
+      const res = await adminApi<{ ok: boolean; emailSent?: boolean }>('/api/support', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          action: 'reply',
+          ticketId: replyTarget.ticketId,
+          replyMessage: clean,
+        }),
+      });
+      toast(
+        res.emailSent
+          ? `Naipadala na ang tugon sa email ni ${replyTarget.senderName} (${replyTarget.senderEmail}).`
+          : 'Naitala na ang iyong tugon sa Support Inbox.',
+        'success',
+      );
+      setReplyTarget(null);
+      setReplyText('');
+      await loadSupportInbox();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi naipadala ang sagot.', 'danger');
+    } finally {
+      setSendingReply(false);
+    }
+  };
+
+  const handleUpdateSupportStatus = async (item: SupportInquiry, status: 'open' | 'resolved') => {
+    try {
+      await adminApi('/api/support', {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'status', ticketId: item.ticketId, status }),
+      });
+      toast(status === 'resolved' ? 'Minarkahan bilang naayos.' : 'Binuksan muli ang mensahe.', 'success');
+      await loadSupportInbox();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi na-update ang status.', 'danger');
+    }
+  };
 
   const openFarmInspector = async (u: AdminUserRow) => {
     setInspectUser(u);
@@ -672,6 +765,27 @@ export function AdminPage() {
   );
   const activeChartMeta = CHART_METRIC_OPTIONS.find((m) => m.key === chartMetric) || CHART_METRIC_OPTIONS[0];
 
+  const openSupportCount = useMemo(
+    () => supportInquiries.filter((item) => item.status === 'open').length,
+    [supportInquiries],
+  );
+
+  const filteredSupportInquiries = useMemo(() => {
+    const q = supportSearch.trim().toLowerCase();
+    return supportInquiries.filter((item) => {
+      const matchStatus = supportFilter === 'all' || item.status === supportFilter;
+      const matchQuery =
+        !q
+        || item.senderName.toLowerCase().includes(q)
+        || item.senderEmail.toLowerCase().includes(q)
+        || item.farmName.toLowerCase().includes(q)
+        || item.category.toLowerCase().includes(q)
+        || item.message.toLowerCase().includes(q)
+        || item.referenceCode.toLowerCase().includes(q);
+      return matchStatus && matchQuery;
+    });
+  }, [supportInquiries, supportFilter, supportSearch]);
+
   if (!isAdmin) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 400, gap: 16, textAlign: 'center', padding: 24 }}>
@@ -689,8 +803,9 @@ export function AdminPage() {
     { id: 'dashboard', label: 'Dashboard', to: '/admin', icon: <LayoutDashboard size={15} /> },
     { id: 'users', label: `Mga User (${users.length})`, to: '/admin/users', icon: <Users size={15} /> },
     { id: 'data', label: `Datos (${summaryStats.grandTotalRecords.toLocaleString()})`, to: '/admin/data', icon: <Database size={15} /> },
+    { id: 'support', label: `Mensahe (${openSupportCount})`, to: '/admin/support', icon: <MessageSquare size={15} /> },
     { id: 'system', label: 'Sistema', to: '/admin/system', icon: <ShieldCheck size={15} /> },
-    { id: 'settings', label: 'Account', to: '/admin/settings', icon: <Settings size={15} /> },
+    { id: 'settings', label: 'Profile', to: '/admin/settings', icon: <Settings size={15} /> },
   ];
 
   const detail = inspectUser ? farmDetails[inspectUser.id] : undefined;
@@ -710,7 +825,8 @@ export function AdminPage() {
             </span>
           </div>
           <p style={{ color: 'var(--alpafarm-text-secondary)', fontSize: 13, margin: '5px 0 0' }}>
-            Nakalaan lamang para sa pamamahala ng buong sistema — <strong>{currentAdminEmail}</strong>
+            Public Admin Contact: <strong>{supportContact?.email || currentAdminEmail}</strong>
+            {(supportContact?.phone || adminPhone) ? ` · ${supportContact?.phone || adminPhone}` : ''}
             {overview?.generatedAt && (
               <span style={{ marginLeft: 8, opacity: 0.78 }}>
                 · Synced {formatPhtDateTime(overview.generatedAt)} ({overview.queryDurationMs} ms)
@@ -721,7 +837,7 @@ export function AdminPage() {
 
         <div className="admin-header-actions">
           <Button variant="secondary" size="sm" onClick={exportSystemCsv} disabled={loading} leftIcon={<Download size={14} />}>
-            I-export ang Data Summary
+            I-export ang CSV
           </Button>
           <Button variant="primary" size="sm" onClick={loadAdminData} loading={loading} leftIcon={<RefreshCw size={14} />}>
             I-refresh
@@ -761,6 +877,27 @@ export function AdminPage() {
       {/* ════════════════════════════════════════════════════════════════════ */}
       {section === 'dashboard' && (
         <>
+          {openSupportCount > 0 && (
+            <div className="admin-support-alert">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--alpafarm-primary)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <MessageSquare size={17} />
+                </span>
+                <div>
+                  <strong style={{ fontSize: 14, color: 'var(--alpafarm-text)' }}>
+                    May {openSupportCount} {openSupportCount === 1 ? 'bagong mensahe' : 'bagong mga mensahe'} mula sa magsasaka
+                  </strong>
+                  <div style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+                    Buksan ang Support Inbox para basahin at sagutin direkta sa email.
+                  </div>
+                </div>
+              </div>
+              <Button variant="primary" size="sm" onClick={() => navigate('/admin/support')} leftIcon={<MessageSquare size={14} />}>
+                Buksan ang Mga Mensahe
+              </Button>
+            </div>
+          )}
+
           <section className="admin-hero-banner" aria-label="Buod ng Datos sa Buong Sistema">
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 11px', borderRadius: 999, background: 'rgba(255,255,255,0.16)', fontSize: 11.5, fontWeight: 700, marginBottom: 10 }}>
@@ -770,7 +907,7 @@ export function AdminPage() {
                 Kabuuang Kalagayan at Datos ng Platform
               </h2>
               <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'rgba(255,255,255,0.9)', lineHeight: 1.5 }}>
-                Subaybayan ang lahat ng bukid, rehistradong user, timbang, AI health scans, bakuna, gamutan, imbentaryo, at camera gate records sa iisang dashboard.
+                Subaybayan ang lahat ng bukid, rehistradong user, timbang, AI health scans, bakuna, gamutan, imbentaryo, at suporta sa mga magsasaka sa iisang dashboard.
               </p>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <button
@@ -794,6 +931,17 @@ export function AdminPage() {
                   }}
                 >
                   <Users size={15} /> Pamahalaan ang Mga User
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/admin/support')}
+                  style={{
+                    padding: '9px 16px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.35)', cursor: 'pointer',
+                    background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', fontWeight: 700, fontSize: 13,
+                    display: 'inline-flex', alignItems: 'center', gap: 7,
+                  }}
+                >
+                  <MessageSquare size={15} /> Suporta ({openSupportCount})
                 </button>
               </div>
             </div>
@@ -1194,13 +1342,24 @@ export function AdminPage() {
                               {u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Wala pa'}
                             </td>
                             <td onClick={(e) => e.stopPropagation()}>
-                              <div className="row-actions">
-                                <Button variant="ghost" size="sm" title="Suriin ang datos ng bukid" onClick={() => void openFarmInspector(u)}>
-                                  <Eye size={14} />
+                              <div className="admin-user-actions-wrap">
+                                <Button variant="secondary" size="sm" title="Suriin ang datos ng bukid" onClick={() => void openFarmInspector(u)} leftIcon={<Eye size={13} />}>
+                                  Suriin
                                 </Button>
                                 {canManageAccounts && !isMe && (
-                                  <Button variant="ghost" size="sm" title="Palitan ang tungkulin" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}>
-                                    <UserCog size={14} />
+                                  <Button variant="ghost" size="sm" title="Palitan ang tungkulin" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }} leftIcon={<UserCog size={13} />}>
+                                    Role
+                                  </Button>
+                                )}
+                                {canManageAccounts && (!isAdminRole(u.role) || role === 'super_admin' || isMe) && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    title="Palitan ang Email / Gmail"
+                                    onClick={() => { setEditEmailUser(u); setEditEmailInput(u.email); }}
+                                    leftIcon={<Pencil size={13} />}
+                                  >
+                                    Email
                                   </Button>
                                 )}
                                 {canManageAccounts && !isMe && (
@@ -1210,22 +1369,13 @@ export function AdminPage() {
                                     title={u.is_active ? 'I-deactivate' : 'I-activate'}
                                     onClick={() => setConfirmDeactivate(u)}
                                     style={{ color: u.is_active ? '#F59E0B' : '#16A34A' }}
+                                    leftIcon={u.is_active ? <UserMinus size={13} /> : <UserRoundCheck size={13} />}
                                   >
-                                    {u.is_active ? <UserMinus size={14} /> : <UserRoundCheck size={14} />}
+                                    {u.is_active ? 'I-off' : 'I-on'}
                                   </Button>
                                 )}
-                                {canManageAccounts && (!isAdminRole(u.role) || role === 'super_admin' || isMe) && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    title="Palitan ang Email / Gmail"
-                                    onClick={() => { setEditEmailUser(u); setEditEmailInput(u.email); }}
-                                  >
-                                    <Pencil size={14} />
-                                  </Button>
-                                )}
-                                <Button variant="ghost" size="sm" title="Magpadala ng password reset" onClick={() => void sendPasswordReset(u.email)}>
-                                  <Mail size={14} />
+                                <Button variant="ghost" size="sm" title="Magpadala ng password reset" onClick={() => void sendPasswordReset(u.email)} leftIcon={<Mail size={13} />}>
+                                  Reset
                                 </Button>
                               </div>
                             </td>
@@ -1260,7 +1410,7 @@ export function AdminPage() {
                           <div><dt>Total Records</dt><dd style={{ fontWeight: 800, color: 'var(--alpafarm-primary)' }}>{(u.total_records ?? 0).toLocaleString()}</dd></div>
                           <div><dt>Huling login</dt><dd>{u.last_sign_in_at ? formatDate(u.last_sign_in_at) : 'Wala pa'}</dd></div>
                         </dl>
-                        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
+                        <div className="admin-user-actions-wrap" style={{ justifyContent: 'flex-end', marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
                           <Button variant="secondary" size="sm" onClick={() => void openFarmInspector(u)} leftIcon={<Eye size={13} />}>Suriin</Button>
                           {canManageAccounts && (!isAdminRole(u.role) || role === 'super_admin' || isMe) && (
                             <Button
@@ -1268,13 +1418,30 @@ export function AdminPage() {
                               size="sm"
                               title="Palitan ang Email / Gmail"
                               onClick={() => { setEditEmailUser(u); setEditEmailInput(u.email); }}
+                              leftIcon={<Pencil size={13} />}
                             >
-                              <Pencil size={14} />
+                              Email
                             </Button>
                           )}
                           {canManageAccounts && !isMe && (
-                            <Button variant="ghost" size="sm" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}><UserCog size={14} /></Button>
+                            <Button variant="ghost" size="sm" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }} leftIcon={<UserCog size={13} />}>
+                              Role
+                            </Button>
                           )}
+                          {canManageAccounts && !isMe && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmDeactivate(u)}
+                              style={{ color: u.is_active ? '#F59E0B' : '#16A34A' }}
+                              leftIcon={u.is_active ? <UserMinus size={13} /> : <UserRoundCheck size={13} />}
+                            >
+                              {u.is_active ? 'I-off' : 'I-on'}
+                            </Button>
+                          )}
+                          <Button variant="ghost" size="sm" onClick={() => void sendPasswordReset(u.email)} leftIcon={<Mail size={13} />}>
+                            Reset
+                          </Button>
                         </div>
                       </article>
                     );
@@ -1452,6 +1619,156 @@ export function AdminPage() {
             )}
           </Card>
         </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* SECTION 3B: MGA MENSAHE AT SUPORTA (/admin/support)                 */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {section === 'support' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="admin-contact-card">
+            <div style={{ minWidth: 0, flex: '1 1 280px' }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--alpafarm-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Kasalukuyang Contact Info para sa Magsasaka
+              </div>
+              <div style={{ fontSize: 13.5, color: 'var(--alpafarm-text-secondary)', marginTop: 4 }}>
+                Ito ang lumalabas kapag pinindot ng mga magsasaka ang <strong>Makipag-ugnay sa Admin</strong> sa sidebar o login page:
+              </div>
+              <div className="admin-contact-chips">
+                <span className="admin-contact-chip">
+                  <Mail size={14} color="var(--alpafarm-primary)" />
+                  {supportContact?.email || currentAdminEmail}
+                </span>
+                {(supportContact?.phone || adminPhone) && (
+                  <span className="admin-contact-chip">
+                    <Phone size={14} color="var(--alpafarm-primary)" />
+                    {supportContact?.phone || adminPhone}
+                  </span>
+                )}
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => navigate('/admin/settings')} leftIcon={<Pencil size={13} />}>
+              I-update sa Profile
+            </Button>
+          </div>
+
+          <FilterToolbar
+            rightAction={
+              <span style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)', fontWeight: 700 }}>
+                {filteredSupportInquiries.length} mensahe ({openSupportCount} hindi pa nasagot)
+              </span>
+            }
+          >
+            <FilterSearch
+              placeholder="Hanapin ang magsasaka, email, o mensahe..."
+              value={supportSearch}
+              onChange={setSupportSearch}
+              minWidth={230}
+            />
+            <div className="admin-filter-row">
+              {([
+                ['all', 'Lahat'],
+                ['open', `Bago (${supportInquiries.filter((i) => i.status === 'open').length})`],
+                ['replied', `Nasagot (${supportInquiries.filter((i) => i.status === 'replied').length})`],
+                ['resolved', `Naayos (${supportInquiries.filter((i) => i.status === 'resolved').length})`],
+              ] as Array<['all' | 'open' | 'replied' | 'resolved', string]>).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`admin-filter-chip ${supportFilter === key ? 'is-active' : ''}`}
+                  onClick={() => setSupportFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </FilterToolbar>
+
+          {filteredSupportInquiries.length === 0 ? (
+            <Card variant="glass" padding="lg">
+              <EmptyState
+                icon={<MessageSquare size={32} />}
+                title="Walang mensahe mula sa magsasaka"
+                description="Lalabas dito ang lahat ng katanungan o tulong na ipinadala ng mga magsasaka mula sa Makipag-ugnay sa Admin."
+              />
+            </Card>
+          ) : (
+            <div className="admin-support-list">
+              {filteredSupportInquiries.map((item) => (
+                <article key={item.ticketId} className="admin-support-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 14.5, color: 'var(--alpafarm-text)' }}>{item.senderName}</strong>
+                        <Badge variant="primary" size="sm">#{item.referenceCode}</Badge>
+                        <Badge variant="default" size="sm">{item.category}</Badge>
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)', marginTop: 3, overflowWrap: 'anywhere' }}>
+                        {item.senderEmail}
+                        {item.senderPhone ? ` · ${item.senderPhone}` : ''}
+                        {item.farmName ? ` · ${item.farmName}` : ''}
+                      </div>
+                    </div>
+                    <Badge
+                      variant={item.status === 'open' ? 'warning' : item.status === 'replied' ? 'info' : 'success'}
+                      size="sm"
+                    >
+                      {item.status === 'open' ? 'Bagong Mensahe' : item.status === 'replied' ? 'Nasagot na' : 'Naayos na'}
+                    </Badge>
+                  </div>
+
+                  <div className="admin-support-message">{item.message}</div>
+
+                  {item.adminReply && (
+                    <div className="admin-support-reply-box">
+                      <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--alpafarm-primary)', marginBottom: 4 }}>
+                        TUGON NG ADMIN {item.repliedAt ? `· ${formatPhtDateTime(item.repliedAt)}` : ''}
+                      </div>
+                      <div>{item.adminReply}</div>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 'auto' }}>
+                    <span style={{ fontSize: 11.5, color: 'var(--alpafarm-text-muted)' }}>
+                      {formatPhtDateTime(item.createdAt)}
+                    </span>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<Send size={13} />}
+                        onClick={() => {
+                          setReplyTarget(item);
+                          setReplyText('');
+                        }}
+                      >
+                        Mag-reply via Email
+                      </Button>
+                      {item.status !== 'resolved' ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<CheckCircle size={13} />}
+                          onClick={() => void handleUpdateSupportStatus(item, 'resolved')}
+                        >
+                          Markahang Naayos
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => void handleUpdateSupportStatus(item, 'open')}
+                        >
+                          Buksan Muli
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {/* ════════════════════════════════════════════════════════════════════ */}
@@ -2046,6 +2363,57 @@ export function AdminPage() {
               }
             >
               I-update ang Gmail
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
+
+      {/* Support Reply Modal */}
+      {replyTarget && (
+        <Modal open={!!replyTarget} onClose={() => !sendingReply && setReplyTarget(null)} size="md">
+          <ModalHeader
+            title={`Sumagot kay ${replyTarget.senderName}`}
+            subtitle={`${replyTarget.senderEmail} · #${replyTarget.referenceCode} (${replyTarget.category})`}
+            icon={<Send size={18} color="var(--alpafarm-primary)" />}
+          />
+          <ModalBody>
+            <div className="admin-support-message" style={{ marginBottom: 14 }}>
+              {replyTarget.message}
+            </div>
+            <FormField label="Iyong Tugon sa Magsasaka" required>
+              <textarea
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Isulat ang iyong tugon. Direktang ipapadala ito sa email ng magsasaka..."
+                rows={4}
+                disabled={sendingReply}
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  border: '1px solid var(--alpafarm-border)',
+                  background: 'var(--input-bg, var(--alpafarm-surface))',
+                  color: 'var(--alpafarm-text)',
+                  fontSize: 13.5,
+                  fontFamily: 'inherit',
+                  boxSizing: 'border-box',
+                  resize: 'vertical',
+                }}
+              />
+            </FormField>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setReplyTarget(null)} disabled={sendingReply}>
+              Kanselahin
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => void handleSendSupportReply()}
+              loading={sendingReply}
+              disabled={sendingReply || replyText.trim().length < 2}
+              leftIcon={<Send size={14} />}
+            >
+              Ipadala ang Tugon
             </Button>
           </ModalFooter>
         </Modal>

@@ -41,6 +41,7 @@ const routeFiles = new Map([
   ['/api/auth/google/callback', 'auth/google/callback.mjs'],
   ['/api/health/vet-assistant', 'health/vet-assistant.mjs'],
   ['/api/health/training', 'health/training.mjs'],
+  ['/api/support', 'support.mjs'],
 ]);
 const MAX_JSON_BODY_BYTES = 20 * 1024 * 1024;
 

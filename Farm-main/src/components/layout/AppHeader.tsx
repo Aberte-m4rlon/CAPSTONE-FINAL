@@ -111,6 +111,7 @@ export function AppHeader({
         { keywords: 'dashboard overview buod admin stats kpi chart', type: 'Admin Workspace', label: 'Admin Dashboard', sub: 'Kabuuang estadistika ng sistema at buwanang trend', link: '/admin' },
         { keywords: 'user users miyembro bukid farm role account randy email', type: 'Admin Workspace', label: 'Mga User at Bukid', sub: 'Tingnan ang lahat ng rehistradong user at farm data', link: `/admin/users?q=${encodeURIComponent(searchQuery.trim())}` },
         { keywords: 'data datos table database weight timbang health scan screening gamot treatment bakuna vaccine inventory camera gate logs activity', type: 'Admin Workspace', label: 'Datos ng Sistema', sub: 'Bilang ng records sa lahat ng database tables at logs', link: `/admin/data?q=${encodeURIComponent(searchQuery.trim())}` },
+        { keywords: 'support contact message mensahe inbox tulong farmer magsasaka', type: 'Admin Workspace', label: 'Mga Mensahe (Support Inbox)', sub: 'Basahin at sagutin ang mga mensahe ng mga magsasaka', link: '/admin/support' },
         { keywords: 'system server security kalusugan status roles hierarchy audit', type: 'Admin Workspace', label: 'Sistema at Seguridad', sub: 'Kalusugan ng server, database, at papel ng bawat role', link: '/admin/system' },
         { keywords: 'setting settings profile password email gmail personal account', type: 'Admin Workspace', label: 'Aking Profile', sub: 'Personal na impormasyon, Email / Gmail, at password', link: '/admin/settings' },
       ];

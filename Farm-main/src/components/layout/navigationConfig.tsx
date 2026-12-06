@@ -10,6 +10,7 @@ import {
   HeartPulse,
   History,
   LayoutDashboard,
+  MessageSquare,
   Package,
   ScanLine,
   Settings as SettingsIcon,
@@ -41,8 +42,9 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
       { to: '/admin', label: 'Admin Dashboard', icon: <LayoutDashboard size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES },
       { to: '/admin/users', label: 'Mga User at Bukid', icon: <Users size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES },
       { to: '/admin/data', label: 'Datos ng Sistema', icon: <Database size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES },
+      { to: '/admin/support', label: 'Mga Mensahe', icon: <MessageSquare size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES },
       { to: '/admin/system', label: 'Sistema at Seguridad', icon: <ShieldCheck size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES },
-      { to: '/admin/settings', label: 'Account at Setting', icon: <SettingsIcon size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES },
+      { to: '/admin/settings', label: 'Aking Profile', icon: <SettingsIcon size={20} strokeWidth={2.2} />, roles: ADMIN_ROLES },
     ];
   }
 

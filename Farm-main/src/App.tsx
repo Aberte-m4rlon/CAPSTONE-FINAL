@@ -182,6 +182,7 @@ function AppRoutes() {
         <Route path="/admin" element={<RequireRole allowed={ADMIN_ROLES}><AdminPage /></RequireRole>} />
         <Route path="/admin/users" element={<RequireRole allowed={ADMIN_ROLES}><AdminPage /></RequireRole>} />
         <Route path="/admin/data" element={<RequireRole allowed={ADMIN_ROLES}><AdminPage /></RequireRole>} />
+        <Route path="/admin/support" element={<RequireRole allowed={ADMIN_ROLES}><AdminPage /></RequireRole>} />
         <Route path="/admin/system" element={<RequireRole allowed={ADMIN_ROLES}><AdminPage /></RequireRole>} />
         <Route path="/admin/settings" element={<RequireRole allowed={ADMIN_ROLES}><AdminPage /></RequireRole>} />
         <Route path="/admin/*" element={<Navigate to="/admin" replace />} />

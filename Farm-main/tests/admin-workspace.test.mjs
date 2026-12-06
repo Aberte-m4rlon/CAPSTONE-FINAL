@@ -124,3 +124,44 @@ test('Admin workspace uses responsive layout classes, mobile cards, and one glob
     'the single global theme toggle must close the profile dropdown after use',
   );
 });
+
+test('Farmer-to-Admin support contact flow and Admin Support Inbox are wired end to end', async () => {
+  const supportRoute = readRepoFile('api/_routes/support.ts');
+  assert.ok(
+    supportRoute.includes('resolveLiveAdminContact') &&
+    supportRoute.includes('foldSupportActivityLogs') &&
+    supportRoute.includes("module: 'Support'"),
+    'api/_routes/support.ts must resolve live admin contact and store/fold Support inquiries',
+  );
+
+  const routerSrc = readRepoFile('api/router.ts');
+  const vercelJson = readRepoFile('vercel.json');
+  assert.ok(
+    routerSrc.includes("'/api/support': supportHandler") &&
+    vercelJson.includes('"/api/support"'),
+    '/api/support must be routed through api/router.ts and vercel.json',
+  );
+
+  const shellSrc = readRepoFile('src/components/layout/AppShell.tsx');
+  assert.ok(
+    shellSrc.includes('adminEmail={') && shellSrc.includes('senderDefaults={{'),
+    'AppShell must pass admin contact fallback and farmer senderDefaults into HelpSupportModal',
+  );
+
+  const modalSrc = readRepoFile('src/components/auth/HelpSupportModal.tsx');
+  assert.ok(
+    modalSrc.includes("fetch('/api/support'") && modalSrc.includes('handleSendMessage'),
+    'HelpSupportModal must fetch live admin contact info and send direct support messages',
+  );
+
+  const adminSrc = readRepoFile('src/pages/AdminPage.tsx');
+  const appSrc = readRepoFile('src/App.tsx');
+  const navSrc = readRepoFile('src/components/layout/navigationConfig.tsx');
+  assert.ok(
+    appSrc.includes('path="/admin/support"') &&
+    navSrc.includes("to: '/admin/support'") &&
+    adminSrc.includes("section === 'support'") &&
+    adminSrc.includes('handleSendSupportReply'),
+    'Admin workspace must expose /admin/support inbox with reply workflow',
+  );
+});
