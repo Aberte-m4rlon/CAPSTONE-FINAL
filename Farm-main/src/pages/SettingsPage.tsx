@@ -3,18 +3,30 @@ import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
 import { getRoleLabel, useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/Toast';
-import { User, Building2, Camera, MapPin, Phone, Mail, Save, Trash2, CheckCircle2, Pencil } from 'lucide-react';
+import {
+  User,
+  Building2,
+  Camera,
+  MapPin,
+  Phone,
+  Mail,
+  Save,
+  Trash2,
+  CheckCircle2,
+  Pencil,
+  KeyRound,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
 import { removeFarmerAvatar, uploadFarmerAvatar } from '../lib/userAvatar';
 import { isValidAccountEmail, normalizeEmailInput, updateAccountEmail } from '../lib/userEmail';
-import { NotificationPreferencesCard } from '../components/domain/notifications/NotificationPreferencesCard';
-import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 
 export function SettingsPage() {
   const farmData = useFarmData();
-  const { user, profile } = useAuth();
+  const { user, profile, clearPasswordRecovery } = useAuth();
   const toast = useToast();
 
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -25,6 +37,11 @@ export function SettingsPage() {
   const [editingEmail, setEditingEmail] = useState(false);
   const [emailInput, setEmailInput] = useState('');
   const [savingEmail, setSavingEmail] = useState(false);
+
+  const [pwForm, setPwForm] = useState({ newPw: '', confirm: '' });
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
 
   const [ownerName, setOwnerName] = useState('');
   const [farmName, setFarmName] = useState('AlpasFarm');
@@ -227,9 +244,30 @@ export function SettingsPage() {
     }
   };
 
-  const activeAnimals = farmData.animals.filter((a) => !a.archived && a.status !== 'Sold' && a.status !== 'Deceased');
-  const activeGoatsCount = activeAnimals.filter((a) => a.species === 'Goat').length;
-  const activeSheepCount = activeAnimals.filter((a) => a.species === 'Sheep').length;
+  const handlePasswordUpdate = async () => {
+    if (savingPw) return;
+    if (!pwForm.newPw || pwForm.newPw.length < 8) {
+      toast('Ang bagong password ay dapat may 8 o higit pang karakter.', 'warning');
+      return;
+    }
+    if (pwForm.newPw !== pwForm.confirm) {
+      toast('Hindi magkatugma ang password at kumpirmasyon.', 'warning');
+      return;
+    }
+    setSavingPw(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pwForm.newPw });
+      if (error) throw error;
+      clearPasswordRecovery();
+      setPwForm({ newPw: '', confirm: '' });
+      toast('Matagumpay na napalitan ang iyong password.', 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Hindi napalitan ang password.', 'danger');
+    } finally {
+      setSavingPw(false);
+    }
+  };
+
   const displayName = (ownerName || profile?.full_name || user?.user_metadata?.full_name || currentEmail.split('@')[0] || 'Magsasaka').trim();
   const initials = displayName
     .split(/\s+/)
@@ -257,7 +295,7 @@ export function SettingsPage() {
     <div className="settings-page-wrap farmer-profile-page">
       <header className="settings-page-heading farmer-profile-page-head">
         <h1>Aking Profile</h1>
-        <p>I-edit ang iyong pangalan, Email / Gmail, larawan, at impormasyon ng bukid.</p>
+        <p>I-update ang iyong personal na impormasyon, Email / Gmail, at password.</p>
       </header>
 
       {/* ── Farmer Profile Hero Card ── */}
@@ -316,35 +354,20 @@ export function SettingsPage() {
                 )}
               </div>
             </div>
-
-            <div className="farmer-profile-stats" aria-label="Buod ng mga alagang hayop">
-              <div className="farmer-profile-stat">
-                <strong>{activeAnimals.length}</strong>
-                <span>Alaga</span>
-              </div>
-              <div className="farmer-profile-stat">
-                <strong>{activeGoatsCount}</strong>
-                <span>Kambing</span>
-              </div>
-              <div className="farmer-profile-stat">
-                <strong>{activeSheepCount}</strong>
-                <span>Tupa</span>
-              </div>
-            </div>
           </div>
         </div>
       </Card>
 
-      {/* ── Profile Name Edit & Information Card ── */}
+      {/* ── Personal Information & Email Card ── */}
       <Card variant="glass" padding="lg" className="settings-card farmer-profile-form-card">
         <div className="farmer-profile-card-head">
           <div className="farmer-profile-card-icon" aria-hidden="true">
             <User size={18} />
           </div>
           <div>
-            <h3 className="settings-section-title">Impormasyon ng Magsasaka</h3>
+            <h3 className="settings-section-title">Personal na Impormasyon</h3>
             <p className="settings-helper" style={{ marginBottom: 0 }}>
-              I-update ang iyong pangalan at detalye ng pakikipag-ugnayan.
+              I-update ang iyong pangalan, detalye ng pakikipag-ugnayan, at Email / Gmail.
             </p>
           </div>
         </div>
@@ -471,8 +494,113 @@ export function SettingsPage() {
         </div>
       </Card>
 
-      <NotificationPreferencesCard contactPhone={contactNumber} />
-      <EmailNotificationHistoryCard />
+      {/* ── Password Update Card ── */}
+      <Card variant="glass" padding="lg" className="settings-card farmer-profile-form-card">
+        <div className="farmer-profile-card-head">
+          <div className="farmer-profile-card-icon" aria-hidden="true">
+            <KeyRound size={18} />
+          </div>
+          <div>
+            <h3 className="settings-section-title">Palitan ang Password</h3>
+            <p className="settings-helper" style={{ marginBottom: 0 }}>
+              Magtakda ng bagong password na may hindi bababa sa 8 karakter.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-form-grid farmer-profile-grid">
+          <FormField label="Bagong Password">
+            <div style={{ position: 'relative' }}>
+              <Input
+                type={showNewPw ? 'text' : 'password'}
+                value={pwForm.newPw}
+                onChange={(e) => setPwForm((prev) => ({ ...prev, newPw: e.target.value }))}
+                placeholder="Hindi bababa sa 8 karakter"
+                autoComplete="new-password"
+                aria-label="Bagong Password"
+                disabled={savingPw}
+                style={{ paddingRight: 40 }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPw((v) => !v)}
+                aria-label={showNewPw ? 'Itago ang bagong password' : 'Ipakita ang bagong password'}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--color-text-muted, #64748B)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: 4,
+                }}
+              >
+                {showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </FormField>
+
+          <FormField label="Kumpirmahin ang Password">
+            <div style={{ position: 'relative' }}>
+              <Input
+                type={showConfirmPw ? 'text' : 'password'}
+                value={pwForm.confirm}
+                onChange={(e) => setPwForm((prev) => ({ ...prev, confirm: e.target.value }))}
+                placeholder="I-type muli ang bagong password"
+                autoComplete="new-password"
+                aria-label="Kumpirmahin ang Password"
+                disabled={savingPw}
+                style={{ paddingRight: 40 }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPw((v) => !v)}
+                aria-label={showConfirmPw ? 'Itago ang kumpirmasyon ng password' : 'Ipakita ang kumpirmasyon ng password'}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--color-text-muted, #64748B)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: 4,
+                }}
+              >
+                {showConfirmPw ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </FormField>
+        </div>
+
+        <div className="settings-actions settings-actions-with-status farmer-profile-actions">
+          <span className="farmer-profile-save-hint" aria-live="polite">
+            {pwForm.newPw && pwForm.newPw.length < 8
+              ? 'Kailangan ng hindi bababa sa 8 karakter'
+              : pwForm.confirm && pwForm.newPw !== pwForm.confirm
+                ? 'Hindi magkatugma ang password'
+                : 'Gamitin ang malakas na password para sa seguridad'}
+          </span>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            onClick={() => void handlePasswordUpdate()}
+            loading={savingPw}
+            disabled={savingPw || pwForm.newPw.length < 8 || pwForm.newPw !== pwForm.confirm}
+            leftIcon={<KeyRound size={15} />}
+          >
+            I-update ang Password
+          </Button>
+        </div>
+      </Card>
     </div>
   );
 }

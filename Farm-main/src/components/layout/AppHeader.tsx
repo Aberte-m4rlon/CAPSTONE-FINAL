@@ -112,7 +112,7 @@ export function AppHeader({
         { keywords: 'user users miyembro bukid farm role account randy email', type: 'Admin Workspace', label: 'Mga User at Bukid', sub: 'Tingnan ang lahat ng rehistradong user at farm data', link: `/admin/users?q=${encodeURIComponent(searchQuery.trim())}` },
         { keywords: 'data datos table database weight timbang health scan screening gamot treatment bakuna vaccine inventory camera gate logs activity', type: 'Admin Workspace', label: 'Datos ng Sistema', sub: 'Bilang ng records sa lahat ng database tables at logs', link: `/admin/data?q=${encodeURIComponent(searchQuery.trim())}` },
         { keywords: 'system server security kalusugan status roles hierarchy audit', type: 'Admin Workspace', label: 'Sistema at Seguridad', sub: 'Kalusugan ng server, database, at papel ng bawat role', link: '/admin/system' },
-        { keywords: 'setting settings profile password theme dark light mode account', type: 'Admin Workspace', label: 'Account at Setting', sub: 'Pamahalaan ang password, pangalan, at tema ng admin', link: '/admin/settings' },
+        { keywords: 'setting settings profile password email gmail personal account', type: 'Admin Workspace', label: 'Aking Profile', sub: 'Personal na impormasyon, Email / Gmail, at password', link: '/admin/settings' },
       ];
       adminQuickTargets
         .filter((item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) || item.keywords.includes(q))

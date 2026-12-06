@@ -23,7 +23,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/admin/users': 'Mga rehistradong user, bukid, at pamamahala ng role',
   '/admin/data': 'Kabuuang bilang ng datos sa lahat ng module',
   '/admin/system': 'Kalusugan ng server, seguridad, at antas ng tungkulin',
-  '/admin/settings': 'Profile, password, at tema ng admin account',
+  '/admin/settings': 'Personal na impormasyon, Email / Gmail, at password',
   '/livestock-monitoring': 'Bilangin ang mga hayop na dumadaan sa gate',
   '/health-screening': 'AI health scan para sa kambing o tupa',
   '/daily-alerts': 'Mga alerto at paalala sa bukid',
@@ -35,7 +35,7 @@ const DESCRIPTIONS: Record<string, string> = {
   '/reports': 'Mga buod ng tala sa bukid',
   '/myai': 'Magtanong tungkol sa bukid',
   '/activity-log': 'Mga pagbabagong ginawa sa talaan',
-  '/settings': 'Pangalan, larawan, at impormasyon ng bukid',
+  '/settings': 'Personal na impormasyon, Email / Gmail, at password',
   '/archived-records': 'Tingnan o ibalik ang mga itinagong tala',
 };
 

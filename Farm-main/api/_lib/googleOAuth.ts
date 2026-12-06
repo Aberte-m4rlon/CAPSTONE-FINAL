@@ -19,7 +19,7 @@ const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 const GOOGLE_ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
-const SUPER_ADMIN_EMAILS = new Set(['marlonaberte00@gmail.com']);
+const SUPER_ADMIN_EMAILS = new Set(['admin@alpasfarm.com']);
 
 export const OAUTH_TX_COOKIE = 'alpas_oauth_tx';
 export const OAUTH_BRIDGE_COOKIE = 'alpas_oauth_bridge';

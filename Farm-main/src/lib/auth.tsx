@@ -122,9 +122,9 @@ const envSuperAdminEmails = String(import.meta.env.VITE_SUPER_ADMIN_EMAILS || ''
   .map((value) => value.trim().toLowerCase())
   .filter(Boolean);
 
-export const ADMIN_EMAILS_FALLBACK: string[] = Array.from(new Set(['marlonaberte00@gmail.com', ...envAdminEmails]));
+export const ADMIN_EMAILS_FALLBACK: string[] = Array.from(new Set(['admin@alpasfarm.com', ...envAdminEmails]));
 /** These emails get super_admin when no profiles row exists */
-export const SUPER_ADMIN_EMAILS_FALLBACK: string[] = Array.from(new Set(['marlonaberte00@gmail.com', ...envSuperAdminEmails]));
+export const SUPER_ADMIN_EMAILS_FALLBACK: string[] = Array.from(new Set(['admin@alpasfarm.com', ...envSuperAdminEmails]));
 
 export interface SignUpOptions {
   email: string;

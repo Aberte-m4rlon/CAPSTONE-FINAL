@@ -84,7 +84,7 @@ test('3. MySQL Seed: verifies initial users, settings, and sample animals in see
   assert.ok(fs.existsSync(seedPath), 'mysql/seed.sql must exist');
   const content = fs.readFileSync(seedPath, 'utf8');
 
-  assert.match(content, /marlonaberte00@gmail\.com/i, 'Seed must insert super admin');
+  assert.match(content, /admin@alpasfarm\.com/i, 'Seed must insert super admin');
   assert.match(content, /AlpasFarm Integrated Livestock/i, 'Seed must insert default farm settings');
   assert.match(content, /Bella/i, 'Seed must contain sample goat');
   assert.match(content, /Luna/i, 'Seed must contain sample sheep');

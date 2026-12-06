@@ -8165,9 +8165,21 @@ div[id*="qr"] canvas {
 
 .sales-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
+}
+
+@media (max-width: 1099px) and (min-width: 641px) {
+  .sales-stats-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .sales-stats-grid > .sales-stat-card:nth-child(-n+3) {
+    grid-column: span 2;
+  }
+  .sales-stats-grid > .sales-stat-card:nth-child(n+4) {
+    grid-column: span 3;
+  }
 }
 
 .sales-analytics {
@@ -8480,11 +8492,13 @@ div[id*="qr"] canvas {
 }
 
 .sales-stat-value {
-  font-size: 22px;
+  font-size: clamp(17px, 1.45vw, 22px);
   font-weight: 900;
   color: var(--color-text-primary, #0F172A);
   line-height: 1.15;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 [data-theme="dark"] .sales-stat-value {

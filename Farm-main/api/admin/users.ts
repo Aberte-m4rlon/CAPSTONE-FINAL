@@ -10,7 +10,7 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 const SUPER_ADMIN_EMAILS = new Set(
   [
-    'marlonaberte00@gmail.com',
+    'admin@alpasfarm.com',
     ...(process.env.SUPER_ADMIN_EMAILS || '').split(','),
     ...(process.env.VITE_SUPER_ADMIN_EMAILS || '').split(','),
   ]

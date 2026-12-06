@@ -5,33 +5,33 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
--- 1. Default Super Administrator User (Password: Password123!)
+-- 1. Default Super Administrator User (Password: alpasfarm12345)
 -- PBKDF2/sha256 hash or standard bcrypt
 INSERT INTO users (id, email, password_hash, role, full_name, phone, is_active, created_at, updated_at)
 VALUES (
   '11111111-1111-1111-1111-111111111111',
-  'marlonaberte00@gmail.com',
-  -- Scrypt hash for "Password123!"
-  'b817895cf7d7ace38210d7d781c416d5:1c38dac1012ca0a455869b9d9ba9a94defa6af6f87ad2f68dbe9c884b13f3bb585942f9edcd02e8f4facf25b79d9d64396a4268efcf254e1949d73e213dcd5d3',
+  'admin@alpasfarm.com',
+  -- Scrypt hash for "alpasfarm12345"
+  '9a2e3b1e963af1114cb3c49ad426cb77:8bc86185889cd0f603e30680381db1e8a9d6e53f06264796131e6d5a3a5a7c67915523a7c6c5c2dc4f820712c5e8bf67aeb8198dd77e6099eb21d60265eed576',
   'super_admin',
-  'Marlon Aberte',
+  'AlpasFarm Admin',
   '+639171234567',
   TRUE,
   NOW(3),
   NOW(3)
-) ON DUPLICATE KEY UPDATE full_name = VALUES(full_name);
+) ON DUPLICATE KEY UPDATE email = VALUES(email), password_hash = VALUES(password_hash), full_name = VALUES(full_name);
 
 INSERT INTO profiles (id, role, full_name, email, phone, is_active, created_at, updated_at)
 VALUES (
   '11111111-1111-1111-1111-111111111111',
   'super_admin',
-  'Marlon Aberte',
-  'marlonaberte00@gmail.com',
+  'AlpasFarm Admin',
+  'admin@alpasfarm.com',
   '+639171234567',
   TRUE,
   NOW(3),
   NOW(3)
-) ON DUPLICATE KEY UPDATE full_name = VALUES(full_name);
+) ON DUPLICATE KEY UPDATE email = VALUES(email), full_name = VALUES(full_name);
 
 -- 2. Default Farm Settings
 INSERT INTO settings (id, user_id, farm_name, target_weight_kg, gestation_days, temp_critical, heart_rate_high, expiry_warning_days, vaccine_due_days, breeding_min_age_months, breeding_min_weight_kg, created_at, updated_at)

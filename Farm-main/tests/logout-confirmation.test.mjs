@@ -38,22 +38,17 @@ test('AppHeader logout asks for confirmation before signing out', () => {
   );
 });
 
-test('Admin Console logout also uses the shared confirmation dialog', () => {
+test('Admin Console delegates logout to AppHeader confirmed dialog without bypassing confirmation', () => {
   const admin = readRepoFile('src/pages/AdminPage.tsx');
   assert.ok(
-    admin.includes('const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)') &&
-    admin.includes('const handleAdminSignOut = async () => {') &&
-    admin.includes('onClick={() => setLogoutConfirmOpen(true)}'),
-    'admin settings logout must open a confirmation first',
+    !admin.includes('void signOut().then(() => navigate(\'/login\', { replace: true }))') &&
+    !admin.includes('signOut()'),
+    'AdminPage must not call unconfirmed signOut directly and delegates logout to AppHeader',
   );
   assert.ok(
-    admin.includes('title="Mag-logout ka na ba?"') &&
-    admin.includes('Sigurado ka bang gusto mong lumabas sa Admin Console?') &&
-    admin.includes('onConfirm={() => { void handleAdminSignOut(); }}'),
-    'admin logout confirmation must call the guarded sign-out handler',
-  );
-  assert.ok(
-    !admin.includes('void signOut().then(() => navigate(\'/login\', { replace: true }))'),
-    'admin logout must not bypass the confirmation dialog',
+    admin.includes('Personal na Impormasyon') &&
+    admin.includes('Palitan ang Email') &&
+    admin.includes('Palitan ang Password'),
+    'Admin profile settings should expose personal information, email update, and password change',
   );
 });

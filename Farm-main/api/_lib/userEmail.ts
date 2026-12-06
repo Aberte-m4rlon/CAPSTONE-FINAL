@@ -12,7 +12,7 @@ export function getReservedAdminEmailSets(env: NodeJS.ProcessEnv = process.env):
 } {
   const superAdminEmails = new Set(
     [
-      'marlonaberte00@gmail.com',
+      'admin@alpasfarm.com',
       ...(env.SUPER_ADMIN_EMAILS || '').split(','),
       ...(env.VITE_SUPER_ADMIN_EMAILS || '').split(','),
     ]

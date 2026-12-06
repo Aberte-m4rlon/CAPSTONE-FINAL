@@ -1,12 +1,15 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
+import { useAuth } from '../lib/auth';
 import { useNotifications } from '../context/NotificationContext';
 import { generateDailyAlerts, type DailyAlert } from '../lib/recommendations';
 import { matchDailyAlertsWithReadState } from '../lib/dailyAlertMatching';
 import type { Notification } from '../types';
 import { FilterPill } from '../components/FilterToolbar';
 import { sendPushNotifications, generateAlertSummary, copyAlertSummaryToClipboard } from '../lib/alertNotifications';
+import { NotificationPreferencesCard } from '../components/domain/notifications/NotificationPreferencesCard';
+import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 import { useToast } from '../components/ui/Toast';
 import {
   Bell,
@@ -69,13 +72,19 @@ export function DailyAlertsPage() {
     syncAlerts,
   } = useNotifications();
 
+  const { user } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [emailSettingsOpen, setEmailSettingsOpen] = useState(
+    () => new URLSearchParams(location.search).get('tab') === 'notifications',
+  );
   const [sending, setSending] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [visibleLimit, setVisibleLimit] = useState(100);
   const actionsMenuRef = useRef<HTMLDetailsElement>(null);
+  const contactPhone = typeof user?.user_metadata?.phone === 'string' ? user.user_metadata.phone : '';
 
   const closeActionsMenu = () => {
     if (actionsMenuRef.current) actionsMenuRef.current.open = false;
@@ -392,7 +401,7 @@ export function DailyAlertsPage() {
                   className="alerts-more-item"
                   onClick={() => {
                     closeActionsMenu();
-                    navigate('/settings?tab=notifications');
+                    setEmailSettingsOpen(true);
                   }}
                 >
                   <Mail size={14} />
@@ -714,6 +723,28 @@ export function DailyAlertsPage() {
             </Button>
             <Button variant="primary" onClick={handleCopySummary} leftIcon={<Copy size={15} />}>
               Kopyahin sa Clipboard
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
+
+      {/* Automated Email & Notification Settings Modal */}
+      {emailSettingsOpen && (
+        <Modal open={emailSettingsOpen} onClose={() => setEmailSettingsOpen(false)} size="lg">
+          <ModalHeader
+            title="Email & Notification Settings"
+            subtitle="Pamahalaan ang mga email alert preferences at delivery history"
+            icon={<Mail size={18} />}
+          />
+          <ModalBody>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <NotificationPreferencesCard contactPhone={contactPhone} />
+              <EmailNotificationHistoryCard />
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setEmailSettingsOpen(false)}>
+              Isara
             </Button>
           </ModalFooter>
         </Modal>

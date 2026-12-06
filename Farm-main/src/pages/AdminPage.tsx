@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, Fragment } from 'react';
+import { useState, useEffect, useMemo, Fragment, type ChangeEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
@@ -7,28 +7,32 @@ import {
   Bell,
   Camera,
   CheckCircle,
+  CheckCircle2,
   Database,
   DollarSign,
   Download,
   Eye,
+  EyeOff,
   Heart,
   HeartCrack,
   HeartPulse,
   History,
   KeyRound,
   LayoutDashboard,
-  LogOut,
   Mail,
   Package,
   PawPrint,
   Pencil,
+  Phone,
   RefreshCw,
+  Save,
   Scale,
   Settings,
   ShieldAlert,
   ShieldCheck,
   Stethoscope,
   Syringe,
+  Trash2,
   User,
   UserCog,
   UserMinus,
@@ -47,6 +51,7 @@ import {
 import { ALL_ROLES, getRoleLabel, isAdminRole, type UserRole, useAuth } from '../lib/auth';
 import { adminApi } from '../lib/adminApi';
 import { supabase } from '../lib/supabase';
+import { removeFarmerAvatar, uploadFarmerAvatar } from '../lib/userAvatar';
 import { isValidAccountEmail, normalizeEmailInput, refreshAccountSession, updateAccountEmail } from '../lib/userEmail';
 import { formatDate } from '../lib/analytics';
 import { isAnimalActive } from '../lib/animalLifecycle';
@@ -228,7 +233,7 @@ const CHART_METRIC_OPTIONS: Array<{ key: ChartMetricKey; label: string; color: s
 ];
 
 export function AdminPage() {
-  const { user, profile, role, signOut } = useAuth();
+  const { user, profile, role, clearPasswordRecovery } = useAuth();
   const { darkMode } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
@@ -269,15 +274,21 @@ export function AdminPage() {
 
   // Admin account settings state
   const [adminName, setAdminName] = useState(profile?.full_name || user?.user_metadata?.full_name || '');
+  const [adminPhone, setAdminPhone] = useState(
+    (typeof user?.user_metadata?.phone === 'string' && user.user_metadata.phone) || profile?.phone || '',
+  );
   const [savingName, setSavingName] = useState(false);
+  const [uploadingAdminAvatar, setUploadingAdminAvatar] = useState(false);
+  const [adminAvatarOverride, setAdminAvatarOverride] = useState<string | null | undefined>(undefined);
+  const [adminAvatarLoadFailed, setAdminAvatarLoadFailed] = useState(false);
   const [adminEmailOverride, setAdminEmailOverride] = useState<string | undefined>(undefined);
   const [editingAdminEmail, setEditingAdminEmail] = useState(false);
   const [adminEmailInput, setAdminEmailInput] = useState('');
   const [savingAdminEmail, setSavingAdminEmail] = useState(false);
   const [pwForm, setPwForm] = useState({ newPw: '', confirm: '' });
+  const [showAdminNewPw, setShowAdminNewPw] = useState(false);
+  const [showAdminConfirmPw, setShowAdminConfirmPw] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
-  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
 
   const currentAdminEmail = adminEmailOverride ?? user?.email ?? '';
 
@@ -295,7 +306,10 @@ export function AdminPage() {
 
   useEffect(() => {
     setAdminName(profile?.full_name || user?.user_metadata?.full_name || '');
-  }, [profile?.full_name, user?.user_metadata?.full_name]);
+    setAdminPhone(
+      (typeof user?.user_metadata?.phone === 'string' && user.user_metadata.phone) || profile?.phone || '',
+    );
+  }, [profile?.full_name, profile?.phone, user?.user_metadata?.full_name, user?.user_metadata?.phone]);
 
   useEffect(() => {
     if (user?.email && adminEmailOverride && normalizeEmailInput(user.email) === normalizeEmailInput(adminEmailOverride)) {
@@ -391,20 +405,44 @@ export function AdminPage() {
     }
   };
 
-  const handleAdminSignOut = async () => {
-    setLogoutConfirmOpen(false);
-    setSigningOut(true);
+  const handleAdminAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || uploadingAdminAvatar) return;
+    setUploadingAdminAvatar(true);
     try {
-      await signOut();
-      navigate('/login', { replace: true });
+      const result = await uploadFarmerAvatar(file);
+      if (result.avatarUrl) {
+        setAdminAvatarLoadFailed(false);
+        setAdminAvatarOverride(result.avatarUrl);
+      }
+      toast('Na-update ang profile picture.', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi nai-upload ang profile picture.', 'danger');
     } finally {
-      setSigningOut(false);
+      setUploadingAdminAvatar(false);
+    }
+  };
+
+  const handleAdminAvatarRemove = async () => {
+    if (uploadingAdminAvatar) return;
+    setUploadingAdminAvatar(true);
+    try {
+      await removeFarmerAvatar();
+      setAdminAvatarOverride(null);
+      setAdminAvatarLoadFailed(false);
+      toast('Tinanggal ang profile picture.', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi matanggal ang profile picture.', 'danger');
+    } finally {
+      setUploadingAdminAvatar(false);
     }
   };
 
   const handleSaveAdminName = async () => {
     if (!user?.id) return;
     const trimmed = adminName.trim();
+    const cleanPhone = adminPhone.trim();
     if (!trimmed) {
       toast('Ilagay ang pangalan.', 'warning');
       return;
@@ -412,8 +450,8 @@ export function AdminPage() {
     setSavingName(true);
     try {
       await supabase.from('profiles').update({ full_name: trimmed }).eq('id', user.id);
-      await supabase.auth.updateUser({ data: { full_name: trimmed } });
-      toast('Na-save ang admin profile.', 'success');
+      await supabase.auth.updateUser({ data: { full_name: trimmed, phone: cleanPhone } });
+      toast('Na-save ang personal na impormasyon.', 'success');
       await loadAdminData();
     } catch {
       toast('Hindi na-save ang profile.', 'danger');
@@ -492,6 +530,7 @@ export function AdminPage() {
     try {
       const { error } = await supabase.auth.updateUser({ password: pwForm.newPw });
       if (error) throw error;
+      clearPasswordRecovery();
       setPwForm({ newPw: '', confirm: '' });
       toast('Matagumpay na napalitan ang admin password.', 'success');
     } catch (err) {
@@ -1466,25 +1505,125 @@ export function AdminPage() {
       )}
 
       {/* ════════════════════════════════════════════════════════════════════ */}
-      {/* SECTION 5: ACCOUNT AT SETTING (ADMIN ONLY)                          */}
+      {/* SECTION 5: PROFILE SETTINGS (ADMIN ONLY)                            */}
       {/* ════════════════════════════════════════════════════════════════════ */}
-      {section === 'settings' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16 }}>
-          <Card variant="glass" padding="lg">
-            <h2 style={{ margin: '0 0 14px', fontSize: 16.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <User size={18} color="var(--alpafarm-primary)" /> Profile ng Administrator
-            </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {section === 'settings' && (() => {
+        const adminDisplayName = (adminName || profile?.full_name || user?.user_metadata?.full_name || currentAdminEmail.split('@')[0] || 'Administrator').trim();
+        const adminInitials = adminDisplayName
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((part: string) => part[0]?.toUpperCase() || '')
+          .join('') || 'AD';
+        const rawAdminAvatar = user?.user_metadata?.avatar_url;
+        const sessionAdminAvatar = typeof rawAdminAvatar === 'string'
+          ? rawAdminAvatar
+          : (typeof user?.user_metadata?.picture === 'string' ? user.user_metadata.picture : '');
+        const resolvedAdminAvatar = adminAvatarOverride !== undefined ? (adminAvatarOverride || '') : sessionAdminAvatar;
+
+        return (
+          <div className="settings-page-wrap farmer-profile-page" style={{ maxWidth: '100%', padding: 0 }}>
+            <Card variant="glass" padding="none" className="settings-card settings-hero-card">
+              <div className="farmer-profile-banner" aria-hidden="true" />
+              <div className="farmer-profile-hero-body">
+                <div className="farmer-profile-hero">
+                  <label
+                    className={`farmer-profile-avatar farmer-profile-avatar-editable${uploadingAdminAvatar ? ' is-uploading' : ''}`}
+                    title={uploadingAdminAvatar ? 'Nina-upload ang profile picture…' : 'Pindutin para palitan ang profile picture'}
+                  >
+                    {resolvedAdminAvatar && !adminAvatarLoadFailed ? (
+                      <img
+                        src={resolvedAdminAvatar}
+                        alt={`Profile picture ni ${adminDisplayName}`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setAdminAvatarLoadFailed(true)}
+                      />
+                    ) : (
+                      <span aria-hidden="true">{adminInitials}</span>
+                    )}
+                    <span className="farmer-profile-avatar-camera" aria-hidden="true"><Camera size={14} /></span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleAdminAvatarUpload}
+                      disabled={uploadingAdminAvatar}
+                      aria-label="Mag-upload ng admin profile picture"
+                    />
+                  </label>
+
+                  <div className="farmer-profile-meta">
+                    <div className="farmer-profile-name-row">
+                      <h2 className="farmer-profile-name">{adminDisplayName}</h2>
+                      <span className="farmer-profile-role-badge">{getRoleLabel(role)}</span>
+                    </div>
+                    <div className="farmer-profile-sub">
+                      {currentAdminEmail && <span><Mail size={13} /> {currentAdminEmail}</span>}
+                      {adminPhone && <span><Phone size={13} /> {adminPhone}</span>}
+                    </div>
+                    <div className="farmer-profile-avatar-actions">
+                      <small>{uploadingAdminAvatar ? 'Nina-upload ang larawan…' : 'Pindutin ang larawan para palitan.'}</small>
+                      {resolvedAdminAvatar && (
+                        <button
+                          type="button"
+                          className="farmer-profile-remove-photo"
+                          onClick={handleAdminAvatarRemove}
+                          disabled={uploadingAdminAvatar}
+                        >
+                          <Trash2 size={13} /> Tanggalin
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            <Card variant="glass" padding="lg" className="settings-card farmer-profile-form-card">
+              <div className="farmer-profile-card-head">
+                <div className="farmer-profile-card-icon" aria-hidden="true">
+                  <User size={18} />
+                </div>
+                <div>
+                  <h3 className="settings-section-title">Personal na Impormasyon</h3>
+                  <p className="settings-helper" style={{ marginBottom: 0 }}>
+                    I-update ang iyong pangalan, numero ng telepono, at Email / Gmail.
+                  </p>
+                </div>
+              </div>
+
+              <div className="settings-form-grid farmer-profile-grid">
+                <FormField label="Buong Pangalan">
+                  <Input
+                    value={adminName}
+                    onChange={(e) => setAdminName(e.target.value)}
+                    placeholder="Ilagay ang pangalan"
+                    autoComplete="name"
+                  />
+                </FormField>
+
+                <FormField label="Numero ng Telepono">
+                  <Input
+                    value={adminPhone}
+                    onChange={(e) => setAdminPhone(e.target.value)}
+                    placeholder="0917 123 4567"
+                    autoComplete="tel"
+                  />
+                </FormField>
+              </div>
+
               <div className="farmer-profile-email-panel">
                 <div className="farmer-profile-email-row">
                   <div className="farmer-profile-email-info">
                     <Mail size={15} />
                     <div>
-                      <small>Email / Gmail Address</small>
+                      <small>Nakarehistrong Email / Gmail</small>
                       <strong>{currentAdminEmail || 'Walang nakarehistrong email'}</strong>
                     </div>
                   </div>
                   <div className="farmer-profile-email-actions">
+                    <span className="farmer-profile-verified-chip">
+                      <CheckCircle2 size={13} /> Verified Account
+                    </span>
                     {!editingAdminEmail && (
                       <Button
                         type="button"
@@ -1505,7 +1644,7 @@ export function AdminPage() {
                         type="email"
                         value={adminEmailInput}
                         onChange={(e) => setAdminEmailInput(e.target.value)}
-                        placeholder="bagong.admin@gmail.com"
+                        placeholder="admin@alpasfarm.com"
                         autoComplete="email"
                         aria-label="Bagong Admin Email o Gmail Address"
                         disabled={savingAdminEmail}
@@ -1531,6 +1670,7 @@ export function AdminPage() {
                         onClick={() => void handleSaveAdminEmail()}
                         loading={savingAdminEmail}
                         disabled={savingAdminEmail || !isValidAccountEmail(adminEmailInput) || normalizeEmailInput(adminEmailInput) === normalizeEmailInput(currentAdminEmail)}
+                        leftIcon={<Save size={14} />}
                       >
                         I-update ang Gmail
                       </Button>
@@ -1538,44 +1678,129 @@ export function AdminPage() {
                   </div>
                 )}
               </div>
-              <FormField label="Tungkulin">
-                <Input value={getRoleLabel(role)} disabled />
-              </FormField>
-              <FormField label="Buong Pangalan">
-                <Input value={adminName} onChange={(e) => setAdminName(e.target.value)} placeholder="Ilagay ang pangalan" />
-              </FormField>
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <Button variant="primary" size="sm" onClick={handleSaveAdminName} loading={savingName}>
-                  I-save ang Pangalan
+
+              <div className="settings-actions settings-actions-with-status farmer-profile-actions">
+                <span className="farmer-profile-save-hint" aria-live="polite">
+                  I-save ang mga pagbabago sa iyong profile
+                </span>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={handleSaveAdminName}
+                  loading={savingName}
+                  leftIcon={<Save size={15} />}
+                >
+                  I-save ang Profile
                 </Button>
               </div>
-            </div>
-          </Card>
+            </Card>
 
-          <Card variant="glass" padding="lg">
-            <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7 }}>
-              <KeyRound size={16} color="var(--alpafarm-primary)" /> Palitan ang Password
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Input type="password" placeholder="Bagong password (8+ karakter)" value={pwForm.newPw} onChange={(e) => setPwForm((p) => ({ ...p, newPw: e.target.value }))} />
-              <Input type="password" placeholder="Kumpirmahin ang password" value={pwForm.confirm} onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <Card variant="glass" padding="lg" className="settings-card farmer-profile-form-card">
+              <div className="farmer-profile-card-head">
+                <div className="farmer-profile-card-icon" aria-hidden="true">
+                  <KeyRound size={18} />
+                </div>
+                <div>
+                  <h3 className="settings-section-title">Palitan ang Password</h3>
+                  <p className="settings-helper" style={{ marginBottom: 0 }}>
+                    Magtakda ng bagong password na may hindi bababa sa 8 karakter.
+                  </p>
+                </div>
+              </div>
+
+              <div className="settings-form-grid farmer-profile-grid">
+                <FormField label="Bagong Password">
+                  <div style={{ position: 'relative' }}>
+                    <Input
+                      type={showAdminNewPw ? 'text' : 'password'}
+                      placeholder="Hindi bababa sa 8 karakter"
+                      value={pwForm.newPw}
+                      onChange={(e) => setPwForm((p) => ({ ...p, newPw: e.target.value }))}
+                      autoComplete="new-password"
+                      disabled={savingPw}
+                      style={{ paddingRight: 40 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminNewPw((v) => !v)}
+                      aria-label={showAdminNewPw ? 'Itago ang bagong password' : 'Ipakita ang bagong password'}
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--color-text-muted, #64748B)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        padding: 4,
+                      }}
+                    >
+                      {showAdminNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </FormField>
+
+                <FormField label="Kumpirmahin ang Password">
+                  <div style={{ position: 'relative' }}>
+                    <Input
+                      type={showAdminConfirmPw ? 'text' : 'password'}
+                      placeholder="I-type muli ang bagong password"
+                      value={pwForm.confirm}
+                      onChange={(e) => setPwForm((p) => ({ ...p, confirm: e.target.value }))}
+                      autoComplete="new-password"
+                      disabled={savingPw}
+                      style={{ paddingRight: 40 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminConfirmPw((v) => !v)}
+                      aria-label={showAdminConfirmPw ? 'Itago ang kumpirmasyon ng password' : 'Ipakita ang kumpirmasyon ng password'}
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--color-text-muted, #64748B)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        padding: 4,
+                      }}
+                    >
+                      {showAdminConfirmPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </FormField>
+              </div>
+
+              <div className="settings-actions settings-actions-with-status farmer-profile-actions">
+                <span className="farmer-profile-save-hint" aria-live="polite">
+                  {pwForm.newPw && pwForm.newPw.length < 8
+                    ? 'Kailangan ng hindi bababa sa 8 karakter'
+                    : pwForm.confirm && pwForm.newPw !== pwForm.confirm
+                      ? 'Hindi magkatugma ang password'
+                      : 'Gamitin ang malakas na password para sa seguridad'}
+                </span>
                 <Button
-                  variant="danger"
-                  size="sm"
-                  leftIcon={<LogOut size={14} />}
-                  onClick={() => setLogoutConfirmOpen(true)}
+                  variant="primary"
+                  size="md"
+                  onClick={handleAdminPasswordChange}
+                  loading={savingPw}
+                  disabled={savingPw || pwForm.newPw.length < 8 || pwForm.newPw !== pwForm.confirm}
+                  leftIcon={<KeyRound size={15} />}
                 >
-                  Mag-logout
-                </Button>
-                <Button variant="primary" size="sm" onClick={handleAdminPasswordChange} loading={savingPw}>
                   I-update ang Password
                 </Button>
               </div>
-            </div>
-          </Card>
-        </div>
-      )}
+            </Card>
+          </div>
+        );
+      })()}
 
       {/* ════════════════════════════════════════════════════════════════════ */}
       {/* MODAL: INTERACTIVE FARM DATA INSPECTOR                              */}
@@ -1839,19 +2064,6 @@ export function AdminPage() {
         danger={!!confirmDeactivate?.is_active}
         onConfirm={toggleAccountStatus}
         onCancel={() => setConfirmDeactivate(null)}
-      />
-
-      {/* Logout confirm */}
-      <ConfirmDialog
-        open={logoutConfirmOpen}
-        title="Mag-logout ka na ba?"
-        message="Sigurado ka bang gusto mong lumabas sa Admin Console? Kailangan mong mag-sign in muli para makabalik."
-        confirmLabel="Oo, mag-logout"
-        cancelLabel="Huwag muna"
-        danger
-        loading={signingOut}
-        onConfirm={() => { void handleAdminSignOut(); }}
-        onCancel={() => setLogoutConfirmOpen(false)}
       />
     </div>
   );

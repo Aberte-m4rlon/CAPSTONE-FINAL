@@ -654,10 +654,19 @@ test('9. Notification dispatch/test/history resolve Google and anon emails clean
     'history.ts must expose per-user queue flush for urgent daily alerts',
   );
 
+  const alertsSrc = readRepoFile('src/pages/DailyAlertsPage.tsx');
+  assert.ok(
+    alertsSrc.includes('<NotificationPreferencesCard')
+    && alertsSrc.includes('<EmailNotificationHistoryCard'),
+    'DailyAlertsPage must mount notification preferences and email delivery history cards',
+  );
+
   const settingsSrc = readRepoFile('src/pages/SettingsPage.tsx');
   assert.ok(
-    settingsSrc.includes('<NotificationPreferencesCard')
-    && settingsSrc.includes('<EmailNotificationHistoryCard'),
-    'SettingsPage must mount notification preferences and email delivery history cards',
+    !settingsSrc.includes('NotificationPreferencesCard')
+    && !settingsSrc.includes('EmailNotificationHistoryCard')
+    && settingsSrc.includes('updateAccountEmail')
+    && settingsSrc.includes('Palitan ang Password'),
+    'SettingsPage must contain only personal profile information, email update, and password update',
   );
 });

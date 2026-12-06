@@ -1,7 +1,7 @@
 // ALPASFARM Progressive Web App Service Worker
 // Version: 10.0.0
-const CACHE_NAME = 'alpasfarm-shell-v38';
-const STATIC_CACHE = 'alpasfarm-static-v38';
+const CACHE_NAME = 'alpasfarm-shell-v39';
+const STATIC_CACHE = 'alpasfarm-static-v39';
 
 // Static assets forming the core application shell
 const APP_SHELL = [
