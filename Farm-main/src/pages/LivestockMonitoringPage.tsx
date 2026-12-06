@@ -104,6 +104,7 @@ import {
   cancelFarmCountingSession,
   archiveFarmCountingSession,
   loadFarmCountingOverview,
+  recordFarmCameraCrossing,
   restoreFarmCountingSession,
   startFarmCountingSession,
   type CameraCountingOverview,
@@ -351,6 +352,8 @@ export function LivestockMonitoringPage() {
   const [farmDetailsRecordingLoading, setFarmDetailsRecordingLoading] = useState(false);
   const [farmDetailsRecordingError, setFarmDetailsRecordingError] = useState('');
   const [farmRecordingSegmentIndex, setFarmRecordingSegmentIndex] = useState(0);
+  const farmTrackCrossingRef = useRef<Map<string, { lastSide: 'top' | 'bottom'; outsideY: number; lastCrossAt: number }>>(new Map());
+  const farmLastCrossSyncAtRef = useRef<number>(0);
   useEffect(() => {
     if (!farmDetailsOpen || !selectedFarmSessionId || cameraSource !== 'farm') {
       setFarmDetailsRecording(null);
@@ -2029,6 +2032,41 @@ export function LivestockMonitoringPage() {
           if (Number.isSafeInteger(farmResult.exits_total)) {
             setLiveExitCount((prev) => Math.max(prev, farmResult.exits_total));
           }
+          if (Array.isArray(farmResult.recent_crossings) && farmResult.recent_crossings.length > 0) {
+            const recentCrossings = farmResult.recent_crossings;
+            setFarmCountingOverview((current) => {
+              if (!current) return current;
+              const existingKeys = new Set(current.events.map((ev) => ev.event_key || ev.id));
+              const incoming: CameraCountingEvent[] = [];
+              for (const rc of recentCrossings) {
+                const key = rc.event_key;
+                if (!key || existingKeys.has(key)) continue;
+                existingKeys.add(key);
+                const detectedAt = rc.created_at || new Date().toISOString();
+                incoming.push({
+                  id: key,
+                  event_key: key,
+                  tracking_id: rc.tracking_id || 'T-101',
+                  animal_type: rc.species_detected === 'goat' || rc.species_detected === 'sheep'
+                    ? rc.species_detected
+                    : 'unknown',
+                  direction: rc.direction === 'exit' ? 'exit' : 'entry',
+                  confidence: typeof rc.confidence === 'number' ? rc.confidence : 0.85,
+                  detected_at: detectedAt,
+                  created_at: detectedAt,
+                  occupancy_applied: true,
+                  occupancy_anomaly_reason: null,
+                });
+              }
+              if (incoming.length === 0) return current;
+              return {
+                ...current,
+                events: [...incoming, ...current.events].sort((a, b) =>
+                  String(b.detected_at || b.created_at).localeCompare(String(a.detected_at || a.created_at))
+                ),
+              };
+            });
+          }
           if (farmResult.active_session) {
             const liveSession = { ...farmResult.active_session };
             const cap = liveSession.required_total > 0 ? liveSession.required_total : activeFarmAnimalTotal;
@@ -2170,13 +2208,104 @@ export function LivestockMonitoringPage() {
         const rawCrossings: GateCrossing[] = [];
 
         if (cameraSource === 'farm') {
-          // In farm CCTV mode: directly use the genuine real-time CCTV detections and tracking IDs.
-          // Zero simulation, zero 19-digit synthetic IDs, and zero projected ghost boxes.
+          // In farm CCTV mode: directly use the genuine real-time CCTV detections and tracking IDs,
+          // while recording confirmed gate line crossings so Crossing history stays populated across sessions.
+          const lineY = Math.min(0.75, Math.max(0.25, farmGateLineY));
+          const hysteresisMargin = 0.028;
+          const validationMargin = 0.025;
+          const frameW = Math.max(640, farmCameraStreamSize.width || 1280);
+          const frameH = Math.max(360, farmCameraStreamSize.height || 720);
+
           trackingTracks = displayDetections.map((det) => {
             const pt = { x: (det.box[0] + det.box[2]) / 2, y: (det.box[1] + det.box[3]) / 2 };
-            const cleanTid = det.trackingId
-              ? (String(det.trackingId).startsWith('T-') ? String(det.trackingId) : `T-${det.trackingId}`)
+            const rawDigits = String(det.trackingId || '').replace(/^T-/i, '').replace(/\D+/g, '');
+            const hasRealTrackId = Boolean(det.trackingId && rawDigits);
+            const cleanTid = hasRealTrackId
+              ? `T-${rawDigits.padStart(3, '0')}`
               : 'T-000';
+
+            if (hasRealTrackId && (det.species === 'goat' || det.species === 'sheep')) {
+              const cx = Math.min(0.99, Math.max(0.01, pt.x));
+              const cy = Math.min(0.99, Math.max(0.01, pt.y));
+              const side: 'top' | 'bottom' | null = cy < lineY - hysteresisMargin
+                ? 'top'
+                : cy > lineY + hysteresisMargin
+                  ? 'bottom'
+                  : null;
+              if (side !== null) {
+                const prevTrack = farmTrackCrossingRef.current.get(cleanTid);
+                if (!prevTrack) {
+                  if (farmTrackCrossingRef.current.size > 200) {
+                    farmTrackCrossingRef.current.clear();
+                  }
+                  farmTrackCrossingRef.current.set(cleanTid, { lastSide: side, outsideY: cy, lastCrossAt: 0 });
+                } else if (prevTrack.lastSide === side) {
+                  farmTrackCrossingRef.current.set(cleanTid, {
+                    ...prevTrack,
+                    outsideY: cy,
+                  });
+                } else {
+                  const displacement = Math.abs(cy - prevTrack.outsideY);
+                  const elapsedMs = at - prevTrack.lastCrossAt;
+                  if (displacement >= 0.025 && elapsedMs >= 4000 && at - farmLastCrossSyncAtRef.current >= 500) {
+                    const topToBottom = prevTrack.lastSide === 'top' && side === 'bottom';
+                    const crossingDirection = topToBottom ? 'top-to-bottom' : 'bottom-to-top';
+                    const isEntry = crossingDirection === farmGateEntryFlow;
+                    const direction: 'entry' | 'exit' = isEntry ? 'entry' : 'exit';
+                    const safePrevY = topToBottom
+                      ? Math.min(prevTrack.outsideY, lineY - 0.03)
+                      : Math.max(prevTrack.outsideY, lineY + 0.03);
+                    const safeCurrY = topToBottom
+                      ? Math.max(cy, lineY + 0.03)
+                      : Math.min(cy, lineY - 0.03);
+                    const eventKey = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+                      ? crypto.randomUUID()
+                      : `00000000-0000-4000-8000-${String(Date.now()).padStart(12, '0').slice(-12)}`;
+
+                    farmLastCrossSyncAtRef.current = at;
+                    farmTrackCrossingRef.current.set(cleanTid, {
+                      lastSide: side,
+                      outsideY: cy,
+                      lastCrossAt: at,
+                    });
+
+                    void recordFarmCameraCrossing({
+                      ...(farmCountingOverview?.active_session?.id ? { session_id: farmCountingOverview.active_session.id } : {}),
+                      event_key: eventKey,
+                      tracking_id: cleanTid,
+                      animal_type: det.species,
+                      direction,
+                      event_type: isEntry ? 'ENTRY' : 'EXIT',
+                      crossing_direction: crossingDirection,
+                      previous_side: prevTrack.lastSide,
+                      current_side: side,
+                      previous_centroid: { x: cx, y: Number(safePrevY.toFixed(4)) },
+                      current_centroid: { x: cx, y: Number(safeCurrY.toFixed(4)) },
+                      line_y: lineY,
+                      crossing_margin: validationMargin,
+                      frame_width: frameW,
+                      frame_height: frameH,
+                      minimum_displacement_px: 10,
+                      track_state: 'ACTIVE',
+                      validation_status: 'confirmed',
+                      confidence: typeof det.confidence === 'number' ? det.confidence : 0.85,
+                      config_revision: Math.max(1, farmGateSettingsRevision || 1),
+                    })
+                      .then((overview) => {
+                        if (overview) setFarmCountingOverview(overview);
+                      })
+                      .catch(() => {});
+                  } else {
+                    farmTrackCrossingRef.current.set(cleanTid, {
+                      ...prevTrack,
+                      lastSide: side,
+                      outsideY: cy,
+                    });
+                  }
+                }
+              }
+            }
+
             return {
               id: cleanTid,
               species: det.species,

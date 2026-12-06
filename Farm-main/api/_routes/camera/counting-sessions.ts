@@ -3,11 +3,14 @@ import { applyApiCors } from '../../_lib/cors';
 import {
   authenticateCameraOwner,
   finishCameraCountingSession,
+  getCameraGatewayState,
   loadCameraCountingOverview,
+  persistCameraCountingCrossingsWithStatus,
   setCameraCountingSessionArchived,
   setCameraCorsHeaders,
   startCameraCountingSession,
 } from '../../_lib/cameraGateway';
+import { partitionCrossings } from '../../_lib/cameraCrossingValidation';
 import { loadCameraRecordingSummaries, upsertCameraSessionRecording, updateCameraSessionRecordingStatus } from '../../_lib/cameraRecordings';
 import { resetServerDetectorTracks } from '../../_lib/cameraServerDetector';
 
@@ -66,6 +69,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   if (req.method !== 'POST') { res.status(405).json({ error: 'Method not allowed.' }); return; }
   const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
   try {
+    if (body.action === 'record-crossing' && body.crossing && typeof body.crossing === 'object') {
+      const partitioned = partitionCrossings([body.crossing]);
+      if (!partitioned || !partitioned.valid.length) {
+        res.status(422).json({ error: 'Hindi wastong crossing event.' });
+        return;
+      }
+      const validCrossing = partitioned.valid[0];
+      const gwState = getCameraGatewayState();
+      const nowMs = Date.now();
+      const recentlyRecorded = gwState.events.some(
+        (ev) =>
+          ev.tracking_id === validCrossing.tracking_id
+          && ev.direction === validCrossing.direction
+          && Math.abs(nowMs - Date.parse(ev.detected_at)) < 5_000,
+      );
+      if (!recentlyRecorded) {
+        await persistCameraCountingCrossingsWithStatus(userId, [validCrossing]);
+      }
+      const overview = await loadCameraCountingOverview(userId, validCrossing.session_id ?? undefined);
+      res.status(200).json({ recorded: !recentlyRecorded, overview });
+      return;
+    }
     if (body.action === 'start'
       && Object.keys(body).every((key) => key === 'action' || key === 'period_hours')
       && Number.isInteger(body.period_hours) && Number(body.period_hours) >= 1 && Number(body.period_hours) <= 24) {

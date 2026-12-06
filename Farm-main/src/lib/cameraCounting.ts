@@ -129,3 +129,11 @@ export async function restoreFarmCountingSession(sessionId: string): Promise<Cam
   const response = await request<{ overview: CameraCountingOverview }>('POST', { action: 'restore', session_id: sessionId });
   return response.overview;
 }
+
+export async function recordFarmCameraCrossing(crossing: Record<string, unknown>): Promise<CameraCountingOverview> {
+  const response = await request<{ overview: CameraCountingOverview }>('POST', {
+    action: 'record-crossing',
+    crossing,
+  });
+  return response.overview;
+}

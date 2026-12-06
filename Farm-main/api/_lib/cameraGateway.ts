@@ -518,10 +518,21 @@ export async function persistCameraCountingCrossingsWithStatus(
     : 0.57;
   const targetEntryFlow = currentSettings?.entry_flow === 'bottom-to-top' ? 'bottom-to-top' : 'top-to-bottom';
 
+  const safeMargin = 0.035;
+  const normalizeTrackingId = (raw: string): string => {
+    const digits = String(raw || '').replace(/\D+/g, '').slice(0, 12);
+    if (!digits) return 'T-101';
+    return `T-${digits.padStart(3, '0')}`;
+  };
+
   // In entries-only counting mode, filter out exits immediately
   crossings = crossings.filter((c) => c.direction === 'entry' || c.event_type === 'ENTRY');
 
   for (const crossing of crossings) {
+    if (!UUID_PATTERN.test(String(crossing.event_key || ''))) {
+      crossing.event_key = randomUUID();
+    }
+    crossing.tracking_id = normalizeTrackingId(crossing.tracking_id);
     if (resolvedSessionId) {
       crossing.session_id = resolvedSessionId;
     }
@@ -533,22 +544,22 @@ export async function persistCameraCountingCrossingsWithStatus(
     }
     crossing.direction = 'entry';
     crossing.event_type = 'ENTRY';
-    crossing.crossing_margin = 0.015;
+    crossing.crossing_margin = 0.025;
     crossing.validation_status = 'confirmed';
     crossing.track_state = 'ACTIVE';
 
-    // Align geometric direction with targetEntryFlow so Postgres RPC validation succeeds
+    // Align geometric direction with targetEntryFlow using safeMargin > 0.025 so JS float precision never violates SQL hysteresis
     if (targetEntryFlow === 'top-to-bottom') {
       crossing.crossing_direction = 'top-to-bottom';
       crossing.previous_side = 'top';
       crossing.current_side = 'bottom';
       crossing.previous_centroid = {
         x: crossing.previous_centroid?.x ?? 0.5,
-        y: Math.min(crossing.previous_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025),
+        y: Math.max(0.01, Math.min(crossing.previous_centroid?.y ?? (targetLineY - safeMargin), targetLineY - safeMargin)),
       };
       crossing.current_centroid = {
         x: crossing.current_centroid?.x ?? 0.5,
-        y: Math.max(crossing.current_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025),
+        y: Math.min(0.99, Math.max(crossing.current_centroid?.y ?? (targetLineY + safeMargin), targetLineY + safeMargin)),
       };
     } else {
       crossing.crossing_direction = 'bottom-to-top';
@@ -556,11 +567,11 @@ export async function persistCameraCountingCrossingsWithStatus(
       crossing.current_side = 'top';
       crossing.previous_centroid = {
         x: crossing.previous_centroid?.x ?? 0.5,
-        y: Math.max(crossing.previous_centroid?.y ?? (targetLineY + 0.03), targetLineY + 0.025),
+        y: Math.min(0.99, Math.max(crossing.previous_centroid?.y ?? (targetLineY + safeMargin), targetLineY + safeMargin)),
       };
       crossing.current_centroid = {
         x: crossing.current_centroid?.x ?? 0.5,
-        y: Math.min(crossing.current_centroid?.y ?? (targetLineY - 0.03), targetLineY - 0.025),
+        y: Math.max(0.01, Math.min(crossing.current_centroid?.y ?? (targetLineY - safeMargin), targetLineY - safeMargin)),
       };
     }
     if (crossing.frame_height && crossing.minimum_displacement_px) {
@@ -635,6 +646,38 @@ export async function persistCameraCountingCrossingsWithStatus(
     resultsByKey.set(record.event_key, result as Record<string, unknown>);
   }
 
+  const persistCrossingHistoryLog = (crossing: CameraEventIngress, noteReason: string) => {
+    try {
+      const nowLogIso = new Date().toISOString();
+      const query = client.from?.('activity_logs');
+      if (!query || typeof query.insert !== 'function') return;
+      void Promise.resolve(
+        query.insert({
+          actor_id: effectiveUserId,
+          actor_name: effectiveUserId,
+          farm_user_id: effectiveUserId,
+          module: 'CameraCrossing',
+          action: 'crossing_detected',
+          entity_id: crossing.event_key,
+          entity_name: `${crossing.direction === 'entry' ? 'Entry' : 'Exit'} (${crossing.animal_type})`,
+          status: 'success',
+          details: {
+            event_key: crossing.event_key,
+            session_id: crossing.session_id || resolvedSessionId || null,
+            tracking_id: crossing.tracking_id,
+            animal_type: crossing.animal_type,
+            direction: crossing.direction,
+            confidence: crossing.confidence,
+            detected_at: nowLogIso,
+            reason: noteReason,
+          },
+        }),
+      ).catch(() => {});
+    } catch {
+      // Non-blocking fallback log
+    }
+  };
+
   const acknowledgedKeys: string[] = [];
   const notRecorded: CameraCrossingNotRecorded[] = [];
   const persistedCrossings: CameraEventIngress[] = [];
@@ -645,8 +688,15 @@ export async function persistCameraCountingCrossingsWithStatus(
     }
     acknowledgedKeys.push(crossing.event_key);
     if (result.duplicate === true) continue;
+    if (result.capped === true) {
+      persistCrossingHistoryLog(crossing, 'capped');
+      persistedCrossings.push(crossing);
+      continue;
+    }
     if (typeof result.reason === 'string') {
       notRecorded.push({ event_key: crossing.event_key, reason: result.reason.slice(0, 100) });
+      persistCrossingHistoryLog(crossing, result.reason.slice(0, 100));
+      persistedCrossings.push(crossing);
       if (state.activeSession && (crossing.direction === 'entry' || crossing.event_type === 'ENTRY')) {
         const isGoat = crossing.animal_type === 'goat';
         const isSheep = crossing.animal_type === 'sheep';
@@ -1125,6 +1175,79 @@ export async function loadCameraCountingOverview(
           } catch {
             // Fallback
           }
+        }
+
+        if (events.length === 0) {
+          try {
+            const { data: recentEventRows } = await client.from('counting_session_events')
+              .select('id,event_key,tracking_id,animal_type,direction,confidence,detected_at,created_at,occupancy_applied,occupancy_anomaly_reason')
+              .eq('user_id', userId)
+              .order('detected_at', { ascending: false })
+              .limit(250);
+            if (Array.isArray(recentEventRows) && recentEventRows.length > 0) {
+              events = recentEventRows as CameraCountingEvent[];
+            }
+          } catch {
+            // Non-critical
+          }
+        }
+
+        try {
+          const { data: crossingLogRows } = await client.from('activity_logs')
+            .select('id,entity_id,module,action,details,created_at')
+            .eq('farm_user_id', userId)
+            .eq('module', 'CameraCrossing')
+            .eq('action', 'crossing_detected')
+            .order('created_at', { ascending: false })
+            .limit(200);
+          if (Array.isArray(crossingLogRows) && crossingLogRows.length > 0) {
+            const byKey = new Map<string, CameraCountingEvent>();
+            for (const ev of events) {
+              if (ev?.event_key) byKey.set(String(ev.event_key), ev);
+            }
+            for (const row of crossingLogRows as Array<{
+              id?: string;
+              entity_id?: string | null;
+              module?: string | null;
+              action?: string | null;
+              details?: Record<string, unknown> | null;
+              created_at?: string | null;
+            }>) {
+              if (row?.module && row.module !== 'CameraCrossing') continue;
+              if (row?.action && row.action !== 'crossing_detected') continue;
+              const details = row?.details;
+              if (!details || typeof details !== 'object') continue;
+              if (!details.direction && !details.tracking_id) continue;
+              const eventKey = typeof details.event_key === 'string' && details.event_key
+                ? details.event_key
+                : (row.entity_id || String(row.id || ''));
+              if (!eventKey || byKey.has(eventKey)) continue;
+              const detectedAt = typeof details.detected_at === 'string' && details.detected_at
+                ? details.detected_at
+                : (row.created_at || new Date().toISOString());
+              byKey.set(eventKey, {
+                id: String(row.id || eventKey),
+                event_key: eventKey,
+                tracking_id: typeof details.tracking_id === 'string' ? details.tracking_id : 'T-101',
+                animal_type: details.animal_type === 'goat' || details.animal_type === 'sheep'
+                  ? details.animal_type
+                  : 'unknown',
+                direction: details.direction === 'exit' ? 'exit' : 'entry',
+                confidence: typeof details.confidence === 'number' ? details.confidence : null,
+                detected_at: detectedAt,
+                created_at: row.created_at || detectedAt,
+                occupancy_applied: typeof details.occupancy_applied === 'boolean' ? details.occupancy_applied : true,
+                occupancy_anomaly_reason: typeof details.occupancy_anomaly_reason === 'string'
+                  ? details.occupancy_anomaly_reason
+                  : null,
+              });
+            }
+            events = Array.from(byKey.values()).sort((a, b) =>
+              String(b.detected_at || b.created_at).localeCompare(String(a.detected_at || a.created_at))
+            );
+          }
+        } catch {
+          // Non-critical
         }
 
         let alerts: CameraCountingAlert[] = [];

@@ -118,3 +118,35 @@ test('Start Count uses a styled confirmation modal and no native browser alert/c
   walk(srcRoot);
   assert.deepEqual(violations, [], 'No native window.alert/confirm/prompt dialogs should remain in src/');
 });
+
+test('Live CCTV records gate crossings, persists CameraCrossing fallback logs, and loads crossing history across sessions', () => {
+  const gateway = readRepoFile('api/_lib/cameraGateway.ts');
+  const route = readRepoFile('api/_routes/camera/counting-sessions.ts');
+  const countingClient = readRepoFile('src/lib/cameraCounting.ts');
+  const page = readRepoFile('src/pages/LivestockMonitoringPage.tsx');
+
+  assert.ok(
+    route.includes("body.action === 'record-crossing'") &&
+    route.includes('persistCameraCountingCrossingsWithStatus'),
+    'counting-sessions API must support record-crossing action',
+  );
+  assert.ok(
+    countingClient.includes('export async function recordFarmCameraCrossing') &&
+    countingClient.includes("action: 'record-crossing'"),
+    'cameraCounting client must export recordFarmCameraCrossing',
+  );
+  assert.ok(
+    gateway.includes('0.035') &&
+    gateway.includes("module: 'CameraCrossing'") &&
+    gateway.includes("action: 'crossing_detected'") &&
+    gateway.includes(".eq('module', 'CameraCrossing')"),
+    'cameraGateway must use float-safe 0.035 centroid margin and CameraCrossing activity_logs fallback',
+  );
+  assert.ok(
+    page.includes('recordFarmCameraCrossing') &&
+    page.includes('farmTrackCrossingRef') &&
+    page.includes('farmResult.recent_crossings'),
+    'LivestockMonitoringPage must detect Live CCTV crossings and merge recent_crossings',
+  );
+});
+
