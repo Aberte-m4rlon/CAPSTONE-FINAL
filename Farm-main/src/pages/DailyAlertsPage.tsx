@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { useAuth } from '../lib/auth';
 import { useNotifications } from '../context/NotificationContext';
-import { usePwa } from '../context/PwaContext';
 import { generateDailyAlerts, type DailyAlert } from '../lib/recommendations';
 import { matchDailyAlertsWithReadState } from '../lib/dailyAlertMatching';
 import type { Notification } from '../types';
@@ -74,11 +73,9 @@ export function DailyAlertsPage() {
   } = useNotifications();
 
   const { user } = useAuth();
-  const { pushSupported, pushPermission, pushSubscribed, enableBackgroundPush } = usePwa();
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
-  const [enablingPush, setEnablingPush] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [emailSettingsOpen, setEmailSettingsOpen] = useState(
     () => new URLSearchParams(location.search).get('tab') === 'notifications',
@@ -415,70 +412,6 @@ export function DailyAlertsPage() {
           </div>
         )}
       </section>
-
-      {pushSupported && !pushSubscribed && pushPermission !== 'denied' && (
-        <div
-          style={{
-            marginBottom: 14,
-            padding: '10px 14px',
-            borderRadius: 12,
-            border: '1px solid rgba(35, 139, 69, 0.25)',
-            background: 'rgba(35, 139, 69, 0.06)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 10,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 220, flex: '1 1 240px' }}>
-            <span
-              style={{
-                width: 30,
-                height: 30,
-                borderRadius: 9,
-                background: 'rgba(35, 139, 69, 0.14)',
-                color: '#238B45',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <Bell size={16} />
-            </span>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 700 }}>I-on ang Background Push (Kahit sarado ang app)</div>
-              <div style={{ fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
-                Makatanggap ng agarang notification sa iyong phone o computer kahit naka-close ang AlpasFarm.
-              </div>
-            </div>
-          </div>
-          <Button
-            variant="primary"
-            size="sm"
-            loading={enablingPush}
-            leftIcon={<Bell size={13} />}
-            onClick={async () => {
-              setEnablingPush(true);
-              try {
-                const res = await enableBackgroundPush();
-                if (res.ok) {
-                  toast('Aktibo na ang Background Push Notifications!', 'success');
-                } else if (res.reason === 'denied') {
-                  toast('Naka-block ang notifications sa browser settings.', 'warning');
-                } else {
-                  toast(res.error || 'Hindi na-activate ang Background Push.', 'danger');
-                }
-              } finally {
-                setEnablingPush(false);
-              }
-            }}
-          >
-            I-on ang Background Push
-          </Button>
-        </div>
-      )}
 
       {/* 3-Column Compact Summary Cards: All | Unread | Urgent */}
       <div className="animals-kpi-3">

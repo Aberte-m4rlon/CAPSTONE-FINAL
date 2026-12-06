@@ -28,10 +28,14 @@ export interface PwaContextType {
   pushSupported: boolean;
   pushPermission: NotificationPermission | 'unsupported';
   pushSubscribed: boolean;
+  pushOptedOut: boolean;
   enableBackgroundPush: () => Promise<PushSyncResult>;
   disableBackgroundPush: () => Promise<boolean>;
   refreshPushStatus: () => Promise<void>;
 }
+
+const PUSH_OPT_OUT_KEY = 'alpasfarm_push_opt_out';
+const PUSH_AUTO_PROMPTED_SESSION_KEY = 'alpasfarm_push_auto_prompted';
 
 const PwaContext = createContext<PwaContextType>({
   isOnline: true,
@@ -48,6 +52,7 @@ const PwaContext = createContext<PwaContextType>({
   pushSupported: false,
   pushPermission: 'unsupported',
   pushSubscribed: false,
+  pushOptedOut: false,
   enableBackgroundPush: async () => ({ ok: false, reason: 'unsupported' }),
   disableBackgroundPush: async () => false,
   refreshPushStatus: async () => {},
@@ -69,6 +74,13 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
   );
   const [pushSubscribed, setPushSubscribed] = useState<boolean>(false);
+  const [pushOptedOut, setPushOptedOut] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && localStorage.getItem(PUSH_OPT_OUT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const refreshPushStatus = useCallback(async () => {
     const status = await getCurrentWebPushStatus();
@@ -77,12 +89,24 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const enableBackgroundPush = useCallback(async (): Promise<PushSyncResult> => {
+    try {
+      localStorage.removeItem(PUSH_OPT_OUT_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setPushOptedOut(false);
     const res = await ensureWebPushSubscribed(true);
     await refreshPushStatus();
     return res;
   }, [refreshPushStatus]);
 
   const disableBackgroundPush = useCallback(async (): Promise<boolean> => {
+    try {
+      localStorage.setItem(PUSH_OPT_OUT_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    setPushOptedOut(true);
     const ok = await unsubscribeWebPush();
     await refreshPushStatus();
     return ok;
@@ -222,10 +246,12 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       .then((reg) => {
         setRegistration(reg);
 
-        // Sync existing granted Web Push subscription once SW is active
-        void ensureWebPushSubscribed(false)
-          .then(() => refreshPushStatus())
-          .catch(() => {});
+        // Sync existing granted Web Push subscription once SW is active (respecting opt-out)
+        if (!pushOptedOut) {
+          void ensureWebPushSubscribed(false)
+            .then(() => refreshPushStatus())
+            .catch(() => {});
+        }
 
         // Check if there is already a waiting service worker
         if (reg.waiting) {
@@ -247,31 +273,105 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       .catch((err) => {
         console.warn('[PWA] Service worker registration error:', err);
       });
-  }, [refreshPushStatus]);
+  }, [pushOptedOut, refreshPushStatus]);
 
-  // 4b. Background Web Push Auto-Sync (on auth state changes & SW pushsubscriptionchange rotation)
+  // 4b. Automatic Background Web Push Activation (zero-click on granted/auto-prompt browsers + 1st gesture fallback)
   useEffect(() => {
     if (typeof window === 'undefined' || !pushSupported) return;
 
-    void ensureWebPushSubscribed(false)
-      .then(() => refreshPushStatus())
-      .catch(() => {});
+    let cancelled = false;
+    let gestureAttached = false;
+    let permissionStatus: PermissionStatus | null = null;
+
+    const detachGesture = () => {
+      if (!gestureAttached) return;
+      gestureAttached = false;
+      window.removeEventListener('pointerdown', handleFirstGesture, true);
+      window.removeEventListener('keydown', handleFirstGesture, true);
+    };
+
+    const handleFirstGesture = () => {
+      detachGesture();
+      if (cancelled) return;
+      try {
+        if (localStorage.getItem(PUSH_OPT_OUT_KEY) === '1') return;
+      } catch {
+        // ignore storage errors
+      }
+      void ensureWebPushSubscribed(true)
+        .then(() => refreshPushStatus())
+        .catch(() => {});
+    };
+
+    const autoActivatePush = async (allowPrompt: boolean) => {
+      if (cancelled) return;
+      try {
+        if (localStorage.getItem(PUSH_OPT_OUT_KEY) === '1') {
+          await refreshPushStatus();
+          return;
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        await ensureWebPushSubscribed(false).catch(() => {});
+        await refreshPushStatus();
+        return;
+      }
+
+      if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+        await refreshPushStatus();
+        return;
+      }
+
+      if (!allowPrompt) {
+        await refreshPushStatus();
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+      if (!data?.session?.access_token || cancelled) return;
+
+      let alreadyAutoPrompted = false;
+      try {
+        alreadyAutoPrompted = sessionStorage.getItem(PUSH_AUTO_PROMPTED_SESSION_KEY) === '1';
+        if (!alreadyAutoPrompted) {
+          sessionStorage.setItem(PUSH_AUTO_PROMPTED_SESSION_KEY, '1');
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      if (!alreadyAutoPrompted) {
+        const res = await ensureWebPushSubscribed(true).catch(() => null);
+        await refreshPushStatus();
+        if (res?.ok) return;
+      }
+
+      // If browser still holds permission at 'default' (e.g. requires a direct user gesture like Safari/Firefox/mobile),
+      // automatically activate on the user's very next click/tap anywhere inside the app.
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default' && !gestureAttached && !cancelled) {
+        gestureAttached = true;
+        window.addEventListener('pointerdown', handleFirstGesture, { once: true, capture: true });
+        window.addEventListener('keydown', handleFirstGesture, { once: true, capture: true });
+      }
+    };
+
+    void autoActivatePush(true);
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
-        void ensureWebPushSubscribed(false)
-          .then(() => refreshPushStatus())
-          .catch(() => {});
+        void autoActivatePush(true);
       } else if (event === 'SIGNED_OUT') {
+        detachGesture();
         setPushSubscribed(false);
       }
     });
 
     const handleSwMessage = (event: MessageEvent) => {
       if (event.data && event.data.type === 'PUSH_SUBSCRIPTION_ROTATED') {
-        void ensureWebPushSubscribed(false)
-          .then(() => refreshPushStatus())
-          .catch(() => {});
+        void autoActivatePush(false);
       }
     };
 
@@ -279,13 +379,36 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker.addEventListener('message', handleSwMessage);
     }
 
+    // Also auto-subscribe immediately if user grants notification permission in browser settings
+    if ('permissions' in navigator && typeof navigator.permissions.query === 'function') {
+      void navigator.permissions
+        .query({ name: 'notifications' as PermissionName })
+        .then((status) => {
+          if (cancelled) return;
+          permissionStatus = status;
+          permissionStatus.onchange = () => {
+            if (status.state === 'granted') {
+              void autoActivatePush(false);
+            } else {
+              void refreshPushStatus();
+            }
+          };
+        })
+        .catch(() => {});
+    }
+
     return () => {
+      cancelled = true;
+      detachGesture();
       authListener?.subscription?.unsubscribe();
+      if (permissionStatus) {
+        permissionStatus.onchange = null;
+      }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener('message', handleSwMessage);
       }
     };
-  }, [pushSupported, refreshPushStatus]);
+  }, [pushOptedOut, pushSupported, refreshPushStatus]);
 
   // Trigger Install Dialog
   const promptInstall = useCallback(async (): Promise<boolean> => {
@@ -342,6 +465,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         pushSupported,
         pushPermission,
         pushSubscribed,
+        pushOptedOut,
         enableBackgroundPush,
         disableBackgroundPush,
         refreshPushStatus,

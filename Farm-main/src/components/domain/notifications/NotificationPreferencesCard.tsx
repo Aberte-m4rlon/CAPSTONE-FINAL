@@ -107,7 +107,7 @@ export function NotificationPreferencesCard({
   contactPhone?: string;
 }) {
   const { preferences, emailProviderStatus, updatePreferences, testChannel, refreshEmailHistory } = useNotifications();
-  const { pushSupported, pushPermission, pushSubscribed, enableBackgroundPush, disableBackgroundPush } = usePwa();
+  const { pushSupported, pushPermission, pushSubscribed, pushOptedOut, enableBackgroundPush, disableBackgroundPush } = usePwa();
   const { user } = useAuth();
   const toast = useToast();
 
@@ -298,7 +298,7 @@ export function NotificationPreferencesCard({
         </div>
       </div>
 
-      {/* Background Web Push Status & 1-Tap Controls */}
+      {/* Background Web Push Status (Automatic) */}
       <div
         style={{
           marginTop: 10,
@@ -323,15 +323,17 @@ export function NotificationPreferencesCard({
             {!pushSupported
               ? 'Hindi suportado ng browser na ito ang background Web Push (subukan sa Chrome, Edge, o naka-install na PWA).'
               : pushPermission === 'denied'
-                ? 'Naka-block ang notifications sa browser settings. Buksan ang site permissions at i-allow ito.'
+                ? 'Naka-block ang notifications sa browser settings. Buksan ang site permissions at i-allow ito para awtomatikong gumana.'
                 : pushSubscribed
-                  ? 'Aktibo sa device na ito. Makakatanggap ka ng real-time push alert kahit naka-close ang browser tab.'
-                  : 'I-on upang makatanggap ng agarang notification sa phone/desktop kahit sarado ang AlpasFarm app.'}
+                  ? 'Awtomatikong aktibo sa device na ito. Makakatanggap ka ng real-time push alert kahit naka-close ang browser tab.'
+                  : pushOptedOut
+                    ? 'Na-off mo ang background push sa device na ito.'
+                    : 'Awtomatikong ina-activate kapag pinayagan ang notification prompt ng iyong browser.'}
           </div>
         </div>
-        {pushSupported && pushPermission !== 'denied' && (
+        {pushSupported && pushPermission !== 'denied' && (pushSubscribed || pushOptedOut) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {!pushSubscribed ? (
+            {pushOptedOut ? (
               <Button
                 variant="primary"
                 size="sm"
@@ -339,7 +341,7 @@ export function NotificationPreferencesCard({
                 loading={enablingPush}
                 leftIcon={<Bell size={13} />}
               >
-                I-on ang Background Push
+                I-on muli
               </Button>
             ) : (
               <>

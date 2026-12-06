@@ -745,8 +745,13 @@ test('10. Background Web Push notifications work across SW, /api/push, cron, ser
   const alertNotifSrc = readRepoFile('src/lib/alertNotifications.ts');
   const prefsCardSrc = readRepoFile('src/components/domain/notifications/NotificationPreferencesCard.tsx');
   const alertsPageSrc = readRepoFile('src/pages/DailyAlertsPage.tsx');
-  assert.ok(pwaCtxSrc.includes('ensureWebPushSubscribed') && pwaCtxSrc.includes('PUSH_SUBSCRIPTION_ROTATED'));
+  assert.ok(
+    pwaCtxSrc.includes('ensureWebPushSubscribed')
+    && pwaCtxSrc.includes('autoActivatePush')
+    && pwaCtxSrc.includes('ensureWebPushSubscribed(true)')
+    && pwaCtxSrc.includes('PUSH_SUBSCRIPTION_ROTATED'),
+  );
   assert.ok(alertNotifSrc.includes('showNotification') && alertNotifSrc.includes('ensureWebPushSubscribed'));
-  assert.ok(prefsCardSrc.includes('enableBackgroundPush') && prefsCardSrc.includes('sendServerTestPush'));
-  assert.ok(alertsPageSrc.includes('enableBackgroundPush') && alertsPageSrc.includes('I-on ang Background Push'));
+  assert.ok(prefsCardSrc.includes('Awtomatikong aktibo') && prefsCardSrc.includes('sendServerTestPush'));
+  assert.ok(!alertsPageSrc.includes('I-on ang Background Push'), 'DailyAlertsPage must not force a manual I-on button');
 });
