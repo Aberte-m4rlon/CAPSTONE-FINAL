@@ -18,7 +18,6 @@ import {
   HeartPulse,
   History,
   KeyRound,
-  LayoutDashboard,
   Mail,
   MessageSquare,
   Package,
@@ -29,7 +28,6 @@ import {
   Save,
   Scale,
   Send,
-  Settings,
   ShieldAlert,
   ShieldCheck,
   Stethoscope,
@@ -799,15 +797,6 @@ export function AdminPage() {
     );
   }
 
-  const navTabs: Array<{ id: AdminSection; label: string; to: string; icon: JSX.Element }> = [
-    { id: 'dashboard', label: 'Dashboard', to: '/admin', icon: <LayoutDashboard size={15} /> },
-    { id: 'users', label: `Mga User (${users.length})`, to: '/admin/users', icon: <Users size={15} /> },
-    { id: 'data', label: `Datos (${summaryStats.grandTotalRecords.toLocaleString()})`, to: '/admin/data', icon: <Database size={15} /> },
-    { id: 'support', label: `Mensahe (${openSupportCount})`, to: '/admin/support', icon: <MessageSquare size={15} /> },
-    { id: 'system', label: 'Sistema', to: '/admin/system', icon: <ShieldCheck size={15} /> },
-    { id: 'settings', label: 'Profile', to: '/admin/settings', icon: <Settings size={15} /> },
-  ];
-
   const detail = inspectUser ? farmDetails[inspectUser.id] : undefined;
 
   return (
@@ -843,23 +832,6 @@ export function AdminPage() {
             I-refresh
           </Button>
         </div>
-      </div>
-
-      {/* ── Interactive Section Navigation Pills ── */}
-      <div className="admin-nav-pills" role="tablist" aria-label="Admin Sections">
-        {navTabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={section === t.id}
-            className={`admin-nav-pill ${section === t.id ? 'is-active' : ''}`}
-            onClick={() => navigate(t.to)}
-          >
-            {t.icon}
-            <span>{t.label}</span>
-          </button>
-        ))}
       </div>
 
       {loadError && (

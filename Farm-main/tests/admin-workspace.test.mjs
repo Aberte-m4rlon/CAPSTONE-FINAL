@@ -106,6 +106,10 @@ test('Admin workspace uses responsive layout classes, mobile cards, and one glob
     'AdminPage must not duplicate the global theme toggle',
   );
   assert.ok(
+    !adminPageSrc.includes('className="admin-nav-pills"'),
+    'AdminPage must rely on the main navbar instead of duplicate section tab buttons',
+  );
+  assert.ok(
     adminPageSrc.includes("color: row.ok === null ? 'var(--alpafarm-warning)' : row.ok ? 'var(--alpafarm-success)' : 'var(--alpafarm-danger)'"),
     'admin system status colors must use dark-mode-aware theme tokens',
   );
