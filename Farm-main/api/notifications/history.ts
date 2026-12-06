@@ -124,12 +124,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   }
 
   const supabase = auth.client;
+  const adminDb = getSupabaseServiceRole() ?? supabase;
   const userId = auth.user.id;
+  const isGoogleVerified =
+    auth.user.app_metadata?.provider === 'google'
+    || (Array.isArray(auth.user.app_metadata?.providers) && auth.user.app_metadata.providers.includes('google'));
+  const verifiedAuthEmail = (auth.user.email_confirmed_at || isGoogleVerified) ? auth.user.email?.trim() || '' : '';
 
   if (req.method === 'GET') {
     if (action === 'status') {
       const providerStatus = await getEmailProviderStatus();
-      const ctx = await resolveUserEmailContext(supabase, userId);
+      const ctx = await resolveUserEmailContext(adminDb, userId, verifiedAuthEmail);
       res.status(200).json({
         ...providerStatus,
         verifiedAccountEmail: ctx.accountEmail || auth.user.email || '',
@@ -365,7 +370,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         return;
       }
 
-      const ctx = await resolveUserEmailContext(supabase, userId);
+      const ctx = await resolveUserEmailContext(adminDb, userId, verifiedAuthEmail);
       const targetEmail = ctx.email || String(row.recipient || '').trim();
       if (!targetEmail) {
         res.status(400).json({ error: 'Walang verified email address sa iyong account.' });
@@ -403,7 +408,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         idempotencyKey: `retry:${row.id}:a${nextAttempt}`,
       });
 
-      const outcome = await persistEmailDeliveryOutcome(supabase, {
+      const outcome = await persistEmailDeliveryOutcome(adminDb, {
         deliveryId: row.id,
         userId,
         notificationId: row.notification_id,
@@ -422,6 +427,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         status: outcome.emailStatus,
         error: outcome.error || null,
       });
+      return;
+    }
+
+    if (action === 'process-user-queue') {
+      const rl = checkRateLimit(`email-user-queue:${userId}`, 10, 60_000);
+      if (!rl.allowed) {
+        res.status(429).json({ error: 'Too many queue flush requests. Please wait a minute.' });
+        return;
+      }
+      const stats = await processEmailDeliveryQueue(adminDb, { userId });
+      res.status(200).json({ success: true, stats });
       return;
     }
 

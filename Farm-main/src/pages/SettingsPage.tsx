@@ -9,6 +9,8 @@ import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
 import { removeFarmerAvatar, uploadFarmerAvatar } from '../lib/userAvatar';
 import { isValidAccountEmail, normalizeEmailInput, updateAccountEmail } from '../lib/userEmail';
+import { NotificationPreferencesCard } from '../components/domain/notifications/NotificationPreferencesCard';
+import { EmailNotificationHistoryCard } from '../components/domain/notifications/EmailNotificationHistoryCard';
 
 export function SettingsPage() {
   const farmData = useFarmData();
@@ -468,6 +470,9 @@ export function SettingsPage() {
           </Button>
         </div>
       </Card>
+
+      <NotificationPreferencesCard contactPhone={contactNumber} />
+      <EmailNotificationHistoryCard />
     </div>
   );
 }

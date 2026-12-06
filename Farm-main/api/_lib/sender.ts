@@ -522,6 +522,7 @@ export function buildAuthEmailTemplate(opts: AuthEmailTemplateOptions): { html: 
   const safeNote = escapeHtml(
     opts.securityNote || 'Kung hindi ikaw ang humiling nito, huwag pindutin ang link at panatilihing ligtas ang iyong account.'
   );
+  const safeFromAddress = escapeHtml((process.env.MAIL_FROM_ADDRESS || DEFAULT_MAIL_FROM_ADDRESS).trim());
   const timestampLabel = escapeHtml(
     new Date().toLocaleString('en-PH', {
       timeZone: 'Asia/Manila',
@@ -617,7 +618,7 @@ export function buildAuthEmailTemplate(opts: AuthEmailTemplateOptions): { html: 
 
           <tr>
             <td style="background-color: #F8FAFC; padding: 16px 26px; border-top: 1px solid #E2E8F0; font-size: 11.5px; color: #64748B; text-align: center; line-height: 1.6;">
-              Ipinadala ng <strong>AlpasFarm Security</strong> mula sa <strong>notifications@alpasfarm.tech</strong><br>
+              Ipinadala ng <strong>AlpasFarm Security</strong> mula sa <strong>${safeFromAddress}</strong><br>
               <a href="${escapeHtml(baseOrigin)}" style="color: #1F7A3E; font-weight: 700; text-decoration: none;">${escapeHtml(baseOrigin)}</a>
             </td>
           </tr>

@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyApiCors } from '../../_lib/cors';
 import { authenticateSupabaseRequest } from '../../_lib/supabaseAuth';
+import { getSupabaseServiceRole } from '../../_lib/supabaseServer';
 import { checkRateLimit } from '../../_lib/rateLimit';
 import {
   dispatchSms,
@@ -71,8 +72,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const supabase = auth.client;
-  const emailCtx = supabase ? await resolveUserEmailContext(supabase, auth.user.id) : null;
-  const verifiedEmail = auth.user.email_confirmed_at ? auth.user.email?.trim() || '' : '';
+  const adminDb = getSupabaseServiceRole() ?? supabase;
+  const isGoogleVerified =
+    auth.user.app_metadata?.provider === 'google'
+    || (Array.isArray(auth.user.app_metadata?.providers) && auth.user.app_metadata.providers.includes('google'));
+  const verifiedEmail = (auth.user.email_confirmed_at || isGoogleVerified) ? auth.user.email?.trim() || '' : '';
+  const emailCtx = supabase ? await resolveUserEmailContext(adminDb, auth.user.id, verifiedEmail) : null;
   const verifiedCustomEmail =
     emailCtx?.preferences.notification_email_verified && emailCtx.preferences.notification_email
       ? String(emailCtx.preferences.notification_email).trim()
@@ -201,7 +206,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (supabase) {
       try {
-        await persistEmailDeliveryOutcome(supabase, {
+        await persistEmailDeliveryOutcome(adminDb, {
           userId,
           recipient: targetRecipient,
           subject: emailSubject,

@@ -609,3 +609,55 @@ test('8. Isolates Email History per farmer and redacts secrets in security notif
   const notifServiceTs = readRepoFile('src/lib/notificationService.ts');
   assert.ok(!notifServiceTs.includes('RESEND_API_KEY') && !notifServiceTs.includes('SENDGRID_API_KEY'));
 });
+
+test('9. Notification dispatch/test/history resolve Google and anon emails cleanly and SettingsPage exposes email controls', async () => {
+  const emailMod = loadApiModuleGraph('api/_lib/emailNotifications.ts', {
+    './supabaseServer': { getSupabaseServiceRole: () => null },
+  });
+  const anonOnlyFake = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: null, error: null }),
+        }),
+      }),
+    }),
+    auth: {
+      admin: {
+        getUserById: async () => {
+          throw new Error('not allowed with anon key');
+        },
+      },
+    },
+  };
+  const ctx = await emailMod.resolveUserEmailContext(anonOnlyFake, FARMER_A.id, 'google.farmer@gmail.com');
+  assert.equal(ctx.accountEmail, 'google.farmer@gmail.com');
+  assert.equal(ctx.email, 'google.farmer@gmail.com');
+
+  const dispatchSrc = readRepoFile('api/_routes/notifications/dispatch.ts');
+  assert.ok(
+    dispatchSrc.includes('getSupabaseServiceRole()')
+    && dispatchSrc.includes('resolveUserEmailContext(adminDb, userId, email)'),
+    'dispatch.ts must use adminDb and pass fallback email',
+  );
+
+  const testSrc = readRepoFile('api/_routes/notifications/test.ts');
+  assert.ok(
+    testSrc.includes('getSupabaseServiceRole()')
+    && testSrc.includes('resolveUserEmailContext(adminDb, auth.user.id, verifiedEmail)'),
+    'test.ts must use adminDb and pass Google-verified fallback email',
+  );
+
+  const historySrc = readRepoFile('api/notifications/history.ts');
+  assert.ok(
+    historySrc.includes("if (action === 'process-user-queue')"),
+    'history.ts must expose per-user queue flush for urgent daily alerts',
+  );
+
+  const settingsSrc = readRepoFile('src/pages/SettingsPage.tsx');
+  assert.ok(
+    settingsSrc.includes('<NotificationPreferencesCard')
+    && settingsSrc.includes('<EmailNotificationHistoryCard'),
+    'SettingsPage must mount notification preferences and email delivery history cards',
+  );
+});

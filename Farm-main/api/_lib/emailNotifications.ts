@@ -354,16 +354,22 @@ export async function getEmailProviderStatus(env: NodeJS.ProcessEnv = process.en
 export async function resolveUserEmailContext(
   supabase: SupabaseClient,
   userId: string,
+  fallbackAccountEmail?: string | null,
 ): Promise<{
   email: string;
   accountEmail: string;
   preferences: NotificationPreferenceRecord;
 }> {
-  let accountEmail = '';
+  let accountEmail = typeof fallbackAccountEmail === 'string' ? fallbackAccountEmail.trim() : '';
+  const adminClient = getSupabaseServiceRole();
+  const lookupClient = adminClient ?? supabase;
   try {
-    const { data: userRes } = await supabase.auth.admin.getUserById(userId);
+    const { data: userRes } = await lookupClient.auth.admin.getUserById(userId);
     const u = userRes?.user;
-    if (u?.email && (u.email_confirmed_at || u.app_metadata?.provider === 'google')) {
+    const isGoogleUser =
+      u?.app_metadata?.provider === 'google'
+      || (Array.isArray(u?.app_metadata?.providers) && u.app_metadata.providers.includes('google'));
+    if (u?.email && (u.email_confirmed_at || isGoogleUser)) {
       accountEmail = u.email.trim();
     }
   } catch {
@@ -785,7 +791,7 @@ export async function persistEmailDeliveryOutcome(
  */
 export async function processEmailDeliveryQueue(
   supabaseOverride?: SupabaseClient | null,
-  options?: { sendEmailFn?: typeof dispatchEmail; now?: Date },
+  options?: { sendEmailFn?: typeof dispatchEmail; now?: Date; userId?: string },
 ): Promise<{ scannedNotifications: number; processed: number; sent: number; retrying: number; failed: number }> {
   const supabase = supabaseOverride ?? getSupabaseServiceRole();
   if (!supabase) {
@@ -795,15 +801,20 @@ export async function processEmailDeliveryQueue(
   const now = options?.now ?? new Date();
   const nowIso = now.toISOString();
   const sendFn = options?.sendEmailFn ?? dispatchEmail;
+  const scopedUserId = options?.userId?.trim() || undefined;
   let scannedNotifications = 0;
 
   // Step A: Backfill queue rows for notifications created via DB RPCs (last 24h) if DB trigger isn't installed yet
   try {
     const sinceIso = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-    const { data: recentNotifs } = await supabase
+    let recentQuery = supabase
       .from('notifications')
       .select('id, user_id, type, title, message, description, priority, severity, link, animal_id, related_type, related_id, event_key, created_at')
-      .gte('created_at', sinceIso)
+      .gte('created_at', sinceIso);
+    if (scopedUserId) {
+      recentQuery = recentQuery.eq('user_id', scopedUserId);
+    }
+    const { data: recentNotifs } = await recentQuery
       .order('created_at', { ascending: false })
       .limit(50);
 
@@ -858,11 +869,15 @@ export async function processEmailDeliveryQueue(
   let retrying = 0;
   let failed = 0;
 
-  const { data: dueRows, error: queueErr } = await supabase
+  let dueQuery = supabase
     .from('notification_deliveries')
     .select('*')
     .eq('channel', 'email')
-    .in('status', ['pending', 'retrying'])
+    .in('status', ['pending', 'retrying']);
+  if (scopedUserId) {
+    dueQuery = dueQuery.eq('user_id', scopedUserId);
+  }
+  const { data: dueRows, error: queueErr } = await dueQuery
     .order('created_at', { ascending: true })
     .limit(25);
 

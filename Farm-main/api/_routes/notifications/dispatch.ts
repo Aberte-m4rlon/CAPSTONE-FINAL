@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyApiCors } from '../../_lib/cors';
 import { authenticateSupabaseRequest } from '../../_lib/supabaseAuth';
+import { getSupabaseServiceRole } from '../../_lib/supabaseServer';
 import { checkRateLimit } from '../../_lib/rateLimit';
 import {
   dispatchSms,
@@ -120,10 +121,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const supabase = auth.client;
-  const email = auth.user.email_confirmed_at ? auth.user.email?.trim() || '' : '';
+  const adminDb = getSupabaseServiceRole() ?? supabase;
+  const isGoogleVerified =
+    auth.user.app_metadata?.provider === 'google'
+    || (Array.isArray(auth.user.app_metadata?.providers) && auth.user.app_metadata.providers.includes('google'));
+  const email = (auth.user.email_confirmed_at || isGoogleVerified) ? auth.user.email?.trim() || '' : '';
   const phone = auth.user.phone_confirmed_at ? auth.user.phone?.trim() || '' : '';
   if (body.recipientEmail && supabase) {
-    const emailCtx = await resolveUserEmailContext(supabase, body.userId);
+    const emailCtx = await resolveUserEmailContext(adminDb, body.userId, email);
     const allowedEmails = [email.toLowerCase(), emailCtx.email.toLowerCase()].filter(Boolean);
     if (!allowedEmails.includes(body.recipientEmail.trim().toLowerCase())) {
       res.status(403).json({ error: 'Notifications may only be sent to the verified account email.' });
@@ -200,7 +205,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  const emailCtx = supabase ? await resolveUserEmailContext(supabase, userId) : null;
+  const emailCtx = supabase ? await resolveUserEmailContext(adminDb, userId, email) : null;
   const targetEmail = emailCtx?.email || email;
   const category = normalizeEmailCategory(type, relatedType);
   const resolvedSeverity = normalizeSeverity(body.severity, priority);
@@ -406,7 +411,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let existingEmailDeliveryId: string | undefined;
   let alreadySentByTrigger = false;
   if (supabase && notificationId) {
-    const { data: existingDeliv } = await supabase
+    const { data: existingDeliv } = await adminDb
       .from('notification_deliveries')
       .select('id, status')
       .eq('user_id', userId)
@@ -429,7 +434,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     } else if (emailPolicy.digestHold && channels?.email === undefined && supabase) {
       await safeUpsertDeliveryRow(
-        supabase,
+        adminDb,
         {
           user_id: userId,
           notification_id: notificationId,
@@ -488,7 +493,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       let finalEmailStatus: 'sent' | 'failed' | 'skipped' = emailResult.success ? 'sent' : 'failed';
       if (supabase) {
-        const persisted = await persistEmailDeliveryOutcome(supabase, {
+        const persisted = await persistEmailDeliveryOutcome(adminDb, {
           deliveryId: existingEmailDeliveryId,
           userId,
           notificationId,
@@ -514,7 +519,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   } else if (!shouldSendEmail && existingEmailDeliveryId && supabase) {
     await safeUpsertDeliveryRow(
-      supabase,
+      adminDb,
       { status: 'skipped', error_message: emailPolicy.reason || 'Disabled by user email preferences.', updated_at: new Date().toISOString() },
       existingEmailDeliveryId,
     );

@@ -531,6 +531,24 @@ export const notificationService = {
       newlyCreated.push(...(data ?? []).map(normalizeNotification));
     }
 
+    if (newlyCreated.some((n) => n.priority === 'Critical' || n.priority === 'Warning')) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token && typeof fetch === 'function') {
+          void fetch('/api/notifications/history?action=process-user-queue', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${session.access_token}`,
+            },
+            body: '{}',
+          }).catch(() => {});
+        }
+      } catch {
+        // Non-blocking background flush
+      }
+    }
+
     return [...newlyCreated, ...existingNotifications];
   },
 
