@@ -92,8 +92,11 @@ test('Admin workspace uses responsive layout classes, mobile cards, and one glob
   const adminPageSrc = readRepoFile('src/pages/AdminPage.tsx');
   assert.ok(
     adminPageSrc.includes('className="admin-header-actions"') &&
-    adminPageSrc.includes('className="admin-filter-row"'),
-    'admin header actions and filter chips must use responsive layout classes',
+    adminPageSrc.includes('className="admin-filter-row"') &&
+    adminPageSrc.includes('className="admin-users-summary-strip"') &&
+    adminPageSrc.includes('className="admin-mobile-card"') &&
+    adminPageSrc.includes('className="admin-system-grid"'),
+    'admin header actions, user strip, mobile cards, and system grid must use responsive layout classes',
   );
   assert.ok(
     adminPageSrc.includes('report-table-desktop') &&
@@ -118,8 +121,11 @@ test('Admin workspace uses responsive layout classes, mobile cards, and one glob
   assert.ok(
     themeCss.includes('.admin-header-actions') &&
     themeCss.includes('.admin-nav-pills') && themeCss.includes('overflow-x: auto') &&
-    themeCss.includes('.admin-filter-row'),
-    'admin CSS must provide scrollable nav/filters and stacked header actions',
+    themeCss.includes('.admin-filter-row') &&
+    themeCss.includes('.admin-users-summary-strip') &&
+    themeCss.includes('.admin-mobile-stat-grid') &&
+    themeCss.includes('.admin-system-grid'),
+    'admin CSS must provide scrollable nav/filters, stacked header actions, user strip, and responsive mobile cards',
   );
 
   const headerSrc = readRepoFile('src/components/layout/AppHeader.tsx');
