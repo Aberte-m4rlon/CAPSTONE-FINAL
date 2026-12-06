@@ -364,15 +364,6 @@ export function Dashboard() {
             <strong className="dash-analytics-kpi-val">{formatPeso(salesAnalytics.totalRevenue)}</strong>
             <span className="dash-analytics-kpi-sub">{farmData.sales.length} naitalang benta</span>
           </button>
-          <button type="button" className="dash-analytics-kpi is-blue" onClick={() => navigate('/health-screening')}>
-            <div className="dash-kpi-head">
-              <span className="dash-kpi-icon"><HeartPulse size={15} strokeWidth={2.3} /></span>
-              <ChevronRight size={14} className="dash-kpi-arrow" aria-hidden="true" />
-            </div>
-            <span className="dash-analytics-kpi-label">Kalusugan Rate</span>
-            <strong className="dash-analytics-kpi-val">{healthRatePct}%</strong>
-            <span className="dash-analytics-kpi-sub">{farmData.cameraHealthScreenings.length} AI scan</span>
-          </button>
           <button type="button" className="dash-analytics-kpi is-amber" onClick={() => navigate('/vaccinations')}>
             <div className="dash-kpi-head">
               <span className="dash-kpi-icon"><Syringe size={15} strokeWidth={2.3} /></span>
@@ -383,15 +374,6 @@ export function Dashboard() {
               {vaccStats.overdue > 0 ? `${vaccStats.overdue} lampas` : `${vaccStats.upToDate} ayos`}
             </strong>
             <span className="dash-analytics-kpi-sub">{pregnantCount} buntis · {vaccStats.scheduled} iskedyul</span>
-          </button>
-          <button type="button" className="dash-analytics-kpi is-purple" onClick={() => navigate('/livestock-monitoring')}>
-            <div className="dash-kpi-head">
-              <span className="dash-kpi-icon"><Scale size={15} strokeWidth={2.3} /></span>
-              <ChevronRight size={14} className="dash-kpi-arrow" aria-hidden="true" />
-            </div>
-            <span className="dash-analytics-kpi-label">Timbang at Gate</span>
-            <strong className="dash-analytics-kpi-val">{farmData.weightRecords.length} timbang</strong>
-            <span className="dash-analytics-kpi-sub">{gateEntriesToday} pumasok sa gate</span>
           </button>
         </div>
 

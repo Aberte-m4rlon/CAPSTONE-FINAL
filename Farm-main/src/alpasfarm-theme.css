@@ -2292,7 +2292,7 @@ select:-webkit-autofill {
 
 .dash-analytics-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -7378,7 +7378,7 @@ html[data-theme="dark"] .settings-notice.error {
 
 .dash-analytics-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin-top: 16px;
 }
