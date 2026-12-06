@@ -159,7 +159,12 @@ export function FloatingAICloud() {
     const historyMsgs = conv.messages
       .filter((m) => m && (m.content || m.image) && !m.content.trim().startsWith('[Alert]'))
       .slice(-8)
-      .map((m) => ({ role: m.role, content: m.content.trim(), image: m.image }));
+      .map((m) => ({
+        role: m.role,
+        content: m.image
+          ? `${m.content.trim()}${m.content.trim() ? ' ' : ''}[Nakaraang larawan na nasuri]`
+          : m.content.trim(),
+      }));
 
     const msgs = [
       { role: 'system', content: sys },

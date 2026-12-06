@@ -194,11 +194,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
-  const imageMessages = cleanMessages.filter((message) => message.image);
-  if (imageMessages.length > 1 || imageMessages.some((message) => message.role !== 'user')) {
-    res.status(400).json({ error: 'Attach at most one image to a user message.', code: 'INVALID_IMAGE' });
+  if (cleanMessages.some((message) => message.image && message.role !== 'user')) {
+    res.status(400).json({ error: 'Images may only be attached to user messages.', code: 'INVALID_IMAGE' });
     return;
   }
+
+  let latestImageIdx = -1;
+  for (let i = cleanMessages.length - 1; i >= 0; i--) {
+    if (cleanMessages[i].image) {
+      latestImageIdx = i;
+      break;
+    }
+  }
+  for (let i = 0; i < cleanMessages.length; i++) {
+    if (cleanMessages[i].image && i !== latestImageIdx) {
+      cleanMessages[i].content = `${cleanMessages[i].content}${cleanMessages[i].content ? ' ' : ''}[Previous attached image]`;
+      cleanMessages[i].image = undefined;
+    }
+  }
+
+  const imageMessages = cleanMessages.filter((message) => message.image);
   for (const { image } of imageMessages) {
     if (!image || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) {
       res.status(400).json({ error: 'The attached image must be a JPEG, PNG, or WebP data URL.', code: 'INVALID_IMAGE' });

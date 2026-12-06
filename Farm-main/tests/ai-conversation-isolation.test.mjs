@@ -126,5 +126,18 @@ test('AI chat and Vet Assistant share rich AIMessageRenderer formatting and resp
     themeCss.includes('.alpas-ai-bubble.is-assistant'),
     'alpasfarm-theme.css must define cohesive light/dark/mobile styles for AI conversations',
   );
+
+  const floating = readRepoFile('src/components/FloatingAICloud.tsx');
+  const chatApi = readRepoFile('api/_routes/ai/chat.ts');
+  assert.ok(
+    !floating.includes('image: m.image') &&
+    floating.includes('[Nakaraang larawan na nasuri]'),
+    'FloatingAICloud must strip prior base64 images from historyMsgs so subsequent image scans succeed',
+  );
+  assert.ok(
+    chatApi.includes('latestImageIdx') &&
+    !chatApi.includes('Attach at most one image to a user message.'),
+    'api/_routes/ai/chat.ts must allow scanning new images in conversations that already had prior images',
+  );
 });
 
