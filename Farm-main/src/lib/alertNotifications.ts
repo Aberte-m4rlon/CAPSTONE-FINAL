@@ -1,8 +1,9 @@
 import type { DailyAlert } from './recommendations';
+import { ensureWebPushSubscribed } from './webPushClient';
 
 /**
  * Generate and send browser push notifications for daily alerts.
- * Requires Notification API permission.
+ * Requires Notification API permission and registers background Web Push when available.
  */
 export async function sendPushNotifications(alerts: DailyAlert[]): Promise<void> {
   if (!('Notification' in window)) {
@@ -21,21 +22,36 @@ export async function sendPushNotifications(alerts: DailyAlert[]): Promise<void>
     }
   }
 
+  // Ensure server-side background Web Push subscription is active so closed tabs still notify.
+  await ensureWebPushSubscribed(false).catch(() => null);
+
   // Filter to critical and warning first, or fall back to top alerts so "Ipadala" always notifies
   const urgentAlerts = alerts.filter((a) => a.priority === 'Critical' || a.priority === 'Warning');
   const toSend = (urgentAlerts.length > 0 ? urgentAlerts : alerts).slice(0, 5);
 
-  toSend.forEach((alert) => {
+  const swReg = 'serviceWorker' in navigator
+    ? await navigator.serviceWorker.ready.catch(() => null)
+    : null;
+
+  for (const alert of toSend) {
+    const link = 'link' in alert && typeof (alert as { link?: unknown }).link === 'string'
+      ? String((alert as { link?: string }).link)
+      : '/daily-alerts';
     const options: NotificationOptions = {
       icon: '/icons/icon-192.png?v=3',
       badge: '/icons/favicon-32.png?v=3',
       tag: `daily-alert-${alert.id}`,
       requireInteraction: alert.priority === 'Critical',
       body: alert.description,
+      data: { url: link },
     };
 
-    new Notification(`${alert.type}: ${alert.title}`, options);
-  });
+    if (swReg && typeof swReg.showNotification === 'function') {
+      await swReg.showNotification(`${alert.type}: ${alert.title}`, options);
+    } else {
+      new Notification(`${alert.type}: ${alert.title}`, options);
+    }
+  }
 }
 
 /**

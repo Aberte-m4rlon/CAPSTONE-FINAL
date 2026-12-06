@@ -25,6 +25,7 @@ import healthTrainingHandler from './_routes/health/training';
 import healthVetAssistantHandler from './_routes/health/vet-assistant';
 import notificationsDispatchHandler from './_routes/notifications/dispatch';
 import notificationsTestHandler from './_routes/notifications/test';
+import pushHandler from './_routes/push';
 import supportHandler from './_routes/support';
 
 type RouteHandler = (req: VercelRequest, res: VercelResponse) => Promise<unknown> | unknown;
@@ -56,6 +57,7 @@ const ROUTES: Record<string, RouteHandler> = {
   '/api/health/vet-assistant': healthVetAssistantHandler,
   '/api/notifications/dispatch': notificationsDispatchHandler,
   '/api/notifications/test': notificationsTestHandler,
+  '/api/push': pushHandler,
   '/api/support': supportHandler,
 };
 

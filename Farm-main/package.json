@@ -36,6 +36,7 @@
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
     "@supabase/supabase-js": "^2.45.4",
+    "@types/web-push": "^3.6.4",
     "chart.js": "^4.4.4",
     "dayjs": "^1.11.21",
     "firebase": "^12.19.0",
@@ -53,6 +54,7 @@
     "react-hot-toast": "^2.6.0",
     "react-router-dom": "^6.30.4",
     "recharts": "^3.10.1",
+    "web-push": "^4.0.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

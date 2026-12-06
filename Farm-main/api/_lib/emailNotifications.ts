@@ -10,6 +10,7 @@ import {
   dispatchEmail,
   type DispatchResult,
 } from './sender';
+import { dispatchWebPushToUser } from './webPush';
 
 export type EmailCategoryKey =
   | 'health'
@@ -540,6 +541,14 @@ export async function recordAndSendAutomatedNotification(
   }
   notificationId = insertedNotif?.id as string | undefined;
 
+  void dispatchWebPushToUser(supabase, input.userId, {
+    title: cleanTitle,
+    body: cleanMsg,
+    url: input.link || '/daily-alerts',
+    tag: eventKey || (notificationId ? `notif:${notificationId}` : undefined),
+    priority: input.priority || (severity === 'critical' ? 'Critical' : severity === 'warning' ? 'Warning' : 'Normal'),
+  }).catch(() => {});
+
   if (options?.skipImmediateSend || input.sendImmediately === false) {
     return { notificationId, emailStatus: 'queued' };
   }
@@ -857,6 +866,14 @@ export async function processEmailDeliveryQueue(
           },
           updated_at: nowIso,
         });
+
+        void dispatchWebPushToUser(supabase, notif.user_id, {
+          title: notif.title || 'ALPASFARM Alert',
+          body: notif.message || notif.description || notif.title || 'May bagong alerto sa iyong bukid.',
+          url: notif.link || '/daily-alerts',
+          tag: notif.event_key || `notif:${notif.id}`,
+          priority: notif.priority || (severity === 'critical' ? 'Critical' : severity === 'warning' ? 'Warning' : 'Normal'),
+        }).catch(() => {});
       }
     }
   } catch (err) {

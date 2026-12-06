@@ -6,7 +6,11 @@ import { fileURLToPath } from 'node:url';
 import * as nodeCrypto from 'node:crypto';
 import * as https from 'node:https';
 import * as supabaseJs from '@supabase/supabase-js';
+import { createRequire } from 'node:module';
 import ts from 'typescript';
+
+const requireCjs = createRequire(import.meta.url);
+const webPushPkg = requireCjs('web-push');
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -200,6 +204,7 @@ function loadApiModuleGraph(entryRelPath, mocks = {}) {
       if (specifier === 'node:crypto') return nodeCrypto;
       if (specifier === 'https') return https;
       if (specifier === '@supabase/supabase-js') return supabaseJs;
+      if (specifier === 'web-push') return webPushPkg;
       if (specifier.startsWith('.')) {
         const base = path.resolve(path.dirname(normalized), specifier);
         const target = fs.existsSync(`${base}.ts`)
@@ -669,4 +674,79 @@ test('9. Notification dispatch/test/history resolve Google and anon emails clean
     && settingsSrc.includes('Palitan ang Password'),
     'SettingsPage must contain only personal profile information, email update, and password update',
   );
+});
+
+test('10. Background Web Push notifications work across SW, /api/push, cron, server dispatchers, and UI', () => {
+  const webPushMod = loadApiModuleGraph('api/_lib/webPush.ts', {
+    './supabaseServer': { getSupabaseServiceRole: () => null },
+  });
+
+  const subA = webPushMod.validatePushSubscription({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/device-a',
+    keys: { p256dh: 'key-a-p256dh', auth: 'key-a-auth' },
+  });
+  const subB = webPushMod.validatePushSubscription({
+    endpoint: 'https://fcm.googleapis.com/fcm/send/device-b',
+    keys: { p256dh: 'key-b-p256dh', auth: 'key-b-auth' },
+  });
+  assert.ok(subA && subB);
+  assert.equal(webPushMod.validatePushSubscription({ endpoint: 'https://example.com', keys: {} }), null);
+
+  const hashA = webPushMod.hashPushEndpoint(subA.endpoint);
+  const hashB = webPushMod.hashPushEndpoint(subB.endpoint);
+  const folded = webPushMod.foldActivePushSubscriptions([
+    {
+      module: 'WebPush',
+      entity_id: hashA,
+      action: 'push_subscribe',
+      created_at: '2026-12-01T01:00:00Z',
+      details: { endpointHash: hashA, subscription: subA },
+    },
+    {
+      module: 'WebPush',
+      entity_id: hashB,
+      action: 'push_subscribe',
+      created_at: '2026-12-01T02:00:00Z',
+      details: { endpointHash: hashB, subscription: subB },
+    },
+    {
+      module: 'WebPush',
+      entity_id: hashA,
+      action: 'push_gone',
+      created_at: '2026-12-01T03:00:00Z',
+      details: { endpointHash: hashA },
+    },
+  ]);
+  assert.equal(folded.length, 1);
+  assert.equal(folded[0].subscription.endpoint, subB.endpoint);
+
+  const swSrc = readRepoFile('public/sw.js');
+  assert.ok(
+    swSrc.includes("addEventListener('push'")
+    && swSrc.includes("addEventListener('notificationclick'")
+    && swSrc.includes("addEventListener('pushsubscriptionchange'")
+    && swSrc.includes('showNotification'),
+    'public/sw.js must handle push, notificationclick, and pushsubscriptionchange events',
+  );
+
+  const routerSrc = readRepoFile('api/router.ts');
+  const vercelJson = readRepoFile('vercel.json');
+  assert.ok(routerSrc.includes("'/api/push'") && vercelJson.includes('/api/push'), '/api/push must be registered in router and vercel.json');
+  assert.ok(vercelJson.includes('"/api/push?action=cron"'), 'vercel.json must configure cron background sweep');
+
+  const emailNotifSrc = readRepoFile('api/_lib/emailNotifications.ts');
+  const dispatchSrc = readRepoFile('api/_routes/notifications/dispatch.ts');
+  const supportSrc = readRepoFile('api/_routes/support.ts');
+  assert.ok(emailNotifSrc.includes('dispatchWebPushToUser'), 'emailNotifications.ts must dispatch background Web Push');
+  assert.ok(dispatchSrc.includes('dispatchWebPushToUser'), 'notifications/dispatch.ts must dispatch background Web Push');
+  assert.ok(supportSrc.includes('dispatchWebPushToUser'), 'support.ts must dispatch background Web Push for inquiries and replies');
+
+  const pwaCtxSrc = readRepoFile('src/context/PwaContext.tsx');
+  const alertNotifSrc = readRepoFile('src/lib/alertNotifications.ts');
+  const prefsCardSrc = readRepoFile('src/components/domain/notifications/NotificationPreferencesCard.tsx');
+  const alertsPageSrc = readRepoFile('src/pages/DailyAlertsPage.tsx');
+  assert.ok(pwaCtxSrc.includes('ensureWebPushSubscribed') && pwaCtxSrc.includes('PUSH_SUBSCRIPTION_ROTATED'));
+  assert.ok(alertNotifSrc.includes('showNotification') && alertNotifSrc.includes('ensureWebPushSubscribed'));
+  assert.ok(prefsCardSrc.includes('enableBackgroundPush') && prefsCardSrc.includes('sendServerTestPush'));
+  assert.ok(alertsPageSrc.includes('enableBackgroundPush') && alertsPageSrc.includes('I-on ang Background Push'));
 });

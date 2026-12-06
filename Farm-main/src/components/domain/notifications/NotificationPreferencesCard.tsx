@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNotifications } from '../../../context/NotificationContext';
+import { usePwa } from '../../../context/PwaContext';
 import { useAuth } from '../../../lib/auth';
+import { sendServerTestPush } from '../../../lib/webPushClient';
 import { useToast } from '../../ui/Toast';
 import { Card } from '../../ui/Card';
 import { Button } from '../../ui/Button';
@@ -105,17 +107,20 @@ export function NotificationPreferencesCard({
   contactPhone?: string;
 }) {
   const { preferences, emailProviderStatus, updatePreferences, testChannel, refreshEmailHistory } = useNotifications();
+  const { pushSupported, pushPermission, pushSubscribed, enableBackgroundPush, disableBackgroundPush } = usePwa();
   const { user } = useAuth();
   const toast = useToast();
 
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [testingSms, setTestingSms] = useState<boolean>(false);
   const [testingEmail, setTestingEmail] = useState<boolean>(false);
+  const [enablingPush, setEnablingPush] = useState<boolean>(false);
+  const [testingPush, setTestingPush] = useState<boolean>(false);
   const [notificationEmailInput, setNotificationEmailInput] = useState<string>('');
   const [savingEmailAddress, setSavingEmailAddress] = useState<boolean>(false);
   const [testResult, setTestResult] = useState<{
     type: 'success' | 'error';
-    channel: 'sms' | 'email';
+    channel: 'sms' | 'email' | 'push';
     message: string;
   } | null>(null);
 
@@ -227,6 +232,57 @@ export function NotificationPreferencesCard({
     }
   };
 
+  const handleEnableBackgroundPush = async () => {
+    setEnablingPush(true);
+    setTestResult(null);
+    try {
+      const res = await enableBackgroundPush();
+      if (res.ok) {
+        toast('Naka-on na ang Background Push Notifications kahit sarado ang app!', 'success');
+      } else if (res.reason === 'denied') {
+        toast('Naka-block ang notifications sa browser settings. I-allow muna ito para makatanggap ng push.', 'warning');
+      } else if (res.reason === 'unsupported') {
+        toast('Hindi suportado ng browser na ito ang background push notifications.', 'warning');
+      } else {
+        toast(res.error || 'Hindi na-activate ang Background Push.', 'danger');
+      }
+    } finally {
+      setEnablingPush(false);
+    }
+  };
+
+  const handleDisableBackgroundPush = async () => {
+    setEnablingPush(true);
+    try {
+      await disableBackgroundPush();
+      toast('Na-off ang Background Push sa device na ito.', 'info');
+    } finally {
+      setEnablingPush(false);
+    }
+  };
+
+  const handleTestBackgroundPush = async () => {
+    setTestingPush(true);
+    setTestResult(null);
+    try {
+      const res = await sendServerTestPush();
+      if (res.ok) {
+        const msg = res.message || `Naipadala ang test push (${res.sent ?? 1} device).`;
+        setTestResult({ type: 'success', channel: 'push', message: msg });
+        toast(msg, 'success');
+      } else {
+        const msg = res.error || res.message || 'Nabigo ang test push.';
+        setTestResult({ type: 'error', channel: 'push', message: msg });
+        toast(msg, 'danger');
+      }
+    } catch (err: any) {
+      setTestResult({ type: 'error', channel: 'push', message: err?.message || 'May problema sa koneksyon.' });
+      toast('May problema sa koneksyon.', 'danger');
+    } finally {
+      setTestingPush(false);
+    }
+  };
+
   return (
     <Card variant="glass" padding="lg" className="settings-card" style={{ marginBottom: 20 }}>
       {/* Title & Info */}
@@ -240,6 +296,74 @@ export function NotificationPreferencesCard({
             <div className="settings-helper">In-App, SMS, at Email Alerts para sa Iyong Bukid</div>
           </div>
         </div>
+      </div>
+
+      {/* Background Web Push Status & 1-Tap Controls */}
+      <div
+        style={{
+          marginTop: 10,
+          marginBottom: 14,
+          padding: '12px 14px',
+          borderRadius: 12,
+          border: pushSubscribed ? '1px solid rgba(35, 139, 69, 0.28)' : '1px solid var(--alpafarm-border, #e2e8f0)',
+          background: pushSubscribed ? 'rgba(35, 139, 69, 0.06)' : 'rgba(248, 250, 252, 0.85)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
+        }}
+      >
+        <div style={{ minWidth: 220, flex: '1 1 240px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 700 }}>
+            <Bell size={15} color={pushSubscribed ? '#238B45' : '#64748b'} />
+            <span>Background Push Notifications (Kahit Sarado ang App)</span>
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--color-text-secondary, #475569)', marginTop: 3, lineHeight: 1.45 }}>
+            {!pushSupported
+              ? 'Hindi suportado ng browser na ito ang background Web Push (subukan sa Chrome, Edge, o naka-install na PWA).'
+              : pushPermission === 'denied'
+                ? 'Naka-block ang notifications sa browser settings. Buksan ang site permissions at i-allow ito.'
+                : pushSubscribed
+                  ? 'Aktibo sa device na ito. Makakatanggap ka ng real-time push alert kahit naka-close ang browser tab.'
+                  : 'I-on upang makatanggap ng agarang notification sa phone/desktop kahit sarado ang AlpasFarm app.'}
+          </div>
+        </div>
+        {pushSupported && pushPermission !== 'denied' && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {!pushSubscribed ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleEnableBackgroundPush}
+                loading={enablingPush}
+                leftIcon={<Bell size={13} />}
+              >
+                I-on ang Background Push
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleTestBackgroundPush}
+                  loading={testingPush}
+                  leftIcon={<Bell size={13} />}
+                >
+                  I-test Push
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDisableBackgroundPush}
+                  loading={enablingPush}
+                >
+                  I-off
+                </Button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Test tools are collapsed by default so the page stays clean. */}

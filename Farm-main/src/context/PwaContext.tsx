@@ -4,7 +4,14 @@ import {
   getOfflineSyncState,
   type OfflineSyncState,
 } from '../lib/offlineStore';
-import { syncPendingOfflineChanges } from '../lib/supabase';
+import { syncPendingOfflineChanges, supabase } from '../lib/supabase';
+import {
+  ensureWebPushSubscribed,
+  getCurrentWebPushStatus,
+  isWebPushSupported,
+  unsubscribeWebPush,
+  type PushSyncResult,
+} from '../lib/webPushClient';
 
 export interface PwaContextType {
   isOnline: boolean;
@@ -18,6 +25,12 @@ export interface PwaContextType {
   isSyncing: boolean;
   lastSyncedAt: string | null;
   syncNow: () => Promise<void>;
+  pushSupported: boolean;
+  pushPermission: NotificationPermission | 'unsupported';
+  pushSubscribed: boolean;
+  enableBackgroundPush: () => Promise<PushSyncResult>;
+  disableBackgroundPush: () => Promise<boolean>;
+  refreshPushStatus: () => Promise<void>;
 }
 
 const PwaContext = createContext<PwaContextType>({
@@ -32,6 +45,12 @@ const PwaContext = createContext<PwaContextType>({
   isSyncing: false,
   lastSyncedAt: null,
   syncNow: async () => {},
+  pushSupported: false,
+  pushPermission: 'unsupported',
+  pushSubscribed: false,
+  enableBackgroundPush: async () => ({ ok: false, reason: 'unsupported' }),
+  disableBackgroundPush: async () => false,
+  refreshPushStatus: async () => {},
 });
 
 export function PwaProvider({ children }: { children: React.ReactNode }) {
@@ -45,6 +64,29 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [pushSupported] = useState<boolean>(() => isWebPushSupported());
+  const [pushPermission, setPushPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported',
+  );
+  const [pushSubscribed, setPushSubscribed] = useState<boolean>(false);
+
+  const refreshPushStatus = useCallback(async () => {
+    const status = await getCurrentWebPushStatus();
+    setPushPermission(status.permission);
+    setPushSubscribed(status.subscribed);
+  }, []);
+
+  const enableBackgroundPush = useCallback(async (): Promise<PushSyncResult> => {
+    const res = await ensureWebPushSubscribed(true);
+    await refreshPushStatus();
+    return res;
+  }, [refreshPushStatus]);
+
+  const disableBackgroundPush = useCallback(async (): Promise<boolean> => {
+    const ok = await unsubscribeWebPush();
+    await refreshPushStatus();
+    return ok;
+  }, [refreshPushStatus]);
 
   const syncNow = useCallback(async () => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
@@ -180,6 +222,11 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       .then((reg) => {
         setRegistration(reg);
 
+        // Sync existing granted Web Push subscription once SW is active
+        void ensureWebPushSubscribed(false)
+          .then(() => refreshPushStatus())
+          .catch(() => {});
+
         // Check if there is already a waiting service worker
         if (reg.waiting) {
           setHasUpdate(true);
@@ -200,7 +247,45 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       .catch((err) => {
         console.warn('[PWA] Service worker registration error:', err);
       });
-  }, []);
+  }, [refreshPushStatus]);
+
+  // 4b. Background Web Push Auto-Sync (on auth state changes & SW pushsubscriptionchange rotation)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !pushSupported) return;
+
+    void ensureWebPushSubscribed(false)
+      .then(() => refreshPushStatus())
+      .catch(() => {});
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+        void ensureWebPushSubscribed(false)
+          .then(() => refreshPushStatus())
+          .catch(() => {});
+      } else if (event === 'SIGNED_OUT') {
+        setPushSubscribed(false);
+      }
+    });
+
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'PUSH_SUBSCRIPTION_ROTATED') {
+        void ensureWebPushSubscribed(false)
+          .then(() => refreshPushStatus())
+          .catch(() => {});
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
+
+    return () => {
+      authListener?.subscription?.unsubscribe();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+      }
+    };
+  }, [pushSupported, refreshPushStatus]);
 
   // Trigger Install Dialog
   const promptInstall = useCallback(async (): Promise<boolean> => {
@@ -254,6 +339,12 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         isSyncing,
         lastSyncedAt,
         syncNow,
+        pushSupported,
+        pushPermission,
+        pushSubscribed,
+        enableBackgroundPush,
+        disableBackgroundPush,
+        refreshPushStatus,
       }}
     >
       {children}

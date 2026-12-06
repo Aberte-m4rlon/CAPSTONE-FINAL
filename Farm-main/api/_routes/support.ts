@@ -6,6 +6,7 @@ import { checkRateLimit } from '../_lib/rateLimit';
 import { dispatchEmail, DEFAULT_APP_ORIGIN } from '../_lib/sender';
 import { authenticateSupabaseRequest } from '../_lib/supabaseAuth';
 import { getSupabaseServiceRole } from '../_lib/supabaseServer';
+import { dispatchWebPushToUser } from '../_lib/webPush';
 import {
   isValidEmailAddress,
   normalizeEmailAddress,
@@ -545,6 +546,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       text,
     );
 
+    if (adminClient && adminRecipients.length > 0) {
+      await Promise.allSettled(
+        adminRecipients
+          .filter((r) => r.id)
+          .map((r) =>
+            dispatchWebPushToUser(adminClient, r.id, {
+              title: `Bagong Mensahe mula kay ${senderName}`,
+              body: `${category}: ${message.slice(0, 140)}`,
+              url: '/admin/support',
+              tag: `support-${ticketId}`,
+              priority: 'High',
+            }),
+          ),
+      );
+    }
+
     res.status(200).json({
       ok: true,
       ticketId,
@@ -634,6 +651,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           emailSent: emailRes.success,
         },
       });
+
+      if (ticket.farmUserId) {
+        await dispatchWebPushToUser(adminClient, ticket.farmUserId, {
+          title: `Tugon mula sa ALPASFARM Admin (#${ticket.referenceCode})`,
+          body: replyMessage.slice(0, 160),
+          url: '/daily-alerts',
+          tag: `support-reply-${ticketId}`,
+          priority: 'High',
+        });
+      }
 
       res.status(200).json({
         ok: true,

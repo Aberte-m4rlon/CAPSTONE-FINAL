@@ -19,6 +19,7 @@ import {
   safeUpsertDeliveryRow,
   sanitizeNotificationText,
 } from '../../_lib/emailNotifications';
+import { dispatchWebPushToUser } from '../../_lib/webPush';
 
 interface DispatchRequestBody {
   userId: string;
@@ -347,6 +348,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const notificationId = createdNotification?.id || null;
+
+  if (adminDb && (shouldSendInApp || resolvedSeverity === 'critical' || resolvedSeverity === 'warning')) {
+    void dispatchWebPushToUser(adminDb, userId, {
+      title: cleanTitle,
+      body: cleanMessage,
+      url: link || '/daily-alerts',
+      tag: eventKey || (notificationId ? `notif:${notificationId}` : undefined),
+      priority,
+    }).catch(() => {});
+  }
 
   // ── 5. Dispatch SMS (if enabled and phone available) ──────────────────────
   if (shouldSendSms) {

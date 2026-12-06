@@ -23,6 +23,7 @@ const routes = new Map([
   ['/api/notifications/dispatch', '/api/_routes/notifications/dispatch.ts'],
   ['/api/notifications/test', '/api/_routes/notifications/test.ts'],
   ['/api/public-animal', '/api/public-animal.ts'],
+  ['/api/push', '/api/_routes/push.ts'],
   ['/api/support', '/api/_routes/support.ts'],
 ]);
 const rawBodyRoutes = new Set(['/api/gate/detect']);

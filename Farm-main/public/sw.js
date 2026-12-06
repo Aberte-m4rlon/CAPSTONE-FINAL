@@ -1,7 +1,7 @@
 // ALPASFARM Progressive Web App Service Worker
-// Version: 10.0.0
-const CACHE_NAME = 'alpasfarm-shell-v40';
-const STATIC_CACHE = 'alpasfarm-static-v40';
+// Version: 11.0.0
+const CACHE_NAME = 'alpasfarm-shell-v41';
+const STATIC_CACHE = 'alpasfarm-static-v41';
 
 // Static assets forming the core application shell
 const APP_SHELL = [
@@ -80,6 +80,111 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
+});
+
+// Background Web Push Listener: Fires even when the app or browser tabs are closed
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    if (event.data) {
+      payload = event.data.json();
+    }
+  } catch {
+    try {
+      payload = { body: event.data ? event.data.text() : '' };
+    } catch {
+      payload = {};
+    }
+  }
+
+  const title = typeof payload.title === 'string' && payload.title.trim()
+    ? payload.title.trim()
+    : 'ALPASFARM Paalala';
+  const body = typeof payload.body === 'string' && payload.body.trim()
+    ? payload.body.trim()
+    : 'May bagong abiso o alerto sa iyong bukid.';
+  const targetUrl = typeof payload.url === 'string' && payload.url.startsWith('/')
+    ? payload.url
+    : '/daily-alerts';
+  const priority = String(payload.priority || 'Normal');
+
+  const options = {
+    body,
+    icon: payload.icon || '/icons/icon-192.png?v=3',
+    badge: payload.badge || '/icons/favicon-32.png?v=3',
+    tag: typeof payload.tag === 'string' && payload.tag ? payload.tag : `alpas-push-${Date.now()}`,
+    renotify: true,
+    requireInteraction: priority === 'Critical' || priority === 'High',
+    vibrate: priority === 'Critical' ? [220, 100, 220, 100, 220] : [160, 80, 160],
+    data: {
+      url: targetUrl,
+      priority,
+      receivedAt: Date.now(),
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Notification Click: Open or focus ALPASFARM at the alert's destination
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetPath =
+    (event.notification && event.notification.data && typeof event.notification.data.url === 'string')
+      ? event.notification.data.url
+      : '/daily-alerts';
+  const resolvedUrl = new URL(targetPath, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url && client.url.startsWith(self.location.origin)) {
+          if (typeof client.navigate === 'function' && client.url !== resolvedUrl) {
+            return client.navigate(resolvedUrl).then((navClient) => (navClient || client).focus());
+          }
+          if (typeof client.focus === 'function') {
+            return client.focus();
+          }
+        }
+      }
+      if (typeof self.clients.openWindow === 'function') {
+        return self.clients.openWindow(resolvedUrl);
+      }
+      return undefined;
+    })
+  );
+});
+
+// Keep push subscription fresh if browser rotates keys in the background
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const res = await fetch('/api/push', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const publicKey = typeof data?.publicKey === 'string' ? data.publicKey.trim() : '';
+        if (!publicKey || !self.registration.pushManager) return;
+
+        const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+        const base64 = (publicKey + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        const keyBytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i += 1) keyBytes[i] = raw.charCodeAt(i);
+
+        const nextSub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: keyBytes,
+        });
+        const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clientsList) {
+          client.postMessage({ type: 'PUSH_SUBSCRIPTION_ROTATED', subscription: nextSub.toJSON() });
+        }
+      } catch (err) {
+        console.warn('[SW] pushsubscriptionchange skipped:', err);
+      }
+    })()
+  );
 });
 
 // Fetch Interceptor: Caching Strategies & Strict Security Rules
