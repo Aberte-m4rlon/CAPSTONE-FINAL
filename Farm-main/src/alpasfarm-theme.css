@@ -5898,16 +5898,52 @@ select:-webkit-autofill {
   gap: 16px;
 }
 
+.farmer-profile-email-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--neu-surface-soft, var(--alpafarm-surface-soft));
+  border: 1px solid var(--alpafarm-border);
+}
+
 .farmer-profile-email-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--neu-surface-soft, var(--alpafarm-surface-soft));
-  border: 1px solid var(--alpafarm-border);
+}
+
+.farmer-profile-email-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.farmer-profile-email-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--alpafarm-border);
+}
+
+.farmer-profile-email-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--alpafarm-text-secondary);
+}
+
+.farmer-profile-email-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .farmer-profile-email-info {

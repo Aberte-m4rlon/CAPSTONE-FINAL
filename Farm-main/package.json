@@ -30,7 +30,8 @@
     "test:avatar": "node --test tests/farmer-avatar-upload.test.mjs",
     "test:splash": "node --test tests/animated-logo-splash.test.mjs",
     "test:health-modal": "node --test tests/health-result-modal.test.mjs",
-    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat && npm run test:logout && npm run test:notifications-ui && npm run test:mobile-nav && npm run test:camera-actions && npm run test:avatar && npm run test:splash && npm run test:health-modal"
+    "test:email-update": "node --test tests/user-email-update.test.mjs",
+    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat && npm run test:logout && npm run test:notifications-ui && npm run test:mobile-nav && npm run test:camera-actions && npm run test:avatar && npm run test:splash && npm run test:health-modal && npm run test:email-update"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",

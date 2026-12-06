@@ -21,6 +21,7 @@ import {
   Mail,
   Package,
   PawPrint,
+  Pencil,
   RefreshCw,
   Scale,
   Settings,
@@ -46,6 +47,7 @@ import {
 import { ALL_ROLES, getRoleLabel, isAdminRole, type UserRole, useAuth } from '../lib/auth';
 import { adminApi } from '../lib/adminApi';
 import { supabase } from '../lib/supabase';
+import { isValidAccountEmail, normalizeEmailInput, refreshAccountSession, updateAccountEmail } from '../lib/userEmail';
 import { formatDate } from '../lib/analytics';
 import { isAnimalActive } from '../lib/animalLifecycle';
 import { useTheme } from '../context/ThemeContext';
@@ -260,15 +262,24 @@ export function AdminPage() {
   const [editRoleUser, setEditRoleUser] = useState<AdminUserRow | null>(null);
   const [newRole, setNewRole] = useState<UserRole>('farm_manager');
   const [savingRole, setSavingRole] = useState(false);
+  const [editEmailUser, setEditEmailUser] = useState<AdminUserRow | null>(null);
+  const [editEmailInput, setEditEmailInput] = useState('');
+  const [savingUserEmail, setSavingUserEmail] = useState(false);
   const [confirmDeactivate, setConfirmDeactivate] = useState<AdminUserRow | null>(null);
 
   // Admin account settings state
   const [adminName, setAdminName] = useState(profile?.full_name || user?.user_metadata?.full_name || '');
   const [savingName, setSavingName] = useState(false);
+  const [adminEmailOverride, setAdminEmailOverride] = useState<string | undefined>(undefined);
+  const [editingAdminEmail, setEditingAdminEmail] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [savingAdminEmail, setSavingAdminEmail] = useState(false);
   const [pwForm, setPwForm] = useState({ newPw: '', confirm: '' });
   const [savingPw, setSavingPw] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  const currentAdminEmail = adminEmailOverride ?? user?.email ?? '';
 
   useEffect(() => {
     const q = new URLSearchParams(location.search).get('q');
@@ -285,6 +296,12 @@ export function AdminPage() {
   useEffect(() => {
     setAdminName(profile?.full_name || user?.user_metadata?.full_name || '');
   }, [profile?.full_name, user?.user_metadata?.full_name]);
+
+  useEffect(() => {
+    if (user?.email && adminEmailOverride && normalizeEmailInput(user.email) === normalizeEmailInput(adminEmailOverride)) {
+      setAdminEmailOverride(undefined);
+    }
+  }, [user?.email, adminEmailOverride]);
 
   const loadAdminData = async () => {
     setLoading(true);
@@ -402,6 +419,63 @@ export function AdminPage() {
       toast('Hindi na-save ang profile.', 'danger');
     } finally {
       setSavingName(false);
+    }
+  };
+
+  const handleSaveAdminEmail = async () => {
+    if (savingAdminEmail) return;
+    const clean = normalizeEmailInput(adminEmailInput);
+    if (!isValidAccountEmail(clean)) {
+      toast('Pakilagay ang wastong Email o Gmail address.', 'warning');
+      return;
+    }
+    if (clean === normalizeEmailInput(currentAdminEmail)) {
+      setEditingAdminEmail(false);
+      toast('Ito na ang kasalukuyang Email / Gmail ng admin account.', 'info');
+      return;
+    }
+    setSavingAdminEmail(true);
+    try {
+      const result = await updateAccountEmail(clean);
+      setAdminEmailOverride(result.email);
+      setEditingAdminEmail(false);
+      toast(`Matagumpay na na-update ang iyong Email / Gmail sa ${result.email}.`, 'success');
+      await loadAdminData();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi na-update ang Email / Gmail.', 'danger');
+    } finally {
+      setSavingAdminEmail(false);
+    }
+  };
+
+  const handleSaveUserEmail = async () => {
+    if (!editEmailUser || savingUserEmail) return;
+    const clean = normalizeEmailInput(editEmailInput);
+    if (!isValidAccountEmail(clean)) {
+      toast('Pakilagay ang wastong Email o Gmail address.', 'warning');
+      return;
+    }
+    if (clean === normalizeEmailInput(editEmailUser.email)) {
+      setEditEmailUser(null);
+      return;
+    }
+    setSavingUserEmail(true);
+    try {
+      const result = await adminApi<{ success: boolean; email: string }>('/api/admin/users', {
+        method: 'PATCH',
+        body: JSON.stringify({ action: 'email', userId: editEmailUser.id, email: clean }),
+      });
+      if (editEmailUser.id === user?.id) {
+        setAdminEmailOverride(result.email || clean);
+        await refreshAccountSession();
+      }
+      toast(`Na-update ang Email / Gmail ng account sa ${result.email || clean}.`, 'success');
+      setEditEmailUser(null);
+      await loadAdminData();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Hindi na-update ang Email / Gmail.', 'danger');
+    } finally {
+      setSavingUserEmail(false);
     }
   };
 
@@ -597,7 +671,7 @@ export function AdminPage() {
             </span>
           </div>
           <p style={{ color: 'var(--alpafarm-text-secondary)', fontSize: 13, margin: '5px 0 0' }}>
-            Nakalaan lamang para sa pamamahala ng buong sistema — <strong>{user?.email}</strong>
+            Nakalaan lamang para sa pamamahala ng buong sistema — <strong>{currentAdminEmail}</strong>
             {overview?.generatedAt && (
               <span style={{ marginLeft: 8, opacity: 0.78 }}>
                 · Synced {formatPhtDateTime(overview.generatedAt)} ({overview.queryDurationMs} ms)
@@ -1101,6 +1175,16 @@ export function AdminPage() {
                                     {u.is_active ? <UserMinus size={14} /> : <UserRoundCheck size={14} />}
                                   </Button>
                                 )}
+                                {canManageAccounts && (!isAdminRole(u.role) || role === 'super_admin' || isMe) && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    title="Palitan ang Email / Gmail"
+                                    onClick={() => { setEditEmailUser(u); setEditEmailInput(u.email); }}
+                                  >
+                                    <Pencil size={14} />
+                                  </Button>
+                                )}
                                 <Button variant="ghost" size="sm" title="Magpadala ng password reset" onClick={() => void sendPasswordReset(u.email)}>
                                   <Mail size={14} />
                                 </Button>
@@ -1139,6 +1223,16 @@ export function AdminPage() {
                         </dl>
                         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }} onClick={(e) => e.stopPropagation()}>
                           <Button variant="secondary" size="sm" onClick={() => void openFarmInspector(u)} leftIcon={<Eye size={13} />}>Suriin</Button>
+                          {canManageAccounts && (!isAdminRole(u.role) || role === 'super_admin' || isMe) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="Palitan ang Email / Gmail"
+                              onClick={() => { setEditEmailUser(u); setEditEmailInput(u.email); }}
+                            >
+                              <Pencil size={14} />
+                            </Button>
+                          )}
                           {canManageAccounts && !isMe && (
                             <Button variant="ghost" size="sm" onClick={() => { setEditRoleUser(u); setNewRole(isAdminRole(u.role) ? 'super_admin' : 'farm_manager'); }}><UserCog size={14} /></Button>
                           )}
@@ -1331,7 +1425,7 @@ export function AdminPage() {
               <Activity size={18} color="var(--alpafarm-primary)" /> Kalusugan ng Platform at Server
             </h2>
             {[
-              { label: 'Admin Authentication Session', status: user ? `Aktibo (${user.email})` : 'Walang session', ok: Boolean(user) },
+              { label: 'Admin Authentication Session', status: user ? `Aktibo (${currentAdminEmail})` : 'Walang session', ok: Boolean(user) },
               { label: 'Admin Route & Role Isolation', status: 'Aktibo — Admin Workspace Only', ok: true },
               { label: 'Database & Service-Role API', status: loading ? 'Sinusuri...' : loadError ? 'May Problema' : `Konektado (${overview?.queryDurationMs ?? 0} ms · ${summaryStats.grandTotalRecords.toLocaleString()} records)`, ok: loading ? null : !loadError },
               { label: 'Client Web App Build', status: 'Online at Handa', ok: true },
@@ -1381,9 +1475,69 @@ export function AdminPage() {
               <User size={18} color="var(--alpafarm-primary)" /> Profile ng Administrator
             </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <FormField label="Email Address">
-                <Input value={user?.email || ''} disabled />
-              </FormField>
+              <div className="farmer-profile-email-panel">
+                <div className="farmer-profile-email-row">
+                  <div className="farmer-profile-email-info">
+                    <Mail size={15} />
+                    <div>
+                      <small>Email / Gmail Address</small>
+                      <strong>{currentAdminEmail || 'Walang nakarehistrong email'}</strong>
+                    </div>
+                  </div>
+                  <div className="farmer-profile-email-actions">
+                    {!editingAdminEmail && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => { setAdminEmailInput(currentAdminEmail); setEditingAdminEmail(true); }}
+                        leftIcon={<Pencil size={13} />}
+                      >
+                        Palitan ang Email
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {editingAdminEmail && (
+                  <div className="farmer-profile-email-editor">
+                    <FormField label="Bagong Email / Gmail Address">
+                      <Input
+                        type="email"
+                        value={adminEmailInput}
+                        onChange={(e) => setAdminEmailInput(e.target.value)}
+                        placeholder="bagong.admin@gmail.com"
+                        autoComplete="email"
+                        aria-label="Bagong Admin Email o Gmail Address"
+                        disabled={savingAdminEmail}
+                      />
+                    </FormField>
+                    <p className="farmer-profile-email-hint">
+                      Mananatili ang iyong Admin role at lahat ng access kapag pinalitan ang Email / Gmail.
+                    </p>
+                    <div className="farmer-profile-email-editor-actions">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setEditingAdminEmail(false)}
+                        disabled={savingAdminEmail}
+                      >
+                        Kanselahin
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => void handleSaveAdminEmail()}
+                        loading={savingAdminEmail}
+                        disabled={savingAdminEmail || !isValidAccountEmail(adminEmailInput) || normalizeEmailInput(adminEmailInput) === normalizeEmailInput(currentAdminEmail)}
+                      >
+                        I-update ang Gmail
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
               <FormField label="Tungkulin">
                 <Input value={getRoleLabel(role)} disabled />
               </FormField>
@@ -1620,6 +1774,53 @@ export function AdminPage() {
             <Button variant="secondary" onClick={() => setEditRoleUser(null)}>Kanselahin</Button>
             <Button variant="primary" onClick={handleRoleChange} loading={savingRole} disabled={savingRole || (isAdminRole(newRole) && isAdminRole(editRoleUser.role)) || newRole === editRoleUser.role}>
               Kumpirmahin
+            </Button>
+          </ModalFooter>
+        </Modal>
+      )}
+
+      {/* Email / Gmail change modal */}
+      {editEmailUser && (
+        <Modal open={!!editEmailUser} onClose={() => !savingUserEmail && setEditEmailUser(null)} size="md">
+          <ModalHeader
+            title="Palitan ang Email / Gmail"
+            subtitle={editEmailUser.full_name || editEmailUser.email}
+            icon={<Mail size={18} color="var(--alpafarm-primary)" />}
+          />
+          <ModalBody>
+            <div style={{ marginBottom: 14 }}>
+              <label className="form-label">Kasalukuyang Email / Gmail</label>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--alpafarm-text)', wordBreak: 'break-word' }}>
+                {editEmailUser.email}
+              </div>
+            </div>
+            <FormField label="Bagong Email / Gmail Address" required>
+              <Input
+                type="email"
+                value={editEmailInput}
+                onChange={(e) => setEditEmailInput(e.target.value)}
+                placeholder="bagong.pangalan@gmail.com"
+                autoComplete="email"
+                disabled={savingUserEmail}
+              />
+            </FormField>
+            <div style={{ padding: '10px 14px', borderRadius: 12, background: 'var(--alpafarm-success-soft)', border: '1px solid rgba(32, 184, 106, 0.28)', marginTop: 12, fontSize: 12, color: 'var(--alpafarm-text-secondary)' }}>
+              Mananatili ang tungkulin ({roleBadgeStyle(editEmailUser.role).label}) at lahat ng tala ng bukid pagkatapos ma-update ang email.
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setEditEmailUser(null)} disabled={savingUserEmail}>Kanselahin</Button>
+            <Button
+              variant="primary"
+              onClick={() => void handleSaveUserEmail()}
+              loading={savingUserEmail}
+              disabled={
+                savingUserEmail
+                || !isValidAccountEmail(editEmailInput)
+                || normalizeEmailInput(editEmailInput) === normalizeEmailInput(editEmailUser.email)
+              }
+            >
+              I-update ang Gmail
             </Button>
           </ModalFooter>
         </Modal>

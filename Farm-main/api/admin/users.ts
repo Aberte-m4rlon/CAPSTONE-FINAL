@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
 import { applyApiCors } from '../_lib/cors';
 import { recordSecurityAlertEvent } from '../_lib/emailNotifications';
+import { updateAccountEmail } from '../_lib/userEmail';
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
@@ -170,7 +171,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     let update: Record<string, unknown>;
-    if (body.action === 'role') {
+    if (body.action === 'email') {
+      if (target.role === 'super_admin' && resolvedRequesterRole !== 'super_admin' && targetId !== authData.user.id) {
+        return jsonError(res, 403, 'Super Admin lamang ang maaaring magpalit ng email ng isang Super Admin.');
+      }
+      const emailResult = await updateAccountEmail({
+        adminClient,
+        targetUserId: targetId,
+        newEmail: body.email ?? body.newEmail,
+        actorUserId: authData.user.id,
+        allowInactiveTarget: true,
+      });
+      if (!emailResult.ok) {
+        return jsonError(res, emailResult.status, emailResult.error);
+      }
+      return res.status(200).json({ success: true, email: emailResult.email, role: emailResult.role });
+    } else if (body.action === 'role') {
       if (!['farm_manager', 'system_admin', 'super_admin'].includes(body.role)) {
         return jsonError(res, 400, 'Hindi valid ang role.');
       }

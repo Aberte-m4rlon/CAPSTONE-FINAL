@@ -1093,7 +1093,7 @@ async function resolveAdminOrOwnerIds(supabase: SupabaseClient, ownerUserId?: st
 /** Record security and account event alerts safely without ever leaking secrets or credentials. */
 export async function recordSecurityAlertEvent(params: {
   userId: string;
-  action: 'register' | 'verify' | 'password_changed' | 'login' | 'unauthorized_access';
+  action: 'register' | 'verify' | 'password_changed' | 'email_updated' | 'login' | 'unauthorized_access';
   details?: string;
   ipAddress?: string;
   eventKey?: string;
@@ -1122,6 +1122,13 @@ export async function recordSecurityAlertEvent(params: {
       severity: 'critical',
       defaultMsg: 'Pinalitan kamakailan ang password ng iyong ALPASFARM account.',
       rec: 'Kung hindi ikaw ang gumawa nito, i-reset agad ang password at makipag-ugnayan sa System Admin.',
+    },
+    email_updated: {
+      title: 'Na-update ang Email / Gmail ng Account',
+      priority: 'High',
+      severity: 'warning',
+      defaultMsg: 'Pinalitan ang nakarehistrong Email / Gmail ng iyong ALPASFARM account.',
+      rec: 'Kung hindi ikaw ang gumawa nito, makipag-ugnayan agad sa System Admin at palitan ang iyong password.',
     },
     login: {
       title: 'May Bagong Pag-sign In sa Iyong Account',

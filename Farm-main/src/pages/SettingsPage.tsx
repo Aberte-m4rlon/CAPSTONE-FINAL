@@ -3,11 +3,12 @@ import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
 import { getRoleLabel, useAuth } from '../lib/auth';
 import { useToast } from '../components/ui/Toast';
-import { User, Building2, Camera, MapPin, Phone, Mail, Save, Trash2, CheckCircle2 } from 'lucide-react';
+import { User, Building2, Camera, MapPin, Phone, Mail, Save, Trash2, CheckCircle2, Pencil } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
 import { removeFarmerAvatar, uploadFarmerAvatar } from '../lib/userAvatar';
+import { isValidAccountEmail, normalizeEmailInput, updateAccountEmail } from '../lib/userEmail';
 
 export function SettingsPage() {
   const farmData = useFarmData();
@@ -17,6 +18,11 @@ export function SettingsPage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarOverride, setAvatarOverride] = useState<string | null | undefined>(undefined);
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+
+  const [emailOverride, setEmailOverride] = useState<string | undefined>(undefined);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [emailInput, setEmailInput] = useState('');
+  const [savingEmail, setSavingEmail] = useState(false);
 
   const [ownerName, setOwnerName] = useState('');
   const [farmName, setFarmName] = useState('AlpasFarm');
@@ -180,10 +186,49 @@ export function SettingsPage() {
     }
   };
 
+  const currentEmail = emailOverride ?? user?.email ?? '';
+
+  useEffect(() => {
+    if (user?.email && emailOverride && normalizeEmailInput(user.email) === normalizeEmailInput(emailOverride)) {
+      setEmailOverride(undefined);
+    }
+  }, [user?.email, emailOverride]);
+
+  const handleOpenEmailEdit = () => {
+    setEmailInput(currentEmail);
+    setEditingEmail(true);
+  };
+
+  const handleUpdateEmail = async () => {
+    if (savingEmail) return;
+    const clean = normalizeEmailInput(emailInput);
+    if (!isValidAccountEmail(clean)) {
+      toast('Pakilagay ang wastong Email o Gmail address.', 'danger');
+      return;
+    }
+    if (clean === normalizeEmailInput(currentEmail)) {
+      setEditingEmail(false);
+      toast('Ito na ang kasalukuyang Email / Gmail ng iyong account.', 'info');
+      return;
+    }
+    setSavingEmail(true);
+    try {
+      const result = await updateAccountEmail(clean);
+      setEmailOverride(result.email);
+      setEditingEmail(false);
+      toast(`Matagumpay na na-update ang iyong Email / Gmail sa ${result.email}.`, 'success');
+      farmData.refresh();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'Hindi na-update ang Email / Gmail.', 'danger');
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
   const activeAnimals = farmData.animals.filter((a) => !a.archived && a.status !== 'Sold' && a.status !== 'Deceased');
   const activeGoatsCount = activeAnimals.filter((a) => a.species === 'Goat').length;
   const activeSheepCount = activeAnimals.filter((a) => a.species === 'Sheep').length;
-  const displayName = (ownerName || profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Magsasaka').trim();
+  const displayName = (ownerName || profile?.full_name || user?.user_metadata?.full_name || currentEmail.split('@')[0] || 'Magsasaka').trim();
   const initials = displayName
     .split(/\s+/)
     .filter(Boolean)
@@ -210,7 +255,7 @@ export function SettingsPage() {
     <div className="settings-page-wrap farmer-profile-page">
       <header className="settings-page-heading farmer-profile-page-head">
         <h1>Aking Profile</h1>
-        <p>I-edit ang iyong pangalan, larawan, at pangunahing impormasyon ng bukid.</p>
+        <p>I-edit ang iyong pangalan, Email / Gmail, larawan, at impormasyon ng bukid.</p>
       </header>
 
       {/* ── Farmer Profile Hero Card ── */}
@@ -251,7 +296,7 @@ export function SettingsPage() {
               </div>
               <div className="farmer-profile-sub">
                 <span><Building2 size={13} /> {farmName || 'AlpasFarm'}</span>
-                {user?.email && <span><Mail size={13} /> {user.email}</span>}
+                {currentEmail && <span><Mail size={13} /> {currentEmail}</span>}
                 {contactNumber && <span><Phone size={13} /> {contactNumber}</span>}
                 {farmLocation && <span><MapPin size={13} /> {farmLocation}</span>}
               </div>
@@ -338,20 +383,74 @@ export function SettingsPage() {
           </FormField>
         </div>
 
-        {user?.email && (
+        <div className="farmer-profile-email-panel">
           <div className="farmer-profile-email-row">
             <div className="farmer-profile-email-info">
               <Mail size={15} />
               <div>
-                <small>Nakarehistrong Email</small>
-                <strong>{user.email}</strong>
+                <small>Nakarehistrong Email / Gmail</small>
+                <strong>{currentEmail || 'Walang nakarehistrong email'}</strong>
               </div>
             </div>
-            <span className="farmer-profile-verified-chip">
-              <CheckCircle2 size={13} /> Verified Account
-            </span>
+            <div className="farmer-profile-email-actions">
+              <span className="farmer-profile-verified-chip">
+                <CheckCircle2 size={13} /> Verified Account
+              </span>
+              {!editingEmail && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleOpenEmailEdit}
+                  leftIcon={<Pencil size={13} />}
+                >
+                  Palitan ang Email
+                </Button>
+              )}
+            </div>
           </div>
-        )}
+
+          {editingEmail && (
+            <div className="farmer-profile-email-editor">
+              <FormField label="Bagong Email / Gmail Address">
+                <Input
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="bagong.pangalan@gmail.com"
+                  autoComplete="email"
+                  aria-label="Bagong Email o Gmail Address"
+                  disabled={savingEmail}
+                />
+              </FormField>
+              <p className="farmer-profile-email-hint">
+                Gagamitin ang bagong Email / Gmail sa pag-login, password reset, at mga paalala ng iyong bukid.
+              </p>
+              <div className="farmer-profile-email-editor-actions">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setEditingEmail(false)}
+                  disabled={savingEmail}
+                >
+                  Kanselahin
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void handleUpdateEmail()}
+                  loading={savingEmail}
+                  disabled={savingEmail || !isValidAccountEmail(emailInput) || normalizeEmailInput(emailInput) === normalizeEmailInput(currentEmail)}
+                  leftIcon={<Save size={14} />}
+                >
+                  I-update ang Gmail
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="settings-actions settings-actions-with-status farmer-profile-actions">
           <span className="farmer-profile-save-hint" aria-live="polite">

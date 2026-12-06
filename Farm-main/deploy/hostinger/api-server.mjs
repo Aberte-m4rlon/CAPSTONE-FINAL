@@ -12,6 +12,7 @@ const routeFiles = new Map([
   ['/api/admin/users', 'admin/users.mjs'],
   ['/api/animals/upload-photo', 'animals/upload-photo.mjs'],
   ['/api/user/avatar', 'user/avatar.mjs'],
+  ['/api/user/email', 'user/email.mjs'],
   ['/api/animals/enroll', 'animals/enroll.mjs'],
   ['/api/animals/identify', 'animals/identify.mjs'],
   ['/api/gate/detect', 'gate/detect.mjs'],
@@ -143,7 +144,8 @@ const server = createServer(async (req, res) => {
           : requestUrl.pathname === '/api/ai/chat' ? 4 * 1024 * 1024
             : requestUrl.pathname === '/api/ai/conversations' ? 5 * 1024 * 1024
               : requestUrl.pathname === '/api/user/avatar' ? 3 * 1024 * 1024
-                : MAX_JSON_BODY_BYTES;
+                : requestUrl.pathname === '/api/user/email' ? 16 * 1024
+                  : MAX_JSON_BODY_BYTES;
       req.body = await parseJsonBody(req, maxBodyBytes);
     }
     const moduleUrl = pathToFileURL(join(root, 'hostinger-api', routeFile)).href;
