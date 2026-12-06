@@ -398,6 +398,19 @@ svg {
   max-width: 100%;
 }
 
+button svg,
+.btn svg,
+.alpas-btn svg,
+.row-actions svg,
+.badge svg {
+  flex-shrink: 0;
+}
+
+.row-actions > button,
+.breeding-action-btn {
+  flex-shrink: 0;
+}
+
 .app-layout,
 .main-area {
   color: var(--alpafarm-text);

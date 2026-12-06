@@ -775,7 +775,7 @@ export function VaccinationsPage() {
         ) : (
           /* Data Table */
           <>
-          <div className="table-wrap vaccination-table-desktop" style={{ background: 'transparent', border: 'none', boxShadow: 'none', borderRadius: 0, position: 'relative', zIndex: 2 }}>
+          <div className="table-wrap vaccination-table-desktop" style={{ background: 'transparent', border: 'none', boxShadow: 'none', borderRadius: 0, position: 'relative', zIndex: 2, overflowX: 'auto' }}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -907,16 +907,26 @@ export function VaccinationsPage() {
 
                       {/* Actions */}
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                        <div className="row-actions" style={{ justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'nowrap' }}>
                           {(status === 'Overdue' || status === 'Due Soon') && (
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
                               onClick={() => openComplete(v)}
                               title="Itala na nabakunahan na"
-                              style={{ padding: '6px 9px', borderRadius: 8, fontSize: 11.5, display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}
+                              style={{
+                                padding: '6px 10px',
+                                borderRadius: 8,
+                                fontSize: 11.5,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                              }}
                             >
-                              <CheckCircle2 size={13} /> Nabakunahan
+                              <CheckCircle2 size={14} strokeWidth={2.2} style={{ flexShrink: 0 }} />
+                              <span>Nabakunahan</span>
                             </button>
                           )}
                           <button
@@ -926,14 +936,21 @@ export function VaccinationsPage() {
                             title="I-edit ang Record"
                             aria-label="I-edit ang Record"
                             style={{
-                              padding: '6px 9px',
+                              width: 32,
+                              height: 32,
+                              minWidth: 32,
+                              padding: 0,
                               borderRadius: 8,
-                              background: 'var(--neu-surface-raised, rgba(148, 163, 184, 0.12))',
-                              border: '1px solid var(--neu-border-subtle, rgba(148, 163, 184, 0.28))',
-                              color: 'var(--alpafarm-text, inherit)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              background: 'var(--neu-surface-raised, rgba(148, 163, 184, 0.14))',
+                              border: '1px solid var(--neu-border-light, rgba(148, 163, 184, 0.34))',
+                              color: 'var(--alpafarm-text, #1E293B)',
                             }}
                           >
-                            <Pencil size={14} />
+                            <Pencil size={15} strokeWidth={2.2} style={{ flexShrink: 0 }} />
                           </button>
                           <button
                             type="button"
@@ -942,14 +959,21 @@ export function VaccinationsPage() {
                             title="Burahin ang Record"
                             aria-label="Burahin ang Record"
                             style={{
-                              padding: '6px 10px',
+                              width: 32,
+                              height: 32,
+                              minWidth: 32,
+                              padding: 0,
                               borderRadius: 8,
-                              background: 'rgba(255, 59, 48, 0.12)',
-                              border: '1px solid rgba(255, 59, 48, 0.28)',
-                              color: '#FF3B30',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              background: 'rgba(239, 68, 68, 0.12)',
+                              border: '1px solid rgba(239, 68, 68, 0.32)',
+                              color: '#DC2626',
                             }}
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={15} strokeWidth={2.2} style={{ flexShrink: 0 }} />
                           </button>
                         </div>
                       </td>
