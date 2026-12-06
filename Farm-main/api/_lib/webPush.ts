@@ -1,6 +1,25 @@
 import { createHash } from 'node:crypto';
-import webpush from 'web-push';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type * as WebPushNamespace from 'web-push';
+
+type WebPushClient = typeof WebPushNamespace;
+let cachedWebPush: WebPushClient | null = null;
+
+async function getWebPushClient(): Promise<WebPushClient> {
+  if (cachedWebPush) return cachedWebPush;
+  // Static hint so Vercel NFT includes web-push in the serverless bundle without calling require() on ESM.
+  try {
+    if (false) require.resolve('web-push');
+  } catch {
+    // Ignore in ESM contexts
+  }
+  const runtimeImport = new Function('specifier', 'return import(specifier)') as (
+    specifier: string,
+  ) => Promise<WebPushClient & { default?: WebPushClient }>;
+  const mod = await runtimeImport('web-push');
+  cachedWebPush = (mod?.default || mod) as WebPushClient;
+  return cachedWebPush;
+}
 
 export interface StoredPushSubscription {
   endpoint: string;
@@ -39,16 +58,17 @@ export function isWebPushConfigured(): boolean {
   return Boolean(getVapidPublicKey() && getVapidPrivateKey());
 }
 
-function ensureVapidConfigured(): boolean {
+async function ensureVapidConfigured(): Promise<WebPushClient | null> {
   const publicKey = getVapidPublicKey();
   const privateKey = getVapidPrivateKey();
-  if (!publicKey || !privateKey) return false;
+  if (!publicKey || !privateKey) return null;
+  const webpush = await getWebPushClient();
   const cacheKey = `${publicKey}:${privateKey.slice(0, 6)}`;
   if (vapidConfiguredForKey !== cacheKey) {
     webpush.setVapidDetails(getVapidSubject(), publicKey, privateKey);
     vapidConfiguredForKey = cacheKey;
   }
-  return true;
+  return webpush;
 }
 
 export function hashPushEndpoint(endpoint: string): string {
@@ -176,7 +196,8 @@ export async function dispatchWebPushToUser(
   userId: string,
   payload: WebPushPayload,
 ): Promise<{ sent: number; totalDevices: number; failed: number }> {
-  if (!adminClient || !userId || !ensureVapidConfigured()) {
+  const webpush = adminClient && userId ? await ensureVapidConfigured().catch(() => null) : null;
+  if (!adminClient || !userId || !webpush) {
     return { sent: 0, totalDevices: 0, failed: 0 };
   }
 
