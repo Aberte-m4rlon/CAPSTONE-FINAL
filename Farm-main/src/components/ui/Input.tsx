@@ -5,7 +5,8 @@ import {
   type SelectHTMLAttributes,
   type ReactNode,
 } from 'react';
-import { Search, X, Calendar, ChevronDown } from 'lucide-react';
+import { Search, X, Calendar } from 'lucide-react';
+import { SearchableSelect, type SearchableSelectOption } from './SearchableSelect';
 
 // ── Base Form Field Wrapper ──────────────────────────────────────────────────
 export interface FormFieldProps {
@@ -305,63 +306,63 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   error?: string;
   helperText?: string;
   required?: boolean;
-  options?: Array<{ label: string; value: string | number; disabled?: boolean }>;
+  options?: SearchableSelectOption[];
+  placeholder?: string;
+  searchPlaceholder?: string;
+  emptyMessage?: string;
+  searchable?: boolean;
+  allowClear?: boolean;
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, helperText, required, options, children, className = '', style, disabled, ...props }, ref) => {
+  (
+    {
+      label,
+      error,
+      helperText,
+      required,
+      options,
+      children,
+      className = '',
+      style,
+      disabled,
+      value,
+      defaultValue,
+      onChange,
+      id,
+      name,
+      placeholder,
+      searchPlaceholder,
+      emptyMessage,
+      searchable = true,
+      allowClear,
+      'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledBy,
+    },
+    _ref,
+  ) => {
     const selectElement = (
-      <div style={{ position: 'relative', width: '100%' }}>
-        <select
-          ref={ref}
-          disabled={disabled}
-          className={`alpas-select ${error ? 'has-error' : ''} ${className}`}
-          style={{
-            width: '100%',
-            height: '42px',
-            padding: '0 36px 0 14px',
-            fontSize: '13.5px',
-            fontFamily: 'inherit',
-            color: 'var(--input-text, var(--color-text-primary, #174B2A))',
-            background: 'var(--neu-surface-raised, var(--input-bg, #FFFFFF))',
-            border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'var(--neu-border-light, var(--input-border, rgba(35, 139, 69, 0.20)))'}`,
-            borderRadius: '14px',
-            boxShadow: 'var(--neu-shadow-sm)',
-            outline: 'none',
-            appearance: 'none',
-            WebkitAppearance: 'none',
-            transition: 'border-color 0.2s ease, box-shadow 0.2s ease',
-            opacity: disabled ? 0.75 : 1,
-            cursor: disabled ? 'not-allowed' : 'pointer',
-            ...style,
-          }}
-          {...props}
-        >
-          {options
-            ? options.map((opt) => (
-                <option key={String(opt.value)} value={opt.value} disabled={opt.disabled}>
-                  {opt.label}
-                </option>
-              ))
-            : children}
-        </select>
-        {/* Dropdown Chevron */}
-        <span
-          style={{
-            position: 'absolute',
-            right: 14,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            pointerEvents: 'none',
-            color: 'var(--input-chevron, var(--color-text-secondary, #50645A))',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <ChevronDown size={14} />
-        </span>
-      </div>
+      <SearchableSelect
+        id={id}
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        onChange={onChange}
+        options={options}
+        placeholder={placeholder}
+        searchPlaceholder={searchPlaceholder}
+        emptyMessage={emptyMessage}
+        searchable={searchable}
+        allowClear={allowClear}
+        disabled={disabled}
+        required={required}
+        className={`${error ? 'has-error' : ''} ${className}`.trim()}
+        style={style}
+        aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
+        aria-labelledby={ariaLabelledBy}
+      >
+        {children}
+      </SearchableSelect>
     );
 
     if (label || error || helperText) {
@@ -373,7 +374,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     }
 
     return selectElement;
-  }
+  },
 );
 
 Select.displayName = 'Select';

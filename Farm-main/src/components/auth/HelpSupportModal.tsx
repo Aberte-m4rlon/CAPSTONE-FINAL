@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { SUPER_ADMIN_EMAILS_FALLBACK } from '../../lib/auth';
+import { Select } from '../ui/Input';
 
 export interface HelpSupportModalProps {
   open: boolean;
@@ -715,16 +716,13 @@ export function HelpSupportModal({
                       aria-label="Numero ng Telepono"
                       style={inputStyle}
                     />
-                    <select
+                    <Select
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
                       aria-label="Paksa ng Mensahe"
-                      style={inputStyle}
-                    >
-                      {SUPPORT_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
+                      searchPlaceholder="Maghanap ng paksa..."
+                      options={SUPPORT_CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
+                    />
                   </div>
 
                   <textarea

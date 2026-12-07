@@ -1044,11 +1044,13 @@ export function VaccinationsPage() {
               <Select
                 value={form.animal_id}
                 onChange={(e) => setForm({ ...form, animal_id: e.target.value })}
+                searchPlaceholder="Maghanap ng pangalan, tag ID, o lahi..."
                 options={[
                   { value: '', label: 'Pumili ng kambing o tupa...' },
                   ...activeAnimals.map((a) => ({
                     value: a.id,
-                    label: `${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} • ${a.breed ?? 'Standard'}`,
+                    label: `${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'}${a.breed ? ` • ${a.breed}` : ''}`,
+                    searchText: `${a.name || ''} ${a.tag_id} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''}`,
                   })),
                 ]}
               />
@@ -1077,6 +1079,7 @@ export function VaccinationsPage() {
               <FormField label={completingTarget ? 'Bakuna mula sa imbentaryo (opsyonal)' : 'Pumili ng bakuna mula sa imbentaryo'} error={errors.inventory_item_id}>
                 <Select
                   value={form.inventory_item_id}
+                  searchPlaceholder="Maghanap ng bakuna sa imbentaryo..."
                   onChange={(e) => {
                     const selectedId = e.target.value;
                     const item = vaccineInventory.find((i) => i.id === selectedId);
@@ -1096,6 +1099,7 @@ export function VaccinationsPage() {
                       label: `${i.name} — ${i.quantity} ${i.unit}${Number(i.quantity) <= 0 ? ' (Ubos na)' : ''}${
                         i.expiry_date && form.date_given && i.expiry_date < form.date_given ? ' (Lampas na sa bisa)' : ''
                       }`,
+                      searchText: `${i.name} ${i.category} ${i.unit}`,
                       disabled: Number(i.quantity) <= 0 || (!!i.expiry_date && !!form.date_given && i.expiry_date < form.date_given),
                     })),
                   ]}

@@ -433,6 +433,7 @@ export function MedicationTreatmentModal({
           value={selectedAnimalId}
           onChange={(e) => setSelectedAnimalId(e.target.value)}
           disabled={Boolean(preselectedAnimalId) || loading || fetching}
+          searchPlaceholder="Maghanap ng pangalan, tag ID, o lahi..."
           helperText={
             selectedAnimal
               ? `Napili: ${selectedAnimal.tag_id} ${selectedAnimal.name ? `(${selectedAnimal.name})` : ''}`
@@ -446,7 +447,11 @@ export function MedicationTreatmentModal({
             </option>
           ) : (
             animals.map((a) => (
-              <option key={a.id} value={a.id}>
+              <option
+                key={a.id}
+                value={a.id}
+                data-search={`${a.tag_id} ${a.name || ''} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''}`}
+              >
                 {a.tag_id} — {a.name ? `${a.name} (${a.species === 'Goat' ? 'Kambing' : a.species === 'Sheep' ? 'Tupa' : 'Kambing / Tupa'})` : (a.species === 'Goat' ? 'Kambing' : a.species === 'Sheep' ? 'Tupa' : 'Kambing / Tupa')}
               </option>
             ))
@@ -460,6 +465,7 @@ export function MedicationTreatmentModal({
           value={selectedInventoryId}
           onChange={(e) => setSelectedInventoryId(e.target.value)}
           disabled={loading || fetching}
+          searchPlaceholder="Maghanap ng gamot o kategorya..."
           helperText={
             inventoryItems.length === 0
               ? 'Wala pang gamot sa imbentaryo. Magdagdag muna ng gamot.'
@@ -476,7 +482,12 @@ export function MedicationTreatmentModal({
               const qty = Number(item.quantity) || 0;
               const isOut = qty <= 0;
               return (
-                <option key={item.id} value={item.id} disabled={isOut}>
+                <option
+                  key={item.id}
+                  value={item.id}
+                  disabled={isOut}
+                  data-search={`${item.name} ${item.category} ${item.unit}`}
+                >
                   {item.name} ({item.category}) — {isOut ? `Ubos na (${item.unit})` : `${qty} ${item.unit}`}
                 </option>
               );

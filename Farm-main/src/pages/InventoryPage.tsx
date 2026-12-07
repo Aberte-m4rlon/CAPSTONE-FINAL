@@ -1747,18 +1747,19 @@ export function InventoryPage() {
               </div>
 
               <FormField label="Ginamit Para sa Partikular na Kambing o Tupa (Opsyonal)">
-                <select
-                  className="form-select"
+                <Select
                   value={consumeAnimalId}
                   onChange={(e) => setConsumeAnimalId(e.target.value)}
-                >
-                  <option value="">-- Pangkalahatang Gamit sa Bukid (Hindi para sa partikular na alaga) --</option>
-                  {activeAnimals.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.tag_id} {a.name ? `(${a.name})` : ''} — {a.species === 'Goat' ? 'Kambing' : 'Tupa'}
-                    </option>
-                  ))}
-                </select>
+                  searchPlaceholder="Maghanap ng pangalan, tag ID, o uri..."
+                  options={[
+                    { value: '', label: '-- Pangkalahatang Gamit sa Bukid (Hindi para sa partikular na alaga) --' },
+                    ...activeAnimals.map((a) => ({
+                      value: a.id,
+                      label: `${a.tag_id} ${a.name ? `(${a.name})` : ''} — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'}`,
+                      searchText: `${a.tag_id} ${a.name || ''} ${a.eartag_number ?? ''} ${a.species}`,
+                    })),
+                  ]}
+                />
               </FormField>
 
               <FormField label="Dahilan o Deskripsyon ng Paggamit">

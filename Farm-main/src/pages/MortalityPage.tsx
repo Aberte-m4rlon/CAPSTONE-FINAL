@@ -244,9 +244,11 @@ export function MortalityPage() {
               <Select
                 value={selectedAnimalId}
                 onChange={(e) => setSelectedAnimalId(e.target.value)}
+                searchPlaceholder="Maghanap ng pangalan, tag ID, o eartag..."
                 options={activeAnimals.map((a) => ({
                   value: a.id,
                   label: `${a.name} (${a.tag_id}${a.eartag_number != null ? ` · Eartag ${a.eartag_number}` : ''}) — ${a.species === 'Sheep' ? 'Tupa' : 'Kambing'}`,
+                  searchText: `${a.name || ''} ${a.tag_id} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''}`,
                 }))}
               />
             </FormField>

@@ -183,6 +183,7 @@ export function HealthScreeningPage() {
   // ── Selected / Auto-Identified Animal state ───────────────────────────────
   const [selectedAnimalId, setSelectedAnimalId] = useState(requestedAnimalId ?? '');
   const [showAnimalSelectModal, setShowAnimalSelectModal] = useState(false);
+  const [animalPickerSearch, setAnimalPickerSearch] = useState('');
   const [pendingAnimalAction, setPendingAnimalAction] = useState<'save' | 'treatment' | null>(null);
   const [identityMatch, setIdentityMatch] = useState<{
     status: 'idle' | 'identifying' | 'identified' | 'unrecognized';
@@ -2743,9 +2744,76 @@ export function HealthScreeningPage() {
               );
             }
 
+            const searchTokens = animalPickerSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            const filteredCandidates = searchTokens.length === 0
+              ? candidateAnimals
+              : candidateAnimals.filter((a) => {
+                  const hay = [
+                    a.name,
+                    a.tag_id,
+                    a.eartag_number != null ? String(a.eartag_number) : '',
+                    a.species === 'Sheep' ? 'sheep tupa' : 'goat kambing',
+                    a.breed || '',
+                  ]
+                    .join(' ')
+                    .toLowerCase();
+                  return searchTokens.every((token) => hay.includes(token));
+                });
+
             return (
+              <>
+                <div style={{ position: 'relative', marginBottom: 10 }}>
+                  <Search
+                    size={15}
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: 12,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: 'var(--alpafarm-text-secondary, #64748B)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  <input
+                    type="search"
+                    className="form-input"
+                    value={animalPickerSearch}
+                    onChange={(e) => setAnimalPickerSearch(e.target.value)}
+                    placeholder="Maghanap ng pangalan, tag ID, eartag, o lahi..."
+                    aria-label="Maghanap ng hayop"
+                    style={{ paddingLeft: 36, paddingRight: animalPickerSearch ? 34 : 12 }}
+                  />
+                  {animalPickerSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setAnimalPickerSearch('')}
+                      aria-label="I-clear ang paghahanap"
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        background: 'none',
+                        border: 'none',
+                        cursor: 'pointer',
+                        color: 'var(--alpafarm-text-secondary, #64748B)',
+                        display: 'flex',
+                        padding: 4,
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                {filteredCandidates.length === 0 ? (
+                  <p style={{ margin: '12px 0', fontSize: 13, textAlign: 'center', color: 'var(--alpafarm-text-secondary, #64748B)' }}>
+                    Walang nahanap na hayop para sa "{animalPickerSearch}".
+                  </p>
+                ) : (
               <div className="animal-modal-list">
-                {candidateAnimals.map((a) => {
+                {filteredCandidates.map((a) => {
                   const aSp = String(a.species || '').toLowerCase();
                   const mismatch =
                     assessment &&
@@ -2833,6 +2901,8 @@ export function HealthScreeningPage() {
                   );
                 })}
               </div>
+                )}
+              </>
             );
           })()}
         </ModalBody>
@@ -2843,6 +2913,7 @@ export function HealthScreeningPage() {
             size="sm"
             onClick={() => {
               setPendingAnimalAction(null);
+              setAnimalPickerSearch('');
               setShowAnimalSelectModal(false);
             }}
           >

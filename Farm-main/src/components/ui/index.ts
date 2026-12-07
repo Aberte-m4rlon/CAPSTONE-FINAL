@@ -2,6 +2,7 @@ export * from './Button';
 export * from './Card';
 export * from './StatCard';
 export * from './Input';
+export * from './SearchableSelect';
 export * from './Badge';
 export * from './Modal';
 export * from './ModalStatusFeedback';

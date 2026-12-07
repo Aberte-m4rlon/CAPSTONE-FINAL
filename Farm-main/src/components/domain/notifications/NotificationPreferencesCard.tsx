@@ -6,6 +6,7 @@ import { sendServerTestPush } from '../../../lib/webPushClient';
 import { useToast } from '../../ui/Toast';
 import { Card } from '../../ui/Card';
 import { Button } from '../../ui/Button';
+import { Select } from '../../ui/Input';
 import {
   Bell,
   Mail,
@@ -471,31 +472,31 @@ export function NotificationPreferencesCard({
 
         <div>
           <label className="settings-field-label">Antas ng Severity sa Email (Minimum Severity)</label>
-          <select
-            className="settings-inline-input"
+          <Select
             value={preferences.min_email_severity || 'all'}
             disabled={savingKey === 'min_email_severity'}
             onChange={(e) => void handleSelectChange('min_email_severity', e.target.value)}
+            searchPlaceholder="Maghanap ng antas..."
           >
             <option value="all">Lahat ng Alerto (Info, Normal, Warning, Critical)</option>
             <option value="normal">Normal, Warning, at Critical</option>
             <option value="warning">Warning at Critical Lamang</option>
             <option value="critical">Kritikal na Emergency Lamang</option>
-          </select>
+          </Select>
         </div>
 
         <div>
           <label className="settings-field-label">Dalas ng Email (Notification Frequency)</label>
-          <select
-            className="settings-inline-input"
+          <Select
             value={preferences.email_frequency || 'immediate'}
             disabled={savingKey === 'email_frequency'}
             onChange={(e) => void handleSelectChange('email_frequency', e.target.value)}
+            searchPlaceholder="Maghanap ng dalas..."
           >
             <option value="immediate">Agaran (Immediate Real-Time)</option>
             <option value="hourly_digest">Oras-oras na Buod (Hourly Digest)</option>
             <option value="daily_digest">Araw-araw na Buod (Daily Digest)</option>
-          </select>
+          </Select>
         </div>
       </div>
 
@@ -542,27 +543,25 @@ export function NotificationPreferencesCard({
         <div className="settings-form-grid" style={{ paddingTop: 8, borderTop: '1px solid var(--alpafarm-border)' }}>
           <div>
             <label className="settings-field-label">Patakaran sa Kritikal na Seguridad</label>
-            <select
-              className="settings-inline-input"
+            <Select
               value={preferences.security_critical_policy || 'always_notify'}
               disabled={savingKey === 'security_critical_policy'}
               onChange={(e) => void handleSelectChange('security_critical_policy', e.target.value)}
             >
               <option value="always_notify">Always Notify (Password change, unauthorized attempt)</option>
               <option value="respect_preferences">Respect Category Toggle Only</option>
-            </select>
+            </Select>
           </div>
           <div>
             <label className="settings-field-label">Patakaran sa Kritikal na Sistema</label>
-            <select
-              className="settings-inline-input"
+            <Select
               value={preferences.system_critical_policy || 'always_notify'}
               disabled={savingKey === 'system_critical_policy'}
               onChange={(e) => void handleSelectChange('system_critical_policy', e.target.value)}
             >
               <option value="always_notify">Always Notify (Camera offline, API/DB outage)</option>
               <option value="respect_preferences">Respect Category Toggle Only</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>

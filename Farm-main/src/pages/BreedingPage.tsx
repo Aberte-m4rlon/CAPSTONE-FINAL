@@ -1444,6 +1444,7 @@ export function BreedingPage() {
               <Select
                 value={form.animal_id}
                 onChange={(e) => setForm({ ...form, animal_id: e.target.value })}
+                searchPlaceholder="Maghanap ng inahin (pangalan, tag ID, o lahi)..."
                 options={[
                   { value: '', label: 'Pumili ng kwalipikadong babae...' },
                   // Ready Females
@@ -1452,6 +1453,7 @@ export function BreedingPage() {
                     return {
                       value: a.id,
                       label: `[Handa] ${a.name} (${a.tag_id}) — Handa ${age ? `(${age} buwan, ${a.weight_kg ?? '?'} kg)` : ''}`,
+                      searchText: `${a.name || ''} ${a.tag_id} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''} handa ready`,
                     };
                   }),
                   // Not Ready Females (Disabled)
@@ -1461,6 +1463,7 @@ export function BreedingPage() {
                     return {
                       value: a.id,
                       label: `[Hindi Handa] ${a.name} (${a.tag_id}) — [${reason}]`,
+                      searchText: `${a.name || ''} ${a.tag_id} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''}`,
                       disabled: true,
                     };
                   }),
@@ -1505,6 +1508,7 @@ export function BreedingPage() {
               <Select
                 value={form.partner_id}
                 onChange={(e) => setForm({ ...form, partner_id: e.target.value })}
+                searchPlaceholder="Maghanap ng barako (pangalan, tag ID, o lahi)..."
                 options={[
                   { value: '', label: 'Pumili ng lalaking barako (Sire - Opsyonal)...' },
                   // Ready Males
@@ -1515,6 +1519,7 @@ export function BreedingPage() {
                       return {
                         value: a.id,
                         label: `[Handa] ${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} ${age ? `(${age} buwan, ${a.weight_kg ?? '?'} kg)` : ''}`,
+                        searchText: `${a.name || ''} ${a.tag_id} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''} handa ready`,
                       };
                     }),
                   // Not Ready Males (Disabled)
@@ -1526,6 +1531,7 @@ export function BreedingPage() {
                       return {
                         value: a.id,
                         label: `[Hindi Handa] ${a.name} (${a.tag_id}) — ${a.species === 'Goat' ? 'Kambing' : 'Tupa'} [${reason}]`,
+                        searchText: `${a.name || ''} ${a.tag_id} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''}`,
                         disabled: true,
                       };
                     }),

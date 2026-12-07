@@ -14,6 +14,7 @@ import { useFarmData } from '../../../lib/useFarmData';
 import { useAuth } from '../../../lib/auth';
 import { useToast } from '../../ui/Toast';
 import { Button } from '../../ui/Button';
+import { Select } from '../../ui/Input';
 import {
   createHealthCase,
   generateCaseNumber,
@@ -195,28 +196,19 @@ export function HealthCaseModal({
             <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text, #374151)', display: 'block', marginBottom: 4 }}>
               Alaga (Kambing o Tupa) *
             </label>
-            <select
-              className="alpas-select"
+            <Select
               value={selectedAnimalId}
               onChange={(e) => setSelectedAnimalId(e.target.value)}
-              required
-              style={{
-                width: '100%',
-                padding: '9px 32px 9px 12px',
-                borderRadius: '10px',
-                border: '1px solid var(--input-border, rgba(18, 59, 38, 0.16))',
-                background: 'var(--input-bg, #FFFFFF)',
-                color: 'var(--alpafarm-text, #123B26)',
-                fontSize: 14,
-                fontWeight: 600,
-              }}
-            >
-              {animals.map((a: Animal) => (
-                <option key={a.id} value={a.id}>
-                  {a.tag_id} — {a.name} ({a.species === 'Goat' ? 'Kambing' : 'Tupa'})
-                </option>
-              ))}
-            </select>
+              searchPlaceholder="Maghanap ng pangalan, tag ID, o lahi..."
+              options={[
+                { value: '', label: '-- Pumili ng alaga --' },
+                ...animals.map((a: Animal) => ({
+                  value: a.id,
+                  label: `${a.tag_id} — ${a.name} (${a.species === 'Goat' ? 'Kambing' : 'Tupa'})`,
+                  searchText: `${a.tag_id} ${a.name || ''} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''}`,
+                })),
+              ]}
+            />
           </div>
 
           {/* Suspected vs Confirmed Diagnosis (Strictly kept separate per medical best practices) */}
@@ -271,53 +263,33 @@ export function HealthCaseModal({
               <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary, #4b5563)', display: 'block', marginBottom: 4 }}>
                 Lebel ng Kalubhaan (Severity) *
               </label>
-              <select
-                className="alpas-select"
+              <Select
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as CaseSeverity)}
-                style={{
-                  width: '100%',
-                  padding: '9px 32px 9px 12px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--input-border, rgba(18, 59, 38, 0.16))',
-                  background: 'var(--input-bg, #FFFFFF)',
-                  color: 'var(--alpafarm-text, #123B26)',
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
+                searchPlaceholder="Maghanap ng lebel..."
               >
                 <option value="Mild">Magaan (Mild)</option>
                 <option value="Moderate">Katamtaman (Moderate)</option>
                 <option value="Severe">Malubha (Severe)</option>
                 <option value="Critical">Kritikal (Critical)</option>
-              </select>
+              </Select>
             </div>
 
             <div>
               <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary, #4b5563)', display: 'block', marginBottom: 4 }}>
                 Katayuan ng Kaso (Status) *
               </label>
-              <select
-                className="alpas-select"
+              <Select
                 value={caseStatus}
                 onChange={(e) => setCaseStatus(e.target.value as CaseStatus)}
-                style={{
-                  width: '100%',
-                  padding: '9px 32px 9px 12px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--input-border, rgba(18, 59, 38, 0.16))',
-                  background: 'var(--input-bg, #FFFFFF)',
-                  color: 'var(--alpafarm-text, #123B26)',
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
+                searchPlaceholder="Maghanap ng status..."
               >
                 <option value="Open">Bukas (Open)</option>
                 <option value="Under Treatment">Ginagamot (Under Treatment)</option>
                 <option value="Monitoring">Binabantayan (Monitoring)</option>
                 <option value="Recovered">Gumaling na (Recovered)</option>
                 <option value="Closed">Naisara na (Closed)</option>
-              </select>
+              </Select>
             </div>
 
             <div>

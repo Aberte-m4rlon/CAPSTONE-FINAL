@@ -35,6 +35,7 @@ import { useToast } from '../components/ui/Toast';
 import { Card, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal';
+import { Select } from '../components/ui/Input';
 import { EmptyState } from '../components/ui/EmptyState';
 import { isAnimalActive } from '../lib/animalLifecycle';
 
@@ -926,9 +927,9 @@ export function SalesPage() {
                 >
                   Pumili ng Kambing o Tupa na Ibebenta <span style={{ color: 'var(--color-danger, #EF4444)' }}>*</span>
                 </label>
-                <select
-                  className="form-select"
+                <Select
                   value={selectedAnimalId}
+                  searchPlaceholder="Maghanap ng pangalan, tag ID, o lahi..."
                   onChange={(e) => {
                     setSelectedAnimalId(e.target.value);
                     const a = availableAnimals.find((x) => x.id === e.target.value);
@@ -938,28 +939,15 @@ export function SalesPage() {
                       setSoldWeight('');
                     }
                   }}
-                  required
-                  style={{
-                    width: '100%',
-                    height: '42px',
-                    padding: '0 36px 0 12px',
-                    borderRadius: '12px',
-                    border: '1px solid var(--input-border, rgba(35, 139, 69, 0.20))',
-                    backgroundColor: 'var(--input-bg, #FFFFFF)',
-                    color: 'var(--alpafarm-text, #123B26)',
-                    fontSize: '13.5px',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  <option value="">-- Pumili sa aktibong mga kambing at tupa --</option>
-                  {availableAnimals.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.tag_id} — {a.name || 'Walang pangalan'} ({a.species === 'Goat' ? 'Kambing' : 'Tupa'})
-                      {a.weight_kg ? ` [Huling timbang: ${a.weight_kg}kg]` : ''}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: '-- Pumili sa aktibong mga kambing at tupa --' },
+                    ...availableAnimals.map((a) => ({
+                      value: a.id,
+                      label: `${a.tag_id} — ${a.name || 'Walang pangalan'} (${a.species === 'Goat' ? 'Kambing' : 'Tupa'})${a.weight_kg ? ` [${a.weight_kg}kg]` : ''}`,
+                      searchText: `${a.tag_id} ${a.name || ''} ${a.eartag_number ?? ''} ${a.species} ${a.breed || ''}`,
+                    })),
+                  ]}
+                />
                 {availableAnimals.length === 0 && (
                   <p style={{ fontSize: '12px', color: '#D97706', marginTop: 4 }}>
                     Walang aktibong kambing o tupa na magagamit para ibenta sa kasalukuyan.
