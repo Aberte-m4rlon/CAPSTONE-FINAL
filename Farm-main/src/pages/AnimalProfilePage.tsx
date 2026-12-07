@@ -2134,12 +2134,12 @@ export function AnimalProfilePage() {
                   options={[{ value: 'Female', label: 'Female / Babae' }, { value: 'Male', label: 'Male / Lalaki' }]}
                 />
               </FormField>
-              <FormField label="Breed">
+              <FormField label="Breed (Optional)" helperText="Maaaring laktawan kung hindi tiyak ang lahi.">
                 <ComboBox
                   value={editForm.breed}
                   onChange={(breed) => setEditForm({ ...editForm, breed })}
                   options={getBreedsForSpecies(editForm.species)}
-                  placeholder="Pumili o mag-type ng lahi..."
+                  placeholder="Opsyonal — pumili o mag-type ng lahi..."
                 />
               </FormField>
             </div>

@@ -903,14 +903,6 @@ export function AnimalsPage() {
                   ]}
                 />
               </FormField>
-              <FormField label="Lahi (Breed)">
-                <ComboBox
-                  value={form.breed}
-                  onChange={(v) => setForm({ ...form, breed: v })}
-                  options={getBreedsForSpecies(form.species)}
-                  placeholder="Pumili o mag-type ng lahi..."
-                />
-              </FormField>
             </div>
 
             <FormField label="Petsa ng kapanganakan (Birthday)" required error={errors.date_of_birth}>
@@ -926,6 +918,14 @@ export function AnimalsPage() {
             <details className="farmer-form-more">
               <summary>Iba pang detalye (opsyonal)</summary>
               <div className="farmer-form-more-content">
+                <FormField label="Lahi (Breed · Opsyonal)" helperText="Maaaring laktawan kung hindi pa alam ang lahi.">
+                  <ComboBox
+                    value={form.breed}
+                    onChange={(v) => setForm({ ...form, breed: v })}
+                    options={getBreedsForSpecies(form.species)}
+                    placeholder="Opsyonal — pumili o mag-type ng lahi..."
+                  />
+                </FormField>
                 <FormField label="Timbang (kg)" helperText="Maaaring laktawan kung hindi pa natitimbang." error={errors.weight_kg}>
                   <Input type="number" step="0.1" min="0" value={form.weight_kg} onChange={(e) => setForm({ ...form, weight_kg: e.target.value })} placeholder="Hal. 35.5" />
                 </FormField>

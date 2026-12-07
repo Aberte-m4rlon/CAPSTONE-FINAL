@@ -207,3 +207,24 @@ test('8. AuthPage and SecurityCaptcha use Soft Neumorphic UI, theme sync, query 
   assert.ok(authCss.includes('prefers-reduced-motion: reduce'), 'AuthPage.css must respect reduced motion preferences');
   assert.ok(!authCss.includes('backdrop-filter'), 'AuthPage.css must stay pure Soft Neumorphic without backdrop-filter blur');
 });
+
+test('9. Breed is optional when adding or editing an animal in AnimalsPage and AnimalProfilePage', () => {
+  const animals = readRepoFile('src/pages/AnimalsPage.tsx');
+  const profile = readRepoFile('src/pages/AnimalProfilePage.tsx');
+
+  assert.ok(
+    animals.includes('label="Lahi (Breed · Opsyonal)"') &&
+    animals.includes('breed: form.breed.trim() || null') &&
+    !animals.includes('!form.breed'),
+    'AnimalsPage must keep Breed optional and allow saving blank breed as null',
+  );
+  const optionalIdx = animals.indexOf('<summary>Iba pang detalye (opsyonal)</summary>');
+  const breedIdx = animals.indexOf('label="Lahi (Breed · Opsyonal)"');
+  assert.ok(optionalIdx > 0 && breedIdx > optionalIdx, 'Breed field must be inside Iba pang detalye (opsyonal)');
+  assert.ok(
+    profile.includes('label="Breed (Optional)"') &&
+    profile.includes('breed: editForm.breed.trim() || null'),
+    'AnimalProfilePage must label Breed as optional and save blank breed as null',
+  );
+});
+
