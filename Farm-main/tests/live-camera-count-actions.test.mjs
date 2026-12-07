@@ -150,3 +150,30 @@ test('Live CCTV records gate crossings, persists CameraCrossing fallback logs, a
   );
 });
 
+test('Zero-missing alert banner is suppressed and camera counting labels use consistent Taglish', () => {
+  const gateway = readRepoFile('api/_lib/cameraGateway.ts');
+  const page = readRepoFile('src/pages/LivestockMonitoringPage.tsx');
+
+  assert.ok(
+    gateway.includes("missingTotal === 0 && session.status === 'MISSING'") &&
+    gateway.includes('status: normalizedStatus'),
+    'clampCountingProgress must normalize stale MISSING status to COMPLETE when missingTotal is 0',
+  );
+  assert.ok(
+    !gateway.includes('pagmamay-aring hayop'),
+    'cameraGateway must use natural alagang hayop wording instead of pagmamay-aring hayop',
+  );
+  assert.ok(
+    page.includes('(farmRemainingTotal ?? 0) > 0') &&
+    page.includes("selectedFarmCountingSession.status !== 'COMPLETE'"),
+    'Missing-animal alert banner must only render when remaining count is strictly greater than 0',
+  );
+  assert.ok(
+    page.includes('NAKAPASOK / INAASAHAN') &&
+    page.includes('Mga Sesyon') &&
+    page.includes('Kasaysayan ng Tawid') &&
+    page.includes('speciesLabel(event.animal_type)'),
+    'LivestockMonitoringPage must display consistent Taglish labels and localized crossing species',
+  );
+});
+

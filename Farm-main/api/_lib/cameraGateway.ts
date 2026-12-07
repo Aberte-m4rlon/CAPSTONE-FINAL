@@ -436,15 +436,20 @@ export function clampCountingProgress(
   if (cap <= 0) return session;
   const enteredTotal = Math.min(Math.max(0, session.entered_total || 0), cap);
   const insideTotal = Math.min(Math.max(0, session.inside_total || 0, enteredTotal), cap);
+  const missingTotal = Math.max(0, cap - insideTotal);
   const goatCap = session.required_goats > 0 ? session.required_goats : cap;
   const sheepCap = session.required_sheep > 0 ? session.required_sheep : cap;
   const enteredGoats = Math.min(Math.max(0, session.entered_goats || 0), goatCap);
   const enteredSheep = Math.min(Math.max(0, session.entered_sheep || 0), sheepCap);
+  const normalizedStatus = missingTotal === 0 && session.status === 'MISSING'
+    ? 'COMPLETE'
+    : session.status;
   return {
     ...session,
+    status: normalizedStatus,
     entered_total: enteredTotal,
     inside_total: insideTotal,
-    missing_total: Math.max(0, cap - insideTotal),
+    missing_total: missingTotal,
     entered_goats: enteredGoats,
     entered_sheep: enteredSheep,
     missing_goats: Math.max(0, (session.required_goats || 0) - enteredGoats),
@@ -740,7 +745,7 @@ export async function persistCameraCountingCrossingsWithStatus(
             status: 'COMPLETE',
             completed_at: new Date().toISOString(),
             ended_at: new Date().toISOString(),
-            notes: 'Awtomatikong natapos: Lahat ng pagmamay-aring hayop ay nakapasok sa kulungan.',
+            notes: 'Awtomatikong natapos: Lahat ng alagang hayop ay nakapasok na sa kulungan.',
           } : {}),
         }).eq('id', state.activeSession.id);
         if (reachedCap) {
@@ -757,7 +762,7 @@ export async function persistCameraCountingCrossingsWithStatus(
             relatedType: 'monitoring',
             relatedId: doneSession.id,
             eventKey: `camera-count-complete:${doneSession.id}`,
-            metadata: { recommendedAction: 'Kumpleto na ang bilang ng pagmamay-aring hayop ngayong gabi.' },
+            metadata: { recommendedAction: 'Kumpleto na ang bilang ng mga alagang hayop ngayong gabi.' },
           }).catch(() => {});
         }
       }
@@ -803,7 +808,7 @@ export async function persistCameraCountingCrossingsWithStatus(
           entered_total: session.entered_total,
           inside_total: session.inside_total,
           missing_total: 0,
-          notes: 'Awtomatikong natapos: Lahat ng pagmamay-aring hayop ay ligtas na nakapasok sa kulungan.',
+          notes: 'Awtomatikong natapos: Lahat ng alagang hayop ay ligtas nang nakapasok sa kulungan.',
         }).eq('id', session.id);
 
         void recordAndSendAutomatedNotification(client, {

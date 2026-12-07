@@ -3637,22 +3637,26 @@ export function LivestockMonitoringPage() {
             <div className="gate-cctv-counter" aria-live="polite">
               <div className="gate-cctv-counter-top">
                 <div className="gate-cctv-counter-main">
-                  <span className="gate-cctv-counter-label">RETURNED / EXPECTED</span>
+                  <span className="gate-cctv-counter-label">NAKAPASOK / INAASAHAN</span>
                   <div className="gate-cctv-counter-value-row">
                     <strong>{farmReturnedTotal ?? (selectedFarmCountingSession ? 0 : '—')} / {farmExpectedTotal ?? activeFarmAnimalTotal}</strong>
                     <span className="gate-cctv-counter-remaining">
-                      {farmRemainingTotal === null ? `${activeFarmAnimalTotal} REMAINING` : `${farmRemainingTotal} REMAINING`}
+                      {farmRemainingTotal === null
+                        ? `${activeFarmAnimalTotal} NATITIRA`
+                        : farmRemainingTotal === 0
+                          ? 'KUMPLETO'
+                          : `${farmRemainingTotal} NATITIRA`}
                     </span>
                   </div>
                 </div>
                 <span className={'gate-cctv-monitoring-state is-' + (selectedFarmCountingSession?.status?.toLowerCase() ?? 'ready')}>
                   {selectedFarmCountingSession?.status === 'ONGOING'
-                    ? 'MONITORING'
-                    : selectedFarmCountingSession?.status === 'COMPLETE'
-                    ? 'COMPLETE'
-                    : selectedFarmCountingSession?.status === 'MISSING'
-                    ? 'MISSING'
-                    : 'READY'}
+                    ? 'NAGBIBILANG'
+                    : (farmRemainingTotal === 0 || selectedFarmCountingSession?.status === 'COMPLETE')
+                      ? 'KUMPLETO'
+                      : selectedFarmCountingSession?.status === 'MISSING'
+                        ? 'MAY KULANG'
+                        : 'HANDA'}
                 </span>
               </div>
               <div className="gate-counter-progress-track" aria-hidden="true">
@@ -3668,7 +3672,7 @@ export function LivestockMonitoringPage() {
                 />
               </div>
               <small className="gate-cctv-counter-sub">
-                {activeFarmAnimalTotal} aktibong hayop sa Mga Hayop ({activeGoats.length} kambing, {activeSheep.length} tupa).
+                {activeFarmAnimalTotal} aktibong alaga sa talaan ({activeGoats.length} kambing, {activeSheep.length} tupa).
               </small>
             </div>
             <div className="gate-count-controls">
@@ -3731,36 +3735,49 @@ export function LivestockMonitoringPage() {
               <div className={'gate-count-session-status is-' + (selectedFarmCountingSession?.status?.toLowerCase() ?? 'ready')} role="status" aria-live="polite">
                 <span className="gate-session-dot" />
                 {selectedFarmCountingSession?.status === 'ONGOING' && farmGatewayOnline === false
-                  ? 'PAUSED'
-                  : selectedFarmCountingSession?.status ?? 'READY'}
+                  ? 'NAKA-PAUSE'
+                  : (farmRemainingTotal === 0 || selectedFarmCountingSession?.status === 'COMPLETE')
+                    ? 'KUMPLETO'
+                    : selectedFarmCountingSession?.status === 'ONGOING'
+                      ? 'NAGBIBILANG'
+                      : selectedFarmCountingSession?.status === 'MISSING'
+                        ? 'MAY KULANG'
+                        : selectedFarmCountingSession?.status === 'CANCELLED'
+                          ? 'KINANSELA'
+                          : 'HANDA'}
               </div>
             </div>
 
             {selectedFarmCountingSession ? (
               <>
                 <div className="gate-counting-total">
-                  <span>RETURNED / EXPECTED</span>
+                  <span>NAKAPASOK / INAASAHAN</span>
                   <strong>{farmReturnedTotal ?? 0} / {farmExpectedTotal ?? activeFarmAnimalTotal}</strong>
-                  <small>{farmRemainingTotal === null ? `${activeFarmAnimalTotal} remaining` : `${farmRemainingTotal} remaining`}</small>
+                  <small>
+                    {farmRemainingTotal === null
+                      ? `${activeFarmAnimalTotal} natitira`
+                      : farmRemainingTotal === 0
+                        ? 'Kumpleto na sa kulungan'
+                        : `${farmRemainingTotal} natitira`}
+                  </small>
                   <small className="gate-counting-species-sub">
-                    {activeGoats.length} kambing · {activeSheep.length} tupa mula sa Mga Hayop
+                    {activeGoats.length} kambing · {activeSheep.length} tupa (aktibo sa talaan)
                   </small>
                 </div>
-                <div className="gate-counting-note" aria-label="Historical crossings">
-                  Kumpirmadong Pumasok: {maxAllowedFarmCount > 0
+                <div className="gate-counting-note" aria-label="Kumpirmadong pumasok">
+                  Kumpirmadong pumasok: {maxAllowedFarmCount > 0
                     ? Math.min(maxAllowedFarmCount, Math.max(selectedFarmCountingSession.entry_event_count ?? 0, clampedLiveEntryCount))
                     : Math.max(selectedFarmCountingSession.entry_event_count ?? 0, clampedLiveEntryCount)} hayop
                 </div>
                 {selectedFarmCountingSession.status !== 'ONGOING' && (selectedFarmCountingSession.occupancy_anomaly_count ?? 0) > 0 && (
                   <div className="gate-counting-note is-warning" role="alert">
-                    Occupancy anomaly recorded {selectedFarmCountingSession.occupancy_anomaly_count} time(s). Review the crossing history before relying on this count.
+                    May naitalang hindi tugmang bilang ({selectedFarmCountingSession.occupancy_anomaly_count} beses). Pakisuri muna ang kasaysayan ng tawid.
                   </div>
                 )}
                 {recentActiveFarmCrossing && recentActiveFarmCrossing.direction === 'entry' && (
                   <div className="gate-counting-note is-success" role="status" aria-live="polite">
-                    {farmGateEntryFlow === 'top-to-bottom' ? '↓ Pumasok' : '↑ Pumasok'} ·
-                    {' '}kumpirmadong pagpasok, tracking {recentActiveFarmCrossing.tracking_id}
-                    {recentActiveFarmCrossing.animal_type === 'unknown' ? ' · hindi nakilala ang species' : ''}
+                    {farmGateEntryFlow === 'top-to-bottom' ? '↓ Pumasok' : '↑ Pumasok'} ·{' '}
+                    {speciesLabel(recentActiveFarmCrossing.animal_type)} (Tracking {recentActiveFarmCrossing.tracking_id})
                   </div>
                 )}
                 {((farmReturnedTotal !== null && farmExpectedTotal !== null && farmReturnedTotal >= farmExpectedTotal) || selectedFarmCountingSession.status === 'COMPLETE') && (
@@ -3768,20 +3785,23 @@ export function LivestockMonitoringPage() {
                     ✓ Kumpleto na ang lahat ng {farmExpectedTotal ?? activeFarmAnimalTotal} alaga sa kulungan! Matagumpay na natapos ang pagbibilang.
                   </div>
                 )}
-                {(selectedFarmCountingSession.status === 'MISSING' || (selectedFarmCountingEndAt && Date.now() >= Date.parse(selectedFarmCountingEndAt) && (farmRemainingTotal ?? 0) > 0)) && (
+                {(farmRemainingTotal ?? 0) > 0
+                  && !(farmReturnedTotal !== null && farmExpectedTotal !== null && farmReturnedTotal >= farmExpectedTotal)
+                  && selectedFarmCountingSession.status !== 'COMPLETE'
+                  && (selectedFarmCountingSession.status === 'MISSING' || (selectedFarmCountingEndAt && Date.now() >= Date.parse(selectedFarmCountingEndAt))) && (
                   <div className="gate-counting-note is-warning is-missing-banner" role="alert">
-                    ⚠️ TAPOS NA ANG PAGBIBILANG: May {farmRemainingTotal ?? 0} hayop pang nasa labas ng kulungan! Awtomatikong nag-alert sa may-ari.
+                    ⚠️ TAPOS NA ANG ORAS NG PAGBIBILANG: May {farmRemainingTotal} {(farmRemainingTotal ?? 0) === 1 ? 'hayop pang' : 'hayop pa ang'} nasa labas ng kulungan! Nagpadala na ng alerto sa may-ari.
                   </div>
                 )}
                 <div className="gate-counting-deadline">
-                  <span>Monitoring deadline</span>
+                  <span>Takdang oras ng pagbibilang</span>
                   <strong>{selectedFarmCountingEndAt
                     ? new Date(selectedFarmCountingEndAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })
                     : '—'}</strong>
                   {selectedFarmCountingSession.status === 'ONGOING' && selectedFarmCountingEndAt && (
                     <small className={Date.now() >= Date.parse(selectedFarmCountingEndAt) ? 'is-expired' : ''}>
                       {Date.now() >= Date.parse(selectedFarmCountingEndAt)
-                        ? 'Nag-expire na ang oras ng pagbibilang'
+                        ? 'Tapos na ang takdang oras ng pagbibilang'
                         : `Matatapos sa loob ng humigit-kumulang ${Math.max(1, Math.round((Date.parse(selectedFarmCountingEndAt) - Date.now()) / 3600000))} oras`}
                     </small>
                   )}
@@ -3798,7 +3818,7 @@ export function LivestockMonitoringPage() {
                   <strong>{clampedLiveEntryCount} / {activeFarmAnimalTotal}</strong>
                 </div>
                 <small className="gate-counting-species-sub">
-                  {activeGoats.length} Kambing · {activeSheep.length} Tupa mula sa database ng <em>Mga Hayop</em>
+                  {activeGoats.length} Kambing · {activeSheep.length} Tupa (aktibo sa talaan)
                 </small>
                 {activeFarmAnimalTotal > 0 && clampedLiveEntryCount >= activeFarmAnimalTotal && (
                   <div className="gate-counting-note is-success is-complete-banner" role="status" aria-live="polite">
@@ -3812,7 +3832,7 @@ export function LivestockMonitoringPage() {
             )}
 
             <div className="gate-counting-history">
-              <div className="gate-history-section-tabs" role="tablist" aria-label="Counting history sections">
+              <div className="gate-history-section-tabs" role="tablist" aria-label="Mga bahagi ng kasaysayan">
                 <button
                   type="button"
                   role="tab"
@@ -3820,7 +3840,7 @@ export function LivestockMonitoringPage() {
                   className={gateHistorySectionTab === 'sessions' ? 'is-active' : ''}
                   onClick={() => setGateHistorySectionTab('sessions')}
                 >
-                  Session history
+                  Mga Sesyon
                   {visibleFarmSessions.length > 0 && <span className="gate-history-tab-count">{visibleFarmSessions.length}</span>}
                 </button>
                 <button
@@ -3830,7 +3850,7 @@ export function LivestockMonitoringPage() {
                   className={gateHistorySectionTab === 'crossings' ? 'is-active' : ''}
                   onClick={() => setGateHistorySectionTab('crossings')}
                 >
-                  Crossing history
+                  Kasaysayan ng Tawid
                   {(farmCountingOverview?.events?.length ?? 0) > 0 && (
                     <span className="gate-history-tab-count">{farmCountingOverview?.events?.length ?? 0}</span>
                   )}
@@ -3840,65 +3860,70 @@ export function LivestockMonitoringPage() {
               {gateHistorySectionTab === 'sessions' ? (
                 <>
                   <div className="gate-counting-history-tools">
-                    <div role="group" aria-label="Session history type">
+                    <div role="group" aria-label="Uri ng sesyon">
                       <button type="button" aria-pressed={farmHistoryTab === 'active'} onClick={() => { setFarmHistoryTab('active'); setFarmHistoryPageSize(8); }}>
-                        Session History
+                        Mga Sesyon
                       </button>
                       <button type="button" aria-pressed={farmHistoryTab === 'archived'} onClick={() => { setFarmHistoryTab('archived'); setFarmHistoryPageSize(8); }}>
-                        Archived Sessions
+                        Naka-archive
                       </button>
                     </div>
                     <label className="gate-counting-history-search">
                       <Search size={15} aria-hidden="true" />
                       <input
                         type="search"
-                        aria-label="Search sessions"
+                        aria-label="Maghanap ng sesyon"
                         value={farmHistorySearch}
                         onChange={(event) => { setFarmHistorySearch(event.target.value); setFarmHistoryPageSize(8); }}
-                        placeholder="Search date, status, or ID"
+                        placeholder="Maghanap ng petsa, status, o ID"
                       />
                     </label>
                   </div>
                   {displayedFarmSessions.length ? (
                     <>
-                    <ul className="gate-history-scroll-list">{displayedFarmSessions.map((session) => (
+                    <ul className="gate-history-scroll-list">{displayedFarmSessions.map((session) => {
+                      const sessionEntered = session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING'
+                        ? effectiveReturnedCount
+                        : session.inside_total;
+                      const sessionRemaining = Math.max(0, session.required_total - sessionEntered);
+                      return (
                       <li key={session.id}>
                         <div className="gate-counting-history-record">
                           <div>
-                            <span>{new Date(session.started_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })} · {session.status}</span>
-                            <strong>{session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total} / {session.required_total} returned</strong>
-                            <small>{Math.max(0, session.required_total - (session.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : session.inside_total))} remaining
+                            <span>{new Date(session.started_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })} · {sessionRemaining === 0 && session.status === 'MISSING' ? 'KUMPLETO' : session.status}</span>
+                            <strong>{sessionEntered} / {session.required_total} nakapasok</strong>
+                            <small>{sessionRemaining === 0 ? 'Kumpleto' : `${sessionRemaining} natitira`}
                               {(session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)
-                                ? ` · deadline ${new Date((session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)!).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`
+                                ? ` · takdang oras ${new Date((session.status === 'ONGOING' ? session.period_ends_at : session.ended_at ?? session.period_ends_at)!).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' })}`
                                 : ''}
                               {farmHistoryTab === 'archived' && session.archived_at
-                                ? ` · archived ${new Date(session.archived_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}`
+                                ? ` · naka-archive ${new Date(session.archived_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })}`
                                 : ''}
                             </small>
                             <small className="gate-counting-recording-status">
                               CCTV: {session.recording?.status === 'SAVED' || session.recording?.status === 'AVAILABLE'
-                                ? 'Saved'
+                                ? 'Naka-save'
                                 : session.recording?.status === 'RECORDING'
-                                  ? 'Recording'
+                                  ? 'Nagre-record'
                                   : session.recording?.status === 'PAUSED_DUE_TO_CAMERA_DISCONNECTION'
-                                    ? 'Interrupted'
+                                    ? 'Naputol'
                                     : session.recording?.status === 'FAILED' || session.recording?.status === 'UNAVAILABLE'
-                                      ? 'Failed'
+                                      ? 'Nabigo'
                                       : session.recording?.status === 'FINALIZING'
-                                        ? 'Processing'
+                                        ? 'Pinoproseso'
                                         : session.recording?.status === 'STARTING'
-                                          ? 'Starting'
-                                          : 'No recording available'}
+                                          ? 'Nagsisimula'
+                                          : 'Walang recording'}
                             </small>
                           </div>
                           <div className="gate-counting-history-actions">
                             {(session.recording?.status === 'SAVED' || session.recording?.status === 'AVAILABLE') && (
                               <button type="button" onClick={() => { setSelectedFarmSessionId(session.id); setFarmDetailsOpen(true); }}>
-                                <Video size={14} aria-hidden="true" /> View Recording
+                                <Video size={14} aria-hidden="true" /> Panoorin ang Video
                               </button>
                             )}
                             <button type="button" onClick={() => { setSelectedFarmSessionId(session.id); setFarmDetailsOpen(true); }}>
-                              <Eye size={14} aria-hidden="true" /> View Details
+                              <Eye size={14} aria-hidden="true" /> Tingnan ang Detalye
                             </button>
                             {canEditFarmGateSettings && session.status !== 'ONGOING' && (
                               <button
@@ -3909,38 +3934,42 @@ export function LivestockMonitoringPage() {
                                 disabled={farmCountingSaving}
                               >
                                 {farmHistoryTab === 'archived'
-                                  ? <><ArchiveRestore size={14} aria-hidden="true" /> Restore</>
-                                  : <><Archive size={14} aria-hidden="true" /> Archive</>}
+                                  ? <><ArchiveRestore size={14} aria-hidden="true" /> Ibalik</>
+                                  : <><Archive size={14} aria-hidden="true" /> I-archive</>}
                               </button>
                             )}
                           </div>
                         </div>
                       </li>
-                    ))}</ul>
+                      );
+                    })}</ul>
                     {visibleFarmSessions.length > displayedFarmSessions.length && (
                       <Button variant="outline" size="sm" onClick={() => setFarmHistoryPageSize((size) => size + 8)}>
-                        Load more sessions
+                        Magpakita pa ng sesyon
                       </Button>
                     )}
                     </>
-                  ) : <small>{farmHistorySearch ? 'No sessions match your search.' : farmHistoryTab === 'archived' ? 'Wala pang archived sessions.' : 'Wala pang na-save na counting session.'}</small>}
+                  ) : <small>{farmHistorySearch ? 'Walang sesyong tumutugma sa iyong hinahanap.' : farmHistoryTab === 'archived' ? 'Wala pang naka-archive na sesyon.' : 'Wala pang na-save na counting session.'}</small>}
                 </>
               ) : (
                 farmCountingOverview?.events?.length ? (
                   <ul className="gate-history-scroll-list">{farmCountingOverview.events.slice(0, 100).map((event) => (
                     <li key={event.id} className="gate-crossing-item">
-                      <span>{event.direction === 'entry' ? '↓ Pumasok' : '↑ Lumabas'} · {event.animal_type}</span>
-                      <small>{new Date(event.detected_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · tracking {event.tracking_id}</small>
+                      <span>
+                        {event.direction === 'entry' ? '↓ Pumasok' : '↑ Lumabas'} ·{' '}
+                        {event.animal_type === 'unknown' ? 'Hindi tukoy' : speciesLabel(event.animal_type)}
+                      </span>
+                      <small>{new Date(event.detected_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · Tracking ID: {event.tracking_id}</small>
                       {event.occupancy_anomaly_reason && (
                         <small className="is-warning">
                           {event.occupancy_anomaly_reason === 'exit_at_zero_occupancy'
-                            ? 'Occupancy was not reduced: it was already zero.'
-                            : 'Entry pushed occupancy above the expected total.'}
+                            ? 'Hindi na nabawasan ang bilang dahil nasa 0 na ang nakapasok.'
+                            : 'Lumampas sa inaasahang bilang ang naitalang pagpasok.'}
                         </small>
                       )}
                     </li>
                   ))}</ul>
-                ) : <small>Wala pang naitalang tawid sa session na ito.</small>
+                ) : <small>Wala pang naitalang tawid sa sesyong ito.</small>
               )}
             </div>
 
@@ -3996,12 +4025,12 @@ export function LivestockMonitoringPage() {
         {showFarmEndCountConfirm && activeFarmCountingSession && (
           <div className="gate-counting-dialog-backdrop">
             <section className="gate-counting-dialog" role="dialog" aria-modal="true" aria-labelledby="gate-count-end-title">
-              <h2 id="gate-count-end-title">Cancel overnight count?</h2>
-              <p>Matitigil ang live nightly count at mase-save ang record bilang CANCELLED. Hindi ito gagawa ng missing-animal alert.</p>
+              <h2 id="gate-count-end-title">Ihinto ang pagbibilang?</h2>
+              <p>Matitigil ang live na pagbibilang at mase-save ang rekord bilang HININTO. Hindi ito gagawa ng alerto para sa nawawalang hayop.</p>
               <p>Nasa loob sa ngayon: {activeFarmCountingSession.id === selectedFarmCountingSession?.id ? effectiveReturnedCount : activeFarmCountingSession.inside_total} / {activeFarmCountingSession.required_total}. Nakatakda itong matapos sa {activeFarmCountingSession.period_ends_at ? new Date(activeFarmCountingSession.period_ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : '—'}.</p>
               <div>
-                <Button variant="outline" onClick={() => setShowFarmEndCountConfirm(false)}>Continue Counting</Button>
-                <Button onClick={() => { void handleEndFarmCount(); }} loading={farmCountingSaving}>Cancel Count</Button>
+                <Button variant="outline" onClick={() => setShowFarmEndCountConfirm(false)}>Ituloy</Button>
+                <Button onClick={() => { void handleEndFarmCount(); }} loading={farmCountingSaving}>Ihinto ang Bilangan</Button>
               </div>
             </section>
           </div>
@@ -4011,13 +4040,13 @@ export function LivestockMonitoringPage() {
           <div className="gate-counting-dialog-backdrop">
             <section className="gate-counting-dialog" role="dialog" aria-modal="true" aria-labelledby="gate-count-archive-title">
               <Archive size={30} aria-hidden="true" />
-              <h2 id="gate-count-archive-title">Archive this session?</h2>
-              <p>Session started {new Date(farmArchiveTarget.started_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · {farmArchiveTarget.status}</p>
-              <p>It will move to Archived Sessions. Archiving does not permanently delete the session, crossings, occupancy history, or alerts.</p>
+              <h2 id="gate-count-archive-title">I-archive ang sesyong ito?</h2>
+              <p>Nagsimula ang sesyon noong {new Date(farmArchiveTarget.started_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · {farmArchiveTarget.status}</p>
+              <p>Ililipat ito sa Naka-archive. Hindi mabubura nang tuluyan ang sesyon, kasaysayan ng tawid, o mga alerto.</p>
               <div>
-                <Button variant="outline" onClick={() => setFarmArchiveTarget(null)} disabled={farmCountingSaving}>Keep in history</Button>
+                <Button variant="outline" onClick={() => setFarmArchiveTarget(null)} disabled={farmCountingSaving}>Panatilihin</Button>
                 <Button onClick={() => { void handleArchiveFarmSession(farmArchiveTarget, true); }} loading={farmCountingSaving} disabled={!canEditFarmGateSettings}>
-                  Archive session
+                  I-archive
                 </Button>
               </div>
             </section>
@@ -4030,24 +4059,24 @@ export function LivestockMonitoringPage() {
               <header>
                 <div>
                   <span className={'gate-count-session-status is-' + farmDetailsSession.status.toLowerCase()}>{farmDetailsSession.status}</span>
-                  <h2 id="gate-count-details-title">Counting session details</h2>
+                  <h2 id="gate-count-details-title">Detalye ng Sesyon</h2>
                 </div>
-                <button type="button" className="gate-counting-dialog-close" aria-label="Close session details" onClick={() => setFarmDetailsOpen(false)}>
+                <button type="button" className="gate-counting-dialog-close" aria-label="Isara ang detalye ng sesyon" onClick={() => setFarmDetailsOpen(false)}>
                   <X size={20} aria-hidden="true" />
                 </button>
               </header>
 
               <section className="gate-counting-detail-section" aria-labelledby="gate-session-info-title">
-                <h3 id="gate-session-info-title">Session information</h3>
+                <h3 id="gate-session-info-title">Impormasyon ng Sesyon</h3>
                 <dl>
-                  <div><dt>Session ID</dt><dd>{farmDetailsSession.id}</dd></div>
-                  <div><dt>Monitoring date</dt><dd>{new Date(farmDetailsSession.started_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'full' })}</dd></div>
-                  <div><dt>Started</dt><dd>{new Date(farmDetailsSession.started_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</dd></div>
-                  <div><dt>Scheduled deadline</dt><dd>{farmDetailsSession.period_ends_at ? new Date(farmDetailsSession.period_ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : 'Not recorded'}</dd></div>
-                  <div><dt>Actual completion</dt><dd>{farmDetailsSession.completed_at || farmDetailsSession.ended_at
+                  <div><dt>ID ng Sesyon</dt><dd>{farmDetailsSession.id}</dd></div>
+                  <div><dt>Petsa ng pagsubaybay</dt><dd>{new Date(farmDetailsSession.started_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'full' })}</dd></div>
+                  <div><dt>Oras ng simula</dt><dd>{new Date(farmDetailsSession.started_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</dd></div>
+                  <div><dt>Takdang oras ng pagtapos</dt><dd>{farmDetailsSession.period_ends_at ? new Date(farmDetailsSession.period_ends_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : 'Hindi nakatala'}</dd></div>
+                  <div><dt>Aktwal na pagtatapos</dt><dd>{farmDetailsSession.completed_at || farmDetailsSession.ended_at
                     ? new Date((farmDetailsSession.completed_at ?? farmDetailsSession.ended_at)!).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })
-                    : 'Still ongoing'}</dd></div>
-                  <div><dt>Duration</dt><dd>{(() => {
+                    : 'Kasalukuyang nagpapatuloy'}</dd></div>
+                  <div><dt>Tagal</dt><dd>{(() => {
                     const start = Date.parse(farmDetailsSession.started_at);
                     const end = Date.parse(farmDetailsSession.completed_at ?? farmDetailsSession.ended_at ?? new Date().toISOString());
                     const minutes = Math.max(0, Math.floor((end - start) / 60_000));
@@ -4057,29 +4086,29 @@ export function LivestockMonitoringPage() {
               </section>
 
               <section className="gate-counting-detail-section" aria-labelledby="gate-session-summary-title">
-                <h3 id="gate-session-summary-title">Animal counting summary</h3>
+                <h3 id="gate-session-summary-title">Buod ng Bilang ng Hayop</h3>
                 <dl>
-                  <div><dt>Expected</dt><dd>{farmDetailsSession.required_total}</dd></div>
-                  <div><dt>Initial occupancy</dt><dd>Not recorded</dd></div>
-                  <div><dt>Returned</dt><dd>{farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total}</dd></div>
-                  <div><dt>Total confirmed entries</dt><dd>{farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? Math.max(farmDetailsSession.entry_event_count, liveEntryCount) : farmDetailsSession.entry_event_count}</dd></div>
-                  <div><dt>Total confirmed exits</dt><dd>{farmDetailsSession.exit_event_count}</dd></div>
-                  <div><dt>Final missing</dt><dd>{farmDetailsSession.status === 'ONGOING' ? 'Pending session end' : farmDetailsSession.missing_total}</dd></div>
-                  <div><dt>Remaining</dt><dd>{Math.max(0, farmDetailsSession.required_total - (farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total))}</dd></div>
-                  <div><dt>Completion</dt><dd>{farmDetailsSession.required_total > 0
+                  <div><dt>Inaasahan</dt><dd>{farmDetailsSession.required_total}</dd></div>
+                  <div><dt>Unang bilang sa loob</dt><dd>Hindi nakatala</dd></div>
+                  <div><dt>Nakapasok</dt><dd>{farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total}</dd></div>
+                  <div><dt>Kabuuang kumpirmadong pasok</dt><dd>{farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? Math.max(farmDetailsSession.entry_event_count, liveEntryCount) : farmDetailsSession.entry_event_count}</dd></div>
+                  <div><dt>Kabuuang kumpirmadong labas</dt><dd>{farmDetailsSession.exit_event_count}</dd></div>
+                  <div><dt>Kulang sa pagtatapos</dt><dd>{farmDetailsSession.status === 'ONGOING' ? 'Hinihintay matapos ang sesyon' : farmDetailsSession.missing_total}</dd></div>
+                  <div><dt>Natitira</dt><dd>{Math.max(0, farmDetailsSession.required_total - (farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total))}</dd></div>
+                  <div><dt>Antas ng pagkumpleto</dt><dd>{farmDetailsSession.required_total > 0
                     ? `${Math.round((farmDetailsSession.id === selectedFarmCountingSession?.id && selectedFarmCountingSession?.status === 'ONGOING' ? effectiveReturnedCount : farmDetailsSession.inside_total) / farmDetailsSession.required_total * 100)}%`
                     : '—'}</dd></div>
                 </dl>
               </section>
 
               <section className="gate-counting-detail-section" aria-labelledby="gate-session-recording-title">
-                <h3 id="gate-session-recording-title">CCTV Recording</h3>
+                <h3 id="gate-session-recording-title">Video Recording ng CCTV</h3>
                 {farmDetailsRecordingLoading ? (
-                  <p>Loading recording status…</p>
+                  <p>Nilo-load ang katayuan ng recording…</p>
                 ) : farmDetailsRecordingError ? (
                   <p className="gate-counting-note is-warning" role="alert">{farmDetailsRecordingError}</p>
                 ) : !farmDetailsRecording ? (
-                  <p>No recording is available for this counting session.</p>
+                  <p>Walang naka-save na video recording para sa sesyong ito.</p>
                 ) : (
                   <>
                     <p>
@@ -4088,9 +4117,9 @@ export function LivestockMonitoringPage() {
                       {' · '}File size: {(farmDetailsRecording.file_size_bytes / (1024 * 1024)).toFixed(1)} MB
                     </p>
                     <p>
-                      Started: {new Date(farmDetailsRecording.started_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}
+                      Nagsimula: {new Date(farmDetailsRecording.started_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}
                       {farmDetailsRecording.ended_at
-                        ? ` · Ended: ${new Date(farmDetailsRecording.ended_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}`
+                        ? ` · Natapos: ${new Date(farmDetailsRecording.ended_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}`
                         : ''}
                     </p>
                     {farmDetailsRecording.segments.length > 0 ? (
@@ -4101,17 +4130,17 @@ export function LivestockMonitoringPage() {
                           preload="metadata"
                           playsInline
                           src={farmDetailsRecording.segments[farmRecordingSegmentIndex]?.playback_url}
-                          aria-label="CCTV recording segment"
+                          aria-label="Bahagi ng video recording ng CCTV"
                         />
                         <div className="gate-counting-history-actions">
                           {farmDetailsRecording.segments.length > 1 && (
                             <>
                               <button type="button" disabled={farmRecordingSegmentIndex === 0} onClick={() => setFarmRecordingSegmentIndex((index) => Math.max(0, index - 1))}>
-                                Previous segment
+                                Nakaraang bahagi
                               </button>
-                              <span>Segment {farmRecordingSegmentIndex + 1} of {farmDetailsRecording.segments.length}</span>
+                              <span>Bahagi {farmRecordingSegmentIndex + 1} ng {farmDetailsRecording.segments.length}</span>
                               <button type="button" disabled={farmRecordingSegmentIndex >= farmDetailsRecording.segments.length - 1} onClick={() => setFarmRecordingSegmentIndex((index) => Math.min(farmDetailsRecording.segments.length - 1, index + 1))}>
-                                Next segment
+                                Susunod na bahagi
                               </button>
                             </>
                           )}
@@ -4120,18 +4149,18 @@ export function LivestockMonitoringPage() {
                             download
                             rel="noreferrer"
                           >
-                            <Download size={14} aria-hidden="true" /> Download segment
+                            <Download size={14} aria-hidden="true" /> I-download ang bahagi
                           </a>
                         </div>
                         {farmDetailsRecording.gaps.length > 0 && (
                           <div>
-                            <strong>Recording interruptions</strong>
+                            <strong>Mga pagkaputol sa recording</strong>
                             <ul>{farmDetailsRecording.gaps.map((gap) => (
                               <li key={gap.id}>
                                 {new Date(gap.started_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}
                                 {' – '}{gap.ended_at
                                   ? new Date(gap.ended_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })
-                                  : 'ongoing'}
+                                  : 'nagpapatuloy'}
                                 {' · '}{gap.reason.replace(/_/g, ' ')}
                               </li>
                             ))}</ul>
@@ -4140,22 +4169,22 @@ export function LivestockMonitoringPage() {
                       </>
                     ) : (
                       <p>{farmDetailsRecording.status === 'FAILED'
-                        ? 'The recording could not be saved.'
-                        : 'No completed video segment is available yet.'}</p>
+                        ? 'Hindi na-save ang video recording.'
+                        : 'Wala pang natatapos na bahagi ng video recording.'}</p>
                     )}
                   </>
                 )}
               </section>
 
               <section className="gate-counting-detail-section" aria-labelledby="gate-session-final-title">
-                <h3 id="gate-session-final-title">Final result</h3>
-                <p>Expected: {farmDetailsSession.required_total} · Returned: {farmDetailsSession.inside_total} · Missing: {farmDetailsSession.status === 'ONGOING' ? 'Pending' : farmDetailsSession.missing_total}</p>
-                <p>Total entries: {farmDetailsSession.entry_event_count} · Total exits: {farmDetailsSession.exit_event_count} · Status: {farmDetailsSession.status}</p>
-                {farmDetailsSession.camera_incomplete && <p className="gate-counting-note is-warning">Camera interruptions were recorded during this session.</p>}
+                <h3 id="gate-session-final-title">Pinal na Resulta</h3>
+                <p>Inaasahan: {farmDetailsSession.required_total} · Nakapasok: {farmDetailsSession.inside_total} · Kulang: {farmDetailsSession.status === 'ONGOING' ? 'Nakabinbin' : farmDetailsSession.missing_total}</p>
+                <p>Kabuuang pasok: {farmDetailsSession.entry_event_count} · Kabuuang labas: {farmDetailsSession.exit_event_count} · Katayuan: {farmDetailsSession.status}</p>
+                {farmDetailsSession.camera_incomplete && <p className="gate-counting-note is-warning">Nagkaroon ng pansamantalang pagkaputol sa camera habang nagbibilang.</p>}
               </section>
 
               <section className="gate-counting-detail-section" aria-labelledby="gate-session-timeline-title">
-                <h3 id="gate-session-timeline-title">Event timeline</h3>
+                <h3 id="gate-session-timeline-title">Timeline ng mga Pangyayari</h3>
                 {farmDetailsTimeline.length ? (
                   <ol className="gate-counting-timeline">
                     {farmDetailsTimeline.map((item) => (
@@ -4166,7 +4195,7 @@ export function LivestockMonitoringPage() {
                       </li>
                     ))}
                   </ol>
-                ) : <p>No events are recorded for this session.</p>}
+                ) : <p>Walang naitalang pangyayari para sa sesyong ito.</p>}
               </section>
             </section>
           </div>
