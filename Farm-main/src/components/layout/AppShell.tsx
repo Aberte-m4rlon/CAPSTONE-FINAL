@@ -65,7 +65,10 @@ export function AppShell({ children }: AppShellProps) {
     setMobileSidebarOpen(false);
   }, [location.pathname]);
 
-  const pathKey = Object.keys(PAGE_TITLES).find((k) => location.pathname.startsWith(k)) ?? '/dashboard';
+  const pathKey =
+    Object.keys(PAGE_TITLES)
+      .sort((a, b) => b.length - a.length)
+      .find((k) => location.pathname === k || location.pathname.startsWith(`${k}/`)) ?? '/dashboard';
   const pageTitle = PAGE_TITLES[pathKey] ?? { title: 'AlpasFarm', subtitle: '' };
   const pageOwnsTitle = PAGES_WITH_OWN_HEADING.has(pathKey);
 

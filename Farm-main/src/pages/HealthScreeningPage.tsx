@@ -1566,7 +1566,9 @@ export function HealthScreeningPage() {
         recommendation: assessToSave.recommendedNextActions.join(' '),
         goat_detected: assessToSave.species === 'goat',
         detected_species: assessToSave.species,
+        scan_method: assessToSave.scanMethod,
         scan_type: assessToSave.scanMethod,
+        follow_up_date: assessToSave.followUpDate || null,
         screening_source: assessToSave.scanMethod === 'video_scan' ? 'video_upload' : 'phone_camera',
         indicators: {
           symptoms: assessToSave.observedSymptoms,

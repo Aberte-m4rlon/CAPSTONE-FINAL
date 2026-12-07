@@ -142,7 +142,8 @@ export function AppHeader({
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const profileRef      = useRef<HTMLDivElement>(null);
   const notifRef        = useRef<HTMLDivElement>(null);
-  const searchItemRefs  = useRef<Array<HTMLButtonElement | null>>([]);
+  const desktopSearchItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const mobileSearchItemRefs  = useRef<Array<HTMLButtonElement | null>>([]);
 
   // ── Theme context ─────────────────────────────────────────────────────────
   const { darkMode, toggleTheme } = useTheme();
@@ -372,7 +373,10 @@ export function AppHeader({
 
   useEffect(() => {
     if (!searchOpen) return;
-    searchItemRefs.current[activeSearchIdx]?.scrollIntoView({ block: 'nearest' });
+    const activeDesktop = desktopSearchItemRefs.current[activeSearchIdx];
+    const activeMobile = mobileSearchItemRefs.current[activeSearchIdx];
+    const targetEl = activeDesktop && activeDesktop.offsetParent !== null ? activeDesktop : activeMobile;
+    targetEl?.scrollIntoView({ block: 'nearest' });
   }, [activeSearchIdx, searchOpen]);
 
   const handleSelectSearchResult = (res: SearchResult) => {
@@ -504,9 +508,10 @@ export function AppHeader({
     return acc;
   }, {});
 
-  const renderSearchDropdown = () => {
+  const renderSearchDropdown = (target: 'desktop' | 'mobile') => {
     if (!searchOpen || searchResults.length === 0) return null;
     let runningIdx = 0;
+    const targetRefs = target === 'desktop' ? desktopSearchItemRefs : mobileSearchItemRefs;
     return (
       <div className="search-dropdown" role="listbox" aria-label="Mga mungkahi sa paghahanap">
         {Object.entries(groupedResults).map(([group, items]) => (
@@ -517,9 +522,9 @@ export function AppHeader({
               const isActive = itemIdx === activeSearchIdx;
               return (
                 <button
-                  key={`${group}-${res.link}-${itemIdx}`}
+                  key={`${target}-${group}-${res.link}-${itemIdx}`}
                   ref={(el) => {
-                    searchItemRefs.current[itemIdx] = el;
+                    targetRefs.current[itemIdx] = el;
                   }}
                   type="button"
                   role="option"
@@ -628,7 +633,7 @@ export function AppHeader({
             )}
           </div>
 
-          {renderSearchDropdown()}
+          {renderSearchDropdown('desktop')}
         </div>
 
         {/* ── 4. Actions Section: Notifications (Farm only) | Profile Pill ── */}
@@ -976,7 +981,7 @@ export function AppHeader({
         )}
       </div>
 
-      {renderSearchDropdown()}
+      {renderSearchDropdown('mobile')}
     </div>
 
     <ConfirmDialog

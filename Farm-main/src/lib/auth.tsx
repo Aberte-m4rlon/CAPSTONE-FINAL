@@ -153,7 +153,7 @@ interface AuthContextValue {
   signInWithEmailOtp: (email: string) => Promise<{ error: string | null; message?: string }>;
   signUp: (opts: SignUpOptions) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   verifyEmailOtp: (email: string, token: string, extraData?: { fullName?: string; farmName?: string }) => Promise<{ error: string | null }>;
-  resendVerificationCode: (email: string) => Promise<{ error: string | null }>;
+  resendVerificationCode: (email: string) => Promise<{ error: string | null; message?: string }>;
   resetPassword: (email: string) => Promise<{ error: string | null; message?: string }>;
   // ── SMS / Phone Auth Methods ──
   signInWithPhoneOtp: (phone: string) => Promise<{ error: string | null; message?: string }>;
@@ -280,29 +280,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let lastRecordedToken: string | null = null;
 
     // 3b. Handle AlpasFarm email verification / password recovery links (?token_hash=...&type=...)
+    let pendingOtpPromise: Promise<void> | null = null;
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
       const tokenHash = searchParams.get('token_hash');
       const linkType = searchParams.get('type');
       if (tokenHash && (linkType === 'recovery' || linkType === 'signup' || linkType === 'magiclink' || linkType === 'email')) {
-        void supabase.auth
+        pendingOtpPromise = supabase.auth
           .verifyOtp({
             token_hash: tokenHash,
             type: linkType as 'recovery' | 'signup' | 'magiclink' | 'email',
           })
           .then(async ({ data, error }) => {
             if (!mounted) return;
-            const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
-            window.history.replaceState({}, document.title, cleanUrl);
             if (!error && data?.user) {
+              const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
+              window.history.replaceState({}, document.title, cleanUrl);
               if (linkType === 'recovery') {
                 setIsPasswordRecovery(true);
               }
               setOfflineActiveUser(data.user.id);
               const p = await fetchProfile(data.user.id, data.user.email);
               if (!mounted) return;
+              if (p && p.is_active === false) {
+                await supabase.auth.signOut();
+                setOfflineActiveUser(null);
+                setProfile(null);
+                setSession(null);
+                return;
+              }
               setProfile(p);
               if (data.session) setSession(data.session);
+            } else if (error) {
+              const errMsg = encodeURIComponent(
+                error.message || 'Nag-expire o hindi wasto ang verification link. Humiling ng bago.',
+              );
+              const cleanUrl = `${window.location.pathname}?error_description=${errMsg}${window.location.hash || ''}`;
+              window.history.replaceState({}, document.title, cleanUrl);
             }
           })
           .catch(() => {});
@@ -316,6 +330,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setOfflineActiveUser(sess.user.id);
         const p = await fetchProfile(sess.user.id, sess.user.email);
         if (!mounted) return;
+        if (p && p.is_active === false) {
+          await supabase.auth.signOut().catch(() => {});
+          setOfflineActiveUser(null);
+          setProfile(null);
+          setSession(null);
+          if (mounted) setLoading(false);
+          return;
+        }
         setProfile(p);
         setSession(sess);
       } else if (sess) {
@@ -326,8 +348,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (mounted) setLoading(false);
     };
 
-    supabase.auth
-      .getSession()
+    Promise.resolve(pendingOtpPromise)
+      .then(() => supabase.auth.getSession())
       .then(async ({ data }) => {
         const sess = data.session ?? readPersistedSupabaseSessionOffline();
         await applySession(sess);
@@ -348,22 +370,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (event === 'USER_UPDATED' || event === 'SIGNED_OUT') {
         setIsPasswordRecovery(false);
       }
-      if (
-        event === 'SIGNED_IN'
-        && newSession?.access_token
-        && newSession.access_token !== lastRecordedToken
-      ) {
-        lastRecordedToken = newSession.access_token;
-        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-          void recordAuthenticationActivity(newSession.access_token, 'login');
-        }
-      }
       if (newSession) {
         if (newSession.user) {
           setOfflineActiveUser(newSession.user.id);
           const p = await fetchProfile(newSession.user.id, newSession.user.email);
           if (!mounted) return;
+          if (p && p.is_active === false) {
+            await supabase.auth.signOut().catch(() => {});
+            setOfflineActiveUser(null);
+            setProfile(null);
+            setSession(null);
+            setLoading(false);
+            return;
+          }
           setProfile(p);
+        }
+        if (
+          event === 'SIGNED_IN'
+          && newSession.access_token
+          && newSession.access_token !== lastRecordedToken
+        ) {
+          lastRecordedToken = newSession.access_token;
+          if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+            void recordAuthenticationActivity(newSession.access_token, 'login');
+          }
         }
         setSession(newSession);
         setLoading(false);
@@ -459,6 +489,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (error) {
         const msg = error.message?.toLowerCase() ?? '';
+        if (msg.includes('not confirmed') || msg.includes('email_not_confirmed')) {
+          return { error: 'Pakikumpirma muna ang iyong email address bago mag-sign in.' };
+        }
         if (
           msg.includes('invalid') ||
           msg.includes('credentials') ||
@@ -467,9 +500,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           msg.includes('email')
         ) {
           return { error: '❌ Hindi tama ang email o password.' };
-        }
-        if (msg.includes('not confirmed') || msg.includes('email_not_confirmed')) {
-          return { error: 'Pakikumpirma muna ang iyong email address bago mag-sign in.' };
         }
         return { error: '❌ Hindi tama ang email o password.' };
       }

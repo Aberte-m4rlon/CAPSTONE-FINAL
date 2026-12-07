@@ -250,7 +250,7 @@ export function AnimalsPage() {
       e.eartag_number = 'Kailangan ang numero ng eartag. Hal. 1, 9, 10, 25.';
     } else {
       const duplicate = farmData.animals.some((animal) => {
-        if (animal.id === editing?.id || animal.user_id !== user?.id) {
+        if (animal.id === editing?.id || animal.user_id !== (editing?.user_id ?? user?.id)) {
           return false;
         }
         const animalEartagNumber = parseEartagNumberFromAnimal(animal);
@@ -741,9 +741,13 @@ export function AnimalsPage() {
                               <MoreVertical size={15} />
                             </summary>
                             <div className="animal-actions-menu-items">
-                              <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>
+                              {!(soldAnimalIds.has(a.id) || a.status === 'Sold' || a.is_sold || isAnimalDeceased(a)) && (
+                                <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>
+                              )}
                               <button onClick={() => generateQR(a)}><QrCode size={15} /> QR code</button>
-                              <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Trash2 size={15} />} {a.archived ? 'Ibalik' : 'Burahin'}</button>
+                              {!(soldAnimalIds.has(a.id) || a.status === 'Sold' || a.is_sold) && (
+                                <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Trash2 size={15} />} {a.archived ? 'Ibalik' : 'Burahin'}</button>
+                              )}
                             </div>
                           </details>
                         </div>
@@ -788,9 +792,9 @@ export function AnimalsPage() {
                       <details className="animal-actions-menu">
                         <summary aria-label="Iba pang aksyon"><MoreVertical size={16} /></summary>
                         <div className="animal-actions-menu-items">
-                          <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>
+                          {!isSold && !isDeceased && <button onClick={() => openEdit(a)}><Pencil size={15} /> I-edit</button>}
                           <button onClick={() => generateQR(a)}><QrCode size={15} /> QR code</button>
-                          <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Trash2 size={15} />} {a.archived ? 'Ibalik' : 'Burahin'}</button>
+                          {!isSold && <button onClick={() => handleArchive(a)}>{a.archived ? <RotateCcw size={15} /> : <Trash2 size={15} />} {a.archived ? 'Ibalik' : 'Burahin'}</button>}
                         </div>
                       </details>
                     </div>

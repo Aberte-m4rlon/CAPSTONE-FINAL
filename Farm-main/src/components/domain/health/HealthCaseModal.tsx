@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useFarmData } from '../../../lib/useFarmData';
+import { isAnimalActive } from '../../../lib/animalLifecycle';
 import { useAuth } from '../../../lib/auth';
 import { useToast } from '../../ui/Toast';
 import { Button } from '../../ui/Button';
@@ -34,7 +35,8 @@ export function HealthCaseModal({
   preselectedAnimalId,
   onCaseCreated,
 }: HealthCaseModalProps) {
-  const { animals, refresh } = useFarmData();
+  const { animals: allAnimals, refresh } = useFarmData();
+  const animals = useMemo(() => allAnimals.filter(isAnimalActive), [allAnimals]);
   const { user } = useAuth();
   const toast = useToast();
 

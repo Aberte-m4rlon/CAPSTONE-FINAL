@@ -374,7 +374,7 @@ async function getCachedGateSettings(ownerId: string | null): Promise<CameraGate
     return rt.cachedSettings;
   }
   try {
-    const loaded = await loadCameraGateSettings(ownerId);
+    const loaded = await loadCameraGateSettings(ownerId ?? '');
     rt.cachedSettings = loaded;
     rt.cachedSettingsAt = now;
     return loaded;
@@ -384,8 +384,10 @@ async function getCachedGateSettings(ownerId: string | null): Promise<CameraGate
       entry_flow: 'top-to-bottom',
       inside_side: 'bottom',
       revision: 0,
+      acknowledged_revision: 0,
       gateway_seen_at: null,
       gateway_acknowledged: false,
+      active_session_id: null,
     };
   }
 }

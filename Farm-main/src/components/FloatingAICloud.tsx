@@ -138,6 +138,7 @@ export function FloatingAICloud() {
           gateMonitoring: {
             session: gateMonitoring.session,
             summary: gateMonitoring.summary,
+            dailyMetrics: gateMonitoring.dailyMetrics,
             events: gateMonitoring.events,
             crossings: gateMonitoring.crossings,
             cameraMetrics: gateMonitoring.cameraMetrics,

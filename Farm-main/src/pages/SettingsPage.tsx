@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
 import { getRoleLabel, useAuth } from '../lib/auth';
@@ -28,6 +29,8 @@ export function SettingsPage() {
   const farmData = useFarmData();
   const { user, profile, clearPasswordRecovery } = useAuth();
   const toast = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarOverride, setAvatarOverride] = useState<string | null | undefined>(undefined);
@@ -42,6 +45,11 @@ export function SettingsPage() {
   const [showNewPw, setShowNewPw] = useState(false);
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [savingPw, setSavingPw] = useState(false);
+
+  const [showContactNumber, setShowContactNumber] = useState(true);
+  const [showEmailPublic, setShowEmailPublic] = useState(true);
+  const [showFarmLocationPublic, setShowFarmLocationPublic] = useState(true);
+  const [savingQrPrivacy, setSavingQrPrivacy] = useState(false);
 
   const [ownerName, setOwnerName] = useState('');
   const [farmName, setFarmName] = useState('AlpasFarm');
@@ -105,6 +113,9 @@ export function SettingsPage() {
     setContactNumber(nextPhone);
     setFarmLocation(nextLocation);
     setFarmName(nextFarmName);
+    setShowContactNumber(user?.user_metadata?.show_contact_number !== false);
+    setShowEmailPublic(user?.user_metadata?.show_email !== false);
+    setShowFarmLocationPublic(user?.user_metadata?.show_farm_location !== false);
     setSavedSnapshot({
       ownerName: nextOwnerName,
       farmName: nextFarmName,
@@ -112,6 +123,35 @@ export function SettingsPage() {
       farmLocation: nextLocation,
     });
   }, [user, profile, farmData.settings?.farm_name]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('tab') === 'notifications') {
+      navigate('/daily-alerts', { replace: true });
+    }
+  }, [location.search, navigate]);
+
+  const saveQrPrivacySetting = async (
+    key: 'show_contact_number' | 'show_email' | 'show_farm_location',
+    value: boolean,
+  ) => {
+    if (!user || savingQrPrivacy) return;
+    setSavingQrPrivacy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        data: { [key]: value },
+      });
+      if (error) throw error;
+      toast('Na-save ang QR public privacy setting.', 'success');
+    } catch {
+      toast('Hindi na-save ang QR privacy setting. Suriin ang koneksyon.', 'danger');
+      if (key === 'show_contact_number') setShowContactNumber(!value);
+      if (key === 'show_email') setShowEmailPublic(!value);
+      if (key === 'show_farm_location') setShowFarmLocationPublic(!value);
+    } finally {
+      setSavingQrPrivacy(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!user || saving) return;
@@ -155,12 +195,12 @@ export function SettingsPage() {
       if (isOfflineNow) {
         await farmData.refresh();
         setSavedSnapshot({
-          ownerName: cleanOwnerName,
+          ownerName: savedSnapshot.ownerName,
           farmName: cleanFarmName,
-          contactNumber: cleanPhone,
-          farmLocation: cleanLocation,
+          contactNumber: savedSnapshot.contactNumber,
+          farmLocation: savedSnapshot.farmLocation,
         });
-        toast('Na-save offline ang profile. Awtomatikong isi-sync pagbalik ng internet.', 'success');
+        toast('Na-save offline ang pangalan ng bukid. Mag-online para ma-update ang personal na detalye.', 'warning');
         return;
       }
 
@@ -599,6 +639,67 @@ export function SettingsPage() {
           >
             I-update ang Password
           </Button>
+        </div>
+      </Card>
+
+      <Card style={{ padding: 20 }}>
+        <div style={{ marginBottom: 12 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 800, margin: 0, color: 'var(--alpafarm-text, #0F172A)' }}>
+            Privacy ng Pampublikong QR Passport
+          </h2>
+          <p style={{ fontSize: 12.5, color: 'var(--alpafarm-text-secondary, #64748B)', margin: '4px 0 0' }}>
+            Piliin kung aling impormasyon ng may-ari ang makikita kapag na-scan ang QR code ng hayop.
+          </p>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {[
+            {
+              key: 'show_contact_number' as const,
+              label: 'Ipakita ang Numero ng Telepono',
+              value: showContactNumber,
+              setter: setShowContactNumber,
+            },
+            {
+              key: 'show_email' as const,
+              label: 'Ipakita ang Email Address',
+              value: showEmailPublic,
+              setter: setShowEmailPublic,
+            },
+            {
+              key: 'show_farm_location' as const,
+              label: 'Ipakita ang Lokasyon ng Bukid',
+              value: showFarmLocationPublic,
+              setter: setShowFarmLocationPublic,
+            },
+          ].map((item) => (
+            <label
+              key={item.key}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: '1px solid var(--border-light, #E2E8F0)',
+                cursor: savingQrPrivacy ? 'wait' : 'pointer',
+                fontSize: 13.5,
+                fontWeight: 600,
+              }}
+            >
+              <span>{item.label}</span>
+              <input
+                type="checkbox"
+                checked={item.value}
+                disabled={savingQrPrivacy}
+                onChange={(e) => {
+                  const nextVal = e.target.checked;
+                  item.setter(nextVal);
+                  void saveQrPrivacySetting(item.key, nextVal);
+                }}
+              />
+            </label>
+          ))}
         </div>
       </Card>
     </div>

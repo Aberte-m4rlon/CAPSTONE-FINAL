@@ -153,12 +153,13 @@ export function MyAIPage() {
     abortRef.current = new AbortController();
 
     const farmContext = buildFarmContext({ ...farmData, gateMonitoring }, query);
+    const recentMsgs = updatedMessages.slice(-11);
     const apiMessages: Array<{ role: string; content: string; image?: string }> = [
       { role: 'system', content: farmContext },
-      ...updatedMessages.map((m) => ({
+      ...recentMsgs.map((m, idx) => ({
         role: m.role,
         content: m.content,
-        image: m.image,
+        image: idx === recentMsgs.length - 1 ? m.image : undefined,
       })),
     ];
 

@@ -189,6 +189,7 @@ export function BreedingPage() {
   const [offspringMother, setOffspringMother] = useState<Animal | null>(null);
   const offspringEartagEditedRef = useRef(false);
   const [offspringForm, setOffspringForm] = useState({
+    mother_id: '',
     tag_id: '',
     eartag_number: '',
     name: '',
@@ -206,9 +207,18 @@ export function BreedingPage() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const activeAnimalIds = useMemo(
+    () => new Set(farmData.animals.filter(isAnimalActive).map((a) => a.id)),
+    [farmData.animals],
+  );
+
   const dueBreedingRecords = useMemo(() => farmData.breedingRecords
-    .filter((record) => isBreedingDue(record.status, record.expected_kidding_date, today) && !record.actual_kidding_date)
-    .sort((a, b) => String(a.expected_kidding_date).localeCompare(String(b.expected_kidding_date))), [farmData.breedingRecords, today]);
+    .filter((record) =>
+      activeAnimalIds.has(record.animal_id)
+      && isBreedingDue(record.status, record.expected_kidding_date, today)
+      && !record.actual_kidding_date
+    )
+    .sort((a, b) => String(a.expected_kidding_date).localeCompare(String(b.expected_kidding_date))), [farmData.breedingRecords, activeAnimalIds, today]);
 
   const hasRegisteredNewborns = (record: BreedingRecord) => {
     const mother = farmData.animals.find((animal) => animal.id === record.animal_id);
@@ -338,9 +348,10 @@ export function BreedingPage() {
   }, [farmData.breedingRecords, farmData.animals, fStatus, searchQuery]);
 
   const breedingStats = useMemo(() => {
-    const pregnant = farmData.breedingRecords.filter((r) => r.status === 'Pregnant').length;
-    const mating = farmData.breedingRecords.filter((r) => (r.status as string) === 'Mated' || r.status === 'Planned').length || readyFemales.length;
-    const expectedKidding = farmData.breedingRecords.filter((r) => {
+    const activeRecords = farmData.breedingRecords.filter((r) => activeAnimalIds.has(r.animal_id));
+    const pregnant = activeRecords.filter((r) => r.status === 'Pregnant').length;
+    const mating = activeRecords.filter((r) => (r.status as string) === 'Mated' || r.status === 'Planned').length || readyFemales.length;
+    const expectedKidding = activeRecords.filter((r) => {
       if (r.status !== 'Pregnant' || !r.expected_kidding_date) return false;
       const days = daysUntil(r.expected_kidding_date);
       return days !== null && days <= 60;
@@ -351,7 +362,7 @@ export function BreedingPage() {
       mating,
       expectedKidding,
     };
-  }, [farmData.breedingRecords, readyFemales]);
+  }, [farmData.breedingRecords, activeAnimalIds, readyFemales]);
 
   const openAdd = (preselectedAnimalId?: string) => {
     setEditing(null);
@@ -456,7 +467,8 @@ export function BreedingPage() {
 
     try {
       if (editing) {
-        let updateQuery = supabase.from('breeding_records').update(payload).eq('id', editing.id);
+        const { user_id: _omitUserId, ...updatePayload } = payload;
+        let updateQuery = supabase.from('breeding_records').update(updatePayload).eq('id', editing.id);
         if (!isSuperAdmin) {
           updateQuery = updateQuery.eq('user_id', user.id);
         }
@@ -552,6 +564,22 @@ export function BreedingPage() {
       }
       const { error } = await deleteQuery;
       if (error) throw error;
+
+      // Reset mother's breeding status if no remaining active Pregnant record exists
+      if (confirmDelete.status === 'Pregnant') {
+        const otherPregnant = farmData.breedingRecords.find(
+          (r) => r.id !== confirmDelete.id && r.animal_id === confirmDelete.animal_id && r.status === 'Pregnant',
+        );
+        if (!otherPregnant) {
+          let resetAnimalQuery = supabase
+            .from('animals')
+            .update({ breeding_status: 'Open', expected_kidding_date: null })
+            .eq('id', confirmDelete.animal_id);
+          if (!isSuperAdmin) resetAnimalQuery = resetAnimalQuery.eq('user_id', user.id);
+          await resetAnimalQuery;
+        }
+      }
+
       const { error: dueSyncError } = await syncUserBreedingDueAlertsIfNeeded(user.id);
       if (dueSyncError) console.warn('Breeding due-alert sync will retry in the background.', dueSyncError.message);
       toast('In-archive ang record ng breeding. Maaari itong ibalik mula sa Archived Records.', 'success');
@@ -568,14 +596,15 @@ export function BreedingPage() {
       navigate(`/breeding?breedingId=${encodeURIComponent(record.id)}`);
       return;
     }
-    const mother = readyFemales[0] || females[0];
+    const mother = readyFemales[0] || females[0] || null;
     const species = (mother?.species || 'Goat') as Species;
     const candidateId = generateNextAnimalId(species, farmData.animals);
     const candidateEartag = generateNextEartagNumber(farmData.animals, user?.id);
     offspringEartagEditedRef.current = false;
 
-    setOffspringMother(mother || null);
+    setOffspringMother(mother);
     setOffspringForm({
+      mother_id: mother?.id ?? '',
       tag_id: candidateId,
       eartag_number: String(candidateEartag),
       name: mother ? `${mother.name}'s Kid` : 'Bagong Silang',
@@ -636,6 +665,10 @@ export function BreedingPage() {
         ? manualEartag
         : (normalizeEartagNumber(offspringForm.eartag_number) ?? await fetchNextUniqueEartagNumber(user?.id, farmData.animals));
 
+      const selectedMother = offspringForm.mother_id
+        ? (females.find((f) => f.id === offspringForm.mother_id) || offspringMother)
+        : null;
+
       const payload = {
         tag_id: offspringForm.tag_id.trim() || undefined,
         eartag_number: resolvedEartag,
@@ -646,6 +679,7 @@ export function BreedingPage() {
         date_of_birth: offspringForm.date_of_birth || null,
         weight_kg: offspringForm.weight_kg ? Number(offspringForm.weight_kg) : null,
         notes: offspringForm.notes.trim() || null,
+        mother_animal_id: selectedMother?.id || null,
         user_id: user?.id,
       };
 
@@ -662,14 +696,14 @@ export function BreedingPage() {
 
       if (result.error) throw result.error;
 
-      if (offspringMother) {
+      if (selectedMother) {
         await supabase
           .from('animals')
           .update({
-            breeding_status: 'Lactating',
+            breeding_status: 'Nursing',
             expected_kidding_date: null,
           })
-          .eq('id', offspringMother.id);
+          .eq('id', selectedMother.id);
       }
 
       const eartagSummary = result.finalEartagNumber ? `, Eartag #${result.finalEartagNumber}` : '';
@@ -1745,6 +1779,37 @@ export function BreedingPage() {
         />
         <ModalBody>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <FormField label="Inahin / Nanay (Opsyonal)">
+              <Select
+                value={offspringForm.mother_id}
+                searchPlaceholder="Maghanap ng inahin gamit ang pangalan o eartag..."
+                onChange={(e) => {
+                  const nextMotherId = e.target.value;
+                  const picked = females.find((f) => f.id === nextMotherId) || null;
+                  setOffspringMother(picked);
+                  setOffspringForm((prev) => ({
+                    ...prev,
+                    mother_id: nextMotherId,
+                    ...(picked
+                      ? {
+                          species: picked.species,
+                          breed: picked.breed || prev.breed,
+                          notes: `Ina: ${picked.name} (${picked.tag_id})`,
+                        }
+                      : { notes: '' }),
+                  }));
+                }}
+                options={[
+                  { value: '', label: '-- Walang napiling inahin / Hindi nakatala --' },
+                  ...females.map((f) => ({
+                    value: f.id,
+                    label: `${f.tag_id} — ${f.name} (${f.species === 'Goat' ? 'Kambing' : 'Tupa'})`,
+                    searchText: `${f.tag_id} ${f.name || ''} ${f.eartag_number ?? ''} ${f.species} ${f.breed || ''}`,
+                  })),
+                ]}
+              />
+            </FormField>
+
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
               <FormField label="Numero ng Eartag (Auto)" helperText="Awtomatikong pinipili ang bakanteng numero.">
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

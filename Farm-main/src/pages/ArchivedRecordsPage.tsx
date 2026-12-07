@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, AlertTriangle, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react';
+import { Archive, AlertTriangle, RefreshCw, RotateCcw, Search } from 'lucide-react';
 import { FilterSelect, FilterToolbar } from '../components/FilterToolbar';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { ConfirmDialog } from '../components/ui/Modal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { useToast } from '../components/ui/Toast';
 import { useAuth } from '../lib/auth';
+import { useFarmData } from '../lib/useFarmData';
 import { supabase } from '../lib/supabase';
 
 const ARCHIVE_TABLES = [
@@ -47,13 +47,12 @@ function recordName(row: Record<string, unknown>): string {
 
 export function ArchivedRecordsPage() {
   const { user, role } = useAuth();
+  const farmData = useFarmData();
   const toast = useToast();
   const [records, setRecords] = useState<ArchivedRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [confirmPermanentDelete, setConfirmPermanentDelete] = useState<ArchivedRecord | null>(null);
   const [search, setSearch] = useState('');
   const [tableFilter, setTableFilter] = useState('All');
   const [reloadKey, setReloadKey] = useState(0);
@@ -94,6 +93,9 @@ export function ArchivedRecordsPage() {
       let salesQuery = supabase.from('animal_sales').select('animal_id');
       if (!isSuperAdmin) salesQuery = salesQuery.eq('user_id', user.id);
       const salesResult = await salesQuery;
+      if (salesResult.error) {
+        console.warn('Could not load animal_sales for archive exclusion:', salesResult.error.message);
+      }
       if (!tableResults.some((result) => result.ok)) {
         throw new Error('All archived record table queries failed.');
       }
@@ -126,32 +128,21 @@ export function ArchivedRecordsPage() {
       let query = (supabase.from(record.table as any) as any).update(update).eq('id', record.id);
       if (!isSuperAdmin) query = query.eq('user_id', user.id);
       const { error } = await query;
-      if (error) throw error;
+      if (error) {
+        const msg = `${error.message ?? ''} ${error.details ?? ''}`.toLowerCase();
+        if (error.code === '23505' || msg.includes('duplicate') || msg.includes('unique')) {
+          toast('Hindi maibalik ang tala dahil ginagamit na ng ibang aktibong hayop ang Tag ID o Eartag Number nito.', 'danger');
+          return;
+        }
+        throw error;
+      }
       toast('Naibalik ang record sa aktibong listahan.', 'success');
       setRecords((current) => current.filter((entry) => entry.id !== record.id || entry.table !== record.table));
+      await farmData.refresh();
     } catch {
       toast('Hindi naibalik ang record. Pakisubukan muli.', 'danger');
     } finally {
       setRestoringId(null);
-    }
-  };
-
-  const permanentDeleteRecord = async () => {
-    const record = confirmPermanentDelete;
-    if (!user || !record || deletingId) return;
-    setDeletingId(record.id);
-    try {
-      let query = (supabase.from(record.table as any) as any).delete().eq('id', record.id);
-      if (!isSuperAdmin) query = query.eq('user_id', user.id);
-      const { error } = await query;
-      if (error) throw error;
-      toast('Binura nang tuluyan ang record.', 'success');
-      setRecords((current) => current.filter((entry) => entry.id !== record.id || entry.table !== record.table));
-      setConfirmPermanentDelete(null);
-    } catch {
-      toast('Hindi mabura nang tuluyan ang record dahil maaaring ginagamit pa ito sa ibang tala.', 'danger');
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -162,7 +153,7 @@ export function ArchivedRecordsPage() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 23, fontWeight: 850, margin: 0 }}><Archive size={22} color="#238B45" /> Mga Naka-archive</h1>
-          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 5 }}>Nananatili ang mga record at maaari mong ibalik ang mga ito anumang oras.</p>
+          <p style={{ color: 'var(--color-text-secondary, #475569)', fontSize: 13, marginTop: 5 }}>Nananatili ang mga record para sa audit history at maaari mong ibalik ang mga ito anumang oras.</p>
         </div>
         <Button variant="secondary" onClick={() => setReloadKey((key) => key + 1)} loading={loading} leftIcon={<RefreshCw size={15} />}>I-refresh</Button>
       </div>
@@ -191,10 +182,7 @@ export function ArchivedRecordsPage() {
                 <td>{record.archive_reason || '—'}</td>
                 <td><Badge variant="warning" size="sm">Naka-archive</Badge></td>
                 <td>
-                  <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-                    <Button variant="secondary" size="sm" disabled={!!restoringId || !!deletingId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button>
-                    <Button variant="danger" size="sm" disabled={!!restoringId || !!deletingId} loading={deletingId === record.id} onClick={() => setConfirmPermanentDelete(record)} leftIcon={<Trash2 size={14} />}>Burahin nang Tuluyan</Button>
-                  </div>
+                  <Button variant="secondary" size="sm" disabled={!!restoringId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button>
                 </td>
               </tr>)}</tbody>
             </table>
@@ -212,8 +200,7 @@ export function ArchivedRecordsPage() {
                   <span>Binura ni: {record.archived_by === user?.id ? 'Ikaw' : record.archived_by ? 'Tagapangasiwa' : 'Awtomatiko'}</span>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <Button variant="secondary" size="sm" disabled={!!restoringId || !!deletingId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button>
-                  <Button variant="danger" size="sm" disabled={!!restoringId || !!deletingId} loading={deletingId === record.id} onClick={() => setConfirmPermanentDelete(record)} leftIcon={<Trash2 size={14} />}>Burahin nang Tuluyan</Button>
+                  <Button variant="secondary" size="sm" disabled={!!restoringId} loading={restoringId === record.id} onClick={() => void restoreRecord(record)} leftIcon={<RotateCcw size={14} />}>Ibalik</Button>
                 </div>
               </article>
             ))}
@@ -222,17 +209,6 @@ export function ArchivedRecordsPage() {
         )}
       </Card>
       <div style={{ marginTop: 10, fontSize: 11, color: 'var(--color-text-secondary, #64748B)' }}>{filtered.length} naka-archive na record</div>
-
-      <ConfirmDialog
-        open={!!confirmPermanentDelete}
-        title="Burahin nang tuluyan?"
-        message={`Sigurado ka bang buburahin nang tuluyan ang "${confirmPermanentDelete?.name ?? ''}"? Hindi na ito maibabalik pa.`}
-        confirmLabel="Burahin nang Tuluyan"
-        cancelLabel="Kanselahin"
-        loading={!!deletingId}
-        onConfirm={() => { void permanentDeleteRecord(); }}
-        onCancel={() => { if (!deletingId) setConfirmPermanentDelete(null); }}
-      />
     </div>
   );
 }

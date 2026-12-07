@@ -550,8 +550,13 @@ export function AdminPage() {
     }
     setSavingName(true);
     try {
-      await supabase.from('profiles').update({ full_name: trimmed }).eq('id', user.id);
-      await supabase.auth.updateUser({ data: { full_name: trimmed, phone: cleanPhone } });
+      const { error: profileErr } = await supabase
+        .from('profiles')
+        .update({ full_name: trimmed, phone: cleanPhone || null })
+        .eq('id', user.id);
+      if (profileErr) throw profileErr;
+      const { error: authErr } = await supabase.auth.updateUser({ data: { full_name: trimmed, phone: cleanPhone } });
+      if (authErr) throw authErr;
       toast('Na-save ang personal na impormasyon.', 'success');
       await loadAdminData();
     } catch {

@@ -56,7 +56,9 @@ function statusLabel(status: string | null | undefined): string {
 }
 
 function formatDate(value: string): string {
-  return new Date(`${value}T00:00:00`).toLocaleDateString('fil-PH', {
+  const parsed = value.includes('T') ? new Date(value) : new Date(`${value}T00:00:00`);
+  if (isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString('fil-PH', {
     year: 'numeric', month: 'long', day: 'numeric',
   });
 }

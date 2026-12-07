@@ -474,12 +474,22 @@ export function matchesFilters(row: Record<string, any>, filters?: QueuedFilter[
   return true;
 }
 
+const TABLES_WITHOUT_UPDATED_AT = new Set([
+  'camera_health_screenings',
+  'inventory_usage',
+  'inventory_transactions',
+  'recommendations',
+  'mortality_records',
+]);
+
 export function prepareTablePayload(
   userId: string,
   operation: 'insert' | 'update' | 'upsert' | 'delete',
   payload: unknown,
+  table?: string,
 ): unknown {
   const nowIso = new Date().toISOString();
+  const includeUpdatedAt = !table || !TABLES_WITHOUT_UPDATED_AT.has(table);
   if (operation === 'insert' || operation === 'upsert') {
     const normalizeRow = (row: any) => {
       if (!row || typeof row !== 'object') return row;
@@ -488,7 +498,7 @@ export function prepareTablePayload(
         id: row.id || generateOfflineUuid(),
         user_id: row.user_id || userId,
         created_at: row.created_at || nowIso,
-        updated_at: row.updated_at || nowIso,
+        ...(includeUpdatedAt ? { updated_at: row.updated_at || nowIso } : {}),
       };
     };
     return Array.isArray(payload) ? payload.map(normalizeRow) : normalizeRow(payload);
@@ -904,6 +914,30 @@ export function applyMutationToSnapshot(
         return { snapshot, syntheticData: { ok: true, offline: true } };
       }
 
+      case 'correct_animal_death': {
+        const mortId = String(params.p_mortality_id || '');
+        if (mortId) {
+          const targetMort = snapshot.mortalityRecords.find((m) => m.id === mortId);
+          snapshot.mortalityRecords = snapshot.mortalityRecords.map((m) =>
+            m.id === mortId
+              ? { ...m, notes: (params.p_reason as string | null) ?? m.notes, updated_at: nowIso }
+              : m,
+          );
+          if (targetMort?.animal_id) {
+            snapshot.animals = snapshot.animals.map((a) =>
+              a.id === targetMort.animal_id
+                ? { ...a, status: 'Active', is_deceased: false, date_of_death: null }
+                : a,
+            );
+          }
+        }
+        return { snapshot, syntheticData: { ok: true, offline: true } };
+      }
+
+      case 'acknowledge_breeding_due_alert': {
+        return { snapshot, syntheticData: { ok: true, offline: true } };
+      }
+
       default:
         return { snapshot, syntheticData: { ok: true, offline: true } };
     }
@@ -917,7 +951,7 @@ export async function recordAndApplyOfflineMutation(
 ): Promise<{ syntheticData: any; queued: QueuedMutation }> {
   const preparedMutation: Omit<QueuedMutation, 'id' | 'createdAt' | 'retries'> =
     mutation.kind === 'table' && mutation.operation
-      ? { ...mutation, payload: prepareTablePayload(mutation.userId, mutation.operation, mutation.payload) }
+      ? { ...mutation, payload: prepareTablePayload(mutation.userId, mutation.operation, mutation.payload, mutation.table) }
       : mutation;
 
   const queued = await enqueueOfflineMutation(preparedMutation);

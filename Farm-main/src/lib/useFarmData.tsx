@@ -396,9 +396,7 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
     if (!user || isAdminAccount || typeof window === 'undefined') return;
 
     const handleOfflineChange = () => {
-      if (navigator.onLine === false) {
-        void hydrateFromCache(user.id, refresh);
-      }
+      void hydrateFromCache(user.id, refresh);
     };
 
     const handleOnline = () => {
@@ -451,11 +449,14 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
       supabase.removeChannel(channel);
     };
-  }, [user, isSuperAdmin, refresh]);
+  }, [user, isAdminAccount, isSuperAdmin, refresh]);
+
+  const isStandalonePublicRoute =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/public/');
 
   return (
     <FarmDataContext.Provider value={data}>
-      {data.loadError && (
+      {data.loadError && !isStandalonePublicRoute && (
         <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '12px 16px', margin: '0 0 12px', border: '1px solid rgba(220, 38, 38, .25)', borderRadius: 12, background: 'rgba(254, 242, 242, .96)', color: '#991b1b', fontSize: 13 }}>
           <span>{data.loadError}</span>
           {user && !isSupabaseAuthUserId(user.id) ? (

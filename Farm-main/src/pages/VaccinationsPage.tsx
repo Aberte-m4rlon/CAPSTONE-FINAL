@@ -248,10 +248,11 @@ export function VaccinationsPage() {
     animalUserId: string,
     overrideRecord?: { id?: string; next_due_date: string | null },
     clearedRecordId?: string,
+    deletedRecordId?: string,
   ) => {
     const dueDays = farmData.settings?.vaccine_due_days ?? 30;
     const list = farmData.vaccinations
-      .filter((v) => v.animal_id === animalId)
+      .filter((v) => v.animal_id === animalId && (!deletedRecordId || v.id !== deletedRecordId))
       .map((v) => {
         if (clearedRecordId && v.id === clearedRecordId) return { ...v, next_due_date: null };
         if (overrideRecord?.id && v.id === overrideRecord.id) return { ...v, next_due_date: overrideRecord.next_due_date };
@@ -260,9 +261,11 @@ export function VaccinationsPage() {
     if (overrideRecord && !overrideRecord.id) {
       list.push({ next_due_date: overrideRecord.next_due_date } as Vaccination);
     }
-    let nextStatus: 'Up to Date' | 'Due Soon' | 'Overdue' | 'Pending' = list.length > 0 ? 'Up to Date' : 'Pending';
-    if (list.some((v) => vaccinationStatusFromDue(v.next_due_date, dueDays) === 'Overdue')) nextStatus = 'Overdue';
-    else if (list.some((v) => vaccinationStatusFromDue(v.next_due_date, dueDays) === 'Due Soon')) nextStatus = 'Due Soon';
+    const scheduledStatuses = list.map((v) => vaccinationStatusFromDue(v.next_due_date, dueDays));
+    let nextStatus: 'Up to Date' | 'Due Soon' | 'Overdue' | 'Pending' =
+      scheduledStatuses.some((s) => s === 'Up to Date') ? 'Up to Date' : 'Pending';
+    if (scheduledStatuses.some((s) => s === 'Overdue')) nextStatus = 'Overdue';
+    else if (scheduledStatuses.some((s) => s === 'Due Soon')) nextStatus = 'Due Soon';
 
     await supabase
       .from('animals')
@@ -443,6 +446,13 @@ export function VaccinationsPage() {
       }
       const { error } = await deleteQuery;
       if (error) throw error;
+      await syncAnimalVaccinationStatus(
+        confirmDelete.animal_id,
+        confirmDelete.user_id,
+        undefined,
+        undefined,
+        confirmDelete.id,
+      );
       toast('Binura ang record ng bakuna at inilipat sa Archive (Mga Itinagong Tala).', 'success');
       setConfirmDelete(null);
       farmData.refresh();
@@ -451,13 +461,18 @@ export function VaccinationsPage() {
     }
   };
 
+  const activeAnimalIds = useMemo(() => new Set(activeAnimals.map((a) => a.id)), [activeAnimals]);
   const vaccineDueDays = farmData.settings?.vaccine_due_days ?? 30;
+  const activeVaccinations = useMemo(
+    () => farmData.vaccinations.filter((v) => activeAnimalIds.has(v.animal_id)),
+    [farmData.vaccinations, activeAnimalIds],
+  );
   const { upToDate, dueSoon, overdue, noDueDate } = useMemo(() => {
     let ok = 0;
     let soon = 0;
     let late = 0;
     let none = 0;
-    for (const r of farmData.vaccinations) {
+    for (const r of activeVaccinations) {
       const s = vaccinationStatusFromDue(r.next_due_date, vaccineDueDays);
       if (s === 'Up to Date') ok += 1;
       else if (s === 'Due Soon') soon += 1;
@@ -465,10 +480,10 @@ export function VaccinationsPage() {
       else none += 1;
     }
     return { upToDate: ok, dueSoon: soon, overdue: late, noDueDate: none };
-  }, [farmData.vaccinations, vaccineDueDays]);
+  }, [activeVaccinations, vaccineDueDays]);
 
   const filterTabs = [
-    { id: 'All', label: 'Lahat ng Records', count: farmData.vaccinations.length },
+    { id: 'All', label: 'Lahat ng Records', count: activeVaccinations.length },
     { id: 'Up to Date', label: 'Up to Date', count: upToDate },
     { id: 'Due Soon', label: 'Due Soon', count: dueSoon },
     { id: 'Overdue', label: 'Lampas sa Schedule (Overdue)', count: overdue },
@@ -1116,9 +1131,13 @@ export function VaccinationsPage() {
                 }}
               >
                 ⚠️ Wala pang bakuna sa imbentaryo.{' '}
-                <a href="/inventory" style={{ textDecoration: 'underline', fontWeight: 700, color: 'inherit' }}>
+                <button
+                  type="button"
+                  onClick={() => { setModalOpen(false); navigate('/inventory'); }}
+                  style={{ background: 'none', border: 0, padding: 0, textDecoration: 'underline', fontWeight: 700, color: 'inherit', cursor: 'pointer', font: 'inherit' }}
+                >
                   Magdagdag ng bakuna
-                </a>{' '}
+                </button>{' '}
                 upang maitala ang pagbabakuna at mabawasan ang stock.
               </div>
             )}

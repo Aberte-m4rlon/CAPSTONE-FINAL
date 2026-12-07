@@ -129,6 +129,7 @@ type AnimalCameraHealthScreening = {
   visible_status: 'healthy' | 'watch' | 'attention' | null;
   risk_level?: string | null;
   scan_method?: string | null;
+  scan_type?: string | null;
   detected_species: string | null;
   observed_concern: string | null;
   affected_area: string | null;
@@ -137,6 +138,7 @@ type AnimalCameraHealthScreening = {
   frame_observations?: any[] | null;
   possible_conditions?: any[] | null;
   follow_up_date?: string | null;
+  indicators?: Record<string, any> | null;
   created_at: string;
 };
 
@@ -354,15 +356,21 @@ export function AnimalProfilePage() {
   const isSuperAdmin = profile?.role === 'super_admin';
 
   const requestedTab = new URLSearchParams(location.search).get('tab');
-  type ProfileTab = 'overview' | 'camera' | 'health' | 'breeding' | 'vaccination' | 'inventory' | 'records' | 'sales' | 'report';
-  const VALID_TABS: readonly ProfileTab[] = ['overview', 'camera', 'health', 'breeding', 'vaccination', 'inventory', 'records', 'sales', 'report'] as const;
-  const initialTab: ProfileTab = requestedTab && (VALID_TABS as readonly string[]).includes(requestedTab) ? (requestedTab as ProfileTab) : 'overview';
-  const [tab, setTab] = useState<ProfileTab>(initialTab);
+  type ProfileTab = 'overview' | 'camera' | 'health' | 'records';
+  const VALID_TABS: readonly ProfileTab[] = ['overview', 'camera', 'health', 'records'] as const;
+  const resolveProfileTab = (raw: string | null): ProfileTab => {
+    if (!raw) return 'overview';
+    if ((VALID_TABS as readonly string[]).includes(raw)) return raw as ProfileTab;
+    if (raw === 'vaccination' || raw === 'inventory') return 'health';
+    if (raw === 'breeding' || raw === 'sales' || raw === 'report') return 'records';
+    return 'overview';
+  };
+  const [tab, setTab] = useState<ProfileTab>(() => resolveProfileTab(requestedTab));
 
   useEffect(() => {
     const currentRequestedTab = new URLSearchParams(location.search).get('tab');
-    if (currentRequestedTab && (VALID_TABS as readonly string[]).includes(currentRequestedTab)) {
-      setTab(currentRequestedTab as ProfileTab);
+    if (currentRequestedTab) {
+      setTab(resolveProfileTab(currentRequestedTab));
     }
   }, [location.search]);
   const [animalQRModalOpen, setAnimalQRModalOpen] = useState(false);
@@ -985,6 +993,9 @@ export function AnimalProfilePage() {
                 {!isUnavailable && <ActionBtn icon={<Pencil size={13} />} label="I-edit" onClick={() => setEditOpen(true)} variant="neutral" />}
                 {!isUnavailable && <ActionBtn icon={<Pill size={13} />} label="Gamutan" onClick={() => setAdministerModalOpen(true)} variant="neutral" />}
                 {!isUnavailable && <ActionBtn icon={<Stethoscope size={13} />} label="AI Scan" onClick={() => navigate('/health-screening', { state: { animalId: animal.id } })} variant="green" />}
+                {!isUnavailable && <ActionBtn icon={<AlertTriangle size={13} />} label="Namatay" onClick={() => setMortalityModalOpen(true)} variant="red" />}
+                {!isUnavailable && <ActionBtn icon={<Trash2 size={13} />} label="Itago" onClick={() => setConfirmDelete(true)} variant="neutral" />}
+                {isArchived && !isSold && <ActionBtn icon={<RotateCcw size={13} />} label="Ibalik" onClick={() => { void handleRestore(); }} variant="green" />}
               </div>
             </div>
 
@@ -1331,6 +1342,9 @@ export function AnimalProfilePage() {
                       const badgeColor = isEmergency || isHigh ? '#b42318' : isWatch ? '#a15c00' : '#176b39';
                       const badgeBg = isEmergency || isHigh ? 'rgba(239,68,68,0.1)' : isWatch ? 'rgba(234,179,8,0.1)' : 'rgba(34,197,94,0.1)';
 
+                      const resolvedScanMethod = record.scan_method || record.scan_type || record.indicators?.scan_type;
+                      const resolvedFollowUp = record.follow_up_date || record.indicators?.follow_up_date;
+
                       return (
                         <article key={record.id} style={{ padding: 14, border: '1px solid var(--border)', borderRadius: 12, background: 'var(--surface)', display: 'grid', gap: 6 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -1338,7 +1352,7 @@ export function AnimalProfilePage() {
                               {risk}
                             </span>
                             <div style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
-                              {record.scan_method === 'video_scan' ? 'Video Scan · ' : record.scan_method === 'photo_upload' ? 'Photo Scan · ' : 'Live Camera · '}
+                              {resolvedScanMethod === 'video_scan' ? 'Video Scan · ' : resolvedScanMethod === 'photo_upload' ? 'Photo Scan · ' : 'Live Camera · '}
                               {formatCameraHistoryTime(record.created_at)}
                             </div>
                           </div>
@@ -1355,9 +1369,9 @@ export function AnimalProfilePage() {
                             </p>
                           )}
 
-                          {record.follow_up_date && (
+                          {resolvedFollowUp && (
                             <div style={{ fontSize: 11, color: '#7c3aed', fontWeight: 600 }}>
-                              Nakatakdang follow-up: {new Date(record.follow_up_date).toLocaleDateString('fil-PH', { dateStyle: 'medium' })}
+                              Nakatakdang follow-up: {new Date(resolvedFollowUp).toLocaleDateString('fil-PH', { dateStyle: 'medium' })}
                             </div>
                           )}
 

@@ -255,21 +255,17 @@ export async function insertAnimalWithUniqueRetry(
     if (parsed !== null) usedEartags.add(parsed);
   }
 
+  let hadConflict = false;
   let currentEartag = normalizeEartagNumber(payload.eartag_number);
   const allowAutoEartag = options.autoAssignEartag === true || currentEartag === null;
   if (currentEartag === null || (allowAutoEartag && usedEartags.has(currentEartag))) {
     let nextEartag = 1;
     while (usedEartags.has(nextEartag)) nextEartag += 1;
     if (currentEartag !== null && currentEartag !== nextEartag) {
-      hadConflictInit();
+      hadConflict = true;
     }
     currentEartag = nextEartag;
     options.onAutoIncrementEartag?.(currentEartag);
-  }
-
-  let hadConflict = false;
-  function hadConflictInit() {
-    hadConflict = true;
   }
 
   for (let attempt = 0; attempt < maxRetries; attempt++) {

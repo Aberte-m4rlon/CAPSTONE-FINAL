@@ -25,6 +25,7 @@ const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default:
 const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
 const LivestockMonitoringPage = lazy(() => import('./pages/LivestockMonitoringPage').then((m) => ({ default: m.LivestockMonitoringPage })));
 const HealthScreeningPage = lazy(() => import('./pages/HealthScreeningPage').then((m) => ({ default: m.HealthScreeningPage })));
+const MyAIPage = lazy(() => import('./pages/MyAIPage').then((m) => ({ default: m.MyAIPage })));
 
 // ─── Route guards ──────────────────────────────────────────────────────────────
 
@@ -97,20 +98,21 @@ function AppRoutes() {
   const { user, role, loading, isPasswordRecovery } = useAuth();
   const location = useLocation();
 
-  if (loading || (user && !role)) {
-    return (
-      <div className="loading-center">
-        <div className="spinner" />
-      </div>
-    );
-  }
-
   // Standalone public animal passport view (e.g. scanned via ear tag QR code)
   if (location.pathname.startsWith('/public/')) {
     return (
       <Routes>
         <Route path="/public/:id" element={<PublicAnimalPage />} />
+        <Route path="*" element={<PublicAnimalPage />} />
       </Routes>
+    );
+  }
+
+  if (loading || (user && !role)) {
+    return (
+      <div className="loading-center">
+        <div className="spinner" />
+      </div>
     );
   }
 
@@ -173,7 +175,7 @@ function AppRoutes() {
         <Route path="/activity-log" element={<RequireRole allowed={FARM_MANAGER_ROLES}><ActivityLogPage /></RequireRole>} />
         <Route path="/archived-records" element={<RequireRole allowed={FARM_MANAGER_ROLES}><ArchivedRecordsPage /></RequireRole>} />
         <Route path="/settings" element={<RequireRole allowed={FARM_MANAGER_ROLES}><SettingsPage /></RequireRole>} />
-        <Route path="/myai" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/myai" element={<RequireRole allowed={FARM_MANAGER_ROLES}><MyAIPage /></RequireRole>} />
         <Route path="/camera-screening" element={<Navigate to="/health-screening" replace />} />
         <Route path="/health-screening" element={<RequireRole allowed={FARM_MANAGER_ROLES}><HealthScreeningPage /></RequireRole>} />
         <Route path="/livestock-monitoring" element={<RequireRole allowed={FARM_MANAGER_ROLES}><LivestockMonitoringPage /></RequireRole>} />

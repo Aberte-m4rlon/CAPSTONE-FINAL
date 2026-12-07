@@ -34,7 +34,7 @@ export async function syncUserBreedingDueAlertsIfNeeded(userId: string): Promise
       .from('animals')
       .select('id')
       .eq('user_id', userId)
-      .or('archived.eq.true,archived_at.not.is.null'),
+      .or('archived.eq.true,archived_at.not.is.null,status.eq.Deceased,status.eq.Sold,is_sold.eq.true'),
     supabase
       .from('breeding_due_alerts')
       .select('breeding_id,user_id,expected_due_date,active')

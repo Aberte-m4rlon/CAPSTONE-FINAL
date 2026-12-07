@@ -94,6 +94,7 @@ export function AuthPage() {
   const {
     signIn,
     signUp,
+    resendVerificationCode,
     resetPassword,
     signInWithGoogle,
     consumeGoogleOAuthSession,
@@ -108,6 +109,8 @@ export function AuthPage() {
   const [view, setView] = useState<View>(() => resolveViewFromLocation(location.pathname, location.search));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const [resendingVerification, setResendingVerification] = useState(false);
 
   // Sign-in state
   const [siEmail, setSiEmail] = useState('');
@@ -243,6 +246,9 @@ export function AuthPage() {
     setLoading(false);
 
     if (err) {
+      if (/kumpirma|confirm/i.test(err)) {
+        setPendingVerificationEmail(email);
+      }
       setError(err);
       setCaptchaRefreshKey((k) => k + 1);
       return;
@@ -321,12 +327,21 @@ export function AuthPage() {
       setCaptchaRefreshKey((k) => k + 1);
       return;
     }
-    const { error: err } = await signUp({ email, password: suPassword, fullName: name });
+    const { error: err, needsConfirmation } = await signUp({ email, password: suPassword, fullName: name });
     setLoading(false);
 
     if (err) {
       setError(err);
       setCaptchaRefreshKey((k) => k + 1);
+      return;
+    }
+
+    if (needsConfirmation) {
+      setPendingVerificationEmail(email);
+      setSiEmail(email);
+      setSiPassword('');
+      switchView('signin');
+      toast.success('Matagumpay na nagawa ang account! Pakibuksan ang verification link sa iyong email.');
       return;
     }
 
@@ -338,6 +353,7 @@ export function AuthPage() {
       toast.success('Maligayang pagdating sa ALPASFARM! Matagumpay na nagawa ang iyong account.');
       navigate(defaultRouteForRole(role || 'farm_manager'), { replace: true });
     } else {
+      setPendingVerificationEmail(email);
       toast.success('Matagumpay na nagawa ang iyong account! Mangyaring mag-sign in gamit ang iyong email at password.');
       setSiEmail(email);
       setSiPassword('');
@@ -549,6 +565,54 @@ export function AuthPage() {
                     <span>Mag-sign Up</span>
                   </button>
                 </div>
+
+                {pendingVerificationEmail && (
+                  <div
+                    role="status"
+                    style={{
+                      marginBottom: 14,
+                      padding: '12px 14px',
+                      borderRadius: 12,
+                      background: 'rgba(35, 139, 69, 0.08)',
+                      border: '1px solid rgba(35, 139, 69, 0.28)',
+                      color: 'var(--alpafarm-text, #14532D)',
+                      fontSize: 13,
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <div>
+                      Ipinadala ang verification link sa <strong>{pendingVerificationEmail}</strong>. Pakibuksan ang link sa iyong email bago mag-sign in.
+                    </div>
+                    <button
+                      type="button"
+                      disabled={resendingVerification}
+                      onClick={async () => {
+                        if (!pendingVerificationEmail) return;
+                        setResendingVerification(true);
+                        const res = await resendVerificationCode(pendingVerificationEmail);
+                        setResendingVerification(false);
+                        if (res.error) {
+                          toast.error(res.error);
+                        } else {
+                          toast.success(res.message || `Muling ipinadala ang verification link sa ${pendingVerificationEmail}.`);
+                        }
+                      }}
+                      style={{
+                        marginTop: 8,
+                        padding: 0,
+                        border: 0,
+                        background: 'transparent',
+                        color: '#15803D',
+                        fontWeight: 700,
+                        fontSize: 12.5,
+                        textDecoration: 'underline',
+                        cursor: resendingVerification ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {resendingVerification ? 'Ipinapadala…' : 'Ipadala Muli ang Verification Link'}
+                    </button>
+                  </div>
+                )}
 
                 {error && (
                   <div className="auth-alert-error" role="alert">

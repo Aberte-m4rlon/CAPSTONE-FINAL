@@ -127,7 +127,7 @@ export function ReportsPage() {
     const stockInTxs = farmData.inventoryTransactions.filter(
       (tx) => tx.type === 'STOCK_IN' && inDateRange(tx.created_at),
     );
-    if (stockInTxs.length > 0) {
+    if (stockInTxs.length > 0 || Boolean(dateFrom || dateTo)) {
       return stockInTxs.reduce((sum, tx) => {
         const item = invMap.get(tx.inventory_item_id);
         return sum + Number(tx.quantity || 0) * Number(item?.cost || 0);
@@ -334,6 +334,11 @@ export function ReportsPage() {
       case 'ledger':
         return farmData.inventoryTransactions
           .filter((tx) => !tx.created_at || inDateRange(tx.created_at))
+          .filter((tx) => {
+            if (!q) return true;
+            const item = farmData.inventory.find((i) => i.id === tx.inventory_item_id);
+            return `${tx.type} ${item?.name ?? ''} ${tx.reason ?? ''} ${tx.notes ?? ''}`.toLowerCase().includes(q);
+          })
           .map((tx) => {
             const item = farmData.inventory.find((i) => i.id === tx.inventory_item_id);
             return {
@@ -346,6 +351,7 @@ export function ReportsPage() {
       case 'gate':
         return gateHistory.events
           .filter((e) => inDateRange(e.created_at))
+          .filter((e) => !q || `${animalName(e.animal_id)} ${e.eartag_number ?? ''} ${e.direction}`.toLowerCase().includes(q))
           .map((e) => ({
             Petsa: formatShortDate(e.created_at.slice(0, 10)),
             Uri: e.direction === 'entry' ? 'Pagpasok' : 'Paglabas',
@@ -355,6 +361,7 @@ export function ReportsPage() {
       case 'counting':
         return cameraCountingHistory.sessions
           .filter((s) => inDateRange(s.started_at))
+          .filter((s) => !q || `${s.status} ${s.total_entered} ${s.total_required}`.toLowerCase().includes(q))
           .map((s) => ({
             Petsa: formatShortDate(s.started_at.slice(0, 10)),
             Uri: s.status,
@@ -364,6 +371,7 @@ export function ReportsPage() {
       case 'mortality':
         return mortalityRecords
           .filter((m) => inDateRange(m.date_of_death))
+          .filter((m) => !q || `${animalName(m.animal_id)} ${m.cause_of_death} ${m.symptoms_before_death ?? ''} ${m.cause_details ?? ''}`.toLowerCase().includes(q))
           .map((m) => ({
             Petsa: formatShortDate(m.date_of_death),
             Uri: m.cause_of_death.replace(/_/g, ' '),

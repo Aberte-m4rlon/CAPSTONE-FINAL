@@ -37,7 +37,7 @@ const DEFAULT_TEXT_MODELS = uniqueModels([
 ]);
 
 function supportsVision(modelId: string): boolean {
-  return modelId === 'qwen/qwen3.8-27b' || /vision/i.test(modelId);
+  return modelId === 'qwen/qwen3.8-27b' || /vision|llama-4|scout|maverick/i.test(modelId);
 }
 
 function maxOutputTokens(): number {

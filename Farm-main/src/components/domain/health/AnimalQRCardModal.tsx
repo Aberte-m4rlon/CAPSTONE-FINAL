@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { useToast } from '../../ui/Toast';
+import { useFarmData } from '../../../lib/useFarmData';
 import type { Animal } from '../../../types';
 import {
   buildAnimalQrPayload,
@@ -37,6 +38,7 @@ export function AnimalQRCardModal({
   animal,
 }: AnimalQRCardModalProps) {
   const toast = useToast();
+  const { refresh } = useFarmData();
   const printRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [publicEnabled, setPublicEnabled] = useState(animal?.public_profile_enabled !== false);
@@ -239,6 +241,7 @@ export function AnimalQRCardModal({
       return;
     }
     setPublicEnabled(nextEnabled);
+    refresh();
     toast(nextEnabled ? 'Naka-enable na ang public profile.' : 'Naka-disable na ang public profile.', 'success');
   };
 
@@ -257,6 +260,7 @@ export function AnimalQRCardModal({
       return;
     }
     setShowBirthDate(nextValue);
+    refresh();
     toast(nextValue ? 'Ipinapakita na sa public profile ang petsa ng kapanganakan.' : 'Nakatago na ang petsa ng kapanganakan.', 'success');
   };
 

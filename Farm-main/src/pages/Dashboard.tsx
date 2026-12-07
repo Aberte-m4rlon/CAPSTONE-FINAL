@@ -86,6 +86,7 @@ export function Dashboard() {
     let dueSoon = 0;
     let overdue = 0;
     for (const v of farmData.vaccinations) {
+      if (!activeAnimalIds.has(v.animal_id)) continue;
       const s = vaccinationStatusFromDue(v.next_due_date, vaccineDueDays);
       if (s === 'Up to Date') upToDate += 1;
       else if (s === 'Due Soon') dueSoon += 1;
@@ -94,7 +95,7 @@ export function Dashboard() {
     const scheduled = upToDate + dueSoon + overdue;
     const compliancePct = scheduled > 0 ? Math.round((upToDate / scheduled) * 100) : 100;
     return { upToDate, dueSoon, overdue, scheduled, compliancePct };
-  }, [farmData.vaccinations, vaccineDueDays]);
+  }, [farmData.vaccinations, vaccineDueDays, activeAnimalIds]);
 
   const goatCount = activeAnimals.filter((a) => (a.species || '').toLowerCase() === 'goat').length;
   const sheepCount = activeAnimals.filter((a) => (a.species || '').toLowerCase() === 'sheep').length;
@@ -103,7 +104,9 @@ export function Dashboard() {
   const healthRatePct = activeAnimals.length > 0
     ? Math.max(0, Math.round(((activeAnimals.length - attentionAnimalIds.size) / activeAnimals.length) * 100))
     : 100;
-  const pregnantCount = farmData.breedingRecords.filter((r) => r.status === 'Pregnant').length;
+  const pregnantCount = farmData.breedingRecords.filter(
+    (r) => r.status === 'Pregnant' && activeAnimalIds.has(r.animal_id),
+  ).length;
   const warningDays = farmData.settings?.expiry_warning_days ?? 15;
   const stockAlertsCount = useMemo(
     () => farmData.inventory.filter((item) => inventoryStatus(item, warningDays).status !== 'OK').length,
