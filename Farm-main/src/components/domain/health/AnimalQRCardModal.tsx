@@ -12,7 +12,12 @@ import {
 import { Button } from '../../ui/Button';
 import { useToast } from '../../ui/Toast';
 import type { Animal } from '../../../types';
-import { buildAnimalQrPayload } from '../../../lib/animalQr';
+import {
+  buildAnimalQrPayload,
+  buildLabeledAnimalQrDataUrl,
+  formatAnimalEartagLabel,
+  getAnimalEartagText,
+} from '../../../lib/animalQr';
 import { supabase } from '../../../lib/supabase';
 
 interface AnimalQRCardModalProps {
@@ -61,21 +66,28 @@ export function AnimalQRCardModal({
 
   if (!isOpen || !animal) return null;
 
-  const downloadQR = () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !qrUrl || !publicEnabled) {
+  const eartagLabel = formatAnimalEartagLabel(animal);
+  const eartagNumText = getAnimalEartagText(animal);
+
+  const downloadQR = async () => {
+    if (!qrUrl || !publicEnabled) {
       toast('Hindi ma-download ang QR code.', 'error');
       return;
     }
 
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = `AlpasFarm_QR_${animal.tag_id}_${animal.name.replace(/\s+/g, '_')}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast('Na-download ang opisyal na QR Code PNG!', 'success');
+    try {
+      const dataUrl = await buildLabeledAnimalQrDataUrl(animal);
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      const eartagSlug = eartagNumText !== '—' ? `Eartag_${eartagNumText}_` : '';
+      link.download = `AlpasFarm_QR_${eartagSlug}${animal.tag_id}_${animal.name.replace(/\s+/g, '_')}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast('Na-download ang opisyal na QR Code PNG kasama ang eartag number!', 'success');
+    } catch {
+      toast('Hindi ma-download ang QR code.', 'error');
+    }
   };
 
   const printPassportCard = () => {
@@ -90,7 +102,7 @@ export function AnimalQRCardModal({
     if (!win) return;
 
     win.document.write(`<!DOCTYPE html><html><head>
-      <title>QR Tag Card — ${escapeHtml(animal.name)} (${escapeHtml(animal.tag_id)})</title>
+      <title>QR Tag Card — ${escapeHtml(eartagLabel)} · ${escapeHtml(animal.name)} (${escapeHtml(animal.tag_id)})</title>
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
@@ -134,16 +146,33 @@ export function AnimalQRCardModal({
           border-radius: 14px;
           margin-bottom: 14px;
         }
+        .pills-row {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          flex-wrap: wrap;
+          margin-bottom: 8px;
+        }
+        .eartag-pill {
+          display: inline-block;
+          background: #238B45;
+          color: #ffffff;
+          font-size: 15px;
+          font-weight: 900;
+          letter-spacing: 0.6px;
+          padding: 5px 14px;
+          border-radius: 999px;
+        }
         .tag-pill {
           display: inline-block;
           background: #111827;
           color: #ffffff;
-          font-size: 14px;
+          font-size: 13px;
           font-weight: 800;
-          letter-spacing: 1px;
-          padding: 4px 14px;
+          letter-spacing: 0.8px;
+          padding: 5px 12px;
           border-radius: 999px;
-          margin-bottom: 8px;
         }
         .name {
           font-size: 20px;
@@ -175,7 +204,8 @@ export function AnimalQRCardModal({
         <div class="qr-wrapper">
           <img src="${dataUrl}" style="width:200px;height:200px;display:block;" />
         </div>
-        <div>
+        <div class="pills-row">
+          <span class="eartag-pill">${escapeHtml(eartagLabel)}</span>
           <span class="tag-pill">${escapeHtml(animal.tag_id)}</span>
         </div>
         <div class="name">${escapeHtml(animal.name)}</div>
@@ -289,7 +319,7 @@ export function AnimalQRCardModal({
                 Animal QR Identification
               </h3>
               <p style={{ fontSize: 12, color: 'var(--text-secondary, #6b7280)', margin: 0 }}>
-                {animal.tag_id} — {animal.name}
+                {eartagLabel} · {animal.tag_id} — {animal.name}
               </p>
             </div>
           </div>
@@ -335,11 +365,29 @@ export function AnimalQRCardModal({
               alignItems: 'center',
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 800, color: '#238B45', letterSpacing: 1, marginBottom: 2 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: '#238B45', letterSpacing: 1, marginBottom: 6 }}>
               ALPASFARM ID
             </div>
-            <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 14 }}>
-              Tag ID: <strong>{animal.tag_id}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  background: '#238B45',
+                  color: '#ffffff',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  padding: '3px 10px',
+                  borderRadius: 999,
+                }}
+              >
+                <Tag size={11} />
+                {eartagLabel}
+              </span>
+              <span style={{ fontSize: 11, color: '#6b7280' }}>
+                Tag ID: <strong>{animal.tag_id}</strong>
+              </span>
             </div>
 
             {/* Rendered Canvas for downloading/printing */}

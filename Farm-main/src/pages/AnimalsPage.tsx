@@ -24,7 +24,12 @@ import { getBreedsForSpecies } from '../lib/farmDefaults';
 import { generateNextAnimalId, fetchNextUniqueAnimalId, insertAnimalWithUniqueRetry, createAnimalWithInitialWeight } from '../lib/animalId';
 import QRCode from 'qrcode';
 import type { Animal, Species, Sex } from '../types';
-import { buildAnimalQrPayload } from '../lib/animalQr';
+import {
+  buildAnimalQrPayload,
+  buildLabeledAnimalQrDataUrl,
+  formatAnimalEartagLabel,
+  getAnimalEartagText,
+} from '../lib/animalQr';
 import { isAnimalActive, isAnimalDeceased } from '../lib/animalLifecycle';
 
 const normalizeEartagNumber = (value: string | number | null | undefined): number | null => {
@@ -442,14 +447,17 @@ export function AnimalsPage() {
 
   const downloadQR = async () => {
     if (!qrAnimal) return;
-    const url = buildAnimalQrPayload(qrAnimal);
     try {
-      const dataUrl = await QRCode.toDataURL(url, { width: 300, margin: 2 });
+      const dataUrl = await buildLabeledAnimalQrDataUrl(qrAnimal);
+      const eartagNum = getAnimalEartagText(qrAnimal);
+      const eartagSlug = eartagNum !== '—' ? `eartag-${eartagNum}-` : '';
       const link = document.createElement('a');
       link.href = dataUrl;
-      link.download = `qr-${qrAnimal.tag_id}.png`;
+      link.download = `qr-${eartagSlug}${qrAnimal.tag_id}.png`;
+      document.body.appendChild(link);
       link.click();
-      toast('Na-download ang QR code.', 'success');
+      document.body.removeChild(link);
+      toast('Na-download ang QR code kasama ang eartag number.', 'success');
     } catch {
       toast('Hindi magawa ang QR code. Pakisubukan muli.', 'danger');
     }
@@ -458,19 +466,40 @@ export function AnimalsPage() {
   const printQR = () => {
     if (!qrAnimal) return;
     const url = buildAnimalQrPayload(qrAnimal);
+    const eartagLabel = formatAnimalEartagLabel(qrAnimal);
+    const escapeHtml = (value: string) =>
+      value.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] ?? ch));
     const win = window.open('', '_blank');
     if (!win) return;
     QRCode.toDataURL(url, { width: 300, margin: 2 }).then((dataUrl) => {
-      win.document.write(`
-        <html><head><title>QR Code - ${qrAnimal.name}</title></head>
-        <body style="text-align:center;padding:40px;font-family:sans-serif">
-          <h2>${qrAnimal.name} (${qrAnimal.tag_id})</h2>
-          <img src="${dataUrl}" />
+      win.document.write(`<!DOCTYPE html><html><head>
+        <title>QR Code - ${escapeHtml(eartagLabel)} · ${escapeHtml(qrAnimal.name)}</title>
+        <style>
+          body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; background: #fff; }
+          .qr-card { width: 320px; border: 2px solid #238B45; border-radius: 18px; padding: 24px 20px; text-align: center; }
+          .brand { font-size: 18px; font-weight: 900; color: #238B45; letter-spacing: 0.5px; margin-bottom: 10px; }
+          .eartag-pill { display: inline-block; background: #238B45; color: #fff; font-size: 15px; font-weight: 900; padding: 5px 14px; border-radius: 999px; margin: 10px 4px 6px; }
+          .tag-pill { display: inline-block; background: #111827; color: #fff; font-size: 13px; font-weight: 800; padding: 5px 12px; border-radius: 999px; margin: 10px 4px 6px; }
+          h2 { margin: 6px 0 4px; font-size: 20px; color: #111827; }
+          p { margin: 8px 0 0; font-size: 11px; color: #6B7280; line-height: 1.4; }
+          @media print { body { padding: 0; } .qr-card { border-color: #000; } }
+        </style>
+      </head><body>
+        <div class="qr-card">
+          <div class="brand">AlpasFarm</div>
+          <img src="${dataUrl}" style="width:220px;height:220px;display:block;margin:0 auto;" />
+          <div>
+            <span class="eartag-pill">${escapeHtml(eartagLabel)}</span>
+            <span class="tag-pill">${escapeHtml(qrAnimal.tag_id)}</span>
+          </div>
+          <h2>${escapeHtml(qrAnimal.name)}</h2>
           <p>I-scan gamit ang Google Lens o camera app para buksan ang public profile ng hayop nang walang login.</p>
-        </body></html>
-      `);
+        </div>
+      </body></html>`);
       win.document.close();
-      win.print();
+      setTimeout(() => {
+        win.print();
+      }, 250);
     });
   };
 
@@ -981,10 +1010,28 @@ export function AnimalsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: 8 }}>
             <QRCodeCanvas value={qrAnimal ? buildAnimalQrPayload(qrAnimal) : ''} size={240} />
             <div style={{ textAlign: 'center' }}>
+              {qrAnimal && (
+                <div style={{ marginBottom: 6 }}>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      background: '#238B45',
+                      color: '#ffffff',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      padding: '3px 12px',
+                      borderRadius: '999px',
+                      letterSpacing: '0.4px',
+                    }}
+                  >
+                    {formatAnimalEartagLabel(qrAnimal)}
+                  </span>
+                </div>
+              )}
               <div style={{ fontWeight: 800, fontSize: '17px', color: 'var(--color-text-primary, #0F172A)' }}>
                 {qrAnimal?.name}
               </div>
-              <div style={{ color: 'var(--color-primary, #238B45)', fontSize: '13px', fontWeight: 600 }}>
+              <div style={{ color: 'var(--color-primary, #238B45)', fontSize: '13px', fontWeight: 600, marginBottom: 4 }}>
                 {qrAnimal?.tag_id}
               </div>
               <p style={{ color: 'var(--color-text-muted, #64748B)', fontSize: '12px', marginTop: 6, margin: 0 }}>
