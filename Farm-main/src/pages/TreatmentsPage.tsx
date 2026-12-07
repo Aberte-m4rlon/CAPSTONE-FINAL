@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ClipboardList, Pill, Plus, Search } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { MedicationTreatmentModal } from '../components/domain/health/MedicationTreatmentModal';
 import { useFarmData } from '../lib/useFarmData';
 import type { TreatmentPrefillPayload } from '../lib/healthMedicationAdvisor';
@@ -32,11 +33,16 @@ export function TreatmentsPage() {
   const farmData = useFarmData();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
   const [mobileVisibleCount, setMobileVisibleCount] = useState(15);
   const [treatmentModalOpen, setTreatmentModalOpen] = useState(false);
   const [preselectedAnimalId, setPreselectedAnimalId] = useState<string | undefined>(() => searchParams.get('animalId') || undefined);
   const [treatmentPrefill, setTreatmentPrefill] = useState<TreatmentPrefillPayload | null>(null);
+
+  useEffect(() => {
+    const q = searchParams.get('q');
+    if (q !== null) setSearch(q);
+  }, [searchParams]);
 
   useEffect(() => {
     const routeState = (location.state as { prefillTreatment?: TreatmentPrefillPayload } | null) || null;
@@ -109,9 +115,33 @@ export function TreatmentsPage() {
             <p style={{ margin: '2px 0 0', color: 'var(--alpafarm-text-secondary)', fontSize: 12.5 }}>Tingnan at itala ang mga gamutang naibigay sa mga alaga.</p>
           </div>
         </div>
-        <Button variant="primary" onClick={openModal} leftIcon={<Plus size={16} />} style={{ width: 'auto' }}>
-          Mag-record ng Gamutan
-        </Button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <ExportMenuButton
+            disabled={rows.length === 0}
+            label="I-download"
+            getExportData={() => ({
+              title: 'Kasaysayan ng Gamutan',
+              subtitle: `${rows.length} talaan`,
+              fileName: `alpasfarm-treatments-${new Date().toISOString().slice(0, 10)}`,
+              headers: ['Petsa', 'Hayop', 'Gamot', 'Dosis', 'Dalas', 'Kalagayan', 'Tala'],
+              rows: rows.map((row) => {
+                const animal = farmData.animals.find((item) => item.id === row.animalId);
+                return [
+                  row.date,
+                  animal ? `${animal.name} (${animal.tag_id})` : '—',
+                  row.medicine,
+                  row.dosage,
+                  row.frequency,
+                  row.status,
+                  row.notes || '—',
+                ];
+              }),
+            })}
+          />
+          <Button variant="primary" onClick={openModal} leftIcon={<Plus size={16} />} style={{ width: 'auto' }}>
+            Mag-record ng Gamutan
+          </Button>
+        </div>
       </header>
 
       <section

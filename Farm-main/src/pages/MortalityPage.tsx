@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarDays, Plus, RotateCcw } from 'lucide-react';
 import type { Animal, MortalityCause, MortalityRecord } from '../types';
 import { useFarmData } from '../lib/useFarmData';
@@ -11,6 +11,7 @@ import { useToast } from '../components/ui/Toast';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { FilterDateRange, FilterSearch, FilterSelect, FilterToolbar } from '../components/FilterToolbar';
 import { FormField, Select, Textarea } from '../components/ui/Input';
 import { ConfirmDialog, Modal, ModalBody, ModalFooter, ModalHeader } from '../components/ui/Modal';
@@ -35,7 +36,13 @@ export function MortalityPage() {
   const { user, role } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
+  const location = useLocation();
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') || '');
+
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get('q');
+    if (q !== null) setSearch(q);
+  }, [location.search]);
   const [species, setSpecies] = useState('All');
   const [cause, setCause] = useState('All');
   const [dateFrom, setDateFrom] = useState('');
@@ -123,16 +130,36 @@ export function MortalityPage() {
           <h1>Mga Namatay na Hayop</h1>
           <p>Mga naitalang kambing at tupa. Nananatili ang buong kasaysayan ng bawat hayop.</p>
         </div>
-        <Button
-          variant="primary"
-          leftIcon={<Plus size={16} />}
-          onClick={() => {
-            setSelectedAnimalId(activeAnimals[0]?.id ?? '');
-            setSelectAnimalOpen(true);
-          }}
-        >
-          Magtala ng Namatay
-        </Button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <ExportMenuButton
+            disabled={records.length === 0}
+            label="I-download"
+            getExportData={() => ({
+              title: 'Mga Namatay na Hayop',
+              subtitle: `${records.length} talaan`,
+              fileName: `alpasfarm-mortality-${new Date().toISOString().slice(0, 10)}`,
+              headers: ['Petsa ng Pagkamatay', 'Pangalan', 'Animal ID', 'Uri', 'Dahilan', 'Detalye / Tala'],
+              rows: records.map(({ record, animal }) => [
+                formatDate(record.date_of_death),
+                animal?.name || 'Hindi tukoy',
+                animal?.tag_id || '—',
+                animal?.species === 'Sheep' ? 'Tupa' : 'Kambing',
+                getCause(record),
+                record.notes || record.symptoms_before_death || '—',
+              ]),
+            })}
+          />
+          <Button
+            variant="primary"
+            leftIcon={<Plus size={16} />}
+            onClick={() => {
+              setSelectedAnimalId(activeAnimals[0]?.id ?? '');
+              setSelectAnimalOpen(true);
+            }}
+          >
+            Magtala ng Namatay
+          </Button>
+        </div>
       </header>
 
       <section className="mortality-summary" aria-label="Kabuuang tala ng namatay na hayop">

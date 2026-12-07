@@ -1,10 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   BarChart2,
   Calendar,
   ChevronLeft,
   ChevronRight,
-  Download,
   FileBarChart,
   FileText,
   HeartPulse,
@@ -22,7 +22,7 @@ import { isAnimalActive } from '../lib/animalLifecycle';
 import { inventoryStatus } from '../lib/analytics';
 import { GoatIcon } from '../components/layout/GoatIcon';
 import { EmptyState } from '../components/ui/EmptyState';
-import { useToast } from '../components/ui/Toast';
+import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 
 type PrimaryCategory = 'overview' | 'health' | 'sales' | 'inventory';
 type SubReportType =
@@ -71,14 +71,22 @@ export function ReportsPage() {
   const farmData = useFarmData();
   const gateHistory = useGateMonitoringHistory();
   const cameraCountingHistory = useCameraCountingHistory();
-  const toast = useToast();
 
+  const location = useLocation();
   const [reportType, setReportType] = useState<SubReportType>('overview');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [datePickerOpen, setDatePickerOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('q') || '');
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get('q');
+    if (q !== null) {
+      setSearch(q);
+      setPage(1);
+    }
+  }, [location.search]);
 
   const activeAnimals = useMemo(() => farmData.animals.filter(isAnimalActive), [farmData.animals]);
   const activeAnimalIds = useMemo(() => new Set(activeAnimals.map((a) => a.id)), [activeAnimals]);
@@ -401,32 +409,13 @@ export function ReportsPage() {
     setPage(1);
   };
 
-  const handleExportCSV = () => {
-    if (reportData.length === 0) return;
-    const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const rows = reportData.map((r) => headers.map((h) => csvCell(r[h])).join(','));
-    const csv = [headers.map(csvCell).join(','), ...rows].join('\n');
-    // BOM keeps Tagalog text and ₱ readable when opened in Excel.
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const safeFilePart = (value: string) =>
-      value
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-zA-Z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'ulat';
-    const rangePart = dateFrom || dateTo
-      ? `-${safeFilePart(dateFrom || 'mula')}-${safeFilePart(dateTo || 'hanggang')}`
-      : '';
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${safeFilePart(reportLabel)}${rangePart}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    toast(`Na-export ang ${reportData.length} talaan bilang CSV.`, 'success');
-  };
+  const getReportExportData = () => ({
+    title: reportLabel,
+    subtitle: `${farmName} · ${dateRangeLabel}`,
+    fileName: `${reportLabel}${dateFrom || dateTo ? `-${dateFrom || 'mula'}-${dateTo || 'hanggang'}` : ''}`,
+    headers,
+    rows: reportData,
+  });
 
   const activePrimary: PrimaryCategory | null =
     reportType === 'overview' || reportType === 'health' || reportType === 'sales' || reportType === 'inventory'
@@ -658,16 +647,13 @@ export function ReportsPage() {
               />
             </div>
 
-            <button
-              type="button"
-              className="reports-date-btn"
-              onClick={handleExportCSV}
+            <ExportMenuButton
+              getExportData={getReportExportData}
               disabled={reportData.length === 0}
-              title="I-export bilang CSV"
-            >
-              <Download size={14} color="#16813F" />
-              <span>I-export CSV</span>
-            </button>
+              label="I-download"
+              buttonClassName="reports-date-btn"
+              title="I-download ang ulat bilang PDF, Excel, CSV, Word, o JSON"
+            />
 
             <button
               type="button"

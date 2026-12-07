@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Database,
   DollarSign,
-  Download,
   Eye,
   EyeOff,
   Heart,
@@ -62,6 +61,7 @@ import { StatCard } from '../components/ui/StatCard';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { ConfirmDialog, Modal, ModalBody, ModalFooter, ModalHeader } from '../components/ui/Modal';
 import { FormField, Input, Select } from '../components/ui/Input';
 import { FilterSearch, FilterSelect, FilterToolbar } from '../components/FilterToolbar';
@@ -641,8 +641,8 @@ export function AdminPage() {
     }
   };
 
-  const exportSystemCsv = () => {
-    const rows: string[][] = [['Category', 'Metric / User', 'Count', 'Details']];
+  const getAdminExportData = () => {
+    const rows: string[][] = [];
     if (overview) {
       rows.push(['SYSTEM TOTAL', 'Grand Total Records', String(overview.grandTotalRecords), `Generated ${overview.generatedAt}`]);
       for (const tile of tableCatalog) {
@@ -657,15 +657,13 @@ export function AdminPage() {
         `role=${u.role}; animals=${u.animal_count}; farm=${u.farm_name || 'N/A'}`,
       ]);
     }
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `alpasfarm-admin-system-data-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast('Na-download ang system data CSV report.', 'success');
+    return {
+      title: 'System Data Overview',
+      subtitle: `${users.length} users · ${overview?.grandTotalRecords ?? 0} total records`,
+      fileName: `alpasfarm-admin-system-data-${new Date().toISOString().slice(0, 10)}`,
+      headers: ['Category', 'Metric / User', 'Count', 'Details'],
+      rows,
+    };
   };
 
   const summaryStats = useMemo(() => {
@@ -895,9 +893,12 @@ export function AdminPage() {
         {(currentHeader.showCsv || currentHeader.showRefresh) && (
           <div className="admin-header-actions">
             {currentHeader.showCsv && (
-              <Button variant="secondary" size="sm" onClick={exportSystemCsv} disabled={loading} leftIcon={<Download size={14} />}>
-                I-export ang CSV
-              </Button>
+              <ExportMenuButton
+                getExportData={getAdminExportData}
+                disabled={loading}
+                size="sm"
+                label="I-download"
+              />
             )}
             {currentHeader.showRefresh && (
               <Button variant="primary" size="sm" onClick={loadAdminData} loading={loading} leftIcon={<RefreshCw size={14} />}>

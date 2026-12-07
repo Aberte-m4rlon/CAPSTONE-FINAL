@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity, AlertTriangle, Download, HeartPulse, Milk, Package, PawPrint,
+  Activity, AlertTriangle, HeartPulse, Milk, Package, PawPrint,
   Printer, RefreshCw, Scale, Syringe, Wheat, Heart, ShieldCheck, Camera,
   Bell, Settings, Users, ShoppingCart, Pill,
 } from 'lucide-react';
@@ -9,6 +9,7 @@ import { FilterDateRange, FilterResetButton, FilterSearch, FilterSelect, FilterT
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 
 type ActivityCategory = 'Animals' | 'Health' | 'Treatment' | 'Weight' | 'Breeding' | 'Vaccination' | 'Feed' | 'Milk' | 'Inventory' | 'Sales' | 'Camera' | 'Alerts' | 'Authentication' | 'Users' | 'Settings' | 'System';
@@ -87,11 +88,6 @@ function formatDateTime(value: string): string {
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
-}
-
-function csvCell(value: string): string {
-  const safe = /^[=+@\-]/.test(value) ? `'${value}` : value;
-  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 function activityEntityLabel(record: ActivityRecord): string {
@@ -203,23 +199,20 @@ export function ActivityLogPage() {
     setDateFrom(''); setDateTo(''); setSearch('');
   };
 
-  const handleDownloadCSV = () => {
-    const rows = [
-      ['Petsa at Oras', 'User', 'Aksyon', 'Module', 'Record', 'Status'],
-      ...filtered.map((record) => [
-        formatDateTime(record.created_at), record.actor_name || record.actor_id || 'System',
-        ACTION_LABELS[record.action] || record.action, CATEGORY_LABELS[record.module] || record.module,
-        activityEntityLabel(record), record.status,
-      ]),
-    ];
-    const blob = new Blob([rows.map((row) => row.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `alpasfarm-activity-log-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const getActivityExportData = () => ({
+    title: 'Talaan ng mga Gawain (Activity Log)',
+    subtitle: `${filtered.length} talaan`,
+    fileName: `alpasfarm-activity-log-${new Date().toISOString().slice(0, 10)}`,
+    headers: ['Petsa at Oras', 'User', 'Aksyon', 'Module', 'Record', 'Status'],
+    rows: filtered.map((record) => [
+      formatDateTime(record.created_at),
+      record.actor_name || record.actor_id || 'System',
+      ACTION_LABELS[record.action] || record.action,
+      CATEGORY_LABELS[record.module] || record.module,
+      activityEntityLabel(record),
+      record.status,
+    ]),
+  });
 
   const handlePrint = () => {
     const rows = filtered.map((record) => `<tr><td>${escapeHtml(formatDateTime(record.created_at))}</td><td>${escapeHtml(record.actor_name || record.actor_id || 'System')}</td><td>${escapeHtml(ACTION_LABELS[record.action] || record.action)}</td><td>${escapeHtml(CATEGORY_LABELS[record.module] || record.module)}</td><td>${escapeHtml(activityEntityLabel(record))}</td><td>${escapeHtml(record.status)}</td></tr>`).join('');
@@ -241,7 +234,7 @@ export function ActivityLogPage() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="secondary" onClick={() => void loadActivity()} loading={loading} leftIcon={<RefreshCw size={15} />}>I-refresh</Button>
-          <Button variant="secondary" onClick={handleDownloadCSV} leftIcon={<Download size={15} />}>I-download ang CSV</Button>
+          <ExportMenuButton getExportData={getActivityExportData} disabled={filtered.length === 0} label="I-download" />
           <Button variant="primary" onClick={handlePrint} leftIcon={<Printer size={15} />}>I-print</Button>
         </div>
       </div>

@@ -125,6 +125,9 @@ export function AppShell({ children }: AppShellProps) {
           inventory={farmData.inventory}
           vaccinations={farmData.vaccinations}
           breedingRecords={farmData.breedingRecords}
+          sales={farmData.sales}
+          treatmentRecords={farmData.treatmentRecords}
+          mortalityRecords={farmData.mortalityRecords}
           onRefreshData={handleCombinedRefresh}
         />
 

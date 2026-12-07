@@ -13,6 +13,7 @@ import { Input, Select, FormField } from '../components/ui/Input';
 import { Card, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
+import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { FilterToolbar, FilterSearch, FilterSelect } from '../components/FilterToolbar';
 import { Icons } from '../lib/icons';
 import {
@@ -359,6 +360,11 @@ export function BreedingPage() {
   useEffect(() => {
     if (farmData.loading) return;
     const params = new URLSearchParams(location.search);
+    const q = params.get('q');
+    if (q !== null) {
+      setMainTab('records');
+      setSearchQuery(q);
+    }
     if (params.get('action') === 'add') {
       openAdd(params.get('animalId') ?? undefined);
       navigate(location.pathname, { replace: true });
@@ -710,6 +716,28 @@ export function BreedingPage() {
           </p>
         </div>
         <div className="breeding-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <ExportMenuButton
+            disabled={filtered.length === 0}
+            label="I-download"
+            getExportData={() => ({
+              title: 'Mga Tala ng Pagpaparami (Breeding)',
+              subtitle: `${filtered.length} talaan`,
+              fileName: `alpasfarm-breeding-${new Date().toISOString().slice(0, 10)}`,
+              headers: ['Petsa ng Mating', 'Inahin (Babae)', 'Barako (Lalaki)', 'Katayuan', 'Inaasahang Panganganak', 'Tala'],
+              rows: filtered.map((b) => {
+                const female = farmData.animals.find((a) => a.id === b.animal_id);
+                const male = b.partner_id ? farmData.animals.find((a) => a.id === b.partner_id) : undefined;
+                return [
+                  formatDate(b.mating_date),
+                  female ? `${female.name} (${female.tag_id})` : '—',
+                  male ? `${male.name} (${male.tag_id})` : '—',
+                  b.status,
+                  b.expected_kidding_date ? formatDate(b.expected_kidding_date) : '—',
+                  b.notes || '—',
+                ];
+              }),
+            })}
+          />
           <Button variant="secondary" onClick={() => openRegisterOffspring()} leftIcon={<Baby size={16} />}>
             Bagong Silang
           </Button>

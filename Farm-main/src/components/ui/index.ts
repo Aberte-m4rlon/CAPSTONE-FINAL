@@ -3,6 +3,7 @@ export * from './Card';
 export * from './StatCard';
 export * from './Input';
 export * from './SearchableSelect';
+export * from './ExportMenuButton';
 export * from './Badge';
 export * from './Modal';
 export * from './ModalStatusFeedback';

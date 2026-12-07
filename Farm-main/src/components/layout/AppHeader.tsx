@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Menu,
@@ -25,7 +25,16 @@ import { AlpasFarmLogo } from '../common/AlpasFarmLogo';
 import { ConfirmDialog } from '../ui/Modal';
 import { InstallButton } from '../pwa';
 import { isAnimalActive } from '../../lib/animalLifecycle';
-import type { Animal, InventoryItem, Vaccination, BreedingRecord, Notification } from '../../types';
+import type {
+  Animal,
+  AnimalSale,
+  BreedingRecord,
+  InventoryItem,
+  MortalityRecord,
+  Notification,
+  TreatmentRecord,
+  Vaccination,
+} from '../../types';
 
 export interface SearchResult {
   type: string;
@@ -48,7 +57,47 @@ export interface AppHeaderProps {
   inventory?: InventoryItem[];
   vaccinations?: Vaccination[];
   breedingRecords?: BreedingRecord[];
+  sales?: AnimalSale[];
+  treatmentRecords?: TreatmentRecord[];
+  mortalityRecords?: MortalityRecord[];
   onRefreshData?: () => void;
+}
+
+const FARMER_PAGE_SUGGESTIONS: Array<{ keywords: string; label: string; sub: string; link: string }> = [
+  { keywords: 'dashboard kalagayan bukid home stats kpi', label: 'Kalagayan ng Bukid (Dashboard)', sub: 'Buod ng hayop, benta, at mga alerto', link: '/dashboard' },
+  { keywords: 'hayop alaga kambing tupa goat sheep eartag tag id listahan', label: 'Kambing at Tupa', sub: 'Listahan at profile ng mga alagang hayop', link: '/animals' },
+  { keywords: 'ulat report reports pdf excel csv word json print download estadistika', label: 'Mga Ulat (PDF / Excel / CSV)', sub: 'Mag-download at mag-print ng mga ulat ng bukid', link: '/reports' },
+  { keywords: 'benta sales kita presyo buyer resibo pdf', label: 'Benta ng Kambing at Tupa', sub: 'Talaan ng bentahan, kita, at resibo', link: '/sales' },
+  { keywords: 'gamot imbentaryo inventory supplies stock bakuna bitamina kagamitan', label: 'Gamot at Gamit (Imbentaryo)', sub: 'Natitirang gamot, bakuna, at supplies', link: '/inventory' },
+  { keywords: 'gamutan treatment medicine sakit lagnat purga', label: 'Mga Gamutan', sub: 'Kasaysayan ng ibinigay na gamot sa alaga', link: '/treatments' },
+  { keywords: 'bakuna vaccine vaccination booster petsa', label: 'Mga Bakuna', sub: 'Iskedyul ng pagbabakuna at booster', link: '/vaccinations' },
+  { keywords: 'pagpaparami breeding buntis pregnant mating supling anak', label: 'Pagpaparami (Breeding)', sub: 'Mating, pagbubuntis, at panganganak', link: '/breeding' },
+  { keywords: 'suriiin health scan ai camera kalusugan sakit', label: 'Suriin ang Hayop (AI Scanner)', sub: 'Visual health screening ng kambing at tupa', link: '/health-screening' },
+  { keywords: 'camera gate cctv live bilang counting tawid', label: 'Camera sa Gate (Live CCTV)', sub: 'Bilang at pagdaan ng mga hayop sa gate', link: '/livestock-monitoring' },
+  { keywords: 'namatay mortality death dahilan', label: 'Mga Namatay na Hayop', sub: 'Talaan at ulat ng pagkamatay', link: '/mortality' },
+  { keywords: 'paalala alert alerts notification abiso', label: 'Mga Paalala', sub: 'Mga alerto at notification sa bukid', link: '/daily-alerts' },
+  { keywords: 'kasaysayan activity log history audit', label: 'Kasaysayan ng Bukid (Activity Log)', sub: 'Mga ginawang pagbabago sa sistema', link: '/activity-log' },
+  { keywords: 'archive naka-archive restore ibalik', label: 'Mga Naka-archive', sub: 'Mga itinagong tala at hayop', link: '/archived-records' },
+  { keywords: 'katulong ai chat tanong myai', label: 'Katulong sa Bukid (AI Chat)', sub: 'Magtanong tungkol sa mga hayop at tala', link: '/myai' },
+  { keywords: 'setting settings profile password email gmail account', label: 'Aking Profile at Settings', sub: 'I-edit ang pangalan, email, at password', link: '/settings' },
+];
+
+function highlightSearchMatch(text: string, rawQuery: string): ReactNode {
+  const q = rawQuery.trim();
+  if (!q) return text;
+  const tokens = q.split(/\s+/).filter(Boolean).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (tokens.length === 0) return text;
+  const regex = new RegExp(`(${tokens.join('|')})`, 'ig');
+  const parts = text.split(regex);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <mark key={idx} className="search-match-highlight">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
 }
 
 export function AppHeader({
@@ -64,6 +113,9 @@ export function AppHeader({
   inventory = [],
   vaccinations = [],
   breedingRecords = [],
+  sales = [],
+  treatmentRecords = [],
+  mortalityRecords = [],
 }: AppHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -78,8 +130,9 @@ export function AppHeader({
   } = useNotifications();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [activeSearchIdx, setActiveSearchIdx] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -89,105 +142,281 @@ export function AppHeader({
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const profileRef      = useRef<HTMLDivElement>(null);
   const notifRef        = useRef<HTMLDivElement>(null);
+  const searchItemRefs  = useRef<Array<HTMLButtonElement | null>>([]);
 
   // ── Theme context ─────────────────────────────────────────────────────────
   const { darkMode, toggleTheme } = useTheme();
 
-  // ── Search logic ──────────────────────────────────────────────────────────
+  // ── Instant Auto-Suggest Search logic ─────────────────────────────────────
   const isAdmin = role === 'super_admin' || role === 'system_admin';
   const profileSettingsRoute = isAdmin ? '/admin/settings' : '/settings';
 
-  useEffect(() => {
-    if (!searchQuery.trim() || (!isAdmin && searchQuery.trim().length < 2 && !/^\d+$/.test(searchQuery.trim()))) {
-      setSearchResults([]);
-      setSearchOpen(false);
-      return;
-    }
-    const q = searchQuery.toLowerCase();
+  const searchResults = useMemo<SearchResult[]>(() => {
+    const trimmed = searchQuery.trim();
+    const q = trimmed.toLowerCase();
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const matchesTokens = (...parts: Array<string | number | null | undefined>) => {
+      if (tokens.length === 0) return true;
+      const haystack = parts.filter((v) => v !== null && v !== undefined).join(' ').toLowerCase();
+      return tokens.every((token) => haystack.includes(token));
+    };
+
     const results: SearchResult[] = [];
 
     if (isAdmin) {
       const adminQuickTargets: Array<{ keywords: string; type: string; label: string; sub: string; link: string }> = [
         { keywords: 'dashboard overview buod admin stats kpi chart', type: 'Admin Workspace', label: 'Admin Dashboard', sub: 'Kabuuang estadistika ng sistema at buwanang trend', link: '/admin' },
-        { keywords: 'user users miyembro bukid farm role account randy email', type: 'Admin Workspace', label: 'Mga User at Bukid', sub: 'Tingnan ang lahat ng rehistradong user at farm data', link: `/admin/users?q=${encodeURIComponent(searchQuery.trim())}` },
-        { keywords: 'data datos table database weight timbang health scan screening gamot treatment bakuna vaccine inventory camera gate logs activity', type: 'Admin Workspace', label: 'Datos ng Sistema', sub: 'Bilang ng records sa lahat ng database tables at logs', link: `/admin/data?q=${encodeURIComponent(searchQuery.trim())}` },
+        { keywords: 'user users miyembro bukid farm role account email', type: 'Admin Workspace', label: 'Mga User at Bukid', sub: 'Tingnan ang lahat ng rehistradong user at farm data', link: trimmed ? `/admin/users?q=${encodeURIComponent(trimmed)}` : '/admin/users' },
+        { keywords: 'data datos table database weight timbang health scan screening gamot treatment bakuna vaccine inventory camera gate logs activity', type: 'Admin Workspace', label: 'Datos ng Sistema', sub: 'Bilang ng records sa lahat ng database tables at logs', link: trimmed ? `/admin/data?q=${encodeURIComponent(trimmed)}` : '/admin/data' },
         { keywords: 'support contact message mensahe inbox tulong farmer magsasaka', type: 'Admin Workspace', label: 'Mga Mensahe (Support Inbox)', sub: 'Basahin at sagutin ang mga mensahe ng mga magsasaka', link: '/admin/support' },
         { keywords: 'system server security kalusugan status roles hierarchy audit', type: 'Admin Workspace', label: 'Sistema at Seguridad', sub: 'Kalusugan ng server, database, at papel ng bawat role', link: '/admin/system' },
         { keywords: 'setting settings profile password email gmail personal account', type: 'Admin Workspace', label: 'Aking Profile', sub: 'Personal na impormasyon, Email / Gmail, at password', link: '/admin/settings' },
       ];
       adminQuickTargets
-        .filter((item) => item.label.toLowerCase().includes(q) || item.sub.toLowerCase().includes(q) || item.keywords.includes(q))
+        .filter((item) => matchesTokens(item.label, item.sub, item.keywords))
         .forEach((item) => results.push({ type: item.type, label: item.label, sub: item.sub, link: item.link }));
-      if (results.length === 0) {
-        results.push({ type: 'Admin Search', label: `Hanapin "${searchQuery.trim()}" sa Mga User`, sub: 'Buksan ang user & farm filter', link: `/admin/users?q=${encodeURIComponent(searchQuery.trim())}` });
-        results.push({ type: 'Admin Search', label: `Hanapin "${searchQuery.trim()}" sa Datos at Logs`, sub: 'Buksan ang system data & activity logs', link: `/admin/data?q=${encodeURIComponent(searchQuery.trim())}` });
+      if (trimmed) {
+        results.push({ type: 'Admin Search', label: `Hanapin "${trimmed}" sa Mga User`, sub: 'Buksan ang user & farm filter', link: `/admin/users?q=${encodeURIComponent(trimmed)}` });
+        results.push({ type: 'Admin Search', label: `Hanapin "${trimmed}" sa Datos at Logs`, sub: 'Buksan ang system data & activity logs', link: `/admin/data?q=${encodeURIComponent(trimmed)}` });
       }
-      setSearchResults(results);
-      setSearchOpen(results.length > 0);
-      return;
+      return results;
     }
 
     const activeAnimals = animals.filter(isAnimalActive);
-    const exactNumberMatches = /^\d+$/.test(q)
-      ? activeAnimals.filter((animal) => String(animal.eartag_number ?? '') === String(Number(q)))
-      : [];
-    const matchingAnimals = exactNumberMatches.length > 0
-      ? exactNumberMatches
-      : activeAnimals.filter((a) => String(a.eartag_number ?? '') === q || a.name.toLowerCase().includes(q) || a.tag_id.toLowerCase().includes(q) || (a.breed ?? '').toLowerCase().includes(q));
 
-    matchingAnimals
-      .sort((a, b) => Number(String(b.eartag_number ?? '') === q) - Number(String(a.eartag_number ?? '') === q))
-      .slice(0, 5)
-      .forEach((a) =>
+    // Empty query on focus -> Instant popular suggestions & top animals
+    if (!trimmed) {
+      activeAnimals.slice(0, 4).forEach((a) => {
         results.push({
-          type: 'Kambing at Tupa',
-          label: `${a.eartag_number != null ? `Eartag ${a.eartag_number}` : ''} — ${a.name}`,
-          sub: `${a.species === 'Goat' ? 'Kambing' : 'Tupa'} · ${a.breed ?? 'Walang lahi'}`,
+          type: 'Mga Alagang Hayop',
+          label: `${a.eartag_number != null ? `Eartag ${a.eartag_number}` : a.tag_id} — ${a.name}`,
+          sub: `${a.species === 'Goat' ? 'Kambing' : 'Tupa'} · ${a.breed || 'Walang lahi'}`,
           link: `/animals/${a.id}`,
-        })
-      );
+        });
+      });
+      FARMER_PAGE_SUGGESTIONS.slice(0, 5).forEach((page) => {
+        results.push({
+          type: 'Mabilisang Puntahan',
+          label: page.label,
+          sub: page.sub,
+          link: page.link,
+        });
+      });
+      return results;
+    }
 
-    inventory
-      .filter((i) => i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q))
+    // 1. Matching farm pages / tools
+    FARMER_PAGE_SUGGESTIONS
+      .filter((page) => matchesTokens(page.label, page.sub, page.keywords))
       .slice(0, 3)
+      .forEach((page) => {
+        results.push({
+          type: 'Mga Pahina',
+          label: page.label,
+          sub: page.sub,
+          link: page.link,
+        });
+      });
+
+    // 2. Matching animals (prioritize active & exact tag/eartag match)
+    const matchingAnimals = [...animals]
+      .filter((a) =>
+        matchesTokens(
+          a.eartag_number,
+          a.tag_id,
+          a.name,
+          a.breed,
+          a.species === 'Goat' ? 'Goat Kambing' : 'Sheep Tupa',
+          a.sex === 'Female' ? 'Female Babae Inahin' : 'Male Lalaki Barako',
+          a.status,
+        ),
+      )
+      .sort((a, b) => {
+        const aExact = Number(String(a.eartag_number ?? '') === q || a.tag_id.toLowerCase() === q || a.name.toLowerCase().startsWith(q));
+        const bExact = Number(String(b.eartag_number ?? '') === q || b.tag_id.toLowerCase() === q || b.name.toLowerCase().startsWith(q));
+        if (aExact !== bExact) return bExact - aExact;
+        return Number(isAnimalActive(b)) - Number(isAnimalActive(a));
+      });
+
+    matchingAnimals.slice(0, 6).forEach((a) =>
+      results.push({
+        type: 'Kambing at Tupa',
+        label: `${a.eartag_number != null ? `Eartag ${a.eartag_number}` : a.tag_id} — ${a.name}`,
+        sub: `${a.species === 'Goat' ? 'Kambing' : 'Tupa'} · ${a.breed || 'Walang lahi'}${!isAnimalActive(a) ? ` · ${a.status}` : ''}`,
+        link: `/animals/${a.id}`,
+      }),
+    );
+
+    // 3. Matching inventory items
+    inventory
+      .filter((i) => matchesTokens(i.name, i.category, i.unit, i.supplier))
+      .slice(0, 4)
       .forEach((i) =>
         results.push({
           type: 'Gamot at Gamit',
           label: i.name,
           sub: `${i.category} · ${i.quantity} ${i.unit}`,
-          link: '/inventory',
-        })
+          link: `/inventory?q=${encodeURIComponent(i.name)}`,
+        }),
       );
 
+    // 4. Matching vaccinations
     vaccinations
-      .filter((v) => v.vaccine_name.toLowerCase().includes(q))
+      .filter((v) => {
+        const animal = animals.find((a) => a.id === v.animal_id);
+        return matchesTokens(v.vaccine_name, v.date_given, v.veterinarian, v.notes, animal?.name, animal?.tag_id);
+      })
       .slice(0, 3)
       .forEach((v) => {
         const animal = animals.find((a) => a.id === v.animal_id);
         results.push({
           type: 'Mga Bakuna',
           label: v.vaccine_name,
-          sub: animal ? `${animal.name} · ${v.date_given}` : v.date_given,
-          link: '/vaccinations',
+          sub: animal ? `${animal.name} (${animal.tag_id}) · ${v.date_given}` : v.date_given,
+          link: `/vaccinations?q=${encodeURIComponent(v.vaccine_name)}`,
         });
       });
 
+    // 5. Matching treatments
+    treatmentRecords
+      .filter((t) => {
+        const animal = animals.find((a) => a.id === t.animal_id);
+        return matchesTokens(t.medicine_name, t.status, t.treatment_notes, animal?.name, animal?.tag_id);
+      })
+      .slice(0, 3)
+      .forEach((t) => {
+        const animal = animals.find((a) => a.id === t.animal_id);
+        results.push({
+          type: 'Mga Gamutan',
+          label: t.medicine_name,
+          sub: animal ? `${animal.name} · ${t.start_date}` : t.start_date,
+          link: `/treatments?q=${encodeURIComponent(t.medicine_name)}`,
+        });
+      });
+
+    // 6. Matching breeding records
     breedingRecords
-      .filter((b) => b.status.toLowerCase().includes(q))
+      .filter((b) => {
+        const female = animals.find((a) => a.id === b.animal_id);
+        const male = b.partner_id ? animals.find((a) => a.id === b.partner_id) : undefined;
+        const statusWords = b.status === 'Pregnant' ? 'pregnant buntis' : b.status === 'Kidded' ? 'kidded nanganak' : b.status;
+        return matchesTokens(statusWords, b.mating_date, female?.name, female?.tag_id, male?.name, male?.tag_id);
+      })
       .slice(0, 3)
       .forEach((b) => {
         const animal = animals.find((a) => a.id === b.animal_id);
         results.push({
-          type: 'Breeding',
-          label: animal ? animal.name : 'Breeding record',
+          type: 'Pagpaparami',
+          label: animal ? `${animal.name} (${animal.tag_id})` : 'Breeding record',
           sub: `${b.status} · ${b.mating_date}`,
-          link: '/breeding',
+          link: `/breeding?q=${encodeURIComponent(animal?.name || b.status)}`,
         });
       });
 
-    setSearchResults(results);
-    setSearchOpen(results.length > 0);
-  }, [searchQuery, animals, inventory, vaccinations, breedingRecords, isAdmin]);
+    // 7. Matching sales records
+    sales
+      .filter((s) => matchesTokens(s.animal_name, s.animal_tag_id, s.buyer_name, s.payment_status, s.sale_date))
+      .slice(0, 3)
+      .forEach((s) => {
+        results.push({
+          type: 'Mga Benta',
+          label: `${s.animal_name} (${s.animal_tag_id})`,
+          sub: `₱${Number(s.selling_price).toLocaleString('en-PH')} · ${s.payment_status}${s.buyer_name ? ` · ${s.buyer_name}` : ''}`,
+          link: `/sales?q=${encodeURIComponent(s.animal_name || s.animal_tag_id)}`,
+        });
+      });
+
+    // 8. Matching mortality records
+    mortalityRecords
+      .filter((m) => !m.corrected_at)
+      .filter((m) => {
+        const animal = animals.find((a) => a.id === m.animal_id);
+        return matchesTokens(m.cause_of_death, m.cause_details, m.date_of_death, animal?.name, animal?.tag_id);
+      })
+      .slice(0, 2)
+      .forEach((m) => {
+        const animal = animals.find((a) => a.id === m.animal_id);
+        results.push({
+          type: 'Namatay na Hayop',
+          label: animal ? `${animal.name} (${animal.tag_id})` : 'Mortality record',
+          sub: `${m.cause_of_death} · ${m.date_of_death}`,
+          link: `/mortality?q=${encodeURIComponent(animal?.name || m.date_of_death)}`,
+        });
+      });
+
+    // 9. Always provide direct search actions so Enter or click can filter pages immediately
+    if (results.length === 0 || trimmed.length >= 2) {
+      results.push({
+        type: 'Hanapin sa Talaan',
+        label: `Hanapin "${trimmed}" sa Kambing at Tupa`,
+        sub: 'Buksan ang listahan at salain ang resulta',
+        link: `/animals?q=${encodeURIComponent(trimmed)}`,
+      });
+      results.push({
+        type: 'Hanapin sa Talaan',
+        label: `Hanapin "${trimmed}" sa Mga Ulat`,
+        sub: 'Salain ang mga ulat ng bukid',
+        link: `/reports?q=${encodeURIComponent(trimmed)}`,
+      });
+    }
+
+    return results;
+  }, [searchQuery, isAdmin, animals, inventory, vaccinations, breedingRecords, sales, treatmentRecords, mortalityRecords]);
+
+  useEffect(() => {
+    setActiveSearchIdx(0);
+    if (searchFocused || searchQuery.trim().length > 0) {
+      setSearchOpen(searchResults.length > 0);
+    }
+  }, [searchQuery, searchFocused, searchResults.length]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    searchItemRefs.current[activeSearchIdx]?.scrollIntoView({ block: 'nearest' });
+  }, [activeSearchIdx, searchOpen]);
+
+  const handleSelectSearchResult = (res: SearchResult) => {
+    navigate(res.link);
+    setSearchOpen(false);
+    setSearchFocused(false);
+    setSearchQuery('');
+  };
+
+  const handleSearchKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!searchOpen) setSearchOpen(true);
+      if (searchResults.length > 0) {
+        setActiveSearchIdx((prev) => (prev + 1) % searchResults.length);
+      }
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!searchOpen) setSearchOpen(true);
+      if (searchResults.length > 0) {
+        setActiveSearchIdx((prev) => (prev - 1 + searchResults.length) % searchResults.length);
+      }
+      return;
+    }
+    if (e.key === 'Enter') {
+      const target = searchResults[activeSearchIdx] ?? searchResults[0];
+      if (target) {
+        e.preventDefault();
+        handleSelectSearchResult(target);
+      } else if (searchQuery.trim()) {
+        e.preventDefault();
+        navigate(isAdmin ? `/admin/users?q=${encodeURIComponent(searchQuery.trim())}` : `/animals?q=${encodeURIComponent(searchQuery.trim())}`);
+        setSearchOpen(false);
+        setSearchFocused(false);
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      setSearchOpen(false);
+      setSearchFocused(false);
+    }
+  };
 
   // ── Close dropdowns on outside tap/click or Escape ────────────────────────
   useEffect(() => {
@@ -198,6 +427,7 @@ export function AppHeader({
         (!mobileSearchRef.current || !mobileSearchRef.current.contains(target))
       ) {
         setSearchOpen(false);
+        setSearchFocused(false);
       }
       if (profileRef.current && !profileRef.current.contains(target)) setProfileOpen(false);
       if (notifRef.current   && !notifRef.current.contains(target))   setNotifOpen(false);
@@ -205,6 +435,7 @@ export function AppHeader({
     const keyHandler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSearchOpen(false);
+        setSearchFocused(false);
         setProfileOpen(false);
         setNotifOpen(false);
       }
@@ -220,9 +451,10 @@ export function AppHeader({
   // Menus should never stay open after navigating to another page.
   useEffect(() => {
     setSearchOpen(false);
+    setSearchFocused(false);
     setProfileOpen(false);
     setNotifOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   const handleSignOut = async () => {
     setProfileOpen(false);
@@ -274,25 +506,41 @@ export function AppHeader({
 
   const renderSearchDropdown = () => {
     if (!searchOpen || searchResults.length === 0) return null;
+    let runningIdx = 0;
     return (
-      <div className="search-dropdown">
+      <div className="search-dropdown" role="listbox" aria-label="Mga mungkahi sa paghahanap">
         {Object.entries(groupedResults).map(([group, items]) => (
           <div key={group} className="search-group">
             <span className="search-group-title">{group}</span>
-            {items.map((res, i) => (
-              <div
-                key={i}
-                className="search-result-item"
-                onClick={() => {
-                  navigate(res.link);
-                  setSearchOpen(false);
-                  setSearchQuery('');
-                }}
-              >
-                <span className="search-res-label">{res.label}</span>
-                <span className="search-res-sub">{res.sub}</span>
-              </div>
-            ))}
+            {items.map((res) => {
+              const itemIdx = runningIdx++;
+              const isActive = itemIdx === activeSearchIdx;
+              return (
+                <button
+                  key={`${group}-${res.link}-${itemIdx}`}
+                  ref={(el) => {
+                    searchItemRefs.current[itemIdx] = el;
+                  }}
+                  type="button"
+                  role="option"
+                  aria-selected={isActive}
+                  className={`search-result-item${isActive ? ' is-active' : ''}`}
+                  onMouseEnter={() => setActiveSearchIdx(itemIdx)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleSelectSearchResult(res);
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleSelectSearchResult(res);
+                  }}
+                >
+                  <span className="search-res-label">{highlightSearchMatch(res.label, searchQuery)}</span>
+                  <span className="search-res-sub">{highlightSearchMatch(res.sub, searchQuery)}</span>
+                </button>
+              );
+            })}
           </div>
         ))}
       </div>
@@ -346,11 +594,23 @@ export function AppHeader({
             <input
               type="text"
               className="search-input"
-              placeholder={isAdmin ? 'Maghanap ng user, bukid, o module ng sistema...' : 'Maghanap ng alaga, tag ID, gamit, o record...'}
+              placeholder={isAdmin ? 'Maghanap ng user, bukid, o module ng sistema...' : 'Maghanap ng alaga, tag ID, gamit, o ulat...'}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setSearchFocused(true);
+                setSearchOpen(true);
+              }}
+              onFocus={() => {
+                setSearchFocused(true);
+                setSearchOpen(true);
+              }}
+              onKeyDown={handleSearchKeyDown}
+              role="combobox"
+              aria-expanded={searchOpen}
+              aria-autocomplete="list"
               aria-label="Global search"
+              autoComplete="off"
             />
             {searchQuery && (
               <button
@@ -358,8 +618,8 @@ export function AppHeader({
                 className="search-clear-btn"
                 onClick={() => {
                   setSearchQuery('');
-                  setSearchResults([]);
                   setSearchOpen(false);
+                  setSearchFocused(false);
                 }}
                 aria-label="Clear search"
               >
@@ -682,11 +942,23 @@ export function AppHeader({
         <input
           type="text"
           className="search-input"
-          placeholder={isAdmin ? 'Maghanap ng user, bukid, o module ng sistema...' : 'Maghanap ng alaga, tag ID, gamit, o record...'}
+          placeholder={isAdmin ? 'Maghanap ng user, bukid, o module ng sistema...' : 'Maghanap ng alaga, tag ID, gamit, o ulat...'}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setSearchFocused(true);
+            setSearchOpen(true);
+          }}
+          onFocus={() => {
+            setSearchFocused(true);
+            setSearchOpen(true);
+          }}
+          onKeyDown={handleSearchKeyDown}
+          role="combobox"
+          aria-expanded={searchOpen}
+          aria-autocomplete="list"
           aria-label="Mobile global search"
+          autoComplete="off"
         />
         {searchQuery && (
           <button
@@ -694,8 +966,8 @@ export function AppHeader({
             className="search-clear-btn"
             onClick={() => {
               setSearchQuery('');
-              setSearchResults([]);
               setSearchOpen(false);
+              setSearchFocused(false);
             }}
             aria-label="Clear search"
           >

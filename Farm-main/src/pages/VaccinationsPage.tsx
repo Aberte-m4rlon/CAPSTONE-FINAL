@@ -9,6 +9,7 @@ import { useToast } from '../components/ui/Toast';
 import { Modal, ModalHeader, ModalBody, ModalFooter, ConfirmDialog } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
 import { FormField, Input, Select } from '../components/ui/Input';
+import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { ComboBox } from '../components/ComboBox';
 import { FilterSearch, FilterPill } from '../components/FilterToolbar';
 import {
@@ -172,6 +173,10 @@ export function VaccinationsPage() {
   useEffect(() => {
     if (farmData.loading) return;
     const params = new URLSearchParams(location.search);
+    const q = params.get('q');
+    if (q !== null) {
+      setSearchQuery(q);
+    }
     if (params.get('action') === 'add') {
       openAdd(params.get('animalId') ?? undefined);
       navigate(location.pathname, { replace: true });
@@ -507,27 +512,50 @@ export function VaccinationsPage() {
           </div>
         </div>
 
-        {/* ── Add Vaccination — ALPAS FARM Green Pill ─────────── */}
-        <button
-          onClick={() => openAdd()}
-          disabled={activeAnimals.length === 0}
-          className="alpas-btn alpas-btn-primary"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            padding: '10px 20px',
-            borderRadius: 999,
-            fontWeight: 750,
-            fontSize: '13px',
-            cursor: activeAnimals.length === 0 ? 'not-allowed' : 'pointer',
-            opacity: activeAnimals.length === 0 ? 0.5 : 1,
-          }}
-        >
-          <Plus size={16} strokeWidth={2.6} />
-          Mag-record ng Bakuna
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <ExportMenuButton
+            disabled={filtered.length === 0}
+            label="I-download"
+            getExportData={() => ({
+              title: 'Mga Tala ng Bakuna',
+              subtitle: `${filtered.length} talaan`,
+              fileName: `alpasfarm-bakuna-${new Date().toISOString().slice(0, 10)}`,
+              headers: ['Petsa ng Bakuna', 'Hayop', 'Bakuna', 'Susunod na Petsa', 'Beterinaryo', 'Tala'],
+              rows: filtered.map((v) => {
+                const animal = farmData.animals.find((a) => a.id === v.animal_id);
+                return [
+                  formatDate(v.date_given),
+                  animal ? `${animal.name} (${animal.tag_id})` : '—',
+                  v.vaccine_name,
+                  v.next_due_date ? formatDate(v.next_due_date) : '—',
+                  v.veterinarian || '—',
+                  v.notes || '—',
+                ];
+              }),
+            })}
+          />
+          {/* ── Add Vaccination — ALPAS FARM Green Pill ─────────── */}
+          <button
+            onClick={() => openAdd()}
+            disabled={activeAnimals.length === 0}
+            className="alpas-btn alpas-btn-primary"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              padding: '10px 20px',
+              borderRadius: 999,
+              fontWeight: 750,
+              fontSize: '13px',
+              cursor: activeAnimals.length === 0 ? 'not-allowed' : 'pointer',
+              opacity: activeAnimals.length === 0 ? 0.5 : 1,
+            }}
+          >
+            <Plus size={16} strokeWidth={2.6} />
+            Mag-record ng Bakuna
+          </button>
+        </div>
       </div>
 
       {/* ── 3 Floating Liquid Glass Statistic Cards ───────────────── */}
