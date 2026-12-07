@@ -16,7 +16,7 @@ import {
 import { Pill, AlertTriangle, CheckCircle2, PackageCheck } from 'lucide-react';
 import { useAuth } from '../../../lib/auth';
 import { supabase } from '../../../lib/supabase';
-import { administerMedicationTreatment, isTreatmentInventoryItem } from '../../../lib/inventoryOperations';
+import { administerMedicationTreatment, isItemExpired, isTreatmentInventoryItem } from '../../../lib/inventoryOperations';
 import { isAnimalActive } from '../../../lib/animalLifecycle';
 import type { TreatmentPrefillPayload } from '../../../lib/healthMedicationAdvisor';
 import type { Animal, InventoryItem, TreatmentStatus } from '../../../types';
@@ -164,11 +164,12 @@ export function MedicationTreatmentModal({
           isAnimalActive({ ...a, is_sold: Boolean(a.is_sold || soldAnimalIdSet.has(a.id)) })
         ) as Animal[];
 
-        // 3. Fetch user's farm inventory
+        // 3. Fetch user's active (non-archived) farm inventory
         const { data: invRows, error: invErr } = await supabase
           .from('inventory')
           .select('*')
           .eq('user_id', user.id)
+          .is('archived_at', null)
           .order('name', { ascending: true });
 
         if (invErr) {
@@ -192,12 +193,15 @@ export function MedicationTreatmentModal({
 
           if (prefill) {
             const directMatch = prefill.recommendedInventoryId
-              ? treatmentItems.find((item) => item.id === prefill.recommendedInventoryId && Number(item.quantity) > 0)
+              ? treatmentItems.find(
+                  (item) => item.id === prefill.recommendedInventoryId && Number(item.quantity) > 0 && !isItemExpired(item),
+                )
               : undefined;
             const termMatch = !directMatch && prefill.matchTerms?.length
               ? treatmentItems.find(
                   (item) =>
                     Number(item.quantity) > 0 &&
+                    !isItemExpired(item) &&
                     prefill.matchTerms.some((term) => item.name.toLowerCase().includes(term.toLowerCase())),
                 )
               : undefined;
@@ -481,14 +485,15 @@ export function MedicationTreatmentModal({
             inventoryItems.map((item) => {
               const qty = Number(item.quantity) || 0;
               const isOut = qty <= 0;
+              const expired = isItemExpired(item);
               return (
                 <option
                   key={item.id}
                   value={item.id}
-                  disabled={isOut}
+                  disabled={isOut || expired}
                   data-search={`${item.name} ${item.category} ${item.unit}`}
                 >
-                  {item.name} ({item.category}) — {isOut ? `Ubos na (${item.unit})` : `${qty} ${item.unit}`}
+                  {item.name} ({item.category}) — {expired ? `Expired (${item.expiry_date})` : isOut ? `Ubos na (${item.unit})` : `${qty} ${item.unit}`}
                 </option>
               );
             })
@@ -520,7 +525,7 @@ export function MedicationTreatmentModal({
             <div
               className="stock-preview-card"
               style={{
-                borderColor: isInsufficientStock ? '#EF4444' : isMinStockBreached ? '#F59E0B' : '#E2E8F0',
+                borderColor: isInsufficientStock || isItemExpired(selectedItem) ? '#EF4444' : isMinStockBreached ? '#F59E0B' : '#E2E8F0',
               }}
             >
               <div className="stat-pill">
@@ -549,6 +554,28 @@ export function MedicationTreatmentModal({
                 </span>
               </div>
             </div>
+
+            {isItemExpired(selectedItem) && (
+              <div
+                style={{
+                  color: '#DC2626',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: '#FEE2E2',
+                  border: '1px solid #FCA5A5',
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                }}
+              >
+                <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+                <span>
+                  Expired na ang gamot na ito noong {selectedItem.expiry_date}. Hindi ito maaaring gamitin sa hayop.
+                </span>
+              </div>
+            )}
 
             {/* Stock Warning only if an item is selected and requested quantity exceeds stock */}
             {isInsufficientStock && (

@@ -647,71 +647,233 @@ export function applyMutationToSnapshot(
       }
 
       case 'save_inventory_item': {
-        const itemId = String(params.p_id || generateOfflineUuid());
+        const itemId = String(params.p_inventory_item_id || params.p_id || generateOfflineUuid());
         const existing = snapshot.inventory.find((i) => i.id === itemId);
-        const existingAny = existing as Record<string, any> | undefined;
-        const item: any = {
+        const oldStock = Number(existing?.quantity ?? 0);
+        const nextStock = Number(params.p_quantity ?? existing?.quantity ?? 0);
+        const delta = nextStock - oldStock;
+        const unit = String(params.p_unit ?? existing?.unit ?? 'pcs').trim() || 'pcs';
+        const item: InventoryItem = {
           ...(existing || { id: itemId, user_id: mutation.userId, created_at: nowIso }),
-          name: params.p_name ?? existing?.name ?? 'Item',
-          category: params.p_category ?? existing?.category ?? 'Supplies',
-          quantity: Number(params.p_quantity ?? existing?.quantity ?? 0),
-          unit: params.p_unit ?? existing?.unit ?? 'pcs',
-          reorder_level: Number(params.p_reorder_level ?? params.p_min_stock ?? existingAny?.reorder_level ?? 0),
-          expiry_date: params.p_expiry_date ?? existing?.expiry_date ?? null,
-          notes: params.p_notes ?? existing?.notes ?? null,
+          name: String(params.p_name ?? existing?.name ?? 'Item'),
+          category: (params.p_category ?? existing?.category ?? 'Other') as InventoryItem['category'],
+          quantity: nextStock,
+          unit,
+          minimum_stock: Number(params.p_minimum_stock ?? params.p_min_stock ?? existing?.minimum_stock ?? 0),
+          purchase_date: (params.p_purchase_date as string | null | undefined) ?? existing?.purchase_date ?? null,
+          expiry_date: (params.p_expiry_date as string | null | undefined) ?? existing?.expiry_date ?? null,
+          supplier: (params.p_supplier as string | null | undefined) ?? existing?.supplier ?? null,
+          cost: params.p_cost !== undefined ? (params.p_cost === null ? null : Number(params.p_cost)) : (existing?.cost ?? null),
+          notes: (params.p_notes as string | null | undefined) ?? existing?.notes ?? null,
           updated_at: nowIso,
         };
         snapshot.inventory = existing
           ? snapshot.inventory.map((i) => (i.id === itemId ? item : i))
           : [item, ...snapshot.inventory];
-        return { snapshot, syntheticData: item };
+
+        if ((!existing && nextStock > 0) || (existing && delta !== 0)) {
+          const txType: InventoryTransaction['type'] = !existing
+            ? 'STOCK_IN'
+            : delta > 0
+              ? 'ADJUSTMENT_IN'
+              : 'ADJUSTMENT_OUT';
+          const tx: InventoryTransaction = {
+            id: generateOfflineUuid(),
+            user_id: mutation.userId,
+            inventory_item_id: itemId,
+            type: txType,
+            quantity: existing ? Math.abs(delta) : nextStock,
+            unit,
+            reason: existing ? 'Manual adjustment via edit' : 'Initial stock entry',
+            notes: null,
+            previous_stock: oldStock,
+            new_stock: nextStock,
+            cost_per_unit: item.cost,
+            reference_type: null,
+            reference_id: null,
+            created_at: nowIso,
+          };
+          snapshot.inventoryTransactions = [tx, ...snapshot.inventoryTransactions];
+        }
+        return {
+          snapshot,
+          syntheticData: {
+            success: true,
+            inventory_item_id: itemId,
+            previous_stock: oldStock,
+            new_stock: nextStock,
+          },
+        };
       }
 
       case 'record_inventory_stock_in': {
-        const invId = String(params.p_inventory_id || '');
+        const invId = String(params.p_inventory_item_id || params.p_inventory_id || '');
         const delta = Number(params.p_quantity || 0);
+        const existing = snapshot.inventory.find((i) => i.id === invId);
+        const prevStock = Number(existing?.quantity || 0);
+        const newStock = prevStock + delta;
+        const costPerUnit = params.p_cost_per_unit !== undefined && params.p_cost_per_unit !== null
+          ? Number(params.p_cost_per_unit)
+          : existing?.cost ?? null;
         snapshot.inventory = snapshot.inventory.map((i) =>
-          i.id === invId ? { ...i, quantity: Number(i.quantity || 0) + delta, updated_at: nowIso } : i,
+          i.id === invId
+            ? {
+                ...i,
+                quantity: newStock,
+                supplier: (params.p_supplier as string | null | undefined) || i.supplier,
+                purchase_date: (params.p_purchase_date as string | null | undefined) || i.purchase_date,
+                cost: costPerUnit ?? i.cost,
+                updated_at: nowIso,
+              }
+            : i,
         );
-        return { snapshot, syntheticData: { ok: true, offline: true } };
+        if (existing) {
+          snapshot.inventoryTransactions = [
+            {
+              id: generateOfflineUuid(),
+              user_id: mutation.userId,
+              inventory_item_id: invId,
+              type: 'STOCK_IN',
+              quantity: delta,
+              unit: existing.unit,
+              reason: (params.p_reason as string | null) ?? 'Stock replenishment',
+              notes: (params.p_notes as string | null) ?? null,
+              previous_stock: prevStock,
+              new_stock: newStock,
+              cost_per_unit: costPerUnit,
+              reference_type: null,
+              reference_id: null,
+              created_at: nowIso,
+            },
+            ...snapshot.inventoryTransactions,
+          ];
+        }
+        return {
+          snapshot,
+          syntheticData: {
+            success: true,
+            previous_stock: prevStock,
+            new_stock: newStock,
+            offline: true,
+          },
+        };
       }
 
       case 'record_inventory_transaction': {
-        const invId = String(params.p_inventory_id || '');
-        const qty = Number(params.p_quantity || 0);
-        const txType = String(params.p_transaction_type || '').toLowerCase();
-        const isDeduction = txType.includes('out') || txType.includes('use') || txType.includes('deduct') || txType.includes('dispense');
+        const invId = String(params.p_inventory_item_id || params.p_inventory_id || '');
+        const qty = Math.abs(Number(params.p_quantity || 0));
+        const rawType = String(params.p_type || params.p_transaction_type || '').toUpperCase();
+        const isAddition = rawType === 'STOCK_IN' || rawType === 'ADJUSTMENT_IN' || rawType === 'RETURN';
+        const existing = snapshot.inventory.find((i) => i.id === invId);
+        const prevStock = Number(existing?.quantity || 0);
+        const newStock = Math.max(0, prevStock + (isAddition ? qty : -qty));
         snapshot.inventory = snapshot.inventory.map((i) =>
-          i.id === invId
-            ? { ...i, quantity: Math.max(0, Number(i.quantity || 0) + (isDeduction ? -Math.abs(qty) : qty)), updated_at: nowIso }
-            : i,
+          i.id === invId ? { ...i, quantity: newStock, updated_at: nowIso } : i,
         );
-        return { snapshot, syntheticData: { ok: true, offline: true } };
+        if (existing) {
+          snapshot.inventoryTransactions = [
+            {
+              id: generateOfflineUuid(),
+              user_id: mutation.userId,
+              inventory_item_id: invId,
+              type: (rawType || (isAddition ? 'STOCK_IN' : 'CONSUMPTION')) as InventoryTransaction['type'],
+              quantity: qty,
+              unit: existing.unit,
+              reason: (params.p_reason as string | null) ?? null,
+              notes: (params.p_notes as string | null) ?? null,
+              previous_stock: prevStock,
+              new_stock: newStock,
+              cost_per_unit: params.p_cost_per_unit !== undefined && params.p_cost_per_unit !== null
+                ? Number(params.p_cost_per_unit)
+                : existing.cost,
+              reference_type: (params.p_reference_type as string | null) ?? null,
+              reference_id: (params.p_reference_id as string | null) ?? null,
+              created_at: nowIso,
+            },
+            ...snapshot.inventoryTransactions,
+          ];
+        }
+        return {
+          snapshot,
+          syntheticData: {
+            success: true,
+            previous_stock: prevStock,
+            new_stock: newStock,
+            offline: true,
+          },
+        };
       }
 
       case 'administer_medication_treatment': {
-        const treatment: any = {
-          id: generateOfflineUuid(),
-          user_id: mutation.userId,
-          animal_id: params.p_animal_id,
-          medicine_name: params.p_medicine_name || 'Gamot',
-          dosage: params.p_dosage ?? '',
-          unit: params.p_unit ?? '',
-          frequency: params.p_frequency ?? '',
-          start_date: params.p_start_date || nowIso.slice(0, 10),
-          notes: params.p_notes ?? null,
-          created_at: nowIso,
-        };
-        snapshot.treatmentRecords = [treatment, ...snapshot.treatmentRecords];
-        if (params.p_inventory_id && Number(params.p_quantity_used || 0) > 0) {
-          const used = Number(params.p_quantity_used);
+        const invId = String(params.p_inventory_id || '');
+        const qty = Math.abs(Number(params.p_quantity ?? params.p_quantity_used ?? 0));
+        const existing = snapshot.inventory.find((i) => i.id === invId);
+        const prevStock = Number(existing?.quantity || 0);
+        const newStock = Math.max(0, prevStock - qty);
+        const minStock = Number(existing?.minimum_stock || 0);
+        const unit = String(params.p_unit || existing?.unit || '');
+        const usageId = generateOfflineUuid();
+        const txId = generateOfflineUuid();
+
+        if (existing && qty > 0) {
           snapshot.inventory = snapshot.inventory.map((i) =>
-            i.id === params.p_inventory_id
-              ? { ...i, quantity: Math.max(0, Number(i.quantity || 0) - used), updated_at: nowIso }
-              : i,
+            i.id === invId ? { ...i, quantity: newStock, updated_at: nowIso } : i,
           );
+          snapshot.inventoryUsage = [
+            {
+              id: usageId,
+              user_id: mutation.userId,
+              inventory_id: invId,
+              animal_id: String(params.p_animal_id || ''),
+              quantity_used: qty,
+              unit,
+              usage_date: String(params.p_start_date || nowIso.slice(0, 10)),
+              reason: (params.p_reason as string | null) ?? 'Treatment',
+              treatment_status: (params.p_status as string | null) ?? null,
+              dosage: (params.p_dosage as string | null) ?? null,
+              frequency: (params.p_frequency as string | null) ?? null,
+              next_due_date: (params.p_end_date as string | null) ?? null,
+              notes: (params.p_notes as string | null) ?? null,
+              created_at: nowIso,
+            },
+            ...snapshot.inventoryUsage,
+          ];
+          snapshot.inventoryTransactions = [
+            {
+              id: txId,
+              user_id: mutation.userId,
+              inventory_item_id: invId,
+              type: 'CONSUMPTION',
+              quantity: qty,
+              unit,
+              reason: String(params.p_reason || existing.name),
+              notes: (params.p_notes as string | null) ?? null,
+              previous_stock: prevStock,
+              new_stock: newStock,
+              cost_per_unit: existing.cost,
+              reference_type: 'animal',
+              reference_id: String(params.p_animal_id || ''),
+              created_at: nowIso,
+            },
+            ...snapshot.inventoryTransactions,
+          ];
         }
-        return { snapshot, syntheticData: treatment };
+        return {
+          snapshot,
+          syntheticData: {
+            success: true,
+            usage_id: usageId,
+            health_record_id: null,
+            transaction_id: txId,
+            previous_stock: prevStock,
+            new_stock: newStock,
+            is_low_stock: newStock <= minStock,
+            minimum_stock: minStock,
+            item_name: existing?.name || 'Gamot',
+            unit,
+            offline: true,
+          },
+        };
       }
 
       case 'reschedule_breeding_due_date': {

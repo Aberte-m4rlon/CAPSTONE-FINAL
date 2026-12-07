@@ -135,10 +135,13 @@ export function VaccinationsPage() {
   const openAdd = (preselectedAnimalId?: string) => {
     setEditing(null);
     setCompletingTarget(null);
-    const firstVaccine = vaccineInventory.find((i) => Number(i.quantity) > 0) || vaccineInventory[0];
+    const todayStr = localToday();
+    const firstVaccine = vaccineInventory.find(
+      (i) => Number(i.quantity) > 0 && (!i.expiry_date || i.expiry_date >= todayStr),
+    );
     setForm({
       ...emptyForm,
-      date_given: localToday(),
+      date_given: todayStr,
       animal_id: activeAnimals.some((animal) => animal.id === preselectedAnimalId)
         ? preselectedAnimalId!
         : activeAnimals[0]?.id ?? '',
@@ -153,13 +156,17 @@ export function VaccinationsPage() {
   const openComplete = (r: Vaccination) => {
     setEditing(null);
     setCompletingTarget(r);
+    const todayStr = localToday();
     const matched = vaccineInventory.find(
-      (i) => i.name.toLowerCase() === r.vaccine_name.toLowerCase() && Number(i.quantity) > 0,
+      (i) =>
+        i.name.toLowerCase() === r.vaccine_name.toLowerCase() &&
+        Number(i.quantity) > 0 &&
+        (!i.expiry_date || i.expiry_date >= todayStr),
     );
     setForm({
       animal_id: r.animal_id,
       vaccine_name: r.vaccine_name,
-      date_given: localToday(),
+      date_given: todayStr,
       next_due_date: '',
       veterinarian: r.veterinarian ?? '',
       notes: '',
@@ -335,23 +342,36 @@ export function VaccinationsPage() {
         }
 
         if (selectedVaccineItem) {
-          const newQty = Math.max(0, Number(selectedVaccineItem.quantity) - doses);
-          await supabase
-            .from('inventory')
-            .update({ quantity: newQty })
-            .eq('id', selectedVaccineItem.id)
-            .eq('user_id', animal.user_id);
-
-          await supabase.from('inventory_transactions').insert({
-            user_id: animal.user_id,
-            inventory_item_id: selectedVaccineItem.id,
-            type: 'STOCK_OUT',
-            quantity: doses,
-            unit: selectedVaccineItem.unit,
-            reason: 'Vaccination',
-            animal_id: animal.id,
-            notes: `${vaccName} (${animal.name})`,
+          const { data: txRes, error: txErr } = await supabase.rpc('record_inventory_transaction', {
+            p_user_id: animal.user_id,
+            p_inventory_item_id: selectedVaccineItem.id,
+            p_type: 'CONSUMPTION',
+            p_quantity: doses,
+            p_reason: 'Vaccination',
+            p_notes: `${vaccName} (${animal.name})`,
+            p_cost_per_unit: selectedVaccineItem.cost ?? null,
+            p_reference_type: 'animal',
+            p_reference_id: animal.id,
           });
+          if (txErr) throw txErr;
+          if (!txRes?.success) {
+            throw new Error('Hindi nabawas ang stock ng bakuna sa imbentaryo.');
+          }
+
+          const newQty = Number(txRes.new_stock ?? Math.max(0, Number(selectedVaccineItem.quantity) - doses));
+          const minQty = Number(selectedVaccineItem.minimum_stock) || 0;
+          if (newQty <= 0 || newQty <= minQty) {
+            const todayStr = localToday();
+            void createNotification(
+              animal.user_id,
+              'Inventory',
+              newQty <= 0 ? `Naubos na ang Bakuna: ${selectedVaccineItem.name}` : `Mababang Stock ng Bakuna: ${selectedVaccineItem.name}`,
+              `Ginamit para kay ${animal.name}: ${doses} ${selectedVaccineItem.unit}. Natitira: ${newQty} ${selectedVaccineItem.unit}.`,
+              newQty <= 0 ? 'Critical' : 'Warning',
+              '/inventory',
+              `inv_${selectedVaccineItem.id}_${newQty <= 0 ? 'out_of_stock' : 'low_stock'}_${todayStr}`,
+            ).catch(() => {});
+          }
         }
 
         await syncAnimalVaccinationStatus(
