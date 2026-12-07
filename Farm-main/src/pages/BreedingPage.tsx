@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useFarmData } from '../lib/useFarmData';
 import { isAnimalActive } from '../lib/animalLifecycle';
@@ -40,7 +40,15 @@ import {
   type BreedingAssessment,
 } from '../lib/analytics';
 import { createNotification } from '../lib/recommendations';
-import { generateNextAnimalId, fetchNextUniqueAnimalId, insertAnimalWithUniqueRetry, createAnimalWithInitialWeight } from '../lib/animalId';
+import {
+  generateNextAnimalId,
+  fetchNextUniqueAnimalId,
+  insertAnimalWithUniqueRetry,
+  createAnimalWithInitialWeight,
+  normalizeEartagNumber,
+  generateNextEartagNumber,
+  fetchNextUniqueEartagNumber,
+} from '../lib/animalId';
 import { formatBreedingDate, isBreedingDue, localDateKey } from '../lib/breedingWorkflow';
 import './BreedingDueList.css';
 import type { Animal, BreedingRecord, Species, Sex } from '../types';
@@ -179,8 +187,10 @@ export function BreedingPage() {
   // Newborn registration state
   const [offspringModalOpen, setOffspringModalOpen] = useState(false);
   const [offspringMother, setOffspringMother] = useState<Animal | null>(null);
+  const offspringEartagEditedRef = useRef(false);
   const [offspringForm, setOffspringForm] = useState({
     tag_id: '',
+    eartag_number: '',
     name: '',
     species: 'Goat' as Species,
     breed: '',
@@ -561,10 +571,13 @@ export function BreedingPage() {
     const mother = readyFemales[0] || females[0];
     const species = (mother?.species || 'Goat') as Species;
     const candidateId = generateNextAnimalId(species, farmData.animals);
+    const candidateEartag = generateNextEartagNumber(farmData.animals, user?.id);
+    offspringEartagEditedRef.current = false;
 
     setOffspringMother(mother || null);
     setOffspringForm({
       tag_id: candidateId,
+      eartag_number: String(candidateEartag),
       name: mother ? `${mother.name}'s Kid` : 'Bagong Silang',
       species,
       breed: mother?.breed || '',
@@ -578,18 +591,32 @@ export function BreedingPage() {
     fetchNextUniqueAnimalId(species, user?.id).then((freshId) => {
       setOffspringForm((prev) => (prev.species === species ? { ...prev, tag_id: freshId } : prev));
     }).catch(() => {});
+    fetchNextUniqueEartagNumber(user?.id, farmData.animals).then((freshEartag) => {
+      if (!offspringEartagEditedRef.current) {
+        setOffspringForm((prev) => ({ ...prev, eartag_number: String(freshEartag) }));
+      }
+    }).catch(() => {});
   };
 
   const handleSpeciesChangeOffspring = (newSpecies: Species) => {
     const candidateId = generateNextAnimalId(newSpecies, farmData.animals);
+    const candidateEartag = generateNextEartagNumber(farmData.animals, user?.id);
     setOffspringForm((prev) => ({
       ...prev,
       species: newSpecies,
       tag_id: candidateId,
+      ...(!offspringEartagEditedRef.current ? { eartag_number: String(candidateEartag) } : {}),
     }));
     fetchNextUniqueAnimalId(newSpecies, user?.id).then((freshId) => {
       setOffspringForm((prev) => (prev.species === newSpecies ? { ...prev, tag_id: freshId } : prev));
     }).catch(() => {});
+    if (!offspringEartagEditedRef.current) {
+      fetchNextUniqueEartagNumber(user?.id, farmData.animals).then((freshEartag) => {
+        if (!offspringEartagEditedRef.current) {
+          setOffspringForm((prev) => ({ ...prev, eartag_number: String(freshEartag) }));
+        }
+      }).catch(() => {});
+    }
   };
 
   const handleSaveOffspring = async () => {
@@ -598,9 +625,20 @@ export function BreedingPage() {
       toast('Pakilagay ang pangalan ng bagong silang na alaga.', 'warning');
       return;
     }
+    const manualEartag = offspringEartagEditedRef.current ? normalizeEartagNumber(offspringForm.eartag_number) : null;
+    if (offspringEartagEditedRef.current && offspringForm.eartag_number.trim() && manualEartag === null) {
+      toast('Maglagay ng wastong numero ng eartag (hal. 1, 9, 25).', 'warning');
+      return;
+    }
     setSavingOffspring(true);
     try {
+      const resolvedEartag = offspringEartagEditedRef.current
+        ? manualEartag
+        : (normalizeEartagNumber(offspringForm.eartag_number) ?? await fetchNextUniqueEartagNumber(user?.id, farmData.animals));
+
       const payload = {
+        tag_id: offspringForm.tag_id.trim() || undefined,
+        eartag_number: resolvedEartag,
         name: offspringForm.name.trim(),
         species: offspringForm.species,
         breed: offspringForm.breed.trim() || null,
@@ -613,8 +651,12 @@ export function BreedingPage() {
 
       const initialWeight = offspringForm.weight_kg ? Number(offspringForm.weight_kg) : null;
       const result = await createAnimalWithInitialWeight(payload, initialWeight, {
+        autoAssignEartag: !offspringEartagEditedRef.current || resolvedEartag === null,
         onAutoIncrement: (newId) => {
           setOffspringForm((prev) => ({ ...prev, tag_id: newId }));
+        },
+        onAutoIncrementEartag: (newEartag) => {
+          setOffspringForm((prev) => ({ ...prev, eartag_number: String(newEartag) }));
         },
       });
 
@@ -630,10 +672,11 @@ export function BreedingPage() {
           .eq('id', offspringMother.id);
       }
 
+      const eartagSummary = result.finalEartagNumber ? `, Eartag #${result.finalEartagNumber}` : '';
       if (result.initialWeightRecorded) {
-        toast(`Matagumpay na nairehistro ang supling (${result.finalTagId}) at na-record ang unang timbang.`, 'success');
+        toast(`Matagumpay na nairehistro ang supling (${result.finalTagId}${eartagSummary}) at na-record ang unang timbang.`, 'success');
       } else {
-        toast(`Matagumpay na nairehistro ang supling na may Tag ID: ${result.finalTagId}`, 'success');
+        toast(`Matagumpay na nairehistro ang supling (${result.finalTagId}${eartagSummary}).`, 'success');
       }
       setOffspringModalOpen(false);
       farmData.refresh();
@@ -1703,6 +1746,40 @@ export function BreedingPage() {
         <ModalBody>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              <FormField label="Numero ng Eartag (Auto)" helperText="Awtomatikong pinipili ang bakanteng numero.">
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={offspringForm.eartag_number}
+                    onChange={(e) => {
+                      offspringEartagEditedRef.current = true;
+                      setOffspringForm({ ...offspringForm, eartag_number: e.target.value });
+                    }}
+                    placeholder="Hal. 1"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      offspringEartagEditedRef.current = false;
+                      const nextLocal = generateNextEartagNumber(farmData.animals, user?.id);
+                      setOffspringForm((prev) => ({ ...prev, eartag_number: String(nextLocal) }));
+                      void fetchNextUniqueEartagNumber(user?.id, farmData.animals).then((freshNum) => {
+                        if (!offspringEartagEditedRef.current) {
+                          setOffspringForm((prev) => ({ ...prev, eartag_number: String(freshNum) }));
+                        }
+                      });
+                    }}
+                    style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                  >
+                    Auto
+                  </Button>
+                </div>
+              </FormField>
+
               <FormField label="Pangalan ng Supling" required>
                 <Input
                   value={offspringForm.name}

@@ -11,6 +11,7 @@ import { FormField, Input, Select } from '../../ui/Input';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../ui/Modal';
 import { formatBreedingDate, localDateKey } from '../../../lib/breedingWorkflow';
 import { syncUserBreedingDueAlertsIfNeeded } from '../../../lib/breedingAlertClient';
+import { fetchNextUniqueEartagNumber } from '../../../lib/animalId';
 import type { Animal, BreedingDueAlert, BreedingRecord, Sex, Species } from '../../../types';
 import './BreedingDueAlertCenter.css';
 
@@ -352,10 +353,25 @@ export function BreedingDueAlertCenter() {
       };
       const { data, error } = await supabase.rpc('record_breeding_birth', payload);
       if (error) throw error;
-      const result = data as { already_recorded?: boolean; outcome?: string; newborns?: Array<{ tag_id: string }>; newborn_count?: number };
+      const result = data as { already_recorded?: boolean; outcome?: string; newborns?: Array<{ id?: string; tag_id: string }>; newborn_count?: number };
       if (result?.already_recorded) {
         toast('Na-save na ang resulta noon. Hindi na gumawa ng dobleng newborn.', 'info');
       } else {
+        if (outcome === 'successful' && user?.id && Array.isArray(result?.newborns) && result.newborns.length > 0) {
+          for (const newborn of result.newborns) {
+            if (!newborn.id) continue;
+            for (let retry = 0; retry < 5; retry++) {
+              const nextEartag = await fetchNextUniqueEartagNumber(user.id, farmData.animals);
+              const { error: tagErr } = await supabase
+                .from('animals')
+                .update({ eartag_number: nextEartag })
+                .eq('id', newborn.id)
+                .eq('user_id', user.id)
+                .is('eartag_number', null);
+              if (!tagErr || tagErr.code !== '23505') break;
+            }
+          }
+        }
         const spLabel = current.mother.species === 'Sheep' ? 'Tupa' : 'Kambing';
         if (outcome === 'successful') {
           const ids = (result?.newborns ?? []).map((newborn) => newborn.tag_id).filter(Boolean).join(', ');

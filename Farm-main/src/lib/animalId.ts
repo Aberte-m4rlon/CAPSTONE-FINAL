@@ -107,6 +107,78 @@ export async function fetchNextUniqueAnimalId(
 }
 
 /**
+ * Normalizes a candidate eartag value into a positive integer (1..999999), or null if invalid.
+ */
+export function normalizeEartagNumber(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  const raw = String(value).trim();
+  if (!/^[0-9]{1,6}$/.test(raw)) return null;
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) return null;
+  return parsed;
+}
+
+/**
+ * Computes the lowest positive integer eartag number (1, 2, 3...) not currently occupied
+ * by any non-archived animal for the given user (matching idx_animals_user_eartag_number_unique_active).
+ */
+export function generateNextEartagNumber(
+  existingAnimals: Array<{ eartag_number?: number | string | null; user_id?: string | null; archived?: boolean | null }> = [],
+  userId?: string | null,
+): number {
+  const used = new Set<number>();
+
+  for (const animal of existingAnimals) {
+    if (animal.archived) continue;
+    if (userId && animal.user_id && animal.user_id !== userId) continue;
+    const parsed = normalizeEartagNumber(animal.eartag_number);
+    if (parsed !== null) {
+      used.add(parsed);
+    }
+  }
+
+  let candidate = 1;
+  while (used.has(candidate)) {
+    candidate += 1;
+  }
+  return candidate;
+}
+
+/**
+ * Queries Supabase for all non-archived animals with an assigned eartag number
+ * and returns the lowest unused positive integer starting from 1.
+ */
+export async function fetchNextUniqueEartagNumber(
+  userId?: string | null,
+  localAnimals: Array<{ eartag_number?: number | string | null; user_id?: string | null; archived?: boolean | null }> = [],
+): Promise<number> {
+  const fallbackCandidate = generateNextEartagNumber(localAnimals, userId);
+
+  try {
+    let query = supabase
+      .from('animals')
+      .select('eartag_number, user_id, archived')
+      .eq('archived', false)
+      .not('eartag_number', 'is', null);
+
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      console.warn('Error fetching animals for eartag generation, fallback to local state:', error.message);
+      return fallbackCandidate;
+    }
+
+    return generateNextEartagNumber(data || [], userId);
+  } catch (err) {
+    console.error('Failed to query next eartag number:', err);
+    return fallbackCandidate;
+  }
+}
+
+/**
  * Checks whether a specific tag_id is already registered by an ACTIVE animal in the user's farm.
  * Sold animals (archived = true) release their tag ID, allowing it to be reused.
  */
@@ -145,19 +217,22 @@ export async function isAnimalIdAvailable(
 
 export interface InsertAnimalOptions {
   maxRetries?: number;
+  autoAssignEartag?: boolean;
   onAutoIncrement?: (newTagId: string) => void;
+  onAutoIncrementEartag?: (newEartag: number) => void;
 }
 
 export interface SaveAnimalResult {
   data: Animal | null;
   error: Error | null;
   finalTagId: string;
+  finalEartagNumber: number | null;
   hadConflict: boolean;
 }
 
 /**
  * Inserts a new animal with automatic duplicate prevention and race-condition retries.
- * Tag IDs are unique per farm (user_id) among ACTIVE animals.
+ * Tag IDs and eartag numbers are unique per farm (user_id) among non-archived animals.
  */
 export async function insertAnimalWithUniqueRetry(
   payload: Partial<Animal> & { species: Species; user_id?: string },
@@ -166,18 +241,39 @@ export async function insertAnimalWithUniqueRetry(
   const maxRetries = options.maxRetries ?? 5;
   const prefix = getSpeciesPrefix(payload.species);
 
-  // 1. Fetch current DB state for active animals for this user
-  let freshQuery = supabase.from('animals').select('tag_id, species, archived').eq('archived', false);
+  // 1. Fetch current DB state for non-archived animals for this user
+  let freshQuery = supabase.from('animals').select('tag_id, species, archived, eartag_number, user_id').eq('archived', false);
   if (payload.user_id) {
     freshQuery = freshQuery.eq('user_id', payload.user_id);
   }
   const { data: currentAnimals } = await freshQuery;
   let currentCandidate = payload.tag_id?.trim() || generateNextAnimalId(payload.species, currentAnimals || []);
 
+  const usedEartags = new Set<number>();
+  for (const row of currentAnimals || []) {
+    const parsed = normalizeEartagNumber(row.eartag_number);
+    if (parsed !== null) usedEartags.add(parsed);
+  }
+
+  let currentEartag = normalizeEartagNumber(payload.eartag_number);
+  const allowAutoEartag = options.autoAssignEartag === true || currentEartag === null;
+  if (currentEartag === null || (allowAutoEartag && usedEartags.has(currentEartag))) {
+    let nextEartag = 1;
+    while (usedEartags.has(nextEartag)) nextEartag += 1;
+    if (currentEartag !== null && currentEartag !== nextEartag) {
+      hadConflictInit();
+    }
+    currentEartag = nextEartag;
+    options.onAutoIncrementEartag?.(currentEartag);
+  }
+
   let hadConflict = false;
+  function hadConflictInit() {
+    hadConflict = true;
+  }
 
   for (let attempt = 0; attempt < maxRetries; attempt++) {
-    // Check if current candidate is available before trying insert
+    // Check if current candidate tag_id is available before trying insert
     const isAvailable = await isAnimalIdAvailable(currentCandidate, null, payload.user_id);
     if (!isAvailable) {
       hadConflict = true;
@@ -191,6 +287,7 @@ export async function insertAnimalWithUniqueRetry(
     const recordToInsert = {
       ...payload,
       tag_id: currentCandidate,
+      ...(currentEartag !== null ? { eartag_number: currentEartag } : {}),
     };
 
     const { data, error } = await supabase
@@ -204,16 +301,37 @@ export async function insertAnimalWithUniqueRetry(
         data: data as Animal,
         error: null,
         finalTagId: currentCandidate,
+        finalEartagNumber: (data as Animal | null)?.eartag_number ?? currentEartag,
         hadConflict,
       };
     }
 
-    // Check if error is unique violation (23505) or duplicate tag_id
+    const errText = `${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`;
+    const isEartagConflict = /eartag_number|idx_animals_user_eartag_number_unique_active/i.test(errText);
     const isDuplicate =
       error.code === '23505' ||
       error.message?.toLowerCase().includes('duplicate') ||
       error.message?.toLowerCase().includes('unique') ||
       error.message?.toLowerCase().includes('already exists');
+
+    if (isDuplicate && isEartagConflict) {
+      if (!allowAutoEartag) {
+        return {
+          data: null,
+          error: new Error(error.message),
+          finalTagId: currentCandidate,
+          finalEartagNumber: currentEartag,
+          hadConflict,
+        };
+      }
+      hadConflict = true;
+      if (currentEartag !== null) usedEartags.add(currentEartag);
+      let nextEartag = 1;
+      while (usedEartags.has(nextEartag)) nextEartag += 1;
+      currentEartag = nextEartag;
+      options.onAutoIncrementEartag?.(currentEartag);
+      continue;
+    }
 
     if (isDuplicate) {
       hadConflict = true;
@@ -228,14 +346,16 @@ export async function insertAnimalWithUniqueRetry(
       data: null,
       error: new Error(error.message),
       finalTagId: currentCandidate,
+      finalEartagNumber: currentEartag,
       hadConflict,
     };
   }
 
   return {
     data: null,
-    error: new Error('Unable to find an available Animal ID after multiple attempts. Please try again.'),
+    error: new Error('Unable to find an available Animal ID or Eartag Number after multiple attempts. Please try again.'),
     finalTagId: currentCandidate,
+    finalEartagNumber: currentEartag,
     hadConflict,
   };
 }
@@ -243,6 +363,7 @@ export async function insertAnimalWithUniqueRetry(
 export interface CreateAnimalWithWeightResult {
   animal: Animal | null;
   finalTagId: string;
+  finalEartagNumber?: number | null;
   hadConflict: boolean;
   initialWeightRecorded: boolean;
   error: Error | null;
@@ -355,6 +476,7 @@ export async function createAnimalWithInitialWeight(
     return {
       animal: null,
       finalTagId: animalResult.finalTagId,
+      finalEartagNumber: animalResult.finalEartagNumber,
       hadConflict: animalResult.hadConflict,
       initialWeightRecorded: false,
       error: animalResult.error,
@@ -385,6 +507,7 @@ export async function createAnimalWithInitialWeight(
     return {
       animal: createdAnimal,
       finalTagId: animalResult.finalTagId,
+      finalEartagNumber: animalResult.finalEartagNumber,
       hadConflict: animalResult.hadConflict,
       initialWeightRecorded: false,
       error: null,
@@ -410,6 +533,7 @@ export async function createAnimalWithInitialWeight(
     return {
       animal: null,
       finalTagId: animalResult.finalTagId,
+      finalEartagNumber: animalResult.finalEartagNumber,
       hadConflict: animalResult.hadConflict,
       initialWeightRecorded: false,
       error: weightResult.error || new Error('Hindi na-record ang unang timbang. Pakisubukan muli.'),
@@ -436,6 +560,7 @@ export async function createAnimalWithInitialWeight(
   return {
     animal: createdAnimal,
     finalTagId: animalResult.finalTagId,
+    finalEartagNumber: animalResult.finalEartagNumber,
     hadConflict: animalResult.hadConflict,
     initialWeightRecorded: true,
     error: null,

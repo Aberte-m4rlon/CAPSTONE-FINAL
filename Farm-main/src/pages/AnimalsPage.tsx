@@ -21,7 +21,15 @@ import { ageLabel } from '../lib/analytics';
 import { compressImageFile } from '../lib/myai';
 import { uploadAnimalProfilePhoto, enrollAnimalForRecognition } from '../lib/animalPhoto';
 import { getBreedsForSpecies } from '../lib/farmDefaults';
-import { generateNextAnimalId, fetchNextUniqueAnimalId, insertAnimalWithUniqueRetry, createAnimalWithInitialWeight } from '../lib/animalId';
+import {
+  generateNextAnimalId,
+  fetchNextUniqueAnimalId,
+  insertAnimalWithUniqueRetry,
+  createAnimalWithInitialWeight,
+  normalizeEartagNumber,
+  generateNextEartagNumber,
+  fetchNextUniqueEartagNumber,
+} from '../lib/animalId';
 import QRCode from 'qrcode';
 import type { Animal, Species, Sex } from '../types';
 import {
@@ -32,35 +40,9 @@ import {
 } from '../lib/animalQr';
 import { isAnimalActive, isAnimalDeceased } from '../lib/animalLifecycle';
 
-const normalizeEartagNumber = (value: string | number | null | undefined): number | null => {
-  if (value === null || value === undefined) return null;
-  const raw = String(value).trim();
-  if (!/^[0-9]{1,6}$/.test(raw)) return null;
-  const parsed = Number(raw);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) return null;
-  return parsed;
-};
-
 const parseEartagNumberFromAnimal = (animal: Pick<Animal, 'eartag_number' | 'tag_id'> | null | undefined): number | null => {
   if (!animal) return null;
-  const direct = normalizeEartagNumber(animal.eartag_number);
-  return direct;
-};
-
-const getNextEartagNumber = (animals: Animal[]) => {
-  const used = new Set<number>();
-  animals.filter((animal) => !animal.archived && !animal.is_sold && !['sold', 'deceased', 'transferred'].includes((animal.status ?? '').toLowerCase())).forEach((animal) => {
-    const parsed = parseEartagNumberFromAnimal(animal);
-    if (parsed !== null) {
-      used.add(parsed);
-    }
-  });
-
-  let candidate = 1;
-  while (used.has(candidate)) {
-    candidate += 1;
-  }
-  return candidate;
+  return normalizeEartagNumber(animal.eartag_number);
 };
 
 const emptyForm = {
@@ -93,6 +75,7 @@ export function AnimalsPage() {
   const [processingPhoto, setProcessingPhoto] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Animal | null>(null);
   const [qrAnimal, setQrAnimal] = useState<Animal | null>(null);
+  const eartagManuallyEditedRef = useRef(false);
 
   // Filters & Pagination
   const [fSpecies, setFSpecies] = useState('All');
@@ -172,7 +155,8 @@ export function AnimalsPage() {
       ? prefSpecies
       : 'Goat';
     const nextId = generateNextAnimalId(targetSpecies, farmData.animals);
-    const nextEartagNumber = getNextEartagNumber(farmData.animals);
+    const nextEartagNumber = generateNextEartagNumber(farmData.animals, user?.id);
+    eartagManuallyEditedRef.current = false;
     setEditing(null);
     setModalPhoto(null);
     setProcessingPhoto(false);
@@ -185,9 +169,14 @@ export function AnimalsPage() {
     setErrors({});
     setModalOpen(true);
 
-    // Verify against database for newest sequential index
+    // Verify against database for newest sequential index and lowest unused eartag number
     fetchNextUniqueAnimalId(targetSpecies, user?.id).then((freshId) => {
       setForm((prev) => (prev.species === targetSpecies ? { ...prev, tag_id: freshId } : prev));
+    }).catch(() => {});
+    fetchNextUniqueEartagNumber(user?.id, farmData.animals).then((freshEartag) => {
+      if (!eartagManuallyEditedRef.current) {
+        setForm((prev) => ({ ...prev, eartag_number: String(freshEartag) }));
+      }
     }).catch(() => {});
   };
 
@@ -211,22 +200,30 @@ export function AnimalsPage() {
   const handleSpeciesChange = (newSpecies: Species) => {
     if (!editing) {
       const nextId = generateNextAnimalId(newSpecies, farmData.animals);
-      const nextEartagNumber = getNextEartagNumber(farmData.animals);
+      const nextEartagNumber = generateNextEartagNumber(farmData.animals, user?.id);
       setForm((prev) => ({
         ...prev,
         species: newSpecies,
         tag_id: nextId,
-        eartag_number: String(nextEartagNumber),
+        ...(!eartagManuallyEditedRef.current ? { eartag_number: String(nextEartagNumber) } : {}),
       }));
       fetchNextUniqueAnimalId(newSpecies, user?.id).then((freshId) => {
         setForm((prev) => (prev.species === newSpecies ? { ...prev, tag_id: freshId } : prev));
       }).catch(() => {});
+      if (!eartagManuallyEditedRef.current) {
+        fetchNextUniqueEartagNumber(user?.id, farmData.animals).then((freshEartag) => {
+          if (!eartagManuallyEditedRef.current) {
+            setForm((prev) => ({ ...prev, eartag_number: String(freshEartag) }));
+          }
+        }).catch(() => {});
+      }
     } else {
       setForm((prev) => ({ ...prev, species: newSpecies }));
     }
   };
 
   const openEdit = (a: Animal) => {
+    eartagManuallyEditedRef.current = true;
     setEditing(a);
     setModalPhoto(null);
     setProcessingPhoto(false);
@@ -257,11 +254,10 @@ export function AnimalsPage() {
           return false;
         }
         const animalEartagNumber = parseEartagNumberFromAnimal(animal);
-        return !animal.archived && !animal.is_sold && !['sold', 'deceased', 'transferred'].includes((animal.status ?? '').toLowerCase())
-          && animalEartagNumber !== null && animalEartagNumber === normalizedEartagNumber;
+        return !animal.archived && animalEartagNumber !== null && animalEartagNumber === normalizedEartagNumber;
       });
       if (duplicate) {
-        e.eartag_number = 'Mayroon nang aktibong hayop sa iyong bukid na may parehong numero ng eartag.';
+        e.eartag_number = 'Mayroon nang hayop sa iyong bukid na may parehong numero ng eartag.';
       }
     }
     if (!form.name.trim()) e.name = form.species === 'Sheep' ? 'Kailangan ang pangalan ng tupa.' : 'Kailangan ang pangalan ng kambing.';
@@ -336,8 +332,12 @@ export function AnimalsPage() {
           },
           initialWeight,
           {
+            autoAssignEartag: !eartagManuallyEditedRef.current,
             onAutoIncrement: (newId) => {
               setForm((prev) => ({ ...prev, tag_id: newId }));
+            },
+            onAutoIncrementEartag: (newEartag) => {
+              setForm((prev) => ({ ...prev, eartag_number: String(newEartag) }));
             },
           }
         );
@@ -356,17 +356,18 @@ export function AnimalsPage() {
         }
 
         const animalTerm = form.species === 'Sheep' ? 'tupa' : 'kambing';
+        const resolvedTagLabel = result.finalEartagNumber ? `${result.finalTagId}, Eartag #${result.finalEartagNumber}` : result.finalTagId;
         if (result.initialWeightRecorded) {
           if (result.hadConflict) {
-            toast(`Naresolba ang ID conflict bilang ${result.finalTagId}. Naidagdag na ang ${animalTerm} at na-record ang unang timbang.`, 'success');
+            toast(`Naidagdag ang ${animalTerm} (${resolvedTagLabel}) at na-record ang unang timbang.`, 'success');
           } else {
-            toast(`Naidagdag na ang ${animalTerm} at na-record ang unang timbang.`, 'success');
+            toast(`Naidagdag na ang ${animalTerm} (Eartag #${result.finalEartagNumber ?? eartagNumber}) at na-record ang unang timbang.`, 'success');
           }
         } else {
           if (result.hadConflict) {
-            toast(`Naresolba ang ID conflict bilang ${result.finalTagId}. Naidagdag na ang ${animalTerm}.`, 'success');
+            toast(`Naidagdag na ang ${animalTerm} (${resolvedTagLabel}).`, 'success');
           } else {
-            toast(`Naidagdag na ang ${animalTerm}.`, 'success');
+            toast(`Naidagdag na ang ${animalTerm} (Eartag #${result.finalEartagNumber ?? eartagNumber}).`, 'success');
           }
         }
       }
@@ -920,15 +921,48 @@ export function AnimalsPage() {
             </FormField>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <FormField label="Numero ng Eartag" required error={errors.eartag_number} helperText="Numero sa eartag na makikita ng camera.">
-                <Input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={form.eartag_number}
-                  onChange={(e) => setForm({ ...form, eartag_number: e.target.value })}
-                  placeholder="Hal. 25"
-                />
+              <FormField label="Numero ng Eartag (Auto)" required error={errors.eartag_number} helperText="Awtomatikong pinipili ang bakanteng numero na wala pa sa hayop.">
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={form.eartag_number}
+                    onChange={(e) => {
+                      eartagManuallyEditedRef.current = true;
+                      setForm({ ...form, eartag_number: e.target.value });
+                    }}
+                    placeholder="Hal. 1"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      eartagManuallyEditedRef.current = false;
+                      const nextLocal = generateNextEartagNumber(
+                        editing ? farmData.animals.filter((row) => row.id !== editing.id) : farmData.animals,
+                        user?.id,
+                      );
+                      setForm((prev) => ({ ...prev, eartag_number: String(nextLocal) }));
+                      setErrors((prev) => {
+                        const { eartag_number: _, ...rest } = prev;
+                        return rest;
+                      });
+                      void fetchNextUniqueEartagNumber(
+                        user?.id,
+                        editing ? farmData.animals.filter((row) => row.id !== editing.id) : farmData.animals,
+                      ).then((freshNum) => {
+                        if (!eartagManuallyEditedRef.current) {
+                          setForm((prev) => ({ ...prev, eartag_number: String(freshNum) }));
+                        }
+                      });
+                    }}
+                    style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                  >
+                    Auto
+                  </Button>
+                </div>
               </FormField>
               <FormField label="Pangalan" required error={errors.name}>
                 <Input
