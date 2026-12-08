@@ -88,7 +88,18 @@ export function generateDailyAlerts(
   }
 
   activeAnimals.forEach((animal) => {
-    if (animal.vaccination_status === 'Overdue') {
+    const nextVaccDays = animal.next_vaccine_date ? daysUntil(animal.next_vaccine_date) : null;
+    if (nextVaccDays === 0) {
+      alerts.push({
+        id: `vacc-today-${animal.id}`,
+        type: 'Vaccination',
+        title: `${animal.name} — Naka-schedule ang bakuna ngayong araw`,
+        description: `Naka-schedule ngayong araw (${animal.next_vaccine_date}) ang pagbabakuna ni ${animal.name}. Ihanda ang bakuna at itala pagkatapos mabakunahan.`,
+        priority: 'Critical',
+        dueLabel: 'Ngayong Araw',
+        link: '/vaccinations',
+      });
+    } else if (animal.vaccination_status === 'Overdue') {
       alerts.push({
         id: `vacc-overdue-${animal.id}`,
         type: 'Vaccination',

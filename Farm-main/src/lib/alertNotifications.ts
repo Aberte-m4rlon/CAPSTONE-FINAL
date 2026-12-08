@@ -25,7 +25,8 @@ export async function sendPushNotifications(alerts: DailyAlert[]): Promise<void>
   // Ensure server-side background Web Push subscription is active so closed tabs still notify.
   await ensureWebPushSubscribed(false).catch(() => null);
 
-  // Only send push notifications for important/urgent events (birth due, missing in pen, QR scan, critical health)
+  // Only send push notifications for important/urgent & scheduled-today events
+  // (birth due, scheduled vaccination/medication/expiry today, missing in pen, QR scan, critical health)
   const importantAlerts = alerts.filter((a) => {
     const id = String(a.id || '').toLowerCase();
     const text = `${a.title || ''} ${a.description || ''}`.toLowerCase();
@@ -33,8 +34,11 @@ export async function sendPushNotifications(alerts: DailyAlert[]): Promise<void>
       id.startsWith('kidding-')
       || id.startsWith('breeding_due')
       || id.startsWith('qr_scan')
-      || /manganganak|panganganak|kulang sa kulungan|missing|nag-scan ng qr/i.test(text)
-      || (a.priority === 'Critical' && !id.startsWith('inventory-') && !id.startsWith('vacc-'))
+      || id.startsWith('vacc-today-')
+      || id.startsWith('vacc-overdue-')
+      || id.startsWith('sched_')
+      || /manganganak|panganganak|kulang sa kulungan|missing|nag-scan ng qr|naka-schedule.*bakuna|bakuna ngayon|gamot ngayon|paggamot ngayon|mag-eexpire ngayong araw/i.test(text)
+      || (a.priority === 'Critical' && !id.startsWith('inventory-') && !id.startsWith('vacc-soon-'))
     );
   });
   const toSend = importantAlerts.slice(0, 5);

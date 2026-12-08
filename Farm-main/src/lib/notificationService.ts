@@ -33,10 +33,10 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   breeding_email: true,
   vaccination_in_app: true,
   vaccination_sms: false,
-  vaccination_email: false,
+  vaccination_email: true,
   medication_in_app: true,
   medication_sms: false,
-  medication_email: false,
+  medication_email: true,
   sales_in_app: true,
   sales_sms: false,
   sales_email: false,
@@ -538,8 +538,11 @@ export const notificationService = {
         key.startsWith('alert_kidding-')
         || key.startsWith('breeding_due')
         || key.startsWith('qr_scan:')
-        || /manganganak|panganganak|kulang sa kulungan|missing|nag-scan ng qr/i.test(text)
-        || (n.priority === 'Critical' && !key.startsWith('alert_inventory-') && !key.startsWith('alert_vacc-'))
+        || key.startsWith('alert_vacc-today-')
+        || key.startsWith('alert_vacc-overdue-')
+        || key.startsWith('sched_')
+        || /manganganak|panganganak|kulang sa kulungan|missing|nag-scan ng qr|naka-schedule.*bakuna|bakuna ngayon|gamot ngayon|paggamot ngayon|mag-eexpire ngayong araw/i.test(text)
+        || (n.priority === 'Critical' && !key.startsWith('alert_inventory-') && !key.startsWith('alert_vacc-soon-'))
       );
     });
 

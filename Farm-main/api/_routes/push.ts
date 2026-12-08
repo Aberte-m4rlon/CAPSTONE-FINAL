@@ -5,6 +5,7 @@ import {
   runAutomatedSystemHealthChecks,
 } from '../_lib/emailNotifications';
 import { syncBreedingDueAlertsIfNeeded } from '../_lib/breedingAlertSync';
+import { syncTodayScheduledAlerts } from '../_lib/scheduledTodaySync';
 import { checkRateLimit } from '../_lib/rateLimit';
 import { authenticateSupabaseRequest } from '../_lib/supabaseAuth';
 import { getSupabaseServiceRole } from '../_lib/supabaseServer';
@@ -53,6 +54,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       if (supabaseUrl && serviceKey) {
         await syncBreedingDueAlertsIfNeeded(supabaseUrl, serviceKey).catch(() => {});
       }
+      const scheduledToday = await syncTodayScheduledAlerts(adminClient).catch(() => null);
       await runAutomatedSystemHealthChecks().catch(() => {});
       const queueRes = await processEmailDeliveryQueue(adminClient).catch(() => ({
         scannedNotifications: 0,
@@ -61,7 +63,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         retrying: 0,
         failed: 0,
       }));
-      res.status(200).json({ ok: true, worker: queueRes });
+      res.status(200).json({ ok: true, scheduledToday, worker: queueRes });
       return;
     }
 

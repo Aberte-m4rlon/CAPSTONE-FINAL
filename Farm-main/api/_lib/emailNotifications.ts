@@ -194,17 +194,32 @@ export function isImportantExternalAlert(input: {
     return true;
   }
 
-  // 4. Exclude routine daily-alert chatter (weight reminders, non-emergency stock/vaccine reminders, sales)
+  // 4. Scheduled tasks due TODAY (vaccinations, medications/treatments, planned breeding, stock expiring today)
+  if (
+    eventKey.startsWith('sched_vacc_today:')
+    || eventKey.startsWith('sched_treatment_today:')
+    || eventKey.startsWith('sched_breeding_today:')
+    || eventKey.startsWith('sched_expiry_today:')
+    || eventKey.startsWith('alert_vacc-today-')
+    || eventKey.startsWith('alert_vacc-overdue-')
+    || (category === 'vaccination' && (severity === 'critical' || /bakuna ngayon|naka-schedule.*bakuna|lampas na sa schedule ng bakuna|vaccination due today/i.test(text)))
+    || (category === 'medication' && (severity === 'critical' || /gamot ngayon|paggamot ngayon|naka-schedule.*gamot|treatment due today/i.test(text)))
+    || /naka-schedule ngayong araw|mag-eexpire ngayong araw|scheduled today|due today/i.test(text)
+  ) {
+    return true;
+  }
+
+  // 5. Exclude routine daily-alert chatter (weight reminders, non-today upcoming stock/vaccine reminders, sales)
   if (
     eventKey.startsWith('alert_weight-')
     || eventKey.startsWith('alert_inventory-')
-    || eventKey.startsWith('alert_vacc-')
+    || eventKey.startsWith('alert_vacc-soon-')
     || category === 'sales'
   ) {
     return false;
   }
 
-  // 5. Critical health / camera outage / urgent support alerts
+  // 6. Critical health / camera outage / urgent support alerts
   if (severity === 'critical') {
     return true;
   }
@@ -251,7 +266,10 @@ export function evaluateEmailDeliveryPolicy(
     if (category === 'system' && merged.system_critical_policy === 'always_notify') {
       return { allow: true, digestHold: false, policyApplied: 'system_critical_policy:always_notify' };
     }
-    if ((category === 'health' || category === 'medication' || category === 'monitoring' || category === 'breeding') && merged.critical_bypass) {
+    if (
+      (category === 'health' || category === 'medication' || category === 'monitoring' || category === 'breeding' || category === 'vaccination')
+      && merged.critical_bypass
+    ) {
       return { allow: true, digestHold: false, policyApplied: 'critical_bypass:enabled' };
     }
   }
