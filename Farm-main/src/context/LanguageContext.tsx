@@ -26,18 +26,20 @@ const LanguageContext = createContext<LanguageContextValue>({
   t: (text: string) => text,
 });
 
-const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'TEXTAREA', 'SVG']);
+const SKIP_TEXT_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'TEXTAREA', 'SVG']);
+const SKIP_ATTR_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE', 'SVG']);
 const TRANSLATABLE_ATTRS = ['placeholder', 'title', 'aria-label'] as const;
 
 const textNodeStore = new WeakMap<Text, { source: string; applied: string }>();
 const attrStore = new WeakMap<Element, Partial<Record<(typeof TRANSLATABLE_ATTRS)[number], { source: string; applied: string }>>>();
 
-function isInsideSkippedElement(node: Node | null): boolean {
+function isInsideSkippedElement(node: Node | null, forAttributes = false): boolean {
+  const skipSet = forAttributes ? SKIP_ATTR_TAGS : SKIP_TEXT_TAGS;
   let current: Node | null = node;
   while (current) {
     if (current.nodeType === Node.ELEMENT_NODE) {
       const el = current as HTMLElement;
-      if (SKIP_TAGS.has(el.tagName)) return true;
+      if (skipSet.has(el.tagName)) return true;
       if (el.dataset?.noTranslate === 'true' || el.getAttribute('data-no-translate') === 'true') return true;
       if (el.isContentEditable) return true;
     }
@@ -49,7 +51,7 @@ function isInsideSkippedElement(node: Node | null): boolean {
 function syncTextNode(node: Text, lang: AppLanguage): void {
   const currentVal = node.nodeValue ?? '';
   if (!currentVal.trim()) return;
-  if (isInsideSkippedElement(node.parentNode)) return;
+  if (isInsideSkippedElement(node.parentNode, false)) return;
 
   let record = textNodeStore.get(node);
   if (!record) {
@@ -69,7 +71,7 @@ function syncTextNode(node: Text, lang: AppLanguage): void {
 }
 
 function syncElementAttributes(el: Element, lang: AppLanguage): void {
-  if (isInsideSkippedElement(el)) return;
+  if (isInsideSkippedElement(el, true)) return;
   let stored = attrStore.get(el);
 
   for (const attr of TRANSLATABLE_ATTRS) {
@@ -103,7 +105,7 @@ function translateSubtree(root: Node, lang: AppLanguage): void {
     return;
   }
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
-  if (root.nodeType === Node.ELEMENT_NODE && isInsideSkippedElement(root)) return;
+  if (root.nodeType === Node.ELEMENT_NODE && isInsideSkippedElement(root, true)) return;
 
   if (root.nodeType === Node.ELEMENT_NODE) {
     syncElementAttributes(root as Element, lang);

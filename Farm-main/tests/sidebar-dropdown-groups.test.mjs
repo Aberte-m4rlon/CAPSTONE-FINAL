@@ -23,7 +23,7 @@ test('navigationConfig groups related farmer modules into collapsible sidebar dr
 test('AppSidebar renders accordion dropdown groups with active-route auto-expand and aggregated badges', () => {
   const sidebarSrc = readRepoFile('src/components/layout/AppSidebar.tsx');
   const cssSrc = readRepoFile('src/index.css');
-  const i18nSrc = readRepoFile('src/lib/i18n.ts');
+  const i18nSrc = readRepoFile('src/lib/i18n.ts') + '\n' + readRepoFile('src/lib/i18n/coreTranslations.ts');
 
   assert.ok(
     sidebarSrc.includes('getSidebarNavGroupsForRole(role)') &&
@@ -40,6 +40,6 @@ test('AppSidebar renders accordion dropdown groups with active-route auto-expand
   );
   assert.ok(
     i18nSrc.includes("'Operasyon'") && i18nSrc.includes("'Mga Ulat at Tala'"),
-    'i18n.ts must include English and Bisaya translations for sidebar group headings',
+    'i18n dictionary must include English and Bisaya translations for sidebar group headings',
   );
 });
