@@ -65,10 +65,12 @@ test('LanguageProvider and header LanguageToggle are wired across App, AppHeader
   assert.ok(publicSrc.includes('<LanguageToggle'), 'PublicAnimalPage.tsx must render LanguageToggle in the public QR header');
   assert.ok(
     toggleSrc.includes('data-no-translate="true"') &&
+      toggleSrc.includes('createPortal(') &&
+      toggleSrc.includes('zIndex: 20060') &&
       toggleSrc.includes('LANGUAGE_OPTIONS') &&
       toggleSrc.includes('lang-toggle-segmented') &&
       toggleSrc.includes('lang-toggle-pill-btn'),
-    'LanguageToggle must provide desktop segmented and mobile compact dropdown toggles marked data-no-translate',
+    'LanguageToggle must provide desktop segmented and portaled mobile dropdown toggles above mobile search',
   );
   assert.ok(
     ctxSrc.includes('MutationObserver') && ctxSrc.includes('LANGUAGE_STORAGE_KEY') && ctxSrc.includes('WeakMap'),
