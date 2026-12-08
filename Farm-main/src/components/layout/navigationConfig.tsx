@@ -66,3 +66,89 @@ export function getNavItemsForRole(role: string | null): NavItemConfig[] {
     { to: '/archived-records', label: 'Mga Itinagong Tala', icon: <Archive size={20} strokeWidth={2.2} />, roles: FARM_ROLES },
   ];
 }
+
+export interface SidebarNavGroupConfig {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  items: NavItemConfig[];
+}
+
+export type SidebarNavEntry =
+  | { kind: 'item'; item: NavItemConfig }
+  | { kind: 'group'; group: SidebarNavGroupConfig };
+
+/** Grouped sidebar structure so related farm modules sit inside collapsible dropdowns. */
+export function getSidebarNavGroupsForRole(role: string | null): SidebarNavEntry[] {
+  const flatItems = getNavItemsForRole(role);
+  const isAdmin = role === 'system_admin' || role === 'super_admin';
+  if (isAdmin) {
+    return flatItems.map((item) => ({ kind: 'item', item }));
+  }
+
+  const byRoute = new Map(flatItems.map((item) => [item.to, item]));
+  const pick = (to: string, labelOverride?: string): NavItemConfig | null => {
+    const found = byRoute.get(to);
+    if (!found) return null;
+    return labelOverride ? { ...found, label: labelOverride } : found;
+  };
+
+  const makeGroup = (
+    id: string,
+    label: string,
+    icon: React.ReactNode,
+    items: Array<NavItemConfig | null>,
+  ): SidebarNavEntry => ({
+    kind: 'group',
+    group: {
+      id,
+      label,
+      icon,
+      items: items.filter((item): item is NavItemConfig => Boolean(item)),
+    },
+  });
+
+  const entries: SidebarNavEntry[] = [];
+  const dashboard = pick('/dashboard');
+  if (dashboard) entries.push({ kind: 'item', item: dashboard });
+
+  entries.push(
+    makeGroup('herd', 'Mga Hayop', <GoatIcon size={20} strokeWidth={2.2} />, [
+      pick('/animals', 'Kambing at Tupa'),
+      pick('/breeding'),
+      pick('/mortality'),
+    ]),
+  );
+
+  entries.push(
+    makeGroup('health', 'Kalusugan', <Stethoscope size={20} strokeWidth={2.2} />, [
+      pick('/health-screening'),
+      pick('/vaccinations'),
+      pick('/treatments'),
+    ]),
+  );
+
+  const gateCamera = pick('/livestock-monitoring');
+  if (gateCamera) entries.push({ kind: 'item', item: gateCamera });
+
+  entries.push(
+    makeGroup('operations', 'Operasyon', <Package size={20} strokeWidth={2.2} />, [
+      pick('/inventory'),
+      pick('/sales'),
+    ]),
+  );
+
+  entries.push(
+    makeGroup('records', 'Mga Ulat at Tala', <BarChart3 size={20} strokeWidth={2.2} />, [
+      pick('/daily-alerts'),
+      pick('/reports'),
+      pick('/activity-log'),
+      pick('/archived-records'),
+    ]),
+  );
+
+  const profile = pick('/settings');
+  if (profile) entries.push({ kind: 'item', item: profile });
+
+  return entries;
+}

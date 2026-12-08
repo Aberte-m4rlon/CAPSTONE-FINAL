@@ -54,6 +54,8 @@ const EXACT_TRANSLATIONS: Record<string, TranslationPair> = {
   'Benta ng Kambing at Tupa': { en: 'Goat & Sheep Sales', ceb: 'Halina sa Kanding ug Karnero' },
   'Mga Paalala': { en: 'Daily Alerts', ceb: 'Mga Pahinumdom' },
   'Mga paalala': { en: 'Alerts', ceb: 'Mga pahinumdom' },
+  'Operasyon': { en: 'Operations', ceb: 'Operasyon' },
+  'Mga Ulat at Tala': { en: 'Reports & Records', ceb: 'Mga Taho ug Rekord' },
   'Mga Ulat': { en: 'Reports', ceb: 'Mga Taho' },
   'Kasaysayan': { en: 'Activity Log', ceb: 'Kasaysayan' },
   'Kasaysayan ng Bukid': { en: 'Farm Activity Log', ceb: 'Kasaysayan sa Uma' },
