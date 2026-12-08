@@ -4522,6 +4522,15 @@ table.data-table {
 }
 
 /* Date Input */
+.filter-date-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .filter-date-input {
   height: 40px;
   padding: 0 12px;
@@ -4537,6 +4546,30 @@ table.data-table {
   min-width: 135px;
   flex: 0 0 auto !important;
   box-sizing: border-box;
+  max-width: 100%;
+}
+
+@media (max-width: 520px) {
+  .filter-date-range {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+  }
+
+  .filter-date-range .filter-date-input {
+    min-width: 0 !important;
+    width: 100% !important;
+    flex: 1 1 0 !important;
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+
+  .filter-date-range .filter-date-sep {
+    font-size: 11px !important;
+    white-space: nowrap;
+  }
 }
 
 .filter-date-input:focus {
@@ -9756,7 +9789,7 @@ button.alpas-btn-icon.alpas-btn-sm {
   color: #86efac;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 1024px) {
   .lang-toggle-segmented {
     display: none;
   }

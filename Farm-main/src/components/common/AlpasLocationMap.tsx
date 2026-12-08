@@ -296,6 +296,76 @@ export function AlpasLocationMap({
           background: rgba(255, 255, 255, 0.82);
           backdrop-filter: blur(4px);
         }
+        .alpas-map-precision-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 4px 10px;
+          border-radius: 999px;
+          font-size: 11.5px;
+          font-weight: 700;
+        }
+        .alpas-map-precision-badge.is-gps {
+          background: rgba(220, 38, 38, 0.12);
+          color: #B91C1C;
+          border: 1px solid rgba(220, 38, 38, 0.25);
+        }
+        [data-theme="dark"] .alpas-map-precision-badge.is-gps {
+          background: rgba(239, 68, 68, 0.20);
+          color: #FCA5A5;
+          border-color: rgba(248, 113, 113, 0.38);
+        }
+        .alpas-map-precision-badge.is-ip {
+          background: rgba(2, 132, 199, 0.12);
+          color: #0369A1;
+          border: 1px solid rgba(2, 132, 199, 0.25);
+        }
+        [data-theme="dark"] .alpas-map-precision-badge.is-ip {
+          background: rgba(56, 189, 248, 0.18);
+          color: #7DD3FC;
+          border-color: rgba(56, 189, 248, 0.35);
+        }
+        .alpas-map-distance-banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 10px 14px;
+          border-radius: 12px;
+          background: rgba(22, 163, 74, 0.10);
+          border: 1px solid rgba(22, 163, 74, 0.28);
+          color: #14532D;
+          font-size: 13px;
+          font-weight: 700;
+        }
+        .alpas-map-distance-dir {
+          font-size: 12px;
+          font-weight: 600;
+          color: #166534;
+        }
+        [data-theme="dark"] .alpas-map-distance-banner {
+          background: rgba(34, 197, 94, 0.16);
+          border-color: rgba(74, 222, 128, 0.35);
+          color: #DCFCE7;
+        }
+        [data-theme="dark"] .alpas-map-distance-dir {
+          color: #86EFAC;
+        }
+        .alpas-map-error-banner {
+          padding: 8px 12px;
+          border-radius: 10px;
+          background: rgba(239, 68, 68, 0.08);
+          border: 1px solid rgba(239, 68, 68, 0.24);
+          color: #B91C1C;
+          font-size: 12px;
+          font-weight: 600;
+        }
+        [data-theme="dark"] .alpas-map-error-banner {
+          background: rgba(239, 68, 68, 0.18);
+          border-color: rgba(248, 113, 113, 0.36);
+          color: #FCA5A5;
+        }
       `}</style>
 
       {/* Built-in Map Controls Toolbar */}
@@ -309,20 +379,7 @@ export function AlpasLocationMap({
         }}
       >
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '4px 10px',
-              borderRadius: 999,
-              fontSize: 11.5,
-              fontWeight: 700,
-              background: isExactGps ? 'rgba(220, 38, 38, 0.12)' : 'rgba(2, 132, 199, 0.12)',
-              color: isExactGps ? '#B91C1C' : '#0369A1',
-              border: `1px solid ${isExactGps ? 'rgba(220, 38, 38, 0.25)' : 'rgba(2, 132, 199, 0.25)'}`,
-            }}
-          >
+          <span className={`alpas-map-precision-badge ${isExactGps ? 'is-gps' : 'is-ip'}`}>
             <MapPin size={13} />
             <span>
               {isExactGps
@@ -459,44 +516,19 @@ export function AlpasLocationMap({
 
       {/* Live Distance & Compass Banner when farmer clicks "Lokasyon Ko" */}
       {distanceMeters !== null && compassDir && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 8,
-            padding: '10px 14px',
-            borderRadius: 12,
-            background: 'rgba(22, 163, 74, 0.10)',
-            border: '1px solid rgba(22, 163, 74, 0.28)',
-            color: '#14532D',
-            fontSize: 13,
-            fontWeight: 700,
-          }}
-        >
+        <div className="alpas-map-distance-banner">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Compass size={16} color="#15803D" />
+            <Compass size={16} />
             <span>Layo mula sa iyo: {formatDistanceLabel(distanceMeters)}</span>
           </span>
-          <span style={{ fontSize: 12, fontWeight: 600, color: '#166534' }}>
+          <span className="alpas-map-distance-dir">
             Direksyon: {compassDir}
           </span>
         </div>
       )}
 
       {locateError && (
-        <div
-          style={{
-            padding: '8px 12px',
-            borderRadius: 10,
-            background: 'rgba(239, 68, 68, 0.08)',
-            border: '1px solid rgba(239, 68, 68, 0.24)',
-            color: '#B91C1C',
-            fontSize: 12,
-            fontWeight: 600,
-          }}
-        >
+        <div className="alpas-map-error-banner">
           {locateError}
         </div>
       )}

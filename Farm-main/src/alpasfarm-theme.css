@@ -975,7 +975,39 @@ textarea::placeholder {
   }
 
   .topbar-wrapper {
-    padding-inline: 16px;
+    padding-inline: 12px;
+  }
+
+  .topbar {
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+
+  .topbar .topbar-menu-btn {
+    display: none !important;
+  }
+
+  .topbar .page-title-section {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .topbar .topbar-title {
+    font-size: 16.5px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar .topbar-sub {
+    display: none !important;
+  }
+
+  .topbar .topbar-right,
+  .topbar .actions-section {
+    flex-shrink: 0;
+    gap: 6px !important;
   }
 
   .content {
@@ -9289,4 +9321,718 @@ html[data-theme="dark"] .settings-notice.error {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Narrow Mobile Topbar (<= 400px): Prevent "ALPAS FARM" brand truncation ── */
+@media (max-width: 400px) {
+  .topbar {
+    gap: 5px !important;
+    padding: 6px 8px !important;
+  }
+
+  .topbar .actions-section,
+  .topbar .topbar-right {
+    gap: 5px !important;
+  }
+
+  .topbar .alpas-logo-mobile-lockup {
+    gap: 6px !important;
+  }
+
+  .topbar .alpas-logo-mobile-lockup img {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+  }
+
+  .topbar .alpas-logo-mobile-lockup strong {
+    font-size: 12.5px !important;
+    letter-spacing: 0.01em !important;
+    white-space: nowrap !important;
+  }
+
+  .topbar .lang-toggle-pill-btn {
+    padding: 4px 8px !important;
+    min-height: 32px !important;
+    font-size: 11.5px !important;
+  }
+
+  .topbar .notif-bell-btn {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .topbar .profile-pill-btn {
+    height: 34px !important;
+    padding: 2px 6px 2px 3px !important;
+    gap: 4px !important;
+  }
+
+  .topbar .profile-pill-btn .profile-avatar {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 11px !important;
+  }
+}
+
+/* ── Reports Mobile: Prevent mid-digit currency wrapping & hide duplicate report selector ── */
+@media (max-width: 767.98px) {
+  .reports-stat-card {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+    padding: 11px 12px !important;
+    border-radius: 14px !important;
+    text-align: left !important;
+  }
+
+  .reports-stat-card .reports-stat-icon {
+    width: 30px !important;
+    height: 30px !important;
+    margin: 0 0 2px !important;
+  }
+
+  .reports-stat-card .reports-stat-val {
+    font-size: clamp(14.5px, 4.4vw, 18px) !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 100% !important;
+  }
+
+  .reports-stat-card .reports-stat-lbl {
+    font-size: 11px !important;
+  }
+
+  .reports-stat-card .reports-stat-sub {
+    margin-top: 1px !important;
+    font-size: 10.5px !important;
+  }
+
+  /* Avoid showing two identical report-type dropdowns stacked on mobile;
+     .reports-panel-select in the header already covers all report types. */
+  .reports-cat-mobile {
+    display: none !important;
+  }
+}
+
+/* ── Global FarmData Load Error Banner (Light & Dark Mode) ── */
+.farm-data-error-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin: 8px 12px 4px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-radius: 12px;
+  background: rgba(254, 242, 242, 0.96);
+  color: #991b1b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .farm-data-error-banner {
+    margin: 12px 12px 0 268px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .farm-data-error-banner {
+    margin: 14px 20px 0 314px;
+  }
+}
+
+.farm-data-error-btn {
+  padding: 7px 11px;
+  border: 1px solid rgba(153, 27, 27, 0.3);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #991b1b;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.farm-data-error-btn.is-solid {
+  border: 0;
+  background: #991b1b;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .farm-data-error-banner {
+  background: rgba(69, 20, 26, 0.92);
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #fecaca;
+}
+
+[data-theme="dark"] .farm-data-error-btn {
+  background: rgba(127, 29, 29, 0.55);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fee2e2;
+}
+
+[data-theme="dark"] .farm-data-error-btn.is-solid {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+/* ── Public Animal QR Scan Location Banner (Light & Dark Mode) ── */
+.public-scan-alert-card {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.public-scan-alert-card.is-gps {
+  background: rgba(232, 248, 232, 0.88);
+  border: 1px solid rgba(22, 163, 74, 0.28);
+}
+
+.public-scan-alert-card.is-ip {
+  background: rgba(240, 249, 255, 0.88);
+  border: 1px solid rgba(2, 132, 199, 0.24);
+}
+
+.public-scan-alert-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.public-scan-alert-card.is-gps .public-scan-alert-icon {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.public-scan-alert-card.is-ip .public-scan-alert-icon {
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+}
+
+.public-scan-alert-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: #123e2c;
+}
+
+.public-scan-alert-desc {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #3f5c4e;
+}
+
+.public-scan-alert-loc {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+[data-theme="dark"] .public-scan-alert-card.is-gps {
+  background: rgba(20, 56, 38, 0.92);
+  border-color: rgba(74, 222, 128, 0.34);
+}
+
+[data-theme="dark"] .public-scan-alert-card.is-ip {
+  background: rgba(16, 44, 68, 0.92);
+  border-color: rgba(56, 189, 248, 0.34);
+}
+
+[data-theme="dark"] .public-scan-alert-card.is-gps .public-scan-alert-icon {
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+}
+
+[data-theme="dark"] .public-scan-alert-card.is-ip .public-scan-alert-icon {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .public-scan-alert-title {
+  color: #f0fdf4;
+}
+
+[data-theme="dark"] .public-scan-alert-desc {
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .public-scan-alert-loc {
+  color: #e2e8f0;
+}
+
+/* ── Privacy & Terms Modal Dark Mode ── */
+[data-theme="dark"] .privacy-terms-modal-card {
+  background: #1a2430 !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card > div {
+  background: #1a2430 !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card .privacy-terms-close-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card .privacy-terms-tab-track {
+  background: rgba(15, 23, 42, 0.6) !important;
+  border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card .privacy-terms-tab-btn {
+  background: transparent !important;
+  color: #94a3b8 !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card .privacy-terms-tab-btn.is-active {
+  background: rgba(34, 197, 94, 0.18) !important;
+  color: #86efac !important;
+  border-color: rgba(74, 222, 128, 0.34) !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card .privacy-terms-banner-green {
+  background: rgba(20, 56, 38, 0.85) !important;
+  border-color: rgba(74, 222, 128, 0.34) !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card .privacy-terms-banner-amber {
+  background: rgba(69, 44, 12, 0.72) !important;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card h2,
+[data-theme="dark"] .privacy-terms-modal-card h3,
+[data-theme="dark"] .privacy-terms-modal-card h4,
+[data-theme="dark"] .privacy-terms-modal-card strong {
+  color: #86efac !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card .privacy-terms-banner-amber h4 {
+  color: #fde68a !important;
+}
+
+[data-theme="dark"] .privacy-terms-modal-card p,
+[data-theme="dark"] .privacy-terms-modal-card li,
+[data-theme="dark"] .privacy-terms-modal-card span {
+  color: #cbd5e1 !important;
+}
+
+/* ── MyAI Responsive & Dark Mode Workspace ── */
+.myai-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 108px);
+  min-height: 520px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 6px 4px 12px;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.myai-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  background: var(--neu-surface, var(--alpafarm-surface, #ffffff));
+  border-radius: 16px;
+  border: 1px solid var(--neu-border-light, var(--glass-border, #e2e8f0));
+  box-shadow: var(--neu-shadow-sm, 0 2px 10px rgba(0, 0, 0, 0.03));
+  min-width: 0;
+}
+
+.myai-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.myai-bot-badge {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #176B35, #238B45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(35, 139, 69, 0.3);
+  flex-shrink: 0;
+}
+
+.myai-header-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.myai-title {
+  font-size: clamp(15px, 3.6vw, 18px);
+  font-weight: 800;
+  margin: 0;
+  color: var(--alpafarm-text, #0f172a);
+  line-height: 1.25;
+}
+
+.myai-subtitle-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+.myai-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.myai-status-pill.is-online {
+  color: #166534;
+}
+
+.myai-status-pill.is-checking {
+  color: #854d0e;
+}
+
+.myai-status-pill.is-offline {
+  color: #991b1b;
+}
+
+[data-theme="dark"] .myai-status-pill.is-online {
+  color: #86efac;
+}
+
+[data-theme="dark"] .myai-status-pill.is-checking {
+  color: #fde047;
+}
+
+[data-theme="dark"] .myai-status-pill.is-offline {
+  color: #fca5a5;
+}
+
+.myai-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.myai-status-pill.is-online .myai-status-dot {
+  background: #22c55e;
+}
+
+.myai-status-pill.is-checking .myai-status-dot {
+  background: #eab308;
+}
+
+.myai-status-pill.is-offline .myai-status-dot {
+  background: #ef4444;
+}
+
+.myai-subtitle-sep,
+.myai-subtitle-desc {
+  color: var(--alpafarm-text-secondary, #64748b);
+}
+
+.myai-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.myai-history-toggle {
+  display: none !important;
+}
+
+.myai-workspace {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.myai-sidebar {
+  background: var(--neu-surface, var(--alpafarm-surface, #ffffff));
+  border-radius: 16px;
+  border: 1px solid var(--neu-border-light, var(--glass-border, #e2e8f0));
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.myai-sidebar-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--alpafarm-text-secondary, #64748b);
+  padding: 4px 8px;
+}
+
+.myai-conv-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--alpafarm-text, #0f172a);
+  font-weight: 500;
+  font-size: 13px;
+  transition: background 0.15s;
+}
+
+.myai-conv-item.is-active {
+  background: rgba(34, 197, 94, 0.14);
+  color: #15803d;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .myai-conv-item.is-active {
+  background: rgba(74, 222, 128, 0.16);
+  color: #86efac;
+}
+
+.myai-chat-card {
+  background: var(--neu-surface, var(--alpafarm-surface, #ffffff));
+  border-radius: 16px;
+  border: 1px solid var(--neu-border-light, var(--glass-border, #e2e8f0));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  box-shadow: var(--neu-shadow-sm, 0 2px 10px rgba(0, 0, 0, 0.02));
+}
+
+.myai-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.myai-welcome {
+  margin: auto;
+  max-width: 580px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 8px;
+  box-sizing: border-box;
+}
+
+.myai-welcome-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #EAF6ED, #DCFCE7);
+  color: #176B35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 18px rgba(35, 139, 69, 0.15);
+}
+
+[data-theme="dark"] .myai-welcome-icon {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+}
+
+.myai-welcome-title {
+  font-size: clamp(17px, 4vw, 20px);
+  font-weight: 800;
+  margin: 0 0 6px;
+  color: var(--alpafarm-text, #0f172a);
+}
+
+.myai-welcome-desc {
+  font-size: 13.5px;
+  color: var(--alpafarm-text-secondary, #64748b);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.myai-quick-prompt {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--neu-border-subtle, #e2e8f0);
+  background: var(--neu-surface-soft, #f8fafc);
+  font-size: 13px;
+  font-weight: 600;
+  color: #15803d;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  box-sizing: border-box;
+}
+
+[data-theme="dark"] .myai-quick-prompt {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(74, 222, 128, 0.22);
+}
+
+.myai-composer {
+  padding: 12px 14px;
+  border-top: 1px solid var(--neu-border-subtle, #e2e8f0);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--neu-surface, #ffffff);
+  min-width: 0;
+}
+
+.myai-composer-input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--neu-border-subtle, #cbd5e1);
+  font-size: 14px;
+  outline: none;
+  background: var(--neu-surface-soft, #f8fafc);
+  color: var(--alpafarm-text, #0f172a);
+  box-sizing: border-box;
+}
+
+@media (max-width: 960px) {
+  .myai-page {
+    height: auto;
+    min-height: calc(100dvh - 175px);
+    padding: 0;
+    gap: 10px;
+  }
+
+  .myai-header {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .myai-subtitle-sep,
+  .myai-subtitle-desc {
+    display: none;
+  }
+
+  .myai-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .myai-history-toggle {
+    display: inline-flex !important;
+  }
+
+  .myai-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .myai-sidebar {
+    display: none;
+    max-height: 220px;
+  }
+
+  .myai-sidebar.is-open {
+    display: flex;
+  }
+
+  .myai-chat-card {
+    min-height: 460px;
+  }
+
+  .myai-messages {
+    padding: 14px 12px;
+  }
+
+  .myai-composer {
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .myai-composer-input {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+}
+
+/* ── Breeding Status Pills Dark Mode ── */
+[data-theme="dark"] .breeding-status-planned {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.30);
+}
+
+[data-theme="dark"] .breeding-status-pregnant {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.34);
+}
+
+[data-theme="dark"] .breeding-status-kidded {
+  background: rgba(16, 185, 129, 0.20);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.36);
+}
+
+[data-theme="dark"] .breeding-status-failed {
+  background: rgba(239, 68, 68, 0.20);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.36);
+}
+
+[data-theme="dark"] .breeding-status-monitor {
+  background: rgba(234, 179, 8, 0.18);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.34);
+}
+
 

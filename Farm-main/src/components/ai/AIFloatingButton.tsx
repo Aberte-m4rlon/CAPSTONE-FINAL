@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Bot, Sparkles } from 'lucide-react';
 
 export type Corner = 'tl' | 'tr' | 'bl' | 'br';
@@ -134,7 +135,9 @@ export function AIFloatingButton({
     return () => observer.disconnect();
   }, []);
 
-  if (!mounted || modalOpen) return null;
+  const location = useLocation();
+  const isOnMyAIPage = location.pathname === '/myai';
+  if (!mounted || modalOpen || isOnMyAIPage) return null;
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth <= 767;
   const bottomOffset = isMobile ? 96 : 58;

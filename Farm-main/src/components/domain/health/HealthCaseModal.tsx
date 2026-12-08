@@ -216,7 +216,7 @@ export function HealthCaseModal({
           {/* Suspected vs Confirmed Diagnosis (Strictly kept separate per medical best practices) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
             <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#b45309', display: 'block', marginBottom: 4 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-warning, #b45309)', display: 'block', marginBottom: 4 }}>
                 Pinaghihinalaang Karamdaman (Suspected) *
               </label>
               <input
@@ -234,11 +234,11 @@ export function HealthCaseModal({
                   fontSize: 14,
                 }}
               />
-              <span style={{ fontSize: 11, color: '#6b7280' }}>Obserbasyon o paunang palagay bago kumpirmahin.</span>
+              <span style={{ fontSize: 11, color: 'var(--alpafarm-text-secondary, #6b7280)' }}>Obserbasyon o paunang palagay bago kumpirmahin.</span>
             </div>
 
             <div>
-              <label style={{ fontSize: 12, fontWeight: 700, color: '#15803d', display: 'block', marginBottom: 4 }}>
+              <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-primary, #15803d)', display: 'block', marginBottom: 4 }}>
                 Kumpirmadong Diagnosis ng Beterinaryo (Confirmed)
               </label>
               <input

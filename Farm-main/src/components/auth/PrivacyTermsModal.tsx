@@ -70,15 +70,16 @@ export function PrivacyTermsModal({
       }}
     >
       <div
+        className="privacy-terms-modal-card"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
           maxWidth: '680px',
           maxHeight: 'calc(100dvh - 24px)',
-          background: 'rgba(255, 255, 255, 0.96)',
+          background: 'var(--neu-surface, rgba(255, 255, 255, 0.96))',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
-          border: '1px solid rgba(35, 139, 69, 0.20)',
+          border: '1px solid var(--neu-border-light, rgba(35, 139, 69, 0.20))',
           borderRadius: '24px',
           boxShadow: '0 24px 60px rgba(23, 107, 53, 0.18)',
           display: 'flex',
@@ -151,6 +152,7 @@ export function PrivacyTermsModal({
             type="button"
             onClick={onClose}
             aria-label="Isara"
+            className="privacy-terms-close-btn"
             style={{
               width: 34,
               height: 34,
@@ -165,14 +167,6 @@ export function PrivacyTermsModal({
               flexShrink: 0,
               transition: 'all 0.15s ease',
             }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#EAF6ED';
-              e.currentTarget.style.color = '#176B35';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = '#FFFFFF';
-              e.currentTarget.style.color = '#50645A';
-            }}
           >
             <X size={18} />
           </button>
@@ -186,6 +180,7 @@ export function PrivacyTermsModal({
           }}
         >
           <div
+            className="privacy-terms-tab-track"
             style={{
               display: 'flex',
               background: 'rgba(35, 139, 69, 0.08)',
@@ -198,6 +193,7 @@ export function PrivacyTermsModal({
             <button
               type="button"
               onClick={() => setActiveTab('privacy')}
+              className={`privacy-terms-tab-btn ${activeTab === 'privacy' ? 'is-active' : ''}`}
               style={{
                 flex: 1,
                 padding: '9px 16px',
@@ -222,6 +218,7 @@ export function PrivacyTermsModal({
             <button
               type="button"
               onClick={() => setActiveTab('terms')}
+              className={`privacy-terms-tab-btn ${activeTab === 'terms' ? 'is-active' : ''}`}
               style={{
                 flex: 1,
                 padding: '9px 16px',
@@ -271,6 +268,7 @@ export function PrivacyTermsModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Highlight Banner: User Data Isolation */}
               <div
+                className="privacy-terms-banner-green"
                 style={{
                   background: 'linear-gradient(135deg, rgba(234, 246, 237, 0.9) 0%, rgba(255, 255, 255, 0.9) 100%)',
                   border: '1.5px solid rgba(35, 139, 69, 0.25)',
@@ -281,7 +279,7 @@ export function PrivacyTermsModal({
                   gap: 12,
                 }}
               >
-                <Lock size={20} color="#176B35" style={{ flexShrink: 0, marginTop: 2 }} />
+                <Lock size={20} color="var(--alpafarm-primary, #176B35)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
                   <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: '#174B2A' }}>
                     Proteksyon at Paghihiwalay ng Datos (Tenant Data Isolation)
@@ -391,6 +389,7 @@ export function PrivacyTermsModal({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Highlight Banner: Veterinary / AI Disclaimer */}
               <div
+                className="privacy-terms-banner-amber"
                 style={{
                   background: 'linear-gradient(135deg, rgba(254, 243, 199, 0.7) 0%, rgba(255, 255, 255, 0.9) 100%)',
                   border: '1.5px solid #F59E0B',
@@ -401,7 +400,7 @@ export function PrivacyTermsModal({
                   gap: 12,
                 }}
               >
-                <AlertTriangle size={20} color="#D97706" style={{ flexShrink: 0, marginTop: 2 }} />
+                <AlertTriangle size={20} color="var(--alpafarm-warning, #D97706)" style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
                   <h4 style={{ margin: 0, fontSize: 13.5, fontWeight: 800, color: '#92400E' }}>
                     Health & AI Farm Assistant Disclaimer (Kritikal na Paalala)

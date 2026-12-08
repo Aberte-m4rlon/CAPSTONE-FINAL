@@ -604,7 +604,7 @@ export function AuthPage() {
                         padding: 0,
                         border: 0,
                         background: 'transparent',
-                        color: '#15803D',
+                        color: 'var(--alpafarm-primary, #15803D)',
                         fontWeight: 700,
                         fontSize: 12.5,
                         textDecoration: 'underline',

@@ -1600,6 +1600,10 @@ html[data-theme="dark"] .gate-farmer-live-pill { background: rgba(32, 184, 106, 
   color: #b91c1c;
 }
 
+[data-theme="dark"] .gate-count-settings-status.is-error {
+  color: #fca5a5;
+}
+
 /* Primary Counting Actions inside Camera Panel */
 .gate-counting-actions {
   display: grid;

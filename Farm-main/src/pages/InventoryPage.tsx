@@ -1561,7 +1561,7 @@ export function InventoryPage() {
             Gastos at halaga ng imbentaryo
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 12, marginBottom: 12 }} className="inv-main-expense">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12, marginBottom: 12 }} className="inv-main-expense">
             {[
               { label: 'Kabuuang Binili (Total Purchased)', value: summary.totalSpent, color: 'var(--alpafarm-primary-strong, #176B35)' },
               { label: 'Kabuuang Nagamit (Total Consumed)', value: summary.totalConsumedValue, color: 'var(--alpafarm-text-secondary, #50645A)' },
@@ -1587,7 +1587,7 @@ export function InventoryPage() {
             ))}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 10 }} className="inv-expense-grid">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 130px), 1fr))', gap: 10 }} className="inv-expense-grid">
             {[
               { label: 'Ngayong Araw', value: summary.spentToday },
               { label: 'Ngayong Linggo', value: summary.spentThisWeek },

@@ -390,7 +390,7 @@ export function VetSelfTrainingPanel() {
                         {sample.species === 'sheep' ? 'Tupa' : 'Kambing'}
                       </span>
                       {sample.is_vet_confirmed && (
-                        <span style={{ fontSize: 10, fontWeight: 800, color: '#15803d', background: 'rgba(34,197,94,0.15)', padding: '2px 6px', borderRadius: 10 }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: 'var(--alpafarm-primary, #15803d)', background: 'rgba(34,197,94,0.16)', padding: '2px 6px', borderRadius: 10 }}>
                           VET CONFIRMED
                         </span>
                       )}

@@ -514,7 +514,9 @@ export function ReportsPage() {
           <span className="reports-stat-icon">
             <HeartPulse size={22} strokeWidth={2.2} />
           </span>
-          <div className="reports-stat-val">{healthPct}%</div>
+          <div className="reports-stat-val">
+            {healthPct >= 95 ? 'Maayos' : healthPct >= 75 ? 'Bantayan' : 'Aksyonan'}
+          </div>
           <div className="reports-stat-lbl">Kalusugan</div>
           <div className="reports-stat-sub">
             {farmData.healthAlerts.filter((a) => !a.is_resolved && a.severity !== 'info' && activeAnimalIds.has(a.animal_id)).length} aktibong alerto

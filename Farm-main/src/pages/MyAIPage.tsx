@@ -75,7 +75,9 @@ export function MyAIPage() {
   const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -97,7 +99,11 @@ export function MyAIPage() {
   const activeConv = conversations.find((c) => c.id === activeId) ?? null;
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (!activeConv?.messages.length && !streamingText) return;
+    const container = messagesContainerRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    }
   }, [activeConv?.messages, streamingText]);
 
   const handleNewChat = () => {
@@ -106,6 +112,7 @@ export function MyAIPage() {
     setActiveId(conv.id);
     setInput('');
     setAttachedImage(null);
+    setHistoryOpen(false);
   };
 
   const handleDeleteChat = (id: string) => {
@@ -237,70 +244,50 @@ export function MyAIPage() {
     setTimeout(() => setCopiedIdx(null), 2000);
   };
 
+  const statusClass =
+    aiStatus === 'production' || aiStatus === 'online'
+      ? 'is-online'
+      : aiStatus === 'checking'
+        ? 'is-checking'
+        : 'is-offline';
+
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      height: 'calc(100vh - 84px)',
-      maxWidth: 1200,
-      margin: '0 auto',
-      padding: '16px 20px',
-      gap: 16,
-      boxSizing: 'border-box',
-    }}>
+    <div className="myai-page">
       {/* Header */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '14px 20px',
-        background: 'var(--alpafarm-surface, #ffffff)',
-        borderRadius: 16,
-        border: '1px solid var(--glass-border, #e2e8f0)',
-        boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{
-            width: 44,
-            height: 44,
-            borderRadius: 12,
-            background: 'linear-gradient(135deg, #176B35, #238B45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 4px 14px rgba(35, 139, 69, 0.3)',
-          }}>
-            <Bot size={24} color="#ffffff" />
+      <div className="myai-header">
+        <div className="myai-header-brand">
+          <div className="myai-bot-badge">
+            <Bot size={22} color="#ffffff" />
           </div>
-          <div>
-            <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0, color: 'var(--color-text-primary, #0F172A)' }}>
+          <div className="myai-header-copy">
+            <h1 className="myai-title">
               Katulong sa Bukid (AI Farm Assistant)
             </h1>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, marginTop: 2 }}>
-              <span style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                fontWeight: 700,
-                color: aiStatus === 'production' || aiStatus === 'online' ? '#166534' : aiStatus === 'checking' ? '#854d0e' : '#991b1b',
-              }}>
-                <span style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: aiStatus === 'production' || aiStatus === 'online' ? '#22c55e' : aiStatus === 'checking' ? '#eab308' : '#ef4444',
-                }} />
+            <div className="myai-subtitle-row">
+              <span className={`myai-status-pill ${statusClass}`}>
+                <span className="myai-status-dot" />
                 {aiStatus === 'production' || aiStatus === 'online' ? 'Online & Handa' : aiStatus === 'checking' ? 'Sinusuri ang AI...' : 'Hindi Available'}
               </span>
-              <span style={{ color: 'var(--color-text-secondary, #64748b)' }}>•</span>
-              <span style={{ color: 'var(--color-text-secondary, #64748b)' }}>
+              <span className="myai-subtitle-sep" aria-hidden="true">•</span>
+              <span className="myai-subtitle-desc">
                 May buong access sa iyong talaan ng mga alaga, gamot, breeding, at CCTV.
               </span>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="myai-header-actions">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setHistoryOpen((prev) => !prev)}
+            className="myai-history-toggle"
+            title="Mga Nakaraang Usapan"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <MessageSquare size={14} />
+            <span>Usapan ({conversations.length})</span>
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -324,29 +311,14 @@ export function MyAIPage() {
       </div>
 
       {/* Main Workspace Layout */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '260px 1fr',
-        gap: 16,
-        flex: 1,
-        minHeight: 0,
-      }}>
+      <div className="myai-workspace">
         {/* Conversations History Sidebar */}
-        <div style={{
-          background: 'var(--alpafarm-surface, #ffffff)',
-          borderRadius: 16,
-          border: '1px solid var(--glass-border, #e2e8f0)',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: 12,
-          gap: 8,
-          overflowY: 'auto',
-        }}>
-          <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--color-text-secondary, #64748b)', padding: '4px 8px' }}>
+        <div className={`myai-sidebar${historyOpen ? ' is-open' : ''}`}>
+          <span className="myai-sidebar-label">
             Mga Nakaraang Usapan
           </span>
           {conversations.length === 0 ? (
-            <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--color-text-secondary, #64748b)', fontSize: 13 }}>
+            <div style={{ padding: '20px 12px', textAlign: 'center', color: 'var(--alpafarm-text-secondary, #64748b)', fontSize: 13 }}>
               Wala pang usapan. Magsimula ng bago!
             </div>
           ) : (
@@ -355,23 +327,14 @@ export function MyAIPage() {
               return (
                 <div
                   key={c.id}
-                  onClick={() => setActiveId(c.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 12px',
-                    borderRadius: 10,
-                    cursor: 'pointer',
-                    background: active ? 'var(--brand-primary-light, #eaf6ed)' : 'transparent',
-                    color: active ? 'var(--brand-primary, #176B35)' : 'var(--color-text-primary, #0F172A)',
-                    fontWeight: active ? 700 : 500,
-                    fontSize: 13,
-                    transition: 'background 0.15s',
+                  onClick={() => {
+                    setActiveId(c.id);
+                    setHistoryOpen(false);
                   }}
+                  className={`myai-conv-item${active ? ' is-active' : ''}`}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <MessageSquare size={14} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
+                    <MessageSquare size={14} style={{ flexShrink: 0 }} />
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.title}</span>
                   </div>
                   <button
@@ -385,7 +348,8 @@ export function MyAIPage() {
                       background: 'none',
                       cursor: 'pointer',
                       padding: 4,
-                      color: 'var(--color-text-secondary, #94a3b8)',
+                      color: 'var(--alpafarm-text-secondary, #94a3b8)',
+                      flexShrink: 0,
                     }}
                     title="Burahin ang usapang ito"
                   >
@@ -398,58 +362,25 @@ export function MyAIPage() {
         </div>
 
         {/* Chat Feed & Input */}
-        <div style={{
-          background: 'var(--alpafarm-surface, #ffffff)',
-          borderRadius: 16,
-          border: '1px solid var(--glass-border, #e2e8f0)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.02)',
-        }}>
+        <div className="myai-chat-card">
           {/* Messages Area */}
-          <div style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '20px 24px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 16,
-          }}>
+          <div className="myai-messages" ref={messagesContainerRef}>
             {(!activeConv || activeConv.messages.length === 0) && (
-              <div style={{
-                margin: 'auto',
-                maxWidth: 580,
-                textAlign: 'center',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 16,
-                padding: '40px 20px',
-              }}>
-                <div style={{
-                  width: 60,
-                  height: 60,
-                  borderRadius: 20,
-                  background: 'linear-gradient(135deg, #EAF6ED, #DCFCE7)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 18px rgba(35, 139, 69, 0.15)',
-                }}>
-                  <Sparkles size={28} color="#176B35" />
+              <div className="myai-welcome">
+                <div className="myai-welcome-icon">
+                  <Sparkles size={26} />
                 </div>
                 <div>
-                  <h2 style={{ fontSize: 20, fontWeight: 800, margin: '0 0 6px', color: 'var(--color-text-primary, #0F172A)' }}>
+                  <h2 className="myai-welcome-title">
                     Kumusta! Ako si Katulong sa Bukid.
                   </h2>
-                  <p style={{ fontSize: 14, color: 'var(--color-text-secondary, #64748b)', margin: 0, lineHeight: 1.5 }}>
+                  <p className="myai-welcome-desc">
                     Maaari mo akong tanungin tungkol sa kalusugan ng mga kambing at tupa, iskedyul ng bakuna, pagbubuntis, imbentaryo ng gamot, o bilang ng pumasok sa CCTV.
                   </p>
                 </div>
 
-                <div style={{ width: '100%', marginTop: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-secondary, #64748b)', marginBottom: 8, display: 'block' }}>
+                <div style={{ width: '100%', marginTop: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-text-secondary, #64748b)', marginBottom: 8, display: 'block' }}>
                     Mga mungkahing tanong:
                   </span>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -458,24 +389,10 @@ export function MyAIPage() {
                         key={i}
                         type="button"
                         onClick={() => handleSend(prompt)}
-                        style={{
-                          padding: '10px 16px',
-                          borderRadius: 10,
-                          border: '1px solid var(--glass-border, #e2e8f0)',
-                          background: 'var(--alpafarm-surface-soft, #f8fafc)',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: 'var(--brand-primary, #176B35)',
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          transition: 'all 0.15s ease',
-                        }}
+                        className="myai-quick-prompt"
                       >
                         <span>{prompt}</span>
-                        <CornerDownLeft size={14} color="#94a3b8" />
+                        <CornerDownLeft size={14} style={{ flexShrink: 0, opacity: 0.7 }} />
                       </button>
                     ))}
                   </div>
@@ -626,14 +543,7 @@ export function MyAIPage() {
           )}
 
           {/* Input Bar */}
-          <div style={{
-            padding: '14px 18px',
-            borderTop: '1px solid var(--glass-border, #e2e8f0)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            background: 'var(--alpafarm-surface, #ffffff)',
-          }}>
+          <div className="myai-composer">
             <input
               type="file"
               ref={fileInputRef}
@@ -655,6 +565,7 @@ export function MyAIPage() {
                 justifyContent: 'center',
                 cursor: 'pointer',
                 color: 'var(--alpafarm-text-secondary, #475569)',
+                flexShrink: 0,
               }}
               title="Maglakip ng larawan ng hayop o gamot"
             >
@@ -673,17 +584,7 @@ export function MyAIPage() {
               }}
               placeholder="Magtanong tungkol sa mga kambing, tupa, gamot, breeding, o CCTV…"
               disabled={streaming}
-              style={{
-                flex: 1,
-                minHeight: 42,
-                padding: '0 16px',
-                borderRadius: 12,
-                border: '1px solid var(--glass-border, #cbd5e1)',
-                fontSize: 14,
-                outline: 'none',
-                background: 'var(--alpafarm-surface-soft, #f8fafc)',
-                color: 'var(--color-text-primary, #0F172A)',
-              }}
+              className="myai-composer-input"
             />
 
             {streaming ? (

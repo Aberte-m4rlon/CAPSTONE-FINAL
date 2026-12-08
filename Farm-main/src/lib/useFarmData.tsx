@@ -457,14 +457,14 @@ export function FarmDataProvider({ children }: { children: ReactNode }) {
   return (
     <FarmDataContext.Provider value={data}>
       {data.loadError && !isStandalonePublicRoute && (
-        <div role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, padding: '12px 16px', margin: '0 0 12px', border: '1px solid rgba(220, 38, 38, .25)', borderRadius: 12, background: 'rgba(254, 242, 242, .96)', color: '#991b1b', fontSize: 13 }}>
+        <div role="alert" className="farm-data-error-banner">
           <span>{data.loadError}</span>
           {user && !isSupabaseAuthUserId(user.id) ? (
-            <button type="button" onClick={async () => { await signOut(); window.location.assign('/login'); }} style={{ padding: '7px 11px', border: 0, borderRadius: 8, background: '#991b1b', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>
+            <button type="button" className="farm-data-error-btn is-solid" onClick={async () => { await signOut(); window.location.assign('/login'); }}>
               Mag-sign out at mag-sign in muli
             </button>
           ) : (
-            <button type="button" onClick={() => void refresh()} style={{ padding: '7px 11px', border: '1px solid rgba(153, 27, 27, .3)', borderRadius: 8, background: '#fff', color: '#991b1b', fontWeight: 700, cursor: 'pointer' }}>
+            <button type="button" className="farm-data-error-btn" onClick={() => void refresh()}>
               Subukan muli
             </button>
           )}

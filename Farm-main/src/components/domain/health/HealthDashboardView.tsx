@@ -135,28 +135,28 @@ export function HealthDashboardView({
           <small style={{ color: 'var(--text-secondary)', fontSize: 11 }}>Aktibong Kambing at Tupa</small>
         </div>
 
-        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(34,197,94,0.10)', border: '1px solid rgba(34,197,94,0.25)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-primary, #166534)', display: 'flex', alignItems: 'center', gap: 4 }}>
             <CheckCircle2 size={14} /> Normal (Maayos)
           </div>
-          <div style={{ fontSize: 26, fontWeight: 850, color: '#15803d', marginTop: 4 }}>{stats.normal}</div>
-          <small style={{ color: '#166534', fontSize: 11 }}>Walang nakitang sintomas</small>
+          <div style={{ fontSize: 26, fontWeight: 850, color: 'var(--alpafarm-primary, #15803d)', marginTop: 4 }}>{stats.normal}</div>
+          <small style={{ color: 'var(--alpafarm-text-secondary, #166534)', fontSize: 11 }}>Walang nakitang sintomas</small>
         </div>
 
-        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(234,179,8,0.08)', border: '1px solid rgba(234,179,8,0.2)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#a16207', display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(234,179,8,0.10)', border: '1px solid rgba(234,179,8,0.25)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-warning, #a16207)', display: 'flex', alignItems: 'center', gap: 4 }}>
             <AlertTriangle size={14} /> Moderate / Low Risk
           </div>
-          <div style={{ fontSize: 26, fontWeight: 850, color: '#854d0e', marginTop: 4 }}>{stats.lowRisk + stats.modRisk}</div>
-          <small style={{ color: '#a16207', fontSize: 11 }}>Kailangang subaybayan</small>
+          <div style={{ fontSize: 26, fontWeight: 850, color: 'var(--alpafarm-warning, #854d0e)', marginTop: 4 }}>{stats.lowRisk + stats.modRisk}</div>
+          <small style={{ color: 'var(--alpafarm-text-secondary, #a16207)', fontSize: 11 }}>Kailangang subaybayan</small>
         </div>
 
-        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#b91c1c', display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ padding: 16, borderRadius: 14, background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.25)' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--alpafarm-danger, #b91c1c)', display: 'flex', alignItems: 'center', gap: 4 }}>
             <ShieldAlert size={14} /> High Risk / Emergency
           </div>
-          <div style={{ fontSize: 26, fontWeight: 850, color: '#dc2626', marginTop: 4 }}>{stats.highRisk + stats.emergency}</div>
-          <small style={{ color: '#b91c1c', fontSize: 11 }}>Kailangan ng Beterinaryo</small>
+          <div style={{ fontSize: 26, fontWeight: 850, color: 'var(--alpafarm-danger, #dc2626)', marginTop: 4 }}>{stats.highRisk + stats.emergency}</div>
+          <small style={{ color: 'var(--alpafarm-text-secondary, #b91c1c)', fontSize: 11 }}>Kailangan ng Beterinaryo</small>
         </div>
 
         <div style={{ padding: 16, borderRadius: 14, background: 'rgba(124,58,237,0.08)', border: '1px solid rgba(124,58,237,0.2)' }}>

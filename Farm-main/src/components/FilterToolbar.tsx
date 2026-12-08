@@ -214,7 +214,7 @@ export function FilterDateRange({
   style,
 }: FilterDateRangeProps) {
   return (
-    <div className="filter-control" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, ...style }}>
+    <div className="filter-control filter-date-range" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', maxWidth: '100%', ...style }}>
       <input
         type="date"
         className="filter-date-input"
@@ -223,7 +223,7 @@ export function FilterDateRange({
         title="Petsa mula"
         aria-label="Petsa mula"
       />
-      <span style={{ color: 'var(--filter-secondary)', fontSize: 12, fontWeight: 600 }}>hanggang</span>
+      <span className="filter-date-sep" style={{ color: 'var(--filter-secondary)', fontSize: 12, fontWeight: 600 }}>hanggang</span>
       <input
         type="date"
         className="filter-date-input"

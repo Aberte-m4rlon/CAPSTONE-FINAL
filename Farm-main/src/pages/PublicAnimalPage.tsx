@@ -273,18 +273,19 @@ export function PublicAnimalPage() {
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            gap: 12,
-            padding: '10px 16px',
+            flexWrap: 'wrap',
+            gap: '10px 12px',
+            padding: '10px 14px',
             borderRadius: 20,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 175px' }}>
             <img
               src="/icons/icon-192.png?v=3"
               alt="ALPAS FARM"
               style={{
-                width: 38,
-                height: 38,
+                width: 36,
+                height: 36,
                 borderRadius: 11,
                 objectFit: 'cover',
                 border: '1px solid rgba(255, 255, 255, 0.85)',
@@ -293,30 +294,31 @@ export function PublicAnimalPage() {
               }}
             />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '0.04em', color: 'var(--alpafarm-text, #004B32)', lineHeight: 1.1 }}>
+              <div style={{ fontWeight: 800, fontSize: 14.5, letterSpacing: '0.03em', color: 'var(--alpafarm-text, #004B32)', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
                 ALPAS FARM
               </div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--alpafarm-text-secondary, #58786B)' }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--alpafarm-text-secondary, #58786B)', lineHeight: 1.25 }}>
                 Digital Livestock Passport
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <LanguageToggle compact />
             <span
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
-                padding: '5px 11px',
+                gap: 4,
+                padding: '5px 9px',
                 borderRadius: 9999,
                 background: 'var(--alpafarm-success-soft, rgba(232, 248, 232, 0.88))',
                 border: '1px solid rgba(32, 184, 106, 0.25)',
                 color: 'var(--alpafarm-primary-strong, #08783F)',
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: 700,
                 flexShrink: 0,
+                whiteSpace: 'nowrap',
               }}
             >
               <QrCode size={13} />
@@ -645,52 +647,27 @@ export function PublicAnimalPage() {
               {token && (
                 <section
                   aria-label="Abiso sa May-ari"
-                  style={{
-                    marginTop: 18,
-                    padding: '14px 16px',
-                    borderRadius: 18,
-                    background: scanNotifyState === 'sent_gps'
-                      ? 'rgba(232, 248, 232, 0.86)'
-                      : 'rgba(240, 249, 255, 0.85)',
-                    border: scanNotifyState === 'sent_gps'
-                      ? '1px solid rgba(22, 163, 74, 0.28)'
-                      : '1px solid rgba(2, 132, 199, 0.24)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 10,
-                  }}
+                  className={`public-scan-alert-card ${scanNotifyState === 'sent_gps' ? 'is-gps' : 'is-ip'}`}
                 >
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                    <span
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: '9999px',
-                        background: scanNotifyState === 'sent_gps' ? 'rgba(22, 163, 74, 0.14)' : 'rgba(2, 132, 199, 0.14)',
-                        color: scanNotifyState === 'sent_gps' ? '#15803d' : '#0369a1',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
+                    <span className="public-scan-alert-icon">
                       {scanNotifyState === 'sent_gps' ? <CheckCircle2 size={18} /> : <Navigation size={17} />}
                     </span>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--primary-text, #123E2C)' }}>
+                      <div className="public-scan-alert-title">
                         {scanNotifyState === 'sent_gps'
                           ? 'Naipadala na sa may-ari ang eksaktong lokasyon'
                           : scanNotifyState === 'sent_ip'
                           ? 'Naabisuhan na ang may-ari na na-scan ang QR code'
                           : 'Ipinapadala ang abiso sa may-ari…'}
                       </div>
-                      <p style={{ margin: '3px 0 0', fontSize: 12.5, lineHeight: 1.45, color: 'var(--secondary-text, #58786B)' }}>
+                      <p className="public-scan-alert-desc">
                         {scanNotifyState === 'sent_gps'
                           ? 'Natanggap na ng may-ari ang alert sa email at notification kasama ang lokasyon ng iyong phone.'
                           : 'Kung nakita mo ang nawawalang hayop na ito, pindutin ang button sa ibaba para maipadala ang eksaktong GPS lokasyon sa may-ari.'}
                       </p>
                       {sharedLocationText && (
-                        <div style={{ marginTop: 6, fontSize: 12, fontWeight: 600, color: '#0f172a', wordBreak: 'break-word' }}>
+                        <div className="public-scan-alert-loc">
                           {sharedLocationText}
                         </div>
                       )}
