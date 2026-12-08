@@ -84,6 +84,12 @@ test('LanguageProvider and header LanguageToggle are wired across App, AppHeader
 
   assert.ok(appSrc.includes('<LanguageProvider>') && appSrc.includes('</LanguageProvider>'), 'App.tsx must wrap routes with LanguageProvider');
   assert.ok(headerSrc.includes('<LanguageToggle'), 'AppHeader.tsx must render LanguageToggle in the header');
+  assert.ok(
+    headerSrc.includes('createPortal(') &&
+      headerSrc.includes('profileMenuRef') &&
+      headerSrc.includes('zIndex: 20060'),
+    'AppHeader.tsx must portal the profile dropdown above the mobile search bar',
+  );
   assert.ok(authSrc.includes('<LanguageToggle'), 'AuthPage.tsx must render LanguageToggle in the auth header');
   assert.ok(publicSrc.includes('<LanguageToggle'), 'PublicAnimalPage.tsx must render LanguageToggle in the public QR header');
   assert.ok(

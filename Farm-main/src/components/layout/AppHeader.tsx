@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useMemo, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Menu,
@@ -136,12 +137,14 @@ export function AppHeader({
   const [activeSearchIdx, setActiveSearchIdx] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [profileCoords, setProfileCoords] = useState<{ top: number; left: number; width: number } | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const searchRef       = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const profileRef      = useRef<HTMLDivElement>(null);
+  const profileMenuRef  = useRef<HTMLDivElement>(null);
   const notifRef        = useRef<HTMLDivElement>(null);
   const desktopSearchItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const mobileSearchItemRefs  = useRef<Array<HTMLButtonElement | null>>([]);
@@ -423,6 +426,36 @@ export function AppHeader({
     }
   };
 
+  const computeDropdownCoords = useCallback((anchor: HTMLElement | null, preferredWidth: number) => {
+    if (!anchor || typeof window === 'undefined') return null;
+    const rect = anchor.getBoundingClientRect();
+    const viewportW = window.visualViewport?.width ?? window.innerWidth;
+    const width = Math.min(preferredWidth, Math.max(200, viewportW - 16));
+    const preferredLeft = rect.right - width;
+    const left = Math.max(8, Math.min(preferredLeft, viewportW - width - 8));
+    return {
+      top: Math.max(8, rect.bottom + 8),
+      left,
+      width,
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const syncPositions = () => {
+      setProfileCoords(computeDropdownCoords(profileRef.current, 236));
+    };
+    syncPositions();
+    window.addEventListener('resize', syncPositions);
+    window.addEventListener('scroll', syncPositions, true);
+    window.visualViewport?.addEventListener('resize', syncPositions);
+    return () => {
+      window.removeEventListener('resize', syncPositions);
+      window.removeEventListener('scroll', syncPositions, true);
+      window.visualViewport?.removeEventListener('resize', syncPositions);
+    };
+  }, [profileOpen, computeDropdownCoords]);
+
   // ── Close dropdowns on outside tap/click or Escape ────────────────────────
   useEffect(() => {
     const pointerHandler = (e: PointerEvent) => {
@@ -434,7 +467,12 @@ export function AppHeader({
         setSearchOpen(false);
         setSearchFocused(false);
       }
-      if (profileRef.current && !profileRef.current.contains(target)) setProfileOpen(false);
+      if (
+        profileRef.current && !profileRef.current.contains(target) &&
+        (!profileMenuRef.current || !profileMenuRef.current.contains(target))
+      ) {
+        setProfileOpen(false);
+      }
       if (notifRef.current   && !notifRef.current.contains(target))   setNotifOpen(false);
     };
     const keyHandler = (e: KeyboardEvent) => {
@@ -867,7 +905,11 @@ export function AppHeader({
             onClick={() => {
               setNotifOpen(false);
               setSearchOpen(false);
-              setProfileOpen((open) => !open);
+              setProfileOpen((open) => {
+                const next = !open;
+                if (next) setProfileCoords(computeDropdownCoords(profileRef.current, 236));
+                return next;
+              });
             }}
             aria-label="User profile"
             aria-expanded={profileOpen}
@@ -889,8 +931,22 @@ export function AppHeader({
             <ChevronDown size={15} strokeWidth={2.3} className="profile-pill-chevron" />
           </button>
 
-          {profileOpen && (
-            <div className="profile-dropdown">
+          {profileOpen && profileCoords && typeof document !== 'undefined' && createPortal(
+            <div
+              ref={profileMenuRef}
+              className="profile-dropdown"
+              role="menu"
+              aria-label="User profile menu"
+              style={{
+                position: 'fixed',
+                top: profileCoords.top,
+                left: profileCoords.left,
+                right: 'auto',
+                width: profileCoords.width,
+                minWidth: 0,
+                zIndex: 20060,
+              }}
+            >
               <div className="pd-header">
                 <p>{user?.user_metadata?.full_name || user?.email || 'User'}</p>
                 <span>{isAdmin ? 'ADMIN' : role ? role.replace('_', ' ').toUpperCase() : 'FARM USER'}</span>
@@ -942,7 +998,8 @@ export function AppHeader({
                 <LogOut size={16} />
                 <span>Mag-logout</span>
               </button>
-            </div>
+            </div>,
+            document.body,
           )}
         </div>
       </div>
