@@ -7909,7 +7909,7 @@ div[id*="qr"] canvas {
     gap: 10px !important;
     position: sticky !important;
     top: 8px !important;
-    z-index: 90 !important;
+    z-index: 120 !important;
     margin: 8px 8px 0 !important;
     width: calc(100% - 16px) !important;
     max-width: calc(100% - 16px) !important;
