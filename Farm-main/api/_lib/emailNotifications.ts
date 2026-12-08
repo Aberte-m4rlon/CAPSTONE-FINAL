@@ -126,6 +126,8 @@ export function normalizeEmailCategory(rawType?: string | null, relatedType?: st
     combined.includes('monitoring')
     || combined.includes('camera counting')
     || combined.includes('gate')
+    || combined.includes('qr_scan')
+    || combined.includes('qr code')
   ) {
     return 'monitoring';
   }
@@ -146,6 +148,68 @@ export function normalizeSeverity(severity?: string | null, priority?: string | 
   if (s === 'warning' || s === 'high') return 'warning';
   if (s === 'info' || s === 'success') return 'info';
   return 'normal';
+}
+
+/**
+ * Determines whether an alert is high-importance and should trigger external
+ * Push + Email notifications (birth due today, missing animal in pen, QR code
+ * scanned with phone location, or critical emergency alerts). Routine logs,
+ * weight reminders, sales receipts, and low-priority notices stay in-app only.
+ */
+export function isImportantExternalAlert(input: {
+  type?: string | null;
+  relatedType?: string | null;
+  eventKey?: string | null;
+  severity?: string | null;
+  priority?: string | null;
+  title?: string | null;
+  message?: string | null;
+}): boolean {
+  const eventKey = String(input.eventKey || '').trim().toLowerCase();
+  const relatedType = String(input.relatedType || '').trim().toLowerCase();
+  const category = normalizeEmailCategory(input.type, input.relatedType);
+  const severity = normalizeSeverity(input.severity, input.priority);
+  const text = `${input.title || ''} ${input.message || ''}`.toLowerCase();
+
+  // 1. Public QR code scanned (always important — notifies owner with scanner phone location)
+  if (eventKey.startsWith('qr_scan:') || relatedType === 'qr_scan' || /nag-scan ng qr|qr code scanned/i.test(text)) {
+    return true;
+  }
+
+  // 2. Breeding due today / giving birth soon or overdue
+  if (
+    eventKey.startsWith('breeding_due')
+    || eventKey.startsWith('alert_kidding-')
+    || (category === 'breeding' && (severity === 'critical' || /manganganak|panganganak|due to give birth|birth due|kidding due/i.test(text)))
+  ) {
+    return true;
+  }
+
+  // 3. Missing animal in pen / gate shortage
+  if (
+    eventKey.startsWith('camera-count-missing')
+    || eventKey.startsWith('gate-missing')
+    || (category === 'monitoring' && (severity === 'critical' || /kulang|missing|nawawala|unaccounted|beripikahin/i.test(text)))
+  ) {
+    return true;
+  }
+
+  // 4. Exclude routine daily-alert chatter (weight reminders, non-emergency stock/vaccine reminders, sales)
+  if (
+    eventKey.startsWith('alert_weight-')
+    || eventKey.startsWith('alert_inventory-')
+    || eventKey.startsWith('alert_vacc-')
+    || category === 'sales'
+  ) {
+    return false;
+  }
+
+  // 5. Critical health / camera outage / urgent support alerts
+  if (severity === 'critical') {
+    return true;
+  }
+
+  return false;
 }
 
 export function isTransientDeliveryError(error?: string | null, statusCode?: number): boolean {
@@ -187,7 +251,7 @@ export function evaluateEmailDeliveryPolicy(
     if (category === 'system' && merged.system_critical_policy === 'always_notify') {
       return { allow: true, digestHold: false, policyApplied: 'system_critical_policy:always_notify' };
     }
-    if ((category === 'health' || category === 'medication' || category === 'monitoring') && merged.critical_bypass) {
+    if ((category === 'health' || category === 'medication' || category === 'monitoring' || category === 'breeding') && merged.critical_bypass) {
       return { allow: true, digestHold: false, policyApplied: 'critical_bypass:enabled' };
     }
   }
@@ -478,6 +542,8 @@ export interface EmailEventInput {
     condition?: string | null;
     recommendedAction?: string | null;
     recordedAt?: string | null;
+    locationLabel?: string | null;
+    mapsUrl?: string | null;
   };
   sendImmediately?: boolean;
 }
@@ -541,13 +607,25 @@ export async function recordAndSendAutomatedNotification(
   }
   notificationId = insertedNotif?.id as string | undefined;
 
-  void dispatchWebPushToUser(supabase, input.userId, {
+  const isImportant = isImportantExternalAlert({
+    type: input.type,
+    relatedType: input.relatedType,
+    eventKey,
+    severity,
+    priority: input.priority,
     title: cleanTitle,
-    body: cleanMsg,
-    url: input.link || '/daily-alerts',
-    tag: eventKey || (notificationId ? `notif:${notificationId}` : undefined),
-    priority: input.priority || (severity === 'critical' ? 'Critical' : severity === 'warning' ? 'Warning' : 'Normal'),
-  }).catch(() => {});
+    message: cleanMsg,
+  });
+
+  if (isImportant) {
+    void dispatchWebPushToUser(supabase, input.userId, {
+      title: cleanTitle,
+      body: cleanMsg,
+      url: input.link || '/daily-alerts',
+      tag: eventKey || (notificationId ? `notif:${notificationId}` : undefined),
+      priority: input.priority || (severity === 'critical' ? 'Critical' : severity === 'warning' ? 'Warning' : 'Normal'),
+    }).catch(() => {});
+  }
 
   if (options?.skipImmediateSend || input.sendImmediately === false) {
     return { notificationId, emailStatus: 'queued' };
@@ -688,6 +766,8 @@ export async function recordAndSendAutomatedNotification(
     condition: input.metadata?.condition,
     recommendedAction: input.metadata?.recommendedAction,
     recordedAt: input.metadata?.recordedAt,
+    locationLabel: input.metadata?.locationLabel,
+    mapsUrl: input.metadata?.mapsUrl,
   });
 
   const sendFn = options?.sendEmailFn ?? dispatchEmail;
@@ -839,8 +919,17 @@ export async function processEmailDeliveryQueue(
 
       for (const notif of recentNotifs) {
         if (handledIds.has(notif.id)) continue;
-        // Skip historical daily-alert sync chatter unless urgent/warning/critical
-        if (String(notif.event_key || '').startsWith('alert_') && normalizeSeverity(notif.severity, notif.priority) === 'normal') {
+        // Only auto-send external Email + Background Push for important/urgent events
+        // (birth due today, missing animal in pen, QR code scan with phone location, critical emergency).
+        if (!isImportantExternalAlert({
+          type: notif.type,
+          relatedType: notif.related_type,
+          eventKey: notif.event_key,
+          severity: notif.severity,
+          priority: notif.priority,
+          title: notif.title,
+          message: notif.message || notif.description,
+        })) {
           continue;
         }
         const category = normalizeEmailCategory(notif.type, notif.related_type);
@@ -869,7 +958,7 @@ export async function processEmailDeliveryQueue(
 
         void dispatchWebPushToUser(supabase, notif.user_id, {
           title: notif.title || 'ALPASFARM Alert',
-          body: notif.message || notif.description || notif.title || 'May bagong alerto sa iyong bukid.',
+          body: notif.message || notif.description || notif.title || 'May mahalagang alerto sa iyong bukid.',
           url: notif.link || '/daily-alerts',
           tag: notif.event_key || `notif:${notif.id}`,
           priority: notif.priority || (severity === 'critical' ? 'Critical' : severity === 'warning' ? 'Warning' : 'Normal'),
@@ -965,6 +1054,8 @@ export async function processEmailDeliveryQueue(
       condition: meta.condition || null,
       recommendedAction: meta.recommended_action || null,
       recordedAt: meta.recorded_at || null,
+      locationLabel: meta.location_label || meta.locationLabel || null,
+      mapsUrl: meta.maps_url || meta.mapsUrl || null,
     });
 
     const nextAttempt = Number(row.attempt_count || 0) + 1;

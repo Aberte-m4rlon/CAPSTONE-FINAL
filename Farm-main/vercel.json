@@ -20,6 +20,7 @@
   "rewrites": [
     { "source": "/api/activity/auth", "destination": "/api/router?__route=/api/activity/auth" },
     { "source": "/api/ai/chat", "destination": "/api/router?__route=/api/ai/chat" },
+    { "source": "/api/animals/qr-scan", "destination": "/api/router?__route=/api/animals/qr-scan" },
     { "source": "/api/animals/upload-photo", "destination": "/api/router?__route=/api/animals/upload-photo" },
     { "source": "/api/auth", "destination": "/api/router?__route=/api/auth" },
     { "source": "/api/auth/email", "destination": "/api/router?__route=/api/auth/email" },

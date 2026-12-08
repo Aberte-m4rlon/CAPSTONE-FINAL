@@ -39,7 +39,8 @@
     "test:system-flow": "node --test tests/system-flow.test.mjs",
     "test:language": "node --test tests/language-toggle.test.mjs",
     "test:sidebar-groups": "node --test tests/sidebar-dropdown-groups.test.mjs",
-    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat && npm run test:logout && npm run test:notifications-ui && npm run test:mobile-nav && npm run test:camera-actions && npm run test:avatar && npm run test:splash && npm run test:health-modal && npm run test:email-update && npm run test:searchable-select && npm run test:export-search && npm run test:inventory-flow && npm run test:qr-eartag && npm run test:auto-eartag && npm run test:system-flow && npm run test:language && npm run test:sidebar-groups"
+    "test:important-alerts": "node --test tests/important-alerts-and-qr-scan.test.mjs",
+    "test": "npm run test:lifecycle && npm run test:breeding && npm run test:security && npm run test:alerts && npm run test:vet && npm run test:mysql && npm run test:reid && npm run test:auth-domain && npm run test:google-oauth && npm run test:email && npm run test:admin && npm run test:ai-chat && npm run test:logout && npm run test:notifications-ui && npm run test:mobile-nav && npm run test:camera-actions && npm run test:avatar && npm run test:splash && npm run test:health-modal && npm run test:email-update && npm run test:searchable-select && npm run test:export-search && npm run test:inventory-flow && npm run test:qr-eartag && npm run test:auto-eartag && npm run test:system-flow && npm run test:language && npm run test:sidebar-groups && npm run test:important-alerts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",

@@ -17,7 +17,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   pending_notification_email: null,
   notification_email_verified: false,
   notification_email_verified_at: null,
-  min_email_severity: 'all',
+  min_email_severity: 'critical',
   email_frequency: 'immediate',
   health_in_app: true,
   health_sms: true,
@@ -27,25 +27,25 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   monitoring_email: true,
   inventory_in_app: true,
   inventory_sms: false,
-  inventory_email: true,
+  inventory_email: false,
   breeding_in_app: true,
   breeding_sms: false,
   breeding_email: true,
   vaccination_in_app: true,
-  vaccination_sms: true,
-  vaccination_email: true,
+  vaccination_sms: false,
+  vaccination_email: false,
   medication_in_app: true,
-  medication_sms: true,
-  medication_email: true,
+  medication_sms: false,
+  medication_email: false,
   sales_in_app: true,
   sales_sms: false,
-  sales_email: true,
+  sales_email: false,
   security_in_app: true,
   security_sms: false,
-  security_email: true,
+  security_email: false,
   system_in_app: true,
   system_sms: false,
-  system_email: true,
+  system_email: false,
   critical_bypass: true,
   security_critical_policy: 'always_notify',
   system_critical_policy: 'always_notify',
@@ -531,7 +531,19 @@ export const notificationService = {
       newlyCreated.push(...(data ?? []).map(normalizeNotification));
     }
 
-    if (newlyCreated.some((n) => n.priority === 'Critical' || n.priority === 'Warning')) {
+    const hasImportantAlert = newlyCreated.some((n) => {
+      const key = String(n.event_key || '').toLowerCase();
+      const text = `${n.title || ''} ${n.description || ''}`.toLowerCase();
+      return (
+        key.startsWith('alert_kidding-')
+        || key.startsWith('breeding_due')
+        || key.startsWith('qr_scan:')
+        || /manganganak|panganganak|kulang sa kulungan|missing|nag-scan ng qr/i.test(text)
+        || (n.priority === 'Critical' && !key.startsWith('alert_inventory-') && !key.startsWith('alert_vacc-'))
+      );
+    });
+
+    if (hasImportantAlert) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.access_token && typeof fetch === 'function') {

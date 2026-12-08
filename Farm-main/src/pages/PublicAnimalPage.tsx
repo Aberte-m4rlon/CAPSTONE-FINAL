@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
   Building2,
   CalendarDays,
+  CheckCircle2,
   Dna,
   Heart,
   Leaf,
   Mail,
   MapPin,
+  Navigation,
   Palette,
   PawPrint,
   Phone,
@@ -64,17 +66,118 @@ function formatDate(value: string): string {
   });
 }
 
+function getOrCreateScanSessionId(token: string): string {
+  const storageKey = `alpas_qr_scan_session_${token}`;
+  try {
+    const existing = window.sessionStorage.getItem(storageKey);
+    if (existing) return existing;
+    const next = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    window.sessionStorage.setItem(storageKey, next);
+    return next;
+  } catch {
+    return `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+}
+
 export function PublicAnimalPage() {
   const { id: token } = useParams<{ id: string }>();
   const [animal, setAnimal] = useState<PublicAnimalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [scanNotifyState, setScanNotifyState] = useState<'idle' | 'sending' | 'sent_gps' | 'sent_ip' | 'error'>('idle');
+  const [sharedLocationText, setSharedLocationText] = useState<string | null>(null);
+  const scanAlertTriggeredRef = useRef<string | null>(null);
+
+  const reportQrScan = useCallback(async (
+    qrToken: string,
+    coords?: { latitude: number; longitude: number; accuracyMeters?: number },
+  ) => {
+    const scanSessionId = getOrCreateScanSessionId(qrToken);
+    const res = await fetch('/api/animals/qr-scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: qrToken,
+        scanSessionId,
+        locationSource: coords ? 'gps' : 'ip',
+        ...(coords
+          ? {
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+              accuracyMeters: coords.accuracyMeters,
+            }
+          : {}),
+      }),
+    });
+    const data = await res.json().catch(() => ({})) as {
+      ok?: boolean;
+      locationPrecision?: 'gps' | 'ip' | 'unknown';
+      locationLabel?: string;
+    };
+    if (res.ok && data.ok) {
+      setSharedLocationText(data.locationLabel || null);
+      setScanNotifyState(data.locationPrecision === 'gps' ? 'sent_gps' : 'sent_ip');
+    }
+  }, []);
+
+  const requestExactGpsAndNotify = useCallback((qrToken: string, fallbackToIp: boolean) => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      if (fallbackToIp) {
+        void reportQrScan(qrToken).catch(() => {});
+      }
+      return;
+    }
+
+    setScanNotifyState('sending');
+    let settled = false;
+    const fallbackTimer = fallbackToIp
+      ? window.setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          void reportQrScan(qrToken).catch(() => {});
+        }, 6500)
+      : null;
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (settled) {
+          // Even if IP alert fired first, upgrade owner with exact GPS pin
+          void reportQrScan(qrToken, {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracyMeters: position.coords.accuracy,
+          }).catch(() => {});
+          return;
+        }
+        settled = true;
+        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+        void reportQrScan(qrToken, {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          accuracyMeters: position.coords.accuracy,
+        }).catch(() => setScanNotifyState('error'));
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+        if (fallbackToIp) {
+          void reportQrScan(qrToken).catch(() => {});
+        } else {
+          setScanNotifyState('error');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 60_000 },
+    );
+  }, [reportQrScan]);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setAnimal(null);
     setError('');
+    setScanNotifyState('idle');
+    setSharedLocationText(null);
 
     if (!token || !/^[0-9a-f-]{36}$/i.test(token)) {
       setError('Hindi valid ang QR code.');
@@ -94,6 +197,10 @@ export function PublicAnimalPage() {
           throw new Error('Hindi mahanap ang Kambing/Tupa.');
         }
         setAnimal(payload as PublicAnimalData);
+        if (scanAlertTriggeredRef.current !== token) {
+          scanAlertTriggeredRef.current = token;
+          requestExactGpsAndNotify(token, true);
+        }
       })
       .catch((requestError: unknown) => {
         if (!controller.signal.aborted) {
@@ -105,7 +212,7 @@ export function PublicAnimalPage() {
       });
 
     return () => controller.abort();
-  }, [token]);
+  }, [token, requestExactGpsAndNotify]);
 
   const statusKey = String(animal?.current_status ?? '').trim().toLowerCase();
   const isDeceased = statusKey === 'deceased';
@@ -501,6 +608,95 @@ export function PublicAnimalPage() {
                       </div>
                     )}
                   </dl>
+                </section>
+              )}
+
+              {/* ── Owner Scan Notification & Exact GPS Share Card ── */}
+              {token && (
+                <section
+                  aria-label="Abiso sa May-ari"
+                  style={{
+                    marginTop: 18,
+                    padding: '14px 16px',
+                    borderRadius: 18,
+                    background: scanNotifyState === 'sent_gps'
+                      ? 'rgba(232, 248, 232, 0.86)'
+                      : 'rgba(240, 249, 255, 0.85)',
+                    border: scanNotifyState === 'sent_gps'
+                      ? '1px solid rgba(22, 163, 74, 0.28)'
+                      : '1px solid rgba(2, 132, 199, 0.24)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                    <span
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: '9999px',
+                        background: scanNotifyState === 'sent_gps' ? 'rgba(22, 163, 74, 0.14)' : 'rgba(2, 132, 199, 0.14)',
+                        color: scanNotifyState === 'sent_gps' ? '#15803d' : '#0369a1',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {scanNotifyState === 'sent_gps' ? <CheckCircle2 size={18} /> : <Navigation size={17} />}
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--primary-text, #123E2C)' }}>
+                        {scanNotifyState === 'sent_gps'
+                          ? 'Naipadala na sa may-ari ang eksaktong lokasyon'
+                          : scanNotifyState === 'sent_ip'
+                          ? 'Naabisuhan na ang may-ari na na-scan ang QR code'
+                          : 'Ipinapadala ang abiso sa may-ari…'}
+                      </div>
+                      <p style={{ margin: '3px 0 0', fontSize: 12.5, lineHeight: 1.45, color: 'var(--secondary-text, #58786B)' }}>
+                        {scanNotifyState === 'sent_gps'
+                          ? 'Natanggap na ng may-ari ang alert sa email at notification kasama ang lokasyon ng iyong phone.'
+                          : 'Kung nakita mo ang nawawalang hayop na ito, pindutin ang button sa ibaba para maipadala ang eksaktong GPS lokasyon sa may-ari.'}
+                      </p>
+                      {sharedLocationText && (
+                        <div style={{ marginTop: 6, fontSize: 12, fontWeight: 600, color: '#0f172a', wordBreak: 'break-word' }}>
+                          {sharedLocationText}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {scanNotifyState !== 'sent_gps' && (
+                    <button
+                      type="button"
+                      onClick={() => requestExactGpsAndNotify(token, false)}
+                      disabled={scanNotifyState === 'sending'}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        padding: '10px 16px',
+                        borderRadius: 12,
+                        border: 'none',
+                        background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                        color: '#FFFFFF',
+                        fontWeight: 700,
+                        fontSize: 13,
+                        cursor: scanNotifyState === 'sending' ? 'wait' : 'pointer',
+                        boxShadow: '0 4px 12px rgba(2, 132, 199, 0.24)',
+                        opacity: scanNotifyState === 'sending' ? 0.75 : 1,
+                      }}
+                    >
+                      <MapPin size={15} />
+                      <span>
+                        {scanNotifyState === 'sending'
+                          ? 'Kinukuha ang GPS lokasyon…'
+                          : 'Ibahagi ang Eksaktong Lokasyon (GPS)'}
+                      </span>
+                    </button>
+                  )}
                 </section>
               )}
             </div>

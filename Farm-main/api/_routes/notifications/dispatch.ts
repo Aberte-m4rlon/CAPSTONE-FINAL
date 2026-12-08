@@ -12,6 +12,7 @@ import {
 } from '../../_lib/sender';
 import {
   evaluateEmailDeliveryPolicy,
+  isImportantExternalAlert,
   normalizeEmailCategory,
   normalizeSeverity,
   persistEmailDeliveryOutcome,
@@ -282,8 +283,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
+  const isImportantAlert = isImportantExternalAlert({
+    type,
+    relatedType,
+    eventKey,
+    severity: resolvedSeverity,
+    priority,
+    title: cleanTitle,
+    message: cleanMessage,
+  });
+
   const emailPolicy = evaluateEmailDeliveryPolicy(prefRow, category, resolvedSeverity);
-  prefEmail = emailPolicy.allow;
+  prefEmail = emailPolicy.allow && isImportantAlert;
 
   const isCritical = resolvedSeverity === 'critical';
   if (isCritical && criticalBypass) {
@@ -349,7 +360,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const notificationId = createdNotification?.id || null;
 
-  if (adminDb && (shouldSendInApp || resolvedSeverity === 'critical' || resolvedSeverity === 'warning')) {
+  if (adminDb && isImportantAlert) {
     void dispatchWebPushToUser(adminDb, userId, {
       title: cleanTitle,
       body: cleanMessage,

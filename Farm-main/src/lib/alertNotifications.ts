@@ -25,9 +25,19 @@ export async function sendPushNotifications(alerts: DailyAlert[]): Promise<void>
   // Ensure server-side background Web Push subscription is active so closed tabs still notify.
   await ensureWebPushSubscribed(false).catch(() => null);
 
-  // Filter to critical and warning first, or fall back to top alerts so "Ipadala" always notifies
-  const urgentAlerts = alerts.filter((a) => a.priority === 'Critical' || a.priority === 'Warning');
-  const toSend = (urgentAlerts.length > 0 ? urgentAlerts : alerts).slice(0, 5);
+  // Only send push notifications for important/urgent events (birth due, missing in pen, QR scan, critical health)
+  const importantAlerts = alerts.filter((a) => {
+    const id = String(a.id || '').toLowerCase();
+    const text = `${a.title || ''} ${a.description || ''}`.toLowerCase();
+    return (
+      id.startsWith('kidding-')
+      || id.startsWith('breeding_due')
+      || id.startsWith('qr_scan')
+      || /manganganak|panganganak|kulang sa kulungan|missing|nag-scan ng qr/i.test(text)
+      || (a.priority === 'Critical' && !id.startsWith('inventory-') && !id.startsWith('vacc-'))
+    );
+  });
+  const toSend = importantAlerts.slice(0, 5);
 
   const swReg = 'serviceWorker' in navigator
     ? await navigator.serviceWorker.ready.catch(() => null)

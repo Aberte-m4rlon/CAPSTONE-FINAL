@@ -4,6 +4,7 @@ import {
   processEmailDeliveryQueue,
   runAutomatedSystemHealthChecks,
 } from '../_lib/emailNotifications';
+import { syncBreedingDueAlertsIfNeeded } from '../_lib/breedingAlertSync';
 import { checkRateLimit } from '../_lib/rateLimit';
 import { authenticateSupabaseRequest } from '../_lib/supabaseAuth';
 import { getSupabaseServiceRole } from '../_lib/supabaseServer';
@@ -47,6 +48,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         return;
       }
 
+      const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+      const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '').trim();
+      if (supabaseUrl && serviceKey) {
+        await syncBreedingDueAlertsIfNeeded(supabaseUrl, serviceKey).catch(() => {});
+      }
       await runAutomatedSystemHealthChecks().catch(() => {});
       const queueRes = await processEmailDeliveryQueue(adminClient).catch(() => ({
         scannedNotifications: 0,

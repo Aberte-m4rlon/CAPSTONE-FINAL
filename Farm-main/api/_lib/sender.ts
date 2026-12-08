@@ -319,6 +319,17 @@ export interface EmailTemplateOptions {
   condition?: string | null;
   recommendedAction?: string | null;
   recordedAt?: string | null;
+  locationLabel?: string | null;
+  mapsUrl?: string | null;
+}
+
+function sanitizeMapsUrl(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!/^https:\/\/www\.google\.com\/maps\?q=-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/i.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
 }
 
 export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; text: string } {
@@ -337,6 +348,8 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
     condition,
     recommendedAction,
     recordedAt,
+    locationLabel,
+    mapsUrl,
   } = opts;
 
   const baseOrigin = sanitizeActionUrl('/');
@@ -371,6 +384,9 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
   const safeSpecies = escapeHtml(species || '');
   const safeCondition = escapeHtml(condition || '');
   const safeRecAction = escapeHtml(recommendedAction || '');
+  const safeLocationLabel = escapeHtml(locationLabel || '');
+  const cleanMapsUrl = sanitizeMapsUrl(mapsUrl);
+  const safeMapsUrl = cleanMapsUrl ? escapeHtml(cleanMapsUrl) : '';
   const safeTime = escapeHtml(timestampLabel);
   const safeActionLabel = escapeHtml(actionLabel);
 
@@ -382,6 +398,7 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
   if (safeAnimalLabel) detailRows.push(['Animal ID / Name', safeAnimalLabel]);
   if (safeSpecies) detailRows.push(['Species', safeSpecies]);
   if (safeCondition) detailRows.push(['Condition', safeCondition]);
+  if (safeLocationLabel) detailRows.push(['Phone Location', safeLocationLabel]);
 
   const detailRowsHtml = detailRows
     .map(
@@ -457,7 +474,14 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
               }
 
               <div style="text-align: center; margin-top: 22px; margin-bottom: 6px;">
-                <a href="${safeActionUrl}" style="background-color: #1F7A3E; color: #FFFFFF; text-decoration: none; padding: 12px 26px; border-radius: 10px; font-weight: 700; font-size: 14px; display: inline-block; box-shadow: 0 2px 6px rgba(31,122,62,0.25);">
+                ${
+                  safeMapsUrl
+                    ? `<a href="${safeMapsUrl}" style="background-color: #0284C7; color: #FFFFFF; text-decoration: none; padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 14px; display: inline-block; margin: 4px 6px; box-shadow: 0 2px 6px rgba(2,132,199,0.25);">
+                        Buksan sa Google Maps &rarr;
+                      </a>`
+                    : ''
+                }
+                <a href="${safeActionUrl}" style="background-color: #1F7A3E; color: #FFFFFF; text-decoration: none; padding: 12px 26px; border-radius: 10px; font-weight: 700; font-size: 14px; display: inline-block; margin: 4px 6px; box-shadow: 0 2px 6px rgba(31,122,62,0.25);">
                   ${safeActionLabel} &rarr;
                 </a>
               </div>

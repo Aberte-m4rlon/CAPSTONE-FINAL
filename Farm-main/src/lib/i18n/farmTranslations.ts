@@ -158,6 +158,32 @@ export const FARM_TRANSLATIONS: Record<string, TranslationPair> = {
   },
   'Impormasyon ng May-ari': { en: 'Owner Information', ceb: 'Impormasyon sa Tag-iya' },
   'Hindi valid ang QR code.': { en: 'Invalid QR code.', ceb: 'Dili valid ang QR code.' },
+  'Abiso sa May-ari': { en: 'Owner Alert', ceb: 'Pahibalo sa Tag-iya' },
+  'Naipadala na sa may-ari ang eksaktong lokasyon': {
+    en: 'Exact location sent to the owner',
+    ceb: 'Napadala na sa tag-iya ang eksaktong lokasyon',
+  },
+  'Naabisuhan na ang may-ari na na-scan ang QR code': {
+    en: 'Owner has been notified that the QR code was scanned',
+    ceb: 'Napahibalo na ang tag-iya nga na-scan ang QR code',
+  },
+  'Ipinapadala ang abiso sa may-ari…': {
+    en: 'Notifying the owner…',
+    ceb: 'Nagpadala og pahibalo sa tag-iya…',
+  },
+  'Natanggap na ng may-ari ang alert sa email at notification kasama ang lokasyon ng iyong phone.': {
+    en: 'The owner has received an email and push alert with your phone location.',
+    ceb: 'Nadawat na sa tag-iya ang alerto sa email ug notification uban ang lokasyon sa imong phone.',
+  },
+  'Kung nakita mo ang nawawalang hayop na ito, pindutin ang button sa ibaba para maipadala ang eksaktong GPS lokasyon sa may-ari.': {
+    en: 'If you found this lost animal, tap the button below to share your exact GPS location with the owner.',
+    ceb: 'Kung nakit-an nimo kining nawala nga hayop, pindota ang button sa ubos aron mapadala ang eksaktong GPS lokasyon sa tag-iya.',
+  },
+  'Kinukuha ang GPS lokasyon…': { en: 'Getting GPS location…', ceb: 'Gikuha ang GPS lokasyon…' },
+  'Ibahagi ang Eksaktong Lokasyon (GPS)': {
+    en: 'Share Exact Location (GPS)',
+    ceb: 'Ipaambit ang Eksaktong Lokasyon (GPS)',
+  },
 
   // ── Breeding & BreedingDueAlertCenter ─────────────────────────────────────
   'Araw ng Pagpapalahi': { en: 'Breeding Date', ceb: 'Petsa sa Pagsanay' },

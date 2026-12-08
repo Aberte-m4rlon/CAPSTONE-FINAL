@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { applyApiCors } from './_lib/cors';
 import activityAuthHandler from './_routes/activity/auth';
 import aiChatHandler from './_routes/ai/chat';
+import animalsQrScanHandler from './_routes/animals/qr-scan';
 import animalsUploadPhotoHandler from './_routes/animals/upload-photo';
 import authIndexHandler from './_routes/auth/index';
 import authEmailHandler from './_routes/auth/email';
@@ -33,6 +34,7 @@ type RouteHandler = (req: VercelRequest, res: VercelResponse) => Promise<unknown
 const ROUTES: Record<string, RouteHandler> = {
   '/api/activity/auth': activityAuthHandler,
   '/api/ai/chat': aiChatHandler,
+  '/api/animals/qr-scan': animalsQrScanHandler,
   '/api/animals/upload-photo': animalsUploadPhotoHandler,
   '/api/auth': authIndexHandler,
   '/api/auth/index': authIndexHandler,
