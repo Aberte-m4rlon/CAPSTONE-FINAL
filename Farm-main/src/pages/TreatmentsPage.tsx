@@ -3,7 +3,6 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { CalendarDays, ClipboardList, Pill, Plus, Search } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
-import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { MedicationTreatmentModal } from '../components/domain/health/MedicationTreatmentModal';
 import { useFarmData } from '../lib/useFarmData';
 import type { TreatmentPrefillPayload } from '../lib/healthMedicationAdvisor';
@@ -116,28 +115,6 @@ export function TreatmentsPage() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <ExportMenuButton
-            disabled={rows.length === 0}
-            label="I-download"
-            getExportData={() => ({
-              title: 'Kasaysayan ng Gamutan',
-              subtitle: `${rows.length} talaan`,
-              fileName: `alpasfarm-treatments-${new Date().toISOString().slice(0, 10)}`,
-              headers: ['Petsa', 'Hayop', 'Gamot', 'Dosis', 'Dalas', 'Kalagayan', 'Tala'],
-              rows: rows.map((row) => {
-                const animal = farmData.animals.find((item) => item.id === row.animalId);
-                return [
-                  row.date,
-                  animal ? `${animal.name} (${animal.tag_id})` : '—',
-                  row.medicine,
-                  row.dosage,
-                  row.frequency,
-                  row.status,
-                  row.notes || '—',
-                ];
-              }),
-            })}
-          />
           <Button variant="primary" onClick={openModal} leftIcon={<Plus size={16} />} style={{ width: 'auto' }}>
             Mag-record ng Gamutan
           </Button>

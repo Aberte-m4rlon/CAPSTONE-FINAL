@@ -9,7 +9,6 @@ import { useToast } from '../components/ui/Toast';
 import { Modal, ModalHeader, ModalBody, ModalFooter, ConfirmDialog } from '../components/ui/Modal';
 import { Button } from '../components/ui/Button';
 import { FormField, Input, Select } from '../components/ui/Input';
-import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { ComboBox } from '../components/ComboBox';
 import { FilterSearch, FilterPill } from '../components/FilterToolbar';
 import {
@@ -548,27 +547,6 @@ export function VaccinationsPage() {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <ExportMenuButton
-            disabled={filtered.length === 0}
-            label="I-download"
-            getExportData={() => ({
-              title: 'Mga Tala ng Bakuna',
-              subtitle: `${filtered.length} talaan`,
-              fileName: `alpasfarm-bakuna-${new Date().toISOString().slice(0, 10)}`,
-              headers: ['Petsa ng Bakuna', 'Hayop', 'Bakuna', 'Susunod na Petsa', 'Beterinaryo', 'Tala'],
-              rows: filtered.map((v) => {
-                const animal = farmData.animals.find((a) => a.id === v.animal_id);
-                return [
-                  formatDate(v.date_given),
-                  animal ? `${animal.name} (${animal.tag_id})` : '—',
-                  v.vaccine_name,
-                  v.next_due_date ? formatDate(v.next_due_date) : '—',
-                  v.veterinarian || '—',
-                  v.notes || '—',
-                ];
-              }),
-            })}
-          />
           {/* ── Add Vaccination — ALPAS FARM Green Pill ─────────── */}
           <button
             onClick={() => openAdd()}

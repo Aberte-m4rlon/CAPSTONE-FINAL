@@ -9,7 +9,6 @@ import { Modal, ModalHeader, ModalBody, ModalFooter, ConfirmDialog } from '../co
 import { Button } from '../components/ui/Button';
 import { FormField, Input, Select } from '../components/ui/Input';
 import { EmptyState } from '../components/ui/EmptyState';
-import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { Badge } from '../components/ui/Badge';
 import { FilterToolbar, FilterSearch, FilterSelect } from '../components/FilterToolbar';
 import { GoatIcon } from '../components/layout/GoatIcon';
@@ -995,25 +994,6 @@ export function InventoryPage() {
 
         {/* Action Buttons */}
         <div className="alerts-actions-grid">
-          <ExportMenuButton
-            disabled={filtered.length === 0}
-            label="I-download"
-            getExportData={() => ({
-              title: 'Imbentaryo ng Gamot at Gamit',
-              subtitle: `${filtered.length} aytem`,
-              fileName: `alpasfarm-imbentaryo-${new Date().toISOString().slice(0, 10)}`,
-              headers: ['Pangalan', 'Kategorya', 'Dami', 'Sukat', 'Min. Stock', 'Expiry Date', 'Supplier'],
-              rows: filtered.map((item) => [
-                item.name,
-                item.category,
-                item.quantity,
-                item.unit,
-                item.minimum_stock,
-                item.expiry_date || '—',
-                item.supplier || '—',
-              ]),
-            })}
-          />
           <button
             type="button"
             className="alpas-btn alpas-btn-primary"

@@ -234,7 +234,7 @@ export function ActivityLogPage() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="secondary" onClick={() => void loadActivity()} loading={loading} leftIcon={<RefreshCw size={15} />}>I-refresh</Button>
-          <ExportMenuButton getExportData={getActivityExportData} disabled={filtered.length === 0} label="I-download" />
+          <ExportMenuButton getExportData={getActivityExportData} disabled={filtered.length === 0} label="I-download PDF" />
           <Button variant="primary" onClick={handlePrint} leftIcon={<Printer size={15} />}>I-print</Button>
         </div>
       </div>

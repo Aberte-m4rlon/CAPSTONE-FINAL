@@ -817,14 +817,14 @@ export function AdminPage() {
       title: 'Admin Dashboard',
       subtitle: 'Live na buod ng sistema, mga bukid, at aktibidad ng platform.',
       icon: <ShieldCheck size={20} />,
-      showCsv: true,
+      showCsv: false,
       showRefresh: true,
     },
     users: {
       title: 'Mga User at Bukid',
       subtitle: 'Pamamahala ng account, tungkulin, at detalye ng bawat bukid.',
       icon: <Users size={20} />,
-      showCsv: true,
+      showCsv: false,
       showRefresh: true,
     },
     data: {
@@ -902,7 +902,7 @@ export function AdminPage() {
                 getExportData={getAdminExportData}
                 disabled={loading}
                 size="sm"
-                label="I-download"
+                label="I-download PDF"
               />
             )}
             {currentHeader.showRefresh && (

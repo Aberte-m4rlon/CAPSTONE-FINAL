@@ -37,7 +37,6 @@ import { Button } from '../components/ui/Button';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../components/ui/Modal';
 import { Select } from '../components/ui/Input';
 import { EmptyState } from '../components/ui/EmptyState';
-import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { isAnimalActive } from '../lib/animalLifecycle';
 
 export function SalesPage() {
@@ -261,26 +260,6 @@ export function SalesPage() {
 
         {/* Primary Action Buttons */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <ExportMenuButton
-            disabled={filteredSales.length === 0}
-            label="I-download"
-            getExportData={() => ({
-              title: 'Ulat ng mga Benta',
-              subtitle: `${filteredSales.length} transaksyon`,
-              fileName: `alpasfarm-benta-${new Date().toISOString().slice(0, 10)}`,
-              headers: ['Petsa ng Benta', 'Animal ID', 'Pangalan', 'Uri', 'Timbang (kg)', 'Presyo (PHP)', 'Bumibili', 'Katayuan'],
-              rows: filteredSales.map((s) => [
-                s.sale_date,
-                s.animal_tag_id,
-                s.animal_name,
-                s.species === 'Sheep' ? 'Tupa' : 'Kambing',
-                s.sold_weight,
-                s.selling_price,
-                s.buyer_name || '—',
-                s.payment_status,
-              ]),
-            })}
-          />
           <Button
             variant="primary"
             onClick={handleOpenModal}

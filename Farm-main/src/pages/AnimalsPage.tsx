@@ -10,7 +10,6 @@ import { Button } from '../components/ui/Button';
 import { Input, Select, FormField } from '../components/ui/Input';
 import { Card, CardContent } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
-import { ExportMenuButton } from '../components/ui/ExportMenuButton';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { ComboBox } from '../components/ComboBox';
 import { FilterToolbar, FilterSearch, FilterSelect } from '../components/FilterToolbar';
@@ -515,26 +514,6 @@ export function AnimalsPage() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <ExportMenuButton
-            disabled={filtered.length === 0}
-            label="I-download"
-            getExportData={() => ({
-              title: 'Listahan ng Kambing at Tupa',
-              subtitle: `${filtered.length} alaga`,
-              fileName: `alpasfarm-hayop-${new Date().toISOString().slice(0, 10)}`,
-              headers: ['Animal ID', 'Eartag', 'Pangalan', 'Uri', 'Lahi', 'Kasarian', 'Timbang (kg)', 'Katayuan'],
-              rows: filtered.map((a) => [
-                a.tag_id,
-                a.eartag_number ?? '—',
-                a.name,
-                a.species === 'Sheep' ? 'Tupa' : 'Kambing',
-                a.breed || '—',
-                a.sex === 'Male' ? 'Lalaki' : 'Babae',
-                a.weight_kg ?? '—',
-                a.status,
-              ]),
-            })}
-          />
           <Button variant="primary" onClick={openAdd} leftIcon={<Plus size={16} />}>
             Magdagdag ng Kambing o Tupa
           </Button>

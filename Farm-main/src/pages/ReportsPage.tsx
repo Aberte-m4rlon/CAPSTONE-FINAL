@@ -658,9 +658,9 @@ export function ReportsPage() {
             <ExportMenuButton
               getExportData={getReportExportData}
               disabled={reportData.length === 0}
-              label="I-download"
+              label="I-download PDF"
               buttonClassName="reports-date-btn"
-              title="I-download ang ulat bilang PDF, Excel, CSV, Word, o JSON"
+              title="I-download ang ulat bilang PDF (.pdf)"
             />
 
             <button
