@@ -22,6 +22,7 @@ import {
 import { useNotifications } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { AlpasFarmLogo } from '../common/AlpasFarmLogo';
+import { LanguageToggle } from '../common/LanguageToggle';
 import { ConfirmDialog } from '../ui/Modal';
 import { InstallButton } from '../pwa';
 import { isAnimalActive } from '../../lib/animalLifecycle';
@@ -636,8 +637,15 @@ export function AppHeader({
           {renderSearchDropdown('desktop')}
         </div>
 
-        {/* ── 4. Actions Section: Notifications (Farm only) | Profile Pill ── */}
+        {/* ── 4. Actions Section: Language Toggle | Notifications (Farm only) | Profile Pill ── */}
         <div className="actions-section topbar-right">
+        <LanguageToggle
+          onOpen={() => {
+            setProfileOpen(false);
+            setNotifOpen(false);
+            setSearchOpen(false);
+          }}
+        />
         {/* Notifications Dropdown (Farm Manager workspace only) */}
         {!isAdmin && <div ref={notifRef} style={{ position: 'relative' }}>
           <button

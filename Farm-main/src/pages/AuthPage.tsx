@@ -23,6 +23,7 @@ import { parseOAuthCallbackState } from '../lib/supabaseConfig';
 import { useToast } from '../components/ui/Toast';
 import { useTheme } from '../context/ThemeContext';
 import { AlpasFarmLogo } from '../components/common/AlpasFarmLogo';
+import { LanguageToggle } from '../components/common/LanguageToggle';
 import { HelpSupportModal } from '../components/auth/HelpSupportModal';
 import { PrivacyTermsModal } from '../components/auth/PrivacyTermsModal';
 import { SecurityCaptcha, verifyCaptchaOnServer, type CaptchaValue } from '../components/auth/SecurityCaptcha';
@@ -390,7 +391,8 @@ export function AuthPage() {
   return (
     <div className="auth-shell">
       {/* Top Navigation Utility Bar */}
-      <header className="auth-topbar" style={{ justifyContent: 'flex-end' }}>
+      <header className="auth-topbar" style={{ justifyContent: 'flex-end', gap: 10 }}>
+        <LanguageToggle />
         <button
           type="button"
           className="auth-theme-pill"

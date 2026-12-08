@@ -18,6 +18,7 @@ import {
   User,
 } from 'lucide-react';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
+import { LanguageToggle } from '../components/common/LanguageToggle';
 
 interface PublicAnimalData {
   tag_id: string;
@@ -164,24 +165,27 @@ export function PublicAnimalPage() {
             </div>
           </div>
 
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '5px 11px',
-              borderRadius: 9999,
-              background: 'var(--alpafarm-success-soft, rgba(232, 248, 232, 0.88))',
-              border: '1px solid rgba(32, 184, 106, 0.25)',
-              color: 'var(--alpafarm-primary-strong, #08783F)',
-              fontSize: 11.5,
-              fontWeight: 700,
-              flexShrink: 0,
-            }}
-          >
-            <QrCode size={13} />
-            <span>QR Verified</span>
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <LanguageToggle compact />
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '5px 11px',
+                borderRadius: 9999,
+                background: 'var(--alpafarm-success-soft, rgba(232, 248, 232, 0.88))',
+                border: '1px solid rgba(32, 184, 106, 0.25)',
+                color: 'var(--alpafarm-primary-strong, #08783F)',
+                fontSize: 11.5,
+                fontWeight: 700,
+                flexShrink: 0,
+              }}
+            >
+              <QrCode size={13} />
+              <span>QR Verified</span>
+            </span>
+          </div>
         </header>
 
         {loading ? (

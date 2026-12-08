@@ -205,6 +205,7 @@ function AppRoutes() {
 import { NotificationProvider } from './context/NotificationContext';
 import { FarmDataProvider } from './lib/useFarmData';
 import { ThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { PwaProvider } from './context/PwaContext';
 import { OfflineIndicator, UpdatePrompt } from './components/pwa';
 
@@ -215,21 +216,23 @@ export default function App() {
       <ErrorBoundary>
         <PwaProvider>
           <ThemeProvider>
-            <AuthProvider>
-              <ToastProvider>
-                <NotificationProvider>
-                  <FarmDataProvider>
-                    <BrowserRouter>
-                      <OfflineIndicator />
-                      <UpdatePrompt />
-                      <Suspense fallback={<div className="loading-center"><div className="spinner" /></div>}>
-                        <AppRoutes />
-                      </Suspense>
-                    </BrowserRouter>
-                  </FarmDataProvider>
-                </NotificationProvider>
-              </ToastProvider>
-            </AuthProvider>
+            <LanguageProvider>
+              <AuthProvider>
+                <ToastProvider>
+                  <NotificationProvider>
+                    <FarmDataProvider>
+                      <BrowserRouter>
+                        <OfflineIndicator />
+                        <UpdatePrompt />
+                        <Suspense fallback={<div className="loading-center"><div className="spinner" /></div>}>
+                          <AppRoutes />
+                        </Suspense>
+                      </BrowserRouter>
+                    </FarmDataProvider>
+                  </NotificationProvider>
+                </ToastProvider>
+              </AuthProvider>
+            </LanguageProvider>
           </ThemeProvider>
         </PwaProvider>
       </ErrorBoundary>
