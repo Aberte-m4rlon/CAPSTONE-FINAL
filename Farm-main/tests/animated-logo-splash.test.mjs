@@ -59,6 +59,7 @@ test('Opening splash blends animated orbital artwork with official logo and clea
   assert.ok(splash.includes('ALPAS FARM') && splash.includes('SMART LIVESTOCK MANAGEMENT SYSTEM'), 'splash must show app name and system name');
   assert.ok(splash.includes("'(prefers-reduced-motion: reduce)'") && splash.includes("return 'hidden'"), 'reduced motion must skip the splash');
   assert.ok(splash.includes('window.setTimeout') && splash.includes('window.clearTimeout'), 'splash must auto-dismiss and clear timers');
+  assert.ok(!splash.includes('alpas-splash__skip'), 'splash must not render a skip button');
   assert.ok(splash.includes("if (phase === 'hidden') return null;"), 'splash must unmount after exiting');
 });
 

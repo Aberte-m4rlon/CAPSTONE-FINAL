@@ -65,15 +65,6 @@ export function AppSplash() {
       <div className="alpas-splash__aura" aria-hidden="true" />
       <div className="alpas-splash__aura alpas-splash__aura--secondary" aria-hidden="true" />
 
-      <button
-        type="button"
-        className="alpas-splash__skip"
-        onClick={dismissSplash}
-        aria-label="Laktawan ang splash screen"
-      >
-        Laktawan ›
-      </button>
-
       <div className="alpas-splash__stage" aria-hidden="true">
         <span className="alpas-splash__ripple alpas-splash__ripple--outer" />
         <span className="alpas-splash__ripple alpas-splash__ripple--inner" />
