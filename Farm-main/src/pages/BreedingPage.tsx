@@ -626,6 +626,12 @@ export function BreedingPage() {
     }).catch(() => {});
   };
 
+  useEffect(() => {
+    if (!offspringModalOpen || offspringEartagEditedRef.current) return;
+    const nextLocal = generateNextEartagNumber(farmData.animals, user?.id);
+    setOffspringForm((prev) => (prev.eartag_number === String(nextLocal) ? prev : { ...prev, eartag_number: String(nextLocal) }));
+  }, [offspringModalOpen, farmData.animals, user?.id]);
+
   const handleSpeciesChangeOffspring = (newSpecies: Species) => {
     const candidateId = generateNextAnimalId(newSpecies, farmData.animals);
     const candidateEartag = generateNextEartagNumber(farmData.animals, user?.id);
@@ -1788,38 +1794,26 @@ export function BreedingPage() {
             </FormField>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-              <FormField label="Numero ng Eartag (Auto)" helperText="Awtomatikong pinipili ang bakanteng numero.">
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <Input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={offspringForm.eartag_number}
-                    onChange={(e) => {
-                      offspringEartagEditedRef.current = true;
-                      setOffspringForm({ ...offspringForm, eartag_number: e.target.value });
-                    }}
-                    placeholder="Hal. 1"
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
+              <FormField label="Numero ng Eartag (Auto)" helperText="Awtomatikong nakatakda sa bakanteng numero (maaari ring palitan).">
+                <Input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={offspringForm.eartag_number}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    offspringEartagEditedRef.current = nextVal.trim().length > 0;
+                    setOffspringForm({ ...offspringForm, eartag_number: nextVal });
+                  }}
+                  onBlur={() => {
+                    if (!offspringForm.eartag_number.trim()) {
                       offspringEartagEditedRef.current = false;
                       const nextLocal = generateNextEartagNumber(farmData.animals, user?.id);
                       setOffspringForm((prev) => ({ ...prev, eartag_number: String(nextLocal) }));
-                      void fetchNextUniqueEartagNumber(user?.id, farmData.animals).then((freshNum) => {
-                        if (!offspringEartagEditedRef.current) {
-                          setOffspringForm((prev) => ({ ...prev, eartag_number: String(freshNum) }));
-                        }
-                      });
-                    }}
-                    style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-                  >
-                    Auto
-                  </Button>
-                </div>
+                    }
+                  }}
+                  placeholder="Hal. 1"
+                />
               </FormField>
 
               <FormField label="Pangalan ng Supling" required>

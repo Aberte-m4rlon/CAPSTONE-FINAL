@@ -22,7 +22,7 @@ test('animalId.ts exports lowest-unused eartag generator, DB fetcher, and collis
   );
 });
 
-test('AnimalsPage auto-fills lowest unused eartag number on add/species-change and supports one-tap Auto reset', () => {
+test('AnimalsPage auto-fills lowest unused eartag number automatically without needing an Auto button', () => {
   const animalsPage = readRepoFile('src/pages/AnimalsPage.tsx');
 
   assert.ok(
@@ -31,12 +31,13 @@ test('AnimalsPage auto-fills lowest unused eartag number on add/species-change a
       animalsPage.includes('eartagManuallyEditedRef') &&
       animalsPage.includes('autoAssignEartag: !eartagManuallyEditedRef.current') &&
       animalsPage.includes('Numero ng Eartag (Auto)') &&
-      animalsPage.includes('!animal.archived && animalEartagNumber !== null'),
-    'AnimalsPage must auto-assign lowest unused eartag numbers against non-archived records and DB state',
+      animalsPage.includes('!animal.archived && animalEartagNumber !== null') &&
+      !/\n\s*Auto\s*\n\s*<\/Button>/.test(animalsPage),
+    'AnimalsPage must auto-assign lowest unused eartag numbers automatically without requiring an Auto button',
   );
 });
 
-test('BreedingPage and BreedingDueAlertCenter auto-assign unused eartag numbers to newborn offspring', () => {
+test('BreedingPage and BreedingDueAlertCenter auto-assign unused eartag numbers to newborn offspring without an Auto button', () => {
   const breedingPage = readRepoFile('src/pages/BreedingPage.tsx');
   const dueAlerts = readRepoFile('src/components/domain/breeding/BreedingDueAlertCenter.tsx');
 
@@ -44,8 +45,9 @@ test('BreedingPage and BreedingDueAlertCenter auto-assign unused eartag numbers 
     breedingPage.includes('generateNextEartagNumber(farmData.animals, user?.id)') &&
       breedingPage.includes('fetchNextUniqueEartagNumber(user?.id, farmData.animals)') &&
       breedingPage.includes('eartag_number: resolvedEartag') &&
-      breedingPage.includes('Numero ng Eartag (Auto)'),
-    'BreedingPage offspring registration must auto-assign and save unused eartag numbers',
+      breedingPage.includes('Numero ng Eartag (Auto)') &&
+      !/\n\s*Auto\s*\n\s*<\/Button>/.test(breedingPage),
+    'BreedingPage offspring registration must auto-assign and save unused eartag numbers without requiring an Auto button',
   );
 
   assert.ok(
