@@ -326,10 +326,17 @@ export interface EmailTemplateOptions {
 function sanitizeMapsUrl(raw?: string | null): string | null {
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
-  if (!/^https:\/\/www\.google\.com\/maps\?q=-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/i.test(trimmed)) {
+  if (!trimmed) return null;
+  const resolved = sanitizeActionUrl(trimmed);
+  try {
+    const parsed = new URL(resolved);
+    if (parsed.pathname === '/qr-location' && parsed.searchParams.has('lat') && parsed.searchParams.has('lng')) {
+      return parsed.toString();
+    }
+  } catch {
     return null;
   }
-  return trimmed;
+  return null;
 }
 
 export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; text: string } {
@@ -375,7 +382,17 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
   const safeTitle = escapeHtml(title);
   const safeMessage = escapeHtml(message);
   const safeCategory = escapeHtml(category || relatedType || 'AlpasFarm Alert');
-  const safeActionUrl = escapeHtml(sanitizeActionUrl(actionUrl));
+  const resolvedActionUrl = sanitizeActionUrl(actionUrl);
+  const cleanMapsUrl = sanitizeMapsUrl(mapsUrl);
+  const secondaryActionUrl = cleanMapsUrl && resolvedActionUrl === cleanMapsUrl && animalId
+    ? sanitizeActionUrl(`/animals/${animalId}`)
+    : resolvedActionUrl;
+  const secondaryActionLabel = cleanMapsUrl && resolvedActionUrl === cleanMapsUrl && animalId
+    ? 'Profile ng Hayop'
+    : actionLabel;
+  const showSecondaryButton = !cleanMapsUrl || secondaryActionUrl !== cleanMapsUrl;
+
+  const safeActionUrl = escapeHtml(secondaryActionUrl);
   const safeSettingsUrl = escapeHtml(sanitizeActionUrl('/settings?tab=notifications'));
   const safeLogoUrl = escapeHtml(`${baseOrigin.replace(/\/+$/, '')}/icons/apple-touch-icon.png`);
   const safeAnimalLabel = escapeHtml(
@@ -385,10 +402,9 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
   const safeCondition = escapeHtml(condition || '');
   const safeRecAction = escapeHtml(recommendedAction || '');
   const safeLocationLabel = escapeHtml(locationLabel || '');
-  const cleanMapsUrl = sanitizeMapsUrl(mapsUrl);
   const safeMapsUrl = cleanMapsUrl ? escapeHtml(cleanMapsUrl) : '';
   const safeTime = escapeHtml(timestampLabel);
-  const safeActionLabel = escapeHtml(actionLabel);
+  const safeActionLabel = escapeHtml(secondaryActionLabel);
 
   const detailRows: Array<[string, string]> = [
     ['Category', safeCategory],
@@ -476,14 +492,18 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
               <div style="text-align: center; margin-top: 22px; margin-bottom: 6px;">
                 ${
                   safeMapsUrl
-                    ? `<a href="${safeMapsUrl}" style="background-color: #0284C7; color: #FFFFFF; text-decoration: none; padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 14px; display: inline-block; margin: 4px 6px; box-shadow: 0 2px 6px rgba(2,132,199,0.25);">
-                        Buksan sa Google Maps &rarr;
+                    ? `<a href="${safeMapsUrl}" style="background-color: #0F766E; color: #FFFFFF; text-decoration: none; padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 14px; display: inline-block; margin: 4px 6px; box-shadow: 0 2px 6px rgba(15,118,110,0.28);">
+                        Buksan sa ALPASFARM Map &rarr;
                       </a>`
                     : ''
                 }
-                <a href="${safeActionUrl}" style="background-color: #1F7A3E; color: #FFFFFF; text-decoration: none; padding: 12px 26px; border-radius: 10px; font-weight: 700; font-size: 14px; display: inline-block; margin: 4px 6px; box-shadow: 0 2px 6px rgba(31,122,62,0.25);">
-                  ${safeActionLabel} &rarr;
-                </a>
+                ${
+                  showSecondaryButton
+                    ? `<a href="${safeActionUrl}" style="background-color: #1F7A3E; color: #FFFFFF; text-decoration: none; padding: 12px 26px; border-radius: 10px; font-weight: 700; font-size: 14px; display: inline-block; margin: 4px 6px; box-shadow: 0 2px 6px rgba(31,122,62,0.25);">
+                        ${safeActionLabel} &rarr;
+                      </a>`
+                    : ''
+                }
               </div>
             </td>
           </tr>
@@ -509,11 +529,13 @@ export function buildEmailTemplate(opts: EmailTemplateOptions): { html: string; 
     animalTag || animalName || animalId ? `Animal: ${[animalName, animalTag || animalId].filter(Boolean).join(' • ')}` : '',
     species ? `Species: ${species}` : '',
     condition ? `Condition: ${condition}` : '',
+    locationLabel ? `Phone Location: ${locationLabel}` : '',
     '',
     message,
     recommendedAction ? `\nRecommended Action: ${recommendedAction}` : '',
     '',
-    `View Details: ${sanitizeActionUrl(actionUrl)}`,
+    cleanMapsUrl ? `ALPASFARM Map: ${cleanMapsUrl}` : '',
+    showSecondaryButton ? `${secondaryActionLabel}: ${secondaryActionUrl}` : '',
     `Notification Settings: ${sanitizeActionUrl('/settings?tab=notifications')}`,
     '---',
     'AlpasFarm Automated Notification System',

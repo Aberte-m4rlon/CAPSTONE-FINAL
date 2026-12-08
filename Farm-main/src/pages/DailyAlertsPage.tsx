@@ -15,6 +15,7 @@ import {
   Bell,
   Copy,
   Mail,
+  MapPin,
   HeartPulse,
   Syringe,
   Heart,
@@ -27,6 +28,7 @@ import {
   MoreHorizontal,
   ShieldCheck,
 } from 'lucide-react';
+import { buildQrLocationPath, extractQrScanPinFromNotification } from '../lib/qrLocation';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -247,6 +249,14 @@ export function DailyAlertsPage() {
   };
 
   const handleAlertClick = (alert: AlertView) => {
+    const qrPin = alert.matchingNotif ? extractQrScanPinFromNotification(alert.matchingNotif) : null;
+    if (qrPin) {
+      if (alert.matchingNotif && !alert.isRead) {
+        void markAsRead(alert.matchingNotif.id);
+      }
+      navigate(buildQrLocationPath(qrPin));
+      return;
+    }
     if (alert.matchingNotif) {
       handleNotificationClick(alert.matchingNotif, navigate);
     } else if (alert.link) {
@@ -488,6 +498,10 @@ export function DailyAlertsPage() {
           <div style={{ padding: '6px 16px', maxHeight: '58vh', overflowY: 'auto' }}>
             {visibleAlerts.map((alert, idx) => {
               const isUnread = !alert.isRead;
+              const qrScanPin = alert.matchingNotif
+                ? extractQrScanPinFromNotification(alert.matchingNotif)
+                : null;
+              const qrMapPath = qrScanPin ? buildQrLocationPath(qrScanPin) : null;
 
               return (
                 <div
@@ -507,7 +521,7 @@ export function DailyAlertsPage() {
                     background: isUnread
                       ? 'var(--notif-unread-bg, rgba(67, 160, 71, 0.06))'
                       : 'var(--card-bg, rgba(255, 255, 255, 0.6))',
-                    cursor: alert.link ? 'pointer' : 'default',
+                    cursor: alert.link || qrMapPath ? 'pointer' : 'default',
                     transition: 'all 0.2s ease',
                   }}
                 >
@@ -525,7 +539,7 @@ export function DailyAlertsPage() {
                       flexShrink: 0,
                     }}
                   >
-                    {typeIcon(alert.type)}
+                    {qrMapPath ? <MapPin size={18} color="#DC2626" /> : typeIcon(alert.type)}
                   </div>
 
                   {/* Content */}
@@ -574,6 +588,7 @@ export function DailyAlertsPage() {
                         fontSize: 13,
                         color: isUnread ? 'var(--text, #1e293b)' : 'var(--color-text-secondary, #64748b)',
                         lineHeight: 1.45,
+                        whiteSpace: 'pre-line',
                       }}
                     >
                       {alert.description}
@@ -592,11 +607,38 @@ export function DailyAlertsPage() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                         <span>Takdang Petsa: {alert.dueLabel}</span>
-                        {alert.link && (
+                        {qrMapPath ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (alert.matchingNotif && isUnread) {
+                                void markAsRead(alert.matchingNotif.id);
+                              }
+                              navigate(qrMapPath);
+                            }}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              padding: '4px 10px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(15, 118, 110, 0.32)',
+                              background: 'rgba(15, 118, 110, 0.10)',
+                              color: '#0F766E',
+                              fontSize: 11.5,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <MapPin size={12} />
+                            <span>Buksan sa Mapa</span>
+                          </button>
+                        ) : alert.link ? (
                           <span style={{ display: 'flex', alignItems: 'center', gap: 3, color: 'var(--color-primary, #43A047)', fontWeight: 600 }}>
                             Aksyonan ang paalala <ArrowRight size={12} />
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         {isUnread && alert.matchingNotif && (

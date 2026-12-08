@@ -739,4 +739,45 @@ export const FARM_TRANSLATIONS: Record<string, TranslationPair> = {
     ceb: 'Adunay wala damha nga sayop samtang nag-load niining panid. Mahimo nimong i-reload o mobalik sa Kahimtang sa Kanding ug Karnero.',
   },
   'Goat and Sheep Status (Katayuan ng Kambing at Tupa)': { en: 'Goat & Sheep Overview', ceb: 'Kahimtang sa Kanding ug Karnero' },
+
+  // ── Built-In ALPASFARM QR Location Map ─────────────────────────────────────
+  'Mapa ng Lokasyon ng QR Scan': { en: 'QR Scan Location Map', ceb: 'Mapa sa Lokasyon sa QR Scan' },
+  'Sariling interactive map ng ALPASFARM para matukoy kung saan na-scan ang QR code ng iyong alaga.': {
+    en: 'ALPASFARM built-in interactive map to locate where your animal’s QR code was scanned.',
+    ceb: 'Kaugalingong interactive map sa ALPASFARM aron makita kung asa gi-scan ang QR code sa imong hayop.',
+  },
+  'Profile ng Hayop': { en: 'Animal Profile', ceb: 'Profile sa Hayop' },
+  'Wala pang naitalang lokasyon ng QR scan': { en: 'No QR scan locations recorded yet', ceb: 'Wala pay natala nga lokasyon sa QR scan' },
+  'Kapag may nag-scan ng QR code ng iyong hayop, awtomatikong lalabas dito sa sariling mapa ng ALPASFARM ang eksaktong lokasyon ng phone.': {
+    en: 'When someone scans your animal’s QR code, the phone’s location will automatically appear here on ALPASFARM’s built-in map.',
+    ceb: 'Kung adunay mo-scan sa QR code sa imong hayop, awtomatikong mogawas dinhi sa kaugalingong mapa sa ALPASFARM ang lokasyon sa phone.',
+  },
+  'Eksaktong GPS': { en: 'Exact GPS', ceb: 'Eksaktong GPS' },
+  'Tinatayang IP': { en: 'Approximate IP', ceb: 'Gibanabana nga IP' },
+  'Tinatayang Lokasyon (IP)': { en: 'Approximate Location (IP)', ceb: 'Gibanabana nga Lokasyon (IP)' },
+  'Mapa': { en: 'Map', ceb: 'Mapa' },
+  'I-sentro': { en: 'Center', ceb: 'I-sentro' },
+  'I-sentro sa Pin': { en: 'Center on Pin', ceb: 'I-sentro sa Pin' },
+  'Lokasyon Ko': { en: 'My Location', ceb: 'Akong Lokasyon' },
+  'Kinukuha…': { en: 'Locating…', ceb: 'Gikuha…' },
+  'Nakopya': { en: 'Copied', ceb: 'Nakopya' },
+  'Kopyahin ang Coordinates': { en: 'Copy Coordinates', ceb: 'Kopyaha ang Coordinates' },
+  'Katumpakan ng Lokasyon': { en: 'Location Accuracy', ceb: 'Katukma sa Lokasyon' },
+  'Tinatayang lokasyon mula sa network': { en: 'Approximate network location', ceb: 'Gibanabana nga lokasyon gikan sa network' },
+  'Lugar / Address': { en: 'Place / Address', ceb: 'Lugar / Address' },
+  'Walang naitalang address': { en: 'No address recorded', ceb: 'Walay natala nga address' },
+  'Mga Kamakailang QR Scan': { en: 'Recent QR Scans', ceb: 'Bag-ong mga QR Scan' },
+  'Pindutin ang alinmang tala para ilipat ang pin sa mapa.': {
+    en: 'Tap any scan record to move the pin on the map.',
+    ceb: 'Pindota ang bisan unsang rekord aron ibalhin ang pin sa mapa.',
+  },
+  'Buksan sa Mapa': { en: 'Open on Map', ceb: 'Ablihi sa Mapa' },
+  'Hindi suportado ang GPS sa browser na ito.': {
+    en: 'GPS is not supported in this browser.',
+    ceb: 'Dili suportado ang GPS niining browser.',
+  },
+  'Hindi makuha ang iyong GPS lokasyon. Payagan ang location access.': {
+    en: 'Unable to get your GPS location. Please allow location access.',
+    ceb: 'Dili makuha ang imong GPS lokasyon. Palihug tugoti ang location access.',
+  },
 };

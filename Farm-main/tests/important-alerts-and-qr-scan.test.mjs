@@ -124,7 +124,7 @@ test('isImportantExternalAlert allows only urgent alerts (birth due, missing in 
   );
 });
 
-test('QR scan location resolver supports exact GPS with Google Maps URL and falls back to Vercel IP geolocation', async () => {
+test('QR scan location resolver builds built-in ALPASFARM /qr-location map links (no Google Maps) and falls back to Vercel IP geolocation', async () => {
   const qrMod = loadApiModuleGraph('api/_routes/animals/qr-scan.ts', {
     '../../_lib/supabaseServer': { getSupabaseServiceRole: () => null },
   });
@@ -137,7 +137,9 @@ test('QR scan location resolver supports exact GPS with Google Maps URL and fall
   );
   assert.equal(gpsLoc.precision, 'gps');
   assert.equal(gpsLoc.accuracyMeters, 14);
-  assert.equal(gpsLoc.mapsUrl, 'https://www.google.com/maps?q=13.411500,121.180300');
+  assert.ok(gpsLoc.mapPath.startsWith('/qr-location?'));
+  assert.ok(gpsLoc.mapPath.includes('lat=13.411500') && gpsLoc.mapPath.includes('lng=121.180300'));
+  assert.ok(!gpsLoc.mapPath.includes('google.com/maps'));
   assert.ok(gpsLoc.locationLabel.includes('Brgy. San Isidro, Calapan, Oriental Mindoro'));
 
   const ipLoc = await qrMod.resolveScannerLocation(
@@ -154,23 +156,41 @@ test('QR scan location resolver supports exact GPS with Google Maps URL and fall
   );
   assert.equal(ipLoc.precision, 'ip');
   assert.ok(ipLoc.locationLabel.includes('Calapan City, Oriental Mindoro, PH'));
-  assert.equal(ipLoc.mapsUrl, 'https://www.google.com/maps?q=13.411700,121.180300');
+  assert.ok(ipLoc.mapPath.startsWith('/qr-location?'));
+  assert.ok(ipLoc.mapPath.includes('lat=13.411700') && ipLoc.mapPath.includes('lng=121.180300'));
 
-  // Verify email template renders phone location row and clickable Google Maps link
+  // Verify email template renders phone location row and built-in ALPASFARM Map button (never Google Maps)
   const tpl = senderMod.buildEmailTemplate({
     title: 'May nag-scan ng QR code: Bambi (GT-001)',
     message: 'Lokasyon ng phone: GPS: Calapan, Oriental Mindoro',
     severity: 'critical',
-    actionUrl: 'https://alpasfarm.online/animals/animal-1',
+    actionUrl: gpsLoc.mapPath,
+    animalId: 'animal-1',
     locationLabel: gpsLoc.locationLabel,
-    mapsUrl: gpsLoc.mapsUrl,
+    mapsUrl: gpsLoc.mapPath,
   });
-  assert.ok(tpl.html.includes('Phone Location') && tpl.html.includes('Buksan sa Google Maps'));
-  assert.ok(tpl.html.includes('https://www.google.com/maps?q=13.411500,121.180300'));
+  assert.ok(tpl.html.includes('Phone Location') && tpl.html.includes('Buksan sa ALPASFARM Map'));
+  assert.ok(tpl.html.includes('/qr-location?lat=13.411500'));
+  assert.ok(tpl.html.includes('Profile ng Hayop') && tpl.html.includes('/animals/animal-1'));
+  assert.ok(!tpl.html.includes('google.com/maps'));
+
+  // External Google Maps URLs must be rejected by sanitizeMapsUrl
+  const rejectedGoogleTpl = senderMod.buildEmailTemplate({
+    title: 'Test',
+    message: 'Test',
+    mapsUrl: 'https://www.google.com/maps?q=13.411500,121.180300',
+  });
+  assert.ok(!rejectedGoogleTpl.html.includes('google.com/maps'));
+  assert.ok(!rejectedGoogleTpl.html.includes('Buksan sa ALPASFARM Map'));
 });
 
-test('PublicAnimalPage, router, vercel.json, and push cron are wired end-to-end for QR scan location & birth-due alerts', () => {
+test('Built-in ALPASFARM map page, Leaflet component, PublicAnimalPage, DailyAlertsPage, router, and push cron are wired end-to-end with zero Google Maps links', () => {
   const publicPage = readRepoFile('src/pages/PublicAnimalPage.tsx');
+  const mapComponent = readRepoFile('src/components/common/AlpasLocationMap.tsx');
+  const mapPage = readRepoFile('src/pages/ScanLocationMapPage.tsx');
+  const appTsx = readRepoFile('src/App.tsx');
+  const alertsPage = readRepoFile('src/pages/DailyAlertsPage.tsx');
+  const qrScanRoute = readRepoFile('api/_routes/animals/qr-scan.ts');
   const router = readRepoFile('api/router.ts');
   const vercelJson = readRepoFile('vercel.json');
   const pushRoute = readRepoFile('api/_routes/push.ts');
@@ -178,9 +198,23 @@ test('PublicAnimalPage, router, vercel.json, and push cron are wired end-to-end 
   assert.ok(
     publicPage.includes('/api/animals/qr-scan')
       && publicPage.includes('navigator.geolocation.getCurrentPosition')
-      && publicPage.includes('Ibahagi ang Eksaktong Lokasyon (GPS)'),
-    'PublicAnimalPage must automatically notify owner on QR scan with GPS and IP fallback',
+      && publicPage.includes('Ibahagi ang Eksaktong Lokasyon (GPS)')
+      && publicPage.includes('AlpasLocationMap'),
+    'PublicAnimalPage must notify owner on QR scan and show built-in ALPASFARM map',
   );
+  assert.ok(
+    mapComponent.includes("from 'leaflet'")
+      && mapComponent.includes('openstreetmap.org')
+      && mapComponent.includes('World_Imagery')
+      && !mapComponent.includes('google.com/maps'),
+    'AlpasLocationMap must use built-in Leaflet with Street/Satellite layers and zero Google Maps',
+  );
+  assert.ok(
+    mapPage.includes('AlpasLocationMap') && appTsx.includes('path="/qr-location"'),
+    'ScanLocationMapPage must be mounted at /qr-location',
+  );
+  assert.ok(alertsPage.includes('Buksan sa Mapa'), 'DailyAlertsPage must provide a direct built-in map button for QR scan alerts');
+  assert.ok(!qrScanRoute.includes('google.com/maps'), 'qr-scan.ts must not generate Google Maps URLs');
   assert.ok(router.includes("'/api/animals/qr-scan'"), 'router.ts must register /api/animals/qr-scan');
   assert.ok(vercelJson.includes('/api/animals/qr-scan'), 'vercel.json must rewrite /api/animals/qr-scan');
   assert.ok(

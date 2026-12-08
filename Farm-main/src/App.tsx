@@ -26,6 +26,32 @@ const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage').then((m) => (
 const LivestockMonitoringPage = lazy(() => import('./pages/LivestockMonitoringPage').then((m) => ({ default: m.LivestockMonitoringPage })));
 const HealthScreeningPage = lazy(() => import('./pages/HealthScreeningPage').then((m) => ({ default: m.HealthScreeningPage })));
 const MyAIPage = lazy(() => import('./pages/MyAIPage').then((m) => ({ default: m.MyAIPage })));
+const ScanLocationMapPage = lazy(() => import('./pages/ScanLocationMapPage').then((m) => ({ default: m.ScanLocationMapPage })));
+
+const POST_LOGIN_REDIRECT_KEY = 'alpas_post_login_redirect';
+
+function savePostLoginRedirect(path: string) {
+  try {
+    if (path.startsWith('/qr-location')) {
+      window.sessionStorage.setItem(POST_LOGIN_REDIRECT_KEY, path);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function consumePostLoginRedirect(): string | null {
+  try {
+    const saved = window.sessionStorage.getItem(POST_LOGIN_REDIRECT_KEY);
+    if (saved && saved.startsWith('/qr-location')) {
+      window.sessionStorage.removeItem(POST_LOGIN_REDIRECT_KEY);
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
 
 // ─── Route guards ──────────────────────────────────────────────────────────────
 
@@ -118,6 +144,9 @@ function AppRoutes() {
 
   // Public routes (no auth needed)
   if (!user) {
+    if (location.pathname.startsWith('/qr-location')) {
+      savePostLoginRedirect(`${location.pathname}${location.search}`);
+    }
     return (
       <Routes>
         <Route path="/" element={<RootLoginRedirect />} />
@@ -130,9 +159,14 @@ function AppRoutes() {
     );
   }
 
+  const pendingQrRedirect =
+    !isAdminRole(role) && !isPasswordRecovery && (location.pathname === '/login' || location.pathname === '/')
+      ? consumePostLoginRedirect()
+      : null;
+
   const authenticatedHome = isPasswordRecovery
     ? (isAdminRole(role) ? '/admin/settings' : '/settings')
-    : defaultRouteForRole(role);
+    : (pendingQrRedirect || defaultRouteForRole(role));
 
   // Enforce strict Admin-only boundary on every pathname
   if (
@@ -170,6 +204,7 @@ function AppRoutes() {
         <Route path="/reports" element={<RequireRole allowed={FARM_MANAGER_ROLES}><ReportsPage /></RequireRole>} />
         <Route path="/recommendations" element={<Navigate to="/dashboard" replace />} />
         <Route path="/daily-alerts" element={<RequireRole allowed={FARM_MANAGER_ROLES}><DailyAlertsPage /></RequireRole>} />
+        <Route path="/qr-location" element={<RequireRole allowed={FARM_MANAGER_ROLES}><ScanLocationMapPage /></RequireRole>} />
         <Route path="/notifications" element={<Navigate to="/daily-alerts" replace />} />
         <Route path="/scanner" element={<Navigate to="/livestock-monitoring" replace />} />
         <Route path="/activity-log" element={<RequireRole allowed={FARM_MANAGER_ROLES}><ActivityLogPage /></RequireRole>} />

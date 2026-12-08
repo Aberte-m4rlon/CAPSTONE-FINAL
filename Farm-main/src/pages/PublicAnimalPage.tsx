@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -21,6 +21,18 @@ import {
 } from 'lucide-react';
 import { LoadingSpinner } from '../components/ui/LoadingSpinner';
 import { LanguageToggle } from '../components/common/LanguageToggle';
+
+const AlpasLocationMap = lazy(() =>
+  import('../components/common/AlpasLocationMap').then((m) => ({ default: m.AlpasLocationMap })),
+);
+
+interface SharedScanCoords {
+  latitude: number;
+  longitude: number;
+  accuracyMeters?: number | null;
+  precision: 'gps' | 'ip' | 'unknown';
+  placeName?: string | null;
+}
 
 interface PublicAnimalData {
   tag_id: string;
@@ -86,6 +98,7 @@ export function PublicAnimalPage() {
   const [error, setError] = useState('');
   const [scanNotifyState, setScanNotifyState] = useState<'idle' | 'sending' | 'sent_gps' | 'sent_ip' | 'error'>('idle');
   const [sharedLocationText, setSharedLocationText] = useState<string | null>(null);
+  const [sharedCoords, setSharedCoords] = useState<SharedScanCoords | null>(null);
   const scanAlertTriggeredRef = useRef<string | null>(null);
 
   const reportQrScan = useCallback(async (
@@ -113,10 +126,26 @@ export function PublicAnimalPage() {
       ok?: boolean;
       locationPrecision?: 'gps' | 'ip' | 'unknown';
       locationLabel?: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      accuracyMeters?: number | null;
+      placeName?: string | null;
     };
     if (res.ok && data.ok) {
       setSharedLocationText(data.locationLabel || null);
-      setScanNotifyState(data.locationPrecision === 'gps' ? 'sent_gps' : 'sent_ip');
+      const precision = data.locationPrecision || (coords ? 'gps' : 'ip');
+      const lat = typeof data.latitude === 'number' ? data.latitude : coords?.latitude ?? null;
+      const lng = typeof data.longitude === 'number' ? data.longitude : coords?.longitude ?? null;
+      if (lat !== null && lng !== null) {
+        setSharedCoords({
+          latitude: lat,
+          longitude: lng,
+          accuracyMeters: typeof data.accuracyMeters === 'number' ? data.accuracyMeters : coords?.accuracyMeters ?? null,
+          precision,
+          placeName: data.placeName || data.locationLabel || null,
+        });
+      }
+      setScanNotifyState(precision === 'gps' ? 'sent_gps' : 'sent_ip');
     }
   }, []);
 
@@ -178,6 +207,7 @@ export function PublicAnimalPage() {
     setError('');
     setScanNotifyState('idle');
     setSharedLocationText(null);
+    setSharedCoords(null);
 
     if (!token || !/^[0-9a-f-]{36}$/i.test(token)) {
       setError('Hindi valid ang QR code.');
@@ -666,6 +696,22 @@ export function PublicAnimalPage() {
                       )}
                     </div>
                   </div>
+
+                  {sharedCoords && (
+                    <Suspense fallback={null}>
+                      <AlpasLocationMap
+                        latitude={sharedCoords.latitude}
+                        longitude={sharedCoords.longitude}
+                        accuracyMeters={sharedCoords.accuracyMeters}
+                        precision={sharedCoords.precision}
+                        title={`${animal.name} (${animal.tag_id})`}
+                        subtitle={sharedCoords.placeName || 'Lokasyon kung saan na-scan ang QR code'}
+                        height={210}
+                        compact
+                        showDistanceFinder={false}
+                      />
+                    </Suspense>
+                  )}
 
                   {scanNotifyState !== 'sent_gps' && (
                     <button

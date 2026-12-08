@@ -2,7 +2,8 @@
  * Public QR Code Scan Alert Endpoint (`POST /api/animals/qr-scan`).
  * When anyone scans an animal's public QR passport, notifies the animal owner
  * via In-App Alert + Email + Background Web Push with the scanner phone's
- * GPS location (if granted) or automatic IP approximate location + Google Maps link.
+ * GPS location (if granted) or automatic IP approximate location linked to
+ * ALPASFARM's built-in interactive map (`/qr-location`).
  */
 import { createHash } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
@@ -20,7 +21,7 @@ export interface ScannerLocationResult {
   accuracyMeters: number | null;
   placeName: string | null;
   locationLabel: string;
-  mapsUrl: string | null;
+  mapPath: string | null;
 }
 
 function getHeaderString(req: VercelRequest, name: string): string {
@@ -62,9 +63,33 @@ function parseFiniteCoord(value: unknown, min: number, max: number): number | nu
   return num;
 }
 
-export function buildGoogleMapsUrl(lat: number | null, lng: number | null): string | null {
-  if (lat === null || lng === null) return null;
-  return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+export function buildAlpasMapPath(params: {
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters?: number | null;
+  precision?: 'gps' | 'ip' | 'unknown';
+  animalId?: string | null;
+  animalName?: string | null;
+  animalTag?: string | null;
+  placeName?: string | null;
+  deviceLabel?: string | null;
+  scannedAt?: string | null;
+}): string | null {
+  if (params.latitude === null || params.longitude === null) return null;
+  const search = new URLSearchParams();
+  search.set('lat', params.latitude.toFixed(6));
+  search.set('lng', params.longitude.toFixed(6));
+  if (typeof params.accuracyMeters === 'number' && Number.isFinite(params.accuracyMeters)) {
+    search.set('acc', String(Math.round(params.accuracyMeters)));
+  }
+  if (params.precision) search.set('precision', params.precision);
+  if (params.animalId) search.set('animalId', params.animalId);
+  if (params.animalName) search.set('name', params.animalName.slice(0, 80));
+  if (params.animalTag) search.set('tag', params.animalTag.slice(0, 40));
+  if (params.placeName) search.set('place', params.placeName.slice(0, 140));
+  if (params.deviceLabel) search.set('device', params.deviceLabel.slice(0, 40));
+  if (params.scannedAt) search.set('scannedAt', params.scannedAt);
+  return `/qr-location?${search.toString()}`;
 }
 
 async function reverseGeocodeCoords(lat: number, lng: number): Promise<string | null> {
@@ -122,7 +147,13 @@ export async function resolveScannerLocation(
       accuracyMeters,
       placeName,
       locationLabel,
-      mapsUrl: buildGoogleMapsUrl(gpsLat, gpsLng),
+      mapPath: buildAlpasMapPath({
+        latitude: gpsLat,
+        longitude: gpsLng,
+        accuracyMeters,
+        precision: 'gps',
+        placeName,
+      }),
     };
   }
 
@@ -147,7 +178,12 @@ export async function resolveScannerLocation(
       accuracyMeters: null,
       placeName,
       locationLabel,
-      mapsUrl: buildGoogleMapsUrl(ipLat, ipLng),
+      mapPath: buildAlpasMapPath({
+        latitude: ipLat,
+        longitude: ipLng,
+        precision: 'ip',
+        placeName,
+      }),
     };
   }
 
@@ -158,7 +194,7 @@ export async function resolveScannerLocation(
     accuracyMeters: null,
     placeName: null,
     locationLabel: 'Hindi naibahagi ang lokasyon ng phone',
-    mapsUrl: null,
+    mapPath: null,
   };
 }
 
@@ -220,10 +256,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
     const loc = await resolveScannerLocation(req, body);
     const deviceLabel = parseDeviceLabel(getHeaderString(req, 'user-agent'));
+    const scannedAtIso = new Date().toISOString();
     const scanSessionRaw = typeof body.scanSessionId === 'string' ? body.scanSessionId.trim().slice(0, 48) : '';
     const sessionKey = scanSessionRaw ? scanSessionRaw.replace(/[^a-zA-Z0-9_-]/g, '') : ipHash;
     const tenMinBucket = Math.floor(Date.now() / (10 * 60_000));
     const eventKey = `qr_scan:${animal.id}:${sessionKey}:${tenMinBucket}:${loc.precision}`;
+
+    const fullMapPath = buildAlpasMapPath({
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      accuracyMeters: loc.accuracyMeters,
+      precision: loc.precision,
+      animalId: String(animal.id),
+      animalName: String(animal.name || ''),
+      animalTag: String(animal.tag_id || ''),
+      placeName: loc.placeName,
+      deviceLabel,
+      scannedAt: scannedAtIso,
+    });
 
     const speciesTag = /sheep|tupa/i.test(String(animal.species || '')) ? 'Tupa' : 'Kambing';
     const title = `May nag-scan ng QR code: ${animal.name} (${animal.tag_id})`;
@@ -231,8 +281,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       `May nag-scan sa QR code ng iyong ${speciesTag.toLowerCase()} na si ${animal.name} (${animal.tag_id}) gamit ang ${deviceLabel}.`,
       `Lokasyon ng phone: ${loc.locationLabel}`,
     ];
-    if (loc.mapsUrl) {
-      messageLines.push(`Google Maps: ${loc.mapsUrl}`);
+    if (fullMapPath) {
+      messageLines.push('Buksan ang ALPASFARM Map upang makita ang eksaktong pin ng lokasyon.');
     }
 
     const result = await recordAndSendAutomatedNotification(supabase, {
@@ -242,7 +292,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       message: messageLines.join('\n'),
       priority: 'Critical',
       severity: 'critical',
-      link: `/animals/${animal.id}`,
+      link: fullMapPath || `/animals/${animal.id}`,
       animalId: String(animal.id),
       relatedType: 'qr_scan',
       relatedId: String(animal.id),
@@ -254,11 +304,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         condition: loc.precision === 'gps'
           ? 'QR Code Scanned (Eksaktong GPS Lokasyon)'
           : 'QR Code Scanned (Tinatayang Lokasyon)',
-        recommendedAction: loc.mapsUrl
-          ? 'Pindutin ang "Buksan sa Google Maps" sa ibaba upang makita ang lokasyon kung saan na-scan ang QR code ng hayop.'
+        recommendedAction: fullMapPath
+          ? 'Pindutin ang "Buksan sa ALPASFARM Map" sa ibaba upang makita ang lokasyon kung saan na-scan ang QR code ng hayop.'
           : 'Tingnan ang profile ng hayop at kumpirmahin kung nasa kulungan pa ang iyong alaga.',
         locationLabel: loc.locationLabel,
-        mapsUrl: loc.mapsUrl,
+        mapsUrl: fullMapPath,
       },
     });
 
@@ -268,6 +318,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       duplicate: result.emailStatus === 'duplicate',
       locationPrecision: loc.precision,
       locationLabel: loc.locationLabel,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      accuracyMeters: loc.accuracyMeters,
+      placeName: loc.placeName,
+      mapPath: fullMapPath,
     });
   } catch (err) {
     console.error('[public-qr-scan] Error:', err instanceof Error ? err.message : err);
