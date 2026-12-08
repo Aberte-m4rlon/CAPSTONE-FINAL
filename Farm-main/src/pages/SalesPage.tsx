@@ -481,7 +481,6 @@ export function SalesPage() {
                       </span>
                       <span className="sales-species-label-wrap">
                         <span>{item.count} ulo · {formatPeso(item.revenue)}</span>
-                        <span className="dash-analytics-pct-badge">{Math.round(item.share)}%</span>
                       </span>
                     </div>
                     <div className="sales-species-track" role="progressbar" aria-label={`Bahagi ng ${item.label} sa benta`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.share)}>

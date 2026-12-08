@@ -147,17 +147,30 @@ export function Dashboard() {
     );
   }
 
+  const healthyCount = Math.max(0, activeAnimals.length - attentionAnimalIds.size);
   const needsCheck = attentionAnimalIds.size > 0;
   const healthHeadline = needsCheck ? 'Suriin' : 'Maayos';
   const healthDetail = needsCheck
     ? `${attentionAnimalIds.size} kailangang suriin`
     : 'Walang kailangang suriin';
 
-  const herdAnalyticsRows = [
+  const herdAnalyticsRows: Array<{
+    key: string;
+    label: string;
+    detail: string;
+    badge: string;
+    badgeTone: 'ok' | 'warn' | 'danger';
+    pct: number;
+    secondPct?: number;
+    route: string;
+    color: string;
+  }> = [
     {
       key: 'species',
-      label: 'Kambing vs Tupa',
+      label: 'Kambing at Tupa',
       detail: `${goatCount} Kambing · ${sheepCount} Tupa`,
+      badge: `${activeAnimals.length} kabuuan`,
+      badgeTone: 'ok',
       pct: goatSharePct,
       secondPct: sheepSharePct,
       route: '/animals',
@@ -165,8 +178,10 @@ export function Dashboard() {
     },
     {
       key: 'health',
-      label: 'Kalusugan ng Kawan',
-      detail: `${healthRatePct}% maayos · ${farmData.cameraHealthScreenings.length} AI scan`,
+      label: 'Kalusugan ng Alaga',
+      detail: `${healthyCount} maayos · ${attentionAnimalIds.size} suriin · ${farmData.cameraHealthScreenings.length} pagsusuri`,
+      badge: attentionAnimalIds.size > 0 ? `${attentionAnimalIds.size} suriin` : 'Maayos lahat',
+      badgeTone: attentionAnimalIds.size > 0 ? 'warn' : 'ok',
       pct: healthRatePct,
       route: '/health-screening',
       color: healthRatePct < 80 ? '#D97706' : 'var(--alpafarm-primary)',
@@ -177,14 +192,24 @@ export function Dashboard() {
       detail: vaccStats.scheduled > 0
         ? `${vaccStats.upToDate} ayos · ${vaccStats.dueSoon} malapit · ${vaccStats.overdue} lampas`
         : 'Walang nakatakdang bakuna',
+      badge: vaccStats.overdue > 0
+        ? `${vaccStats.overdue} lampas`
+        : vaccStats.dueSoon > 0
+        ? `${vaccStats.dueSoon} malapit`
+        : vaccStats.scheduled > 0
+        ? 'Ayos lahat'
+        : 'Wala pa',
+      badgeTone: vaccStats.overdue > 0 ? 'danger' : vaccStats.dueSoon > 0 ? 'warn' : 'ok',
       pct: vaccStats.compliancePct,
       route: '/vaccinations',
       color: vaccStats.overdue > 0 ? '#DC2626' : vaccStats.dueSoon > 0 ? '#D97706' : 'var(--alpafarm-primary)',
     },
     {
       key: 'stock',
-      label: 'Stock at Gate Activity',
-      detail: `${farmData.inventory.length} stock (${stockAlertsCount} paubos) · ${gateEntriesToday} gate pumasok`,
+      label: 'Gamit at Camera sa Gate',
+      detail: `${farmData.inventory.length} gamit · ${stockAlertsCount} paubos · ${gateEntriesToday} pumasok sa gate`,
+      badge: stockAlertsCount > 0 ? `${stockAlertsCount} paubos` : 'Sapat lahat',
+      badgeTone: stockAlertsCount > 0 ? 'warn' : 'ok',
       pct: farmData.inventory.length > 0
         ? Math.max(0, Math.round(((farmData.inventory.length - stockAlertsCount) / farmData.inventory.length) * 100))
         : 100,
@@ -457,7 +482,7 @@ export function Dashboard() {
           <div className="sales-analytics-panel dash-analytics-panel">
             <div className="sales-analytics-panel-title">
               <div>
-                <strong>Katayuan ng Kawan at Operasyon</strong>
+                <strong>Buod ng Kawan at Bukid</strong>
                 <span>Pindutin ang bawat kategorya para tingnan ang buong talaan</span>
               </div>
               <Scale size={18} aria-hidden="true" />
@@ -475,7 +500,17 @@ export function Dashboard() {
                     <strong>{row.label}</strong>
                     <span className="sales-species-label-wrap">
                       <span>{row.detail}</span>
-                      <span className="dash-analytics-pct-badge">{Math.round(row.pct)}%</span>
+                      <span
+                        className={`dash-analytics-pct-badge${
+                          row.badgeTone === 'danger'
+                            ? ' is-danger'
+                            : row.badgeTone === 'warn'
+                            ? ' is-warn'
+                            : ''
+                        }`}
+                      >
+                        {row.badge}
+                      </span>
                     </span>
                   </div>
                   <div
@@ -493,8 +528,8 @@ export function Dashboard() {
                   </div>
                   {typeof row.secondPct === 'number' && (
                     <div className="dash-analytics-legend">
-                      <span><i className="sales-species-dot" style={{ background: row.color }} />Kambing {Math.round(row.pct)}%</span>
-                      <span><i className="sales-species-dot" style={{ background: '#0284c7' }} />Tupa {Math.round(row.secondPct)}%</span>
+                      <span><i className="sales-species-dot" style={{ background: row.color }} />{`${goatCount} Kambing`}</span>
+                      <span><i className="sales-species-dot" style={{ background: '#0284c7' }} />{`${sheepCount} Tupa`}</span>
                     </div>
                   )}
                 </button>

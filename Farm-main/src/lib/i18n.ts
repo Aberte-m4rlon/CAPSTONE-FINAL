@@ -80,6 +80,11 @@ const PATTERN_RULES: PatternRule[] = [
     ceb: (_, pct, scans) => `${pct}% maayo · ${scans} AI scan`,
   },
   {
+    pattern: /^(\d+)\s+maayos\s*·\s*(\d+)\s+suriin\s*·\s*(\d+)\s+pagsusuri$/i,
+    en: (_, ok, chk, scans) => `${ok} healthy · ${chk} to check · ${scans} checks`,
+    ceb: (_, ok, chk, scans) => `${ok} maayo · ${chk} susihon · ${scans} pagsusi`,
+  },
+  {
     pattern: /^(\d+)\s+ayos\s*·\s*(\d+)\s+malapit\s*·\s*(\d+)\s+lampas$/i,
     en: (_, ok, soon, over) => `${ok} up to date · ${soon} due soon · ${over} overdue`,
     ceb: (_, ok, soon, over) => `${ok} maayo · ${soon} hapit na · ${over} lapas na`,
@@ -88,6 +93,36 @@ const PATTERN_RULES: PatternRule[] = [
     pattern: /^(\d+)\s+stock\s*\((\d+)\s+paubos\)\s*·\s*(\d+)\s+gate pumasok$/i,
     en: (_, st, low, ent) => `${st} items (${low} low) · ${ent} gate entries`,
     ceb: (_, st, low, ent) => `${st} stock (${low} nagkahurot) · ${ent} nakasulod sa gate`,
+  },
+  {
+    pattern: /^(\d+)\s+gamit\s*·\s*(\d+)\s+paubos\s*·\s*(\d+)\s+pumasok sa gate$/i,
+    en: (_, st, low, ent) => `${st} items · ${low} low · ${ent} gate entries`,
+    ceb: (_, st, low, ent) => `${st} gamit · ${low} nagkahurot · ${ent} nakasulod sa gate`,
+  },
+  {
+    pattern: /^(\d+)\s+kabuuan$/i,
+    en: (_, n) => `${n} total`,
+    ceb: (_, n) => `${n} tanan`,
+  },
+  {
+    pattern: /^(\d+)\s+suriin$/i,
+    en: (_, n) => `${n} to check`,
+    ceb: (_, n) => `${n} susihon`,
+  },
+  {
+    pattern: /^(\d+)\s+malapit$/i,
+    en: (_, n) => `${n} due soon`,
+    ceb: (_, n) => `${n} hapit na`,
+  },
+  {
+    pattern: /^(\d+)\s+paubos$/i,
+    en: (_, n) => `${n} low stock`,
+    ceb: (_, n) => `${n} nagkahurot`,
+  },
+  {
+    pattern: /^(\d+)\s+ulo$/i,
+    en: (_, n) => `${n} head`,
+    ceb: (_, n) => `${n} ka hayop`,
   },
   {
     pattern: /^(\d+)\s+naitalang benta$/i,
@@ -253,6 +288,16 @@ const PATTERN_RULES: PatternRule[] = [
     pattern: /^(\d+)\s+hayop$/i,
     en: (_, n) => `${n} animals`,
     ceb: (_, n) => `${n} hayop`,
+  },
+  {
+    pattern: /^(\d+)\s+Kambing$/,
+    en: (_, n) => `${n} Goats`,
+    ceb: (_, n) => `${n} Kanding`,
+  },
+  {
+    pattern: /^(\d+)\s+Tupa$/,
+    en: (_, n) => `${n} Sheep`,
+    ceb: (_, n) => `${n} Karnero`,
   },
   {
     pattern: /^(\d+)\s+kambing$/i,
