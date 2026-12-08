@@ -138,6 +138,7 @@ export function AppHeader({
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileCoords, setProfileCoords] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [notifCoords, setNotifCoords] = useState<{ top: number; left: number; width: number } | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -146,6 +147,7 @@ export function AppHeader({
   const profileRef      = useRef<HTMLDivElement>(null);
   const profileMenuRef  = useRef<HTMLDivElement>(null);
   const notifRef        = useRef<HTMLDivElement>(null);
+  const notifMenuRef    = useRef<HTMLDivElement>(null);
   const desktopSearchItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const mobileSearchItemRefs  = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -441,9 +443,10 @@ export function AppHeader({
   }, []);
 
   useEffect(() => {
-    if (!profileOpen) return;
+    if (!profileOpen && !notifOpen) return;
     const syncPositions = () => {
-      setProfileCoords(computeDropdownCoords(profileRef.current, 236));
+      if (profileOpen) setProfileCoords(computeDropdownCoords(profileRef.current, 236));
+      if (notifOpen) setNotifCoords(computeDropdownCoords(notifRef.current, 340));
     };
     syncPositions();
     window.addEventListener('resize', syncPositions);
@@ -454,7 +457,7 @@ export function AppHeader({
       window.removeEventListener('scroll', syncPositions, true);
       window.visualViewport?.removeEventListener('resize', syncPositions);
     };
-  }, [profileOpen, computeDropdownCoords]);
+  }, [profileOpen, notifOpen, computeDropdownCoords]);
 
   // ── Close dropdowns on outside tap/click or Escape ────────────────────────
   useEffect(() => {
@@ -473,7 +476,12 @@ export function AppHeader({
       ) {
         setProfileOpen(false);
       }
-      if (notifRef.current   && !notifRef.current.contains(target))   setNotifOpen(false);
+      if (
+        notifRef.current   && !notifRef.current.contains(target) &&
+        (!notifMenuRef.current || !notifMenuRef.current.contains(target))
+      ) {
+        setNotifOpen(false);
+      }
     };
     const keyHandler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -692,7 +700,15 @@ export function AppHeader({
             onClick={() => {
               setProfileOpen(false);
               setSearchOpen(false);
-              setNotifOpen((open) => !open);
+              setSearchFocused(false);
+              if (document.activeElement instanceof HTMLElement && document.activeElement.tagName === 'INPUT') {
+                document.activeElement.blur();
+              }
+              setNotifOpen((open) => {
+                const next = !open;
+                if (next) setNotifCoords(computeDropdownCoords(notifRef.current, 340));
+                return next;
+              });
             }}
             aria-label={unreadCount > 0 ? `Mga paalala, may kailangang tingnan` : 'Mga paalala'}
             aria-haspopup="dialog"
@@ -706,8 +722,21 @@ export function AppHeader({
             )}
           </button>
 
-          {notifOpen && (
-            <div id="notification-dropdown" className="profile-dropdown notif-dropdown" role="dialog" aria-label="Mga Paalala">
+          {notifOpen && typeof document !== 'undefined' && createPortal(
+            <div id="notification-dropdown" className="profile-dropdown notif-dropdown"
+              ref={notifMenuRef}
+              role="dialog"
+              aria-label="Mga Paalala"
+              style={{
+                position: 'fixed',
+                top: notifCoords ? notifCoords.top : 68,
+                left: notifCoords ? notifCoords.left : 8,
+                right: 'auto',
+                width: notifCoords ? notifCoords.width : 340,
+                marginTop: 0,
+                zIndex: 20055,
+              }}
+            >
               <div className="pd-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px' }}>
                 <div>
                   <p style={{ fontWeight: 700, fontSize: 13.5, margin: 0, color: 'var(--color-text-primary)' }}>Mga Paalala</p>
@@ -891,7 +920,8 @@ export function AppHeader({
               >
                 Tingnan ang lahat ng paalala
               </button>
-            </div>
+            </div>,
+            document.body,
           )}
         </div>}
 

@@ -3497,7 +3497,7 @@ table.data-table {
     justify-content: space-between;
     position: sticky !important;
     top: 0 !important;
-    z-index: 90 !important;
+    z-index: 120 !important;
   }
 
   .topbar-left {
